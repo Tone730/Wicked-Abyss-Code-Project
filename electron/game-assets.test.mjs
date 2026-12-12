@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { analyzeObjBounds, analyzeObjTopology, cleanupObjMesh, generateCollisionProxy, generateGameMesh, validateObj } from '../shared/game-assets.ts'
+import { analyzeObjBounds, analyzeObjTopology, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj } from '../shared/game-assets.ts'
 
 test('generates valid box, cylinder, cone, and sphere OBJ meshes', () => {
   for (const shape of ['box', 'cylinder', 'cone', 'sphere', 'torus', 'plane', 'stairs', 'low_poly_rock']) {
@@ -169,4 +169,25 @@ test('OBJ cleanup welds exact duplicate positions and drops collapsed faces', ()
   assert.equal(validateObj(result.obj).errors.length, 0)
   assert.match(result.obj, /f 1\/1\/1 2\/1\/1 3\/1\/1/)
   assert.throws(() => cleanupObjMesh('v 0 0 0\nf 1 2 3'), /invalid face position index/i)
+})
+
+
+test('OBJ transform centers bounds and uniformly scales while retaining face references', () => {
+  const source = [
+    'v 9 -7 -1',
+    'v 11 -7 -1',
+    'v 9 -3 -1',
+    'v 9 -7 5',
+    'vt 0 0',
+    'vn 0 0 1',
+    'f 1/1/1 2/1/1 3/1/1',
+  ].join('\n')
+  const result = transformObjMesh(source, { centerAtOrigin: true, targetSize: 12 })
+  const bounds = analyzeObjBounds(result.obj)
+  assert.deepEqual(bounds.center, [0, 0, 0])
+  assert.deepEqual(bounds.dimensions, [4, 8, 12])
+  assert.equal(result.scale, 2)
+  assert.match(result.obj, /f 1\/1\/1 2\/1\/1 3\/1\/1/)
+  assert.equal(validateObj(result.obj).errors.length, 0)
+  assert.throws(() => transformObjMesh(source, { targetSize: 0 }), /positive finite/i)
 })
