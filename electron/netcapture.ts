@@ -22,6 +22,7 @@ export interface CapturedPacket {
 let child: ChildProcessWithoutNullStreams | null = null
 let buffer = ''
 let stopRequested = false
+let captureImportInProgress = false
 
 export function parseInterfaces(output: string): CaptureInterface[] {
   return output.split(/\r?\n/).flatMap(line => {
@@ -89,18 +90,25 @@ export async function listCaptureInterfaces(): Promise<CaptureInterface[]> {
 export async function readCaptureFile(filePath: string, includeDnsNames = false): Promise<CapturedPacket[]> {
   const extension = filePath.toLowerCase().split('.').pop()
   if (extension !== 'pcap' && extension !== 'pcapng') throw new Error('Choose a .pcap or .pcapng capture file.')
+  if (child) throw new Error('Stop live capture before importing a saved capture.')
+  if (captureImportInProgress) throw new Error('A saved capture is already being imported.')
+  captureImportInProgress = true
   try {
-    const { stdout } = await execFileAsync('tshark', [
-      '-r', filePath, '-n', ...packetFieldArgs(includeDnsNames),
-      '-c', String(MAX_CAPTURE_PACKETS),
-    ], { timeout: 30_000, windowsHide: true, maxBuffer: MAX_CAPTURE_OUTPUT, encoding: 'utf8' })
-    return parseCaptureOutput(stdout, includeDnsNames)
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    if (/ENOENT|not found|cannot find/i.test(message)) throw new Error('TShark was not found. Install Wireshark with TShark, then restart Wicked AI.')
-    if (/maxBuffer/i.test(message)) throw new Error('The decoded capture exceeded the safe output limit. Try a smaller PCAP/PCAPNG file.')
-    if (/timed out|ETIMEDOUT/i.test(message)) throw new Error('Reading this capture took too long. Try a smaller PCAP/PCAPNG file.')
-    throw new Error(`Could not read capture file: ${message}`)
+    try {
+      const { stdout } = await execFileAsync('tshark', [
+        '-r', filePath, '-n', ...packetFieldArgs(includeDnsNames),
+        '-c', String(MAX_CAPTURE_PACKETS),
+      ], { timeout: 30_000, windowsHide: true, maxBuffer: MAX_CAPTURE_OUTPUT, encoding: 'utf8' })
+      return parseCaptureOutput(stdout, includeDnsNames)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      if (/ENOENT|not found|cannot find/i.test(message)) throw new Error('TShark was not found. Install Wireshark with TShark, then restart Wicked AI.')
+      if (/maxBuffer/i.test(message)) throw new Error('The decoded capture exceeded the safe output limit. Try a smaller PCAP/PCAPNG file.')
+      if (/timed out|ETIMEDOUT/i.test(message)) throw new Error('Reading this capture took too long. Try a smaller PCAP/PCAPNG file.')
+      throw new Error(`Could not read capture file: ${message}`)
+    }
+  } finally {
+    captureImportInProgress = false
   }
 }
 
@@ -110,6 +118,7 @@ export function isCaptureRunning(): boolean {
 
 export function startMetadataCapture(interfaceId: string, onPacket: (packet: CapturedPacket) => void, onExit: (message: string) => void, includeDnsNames = false): void {
   if (child) throw new Error('A packet capture is already running.')
+  if (captureImportInProgress) throw new Error('Wait for the saved capture import to finish before starting live capture.')
   if (!/^\d+$/.test(interfaceId)) throw new Error('Choose a valid interface from the detected list.')
   const args = [
     '-i', interfaceId, '-l', '-n', ...packetFieldArgs(includeDnsNames),
