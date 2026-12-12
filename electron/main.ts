@@ -39,7 +39,7 @@ const APP_ID = 'com.wickedai.desktop'
 let mainWindow: BrowserWindow | null = null
 let discoveredModels: string[] = []
 
-// The interface is served from abyss://app/ instead of file://, so the
+// The interface is served from wickedai://app/ instead of file://, so the
 // file-protocol fuse can stay off and the CSP's 'self' means only the app.
 const SCHEME = 'wickedai'
 const MIME: Record<string, string> = {
@@ -289,8 +289,8 @@ function registerIpc(): void {
   handle('plugins:import', async () => {
     if (!mainWindow) return null
     const result = await dialog.showOpenDialog(mainWindow, {
-      title: tr('Cargar plugin de AbyssCode', 'Load AbyssCode plugin'),
-      filters: [{ name: tr('Plugin de AbyssCode', 'AbyssCode plugin'), extensions: ['lua'] }],
+      title: tr('Cargar plugin de Wicked AI', 'Load Wicked AI plugin'),
+      filters: [{ name: tr('Plugin de Wicked AI', 'Wicked AI plugin'), extensions: ['lua'] }],
       properties: ['openFile'],
     })
     if (result.canceled || !result.filePaths[0]) return null
