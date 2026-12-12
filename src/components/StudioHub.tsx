@@ -2,6 +2,25 @@ import { useEffect, useRef, useState } from 'react'
 import { STUDIOS, STUDIO_STATUS_LABEL } from '../studios/catalog'
 import { buildNetworkEvidenceTimeline } from '../studios/networkEvidence'
 
+type TrainingRecord = { bestScore: number; attempts: number }
+function readTrainingRecord(key: string): TrainingRecord {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(key) || 'null')
+    if (!value || typeof value !== 'object') return { bestScore: 0, attempts: 0 }
+    const record = value as Record<string, unknown>
+    return {
+      bestScore: typeof record.bestScore === 'number' && Number.isFinite(record.bestScore) ? Math.max(0, record.bestScore) : 0,
+      attempts: typeof record.attempts === 'number' && Number.isFinite(record.attempts) ? Math.max(0, Math.floor(record.attempts)) : 0,
+    }
+  } catch { return { bestScore: 0, attempts: 0 } }
+}
+function saveTrainingRecord(key: string, score: number) {
+  const previous = readTrainingRecord(key)
+  const next = { bestScore: Math.max(previous.bestScore, score), attempts: previous.attempts + 1 }
+  try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* Training remains playable when storage is unavailable. */ }
+  return next
+}
+
 const LESSON = [
   {
     title: 'Unexpected persistence',
@@ -36,9 +55,13 @@ function TrainingLesson({ onBack }: { onBack: () => void }) {
   const [hintShown, setHintShown] = useState(false)
   const [score, setScore] = useState(0)
   const [answers, setAnswers] = useState<boolean[]>([])
+  const [record, setRecord] = useState(() => readTrainingRecord('wicked-ai.training.malware.v1'))
   const question = LESSON[step] ?? LESSON[0]!
   const complete = step === LESSON.length
   const correct = submitted && selected === question?.answer
+  useEffect(() => {
+    if (complete) setRecord(saveTrainingRecord('wicked-ai.training.malware.v1', score))
+  }, [complete])
 
   const reset = () => {
     setStep(0)
@@ -75,7 +98,7 @@ function TrainingLesson({ onBack }: { onBack: () => void }) {
         </div>
         <div className="rounded-xl border border-line bg-primary px-3 py-2 text-right">
           <p className="m-0 text-[10px] text-fg-3">Score</p>
-          <p className="m-0 text-lg font-semibold tabular-nums text-fg">{score}/{LESSON.length}</p>
+          <p className="m-0 text-lg font-semibold tabular-nums text-fg">{score}/{LESSON.length}</p><p className="m-0 text-[9px] text-fg-3">Best {record.bestScore} · {record.attempts} plays</p>
         </div>
       </div>
 
@@ -302,9 +325,13 @@ function NetworkTrafficLesson({ onBack }: { onBack: () => void }) {
   const [hintShown, setHintShown] = useState(false)
   const [score, setScore] = useState(0)
   const [answers, setAnswers] = useState<boolean[]>([])
+  const [record, setRecord] = useState(() => readTrainingRecord('wicked-ai.training.network.v1'))
   const complete = step >= TRAFFIC_CASES.length
   const item = TRAFFIC_CASES[step] ?? TRAFFIC_CASES[0]!
   const correct = submitted && selected === item.answer
+  useEffect(() => {
+    if (complete) setRecord(saveTrainingRecord('wicked-ai.training.network.v1', score))
+  }, [complete])
 
   const reset = () => {
     setStep(0); setSelected(null); setSubmitted(false); setHintShown(false); setScore(0); setAnswers([])
@@ -331,7 +358,7 @@ function NetworkTrafficLesson({ onBack }: { onBack: () => void }) {
         </div>
         <div className="rounded-xl border border-line bg-primary px-3 py-2 text-right">
           <p className="m-0 text-[10px] text-fg-3">Score</p>
-          <p className="m-0 text-lg font-semibold tabular-nums text-fg">{score}/{TRAFFIC_CASES.length}</p>
+          <p className="m-0 text-lg font-semibold tabular-nums text-fg">{score}/{TRAFFIC_CASES.length}</p><p className="m-0 text-[9px] text-fg-3">Best {record.bestScore} · {record.attempts} plays</p>
         </div>
       </div>
       <details className="mb-5 rounded-xl border border-line bg-primary">
