@@ -74,6 +74,8 @@ jobs:
         run: pnpm test:re-reconstruction
       - name: Run PE, ELF, and Mach-O static binary analysis tests
         run: pnpm test:re-binary
+      - name: Run bounded Ghidra installation discovery tests
+        run: pnpm test:re-tools
       - name: Verify studio catalog capability claims
         run: pnpm test:studio-catalog
       - name: Build renderer and Electron bundles
