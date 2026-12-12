@@ -72,6 +72,7 @@ export function inspectBinaryHeader(bytes: Uint8Array): BinaryHeaderReport {
 
 
 export interface PeDirectoryReport {
+  boundImports: Array<{ library: string; timestamp: number; forwarders: Array<{ library: string; timestamp: number }> }>
   isPe: boolean
   imports: string[]
   importedFunctions: Array<{ library: string; name: string; ordinal?: number }>
@@ -88,8 +89,8 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   maxNames = boundedItemLimit(maxNames)
   const result: PeDirectoryReport = {
-    isPe: false, imports: [], importedFunctions: [], delayImports: [], delayImportedFunctions: [], exports: [], exportedFunctions: [], issues: [],
-    limitations: ['Static PE directory parsing only; delay-load imports are parsed for RVA-based descriptors; VA-based descriptors, bound imports, and runtime resolution are not covered. Forwarded exports are identified from the export-directory RVA range. Ordinal imports are reported as ordinal references, not resolved names.'],
+    isPe: false, imports: [], importedFunctions: [], boundImports: [], delayImports: [], delayImportedFunctions: [], exports: [], exportedFunctions: [], issues: [],
+    limitations: ['Static PE directory parsing only; delay-load imports are parsed for RVA-based descriptors; VA-based delay descriptors and runtime resolution are not covered; bound-import timestamps are observations, not proof that a dependency is present or current. Forwarded exports are identified from the export-directory RVA range. Ordinal imports are reported as ordinal references, not resolved names.'],
   }
   const issue = (message: string) => { if (result.issues.length < 32) result.issues.push(message) }
   if (b.length < 64 || b[0] !== 0x4d || b[1] !== 0x5a) return result
@@ -245,6 +246,72 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
         } else issue('An import descriptor contains an invalid DLL name.')
       }
       if (!terminated) issue('Import descriptor terminator was not found within the bounded scan.')
+    }
+  }
+  const boundDir = dir(11)
+  if (boundDir.rva) {
+    const start = rvaToOffset(boundDir.rva)
+    if (start === null) issue('Bound-import directory is outside available file data.')
+    else {
+      const directorySize = Math.min(boundDir.size || b.length - start, b.length - start)
+      const end = start + directorySize
+      let cursor = start
+      let terminated = false
+      let descriptors = 0
+      while (cursor + 8 <= end && descriptors < maxNames) {
+        const timestamp = b.readUInt32LE(cursor)
+        const nameOffset = b.readUInt16LE(cursor + 4)
+        const forwarderCount = b.readUInt16LE(cursor + 6)
+        cursor += 8
+        descriptors++
+        if (timestamp === 0 && nameOffset === 0 && forwarderCount === 0) {
+          terminated = true
+          break
+        }
+        const readBoundName = (relativeOffset: number): string | null => {
+          if (relativeOffset >= directorySize) return null
+          const nameAt = start + relativeOffset
+          const terminator = b.indexOf(0, nameAt)
+          if (terminator < 0 || terminator >= end || terminator - nameAt > 512) return null
+          return b.toString('utf8', nameAt, terminator) || null
+        }
+        const library = readBoundName(nameOffset)
+        if (!library) {
+          issue('Bound-import descriptor contains an invalid module-name offset.')
+        } else {
+          const forwarders: Array<{ library: string; timestamp: number }> = []
+          let validForwarders = true
+          for (let j = 0; j < forwarderCount; j++) {
+            if (cursor + 8 > end) {
+              issue('Bound-import forwarder-reference table is truncated.')
+              validForwarders = false
+              break
+            }
+            const forwarderTimestamp = b.readUInt32LE(cursor)
+            const forwarderNameOffset = b.readUInt16LE(cursor + 4)
+            cursor += 8
+            const forwarderName = readBoundName(forwarderNameOffset)
+            if (!forwarderName) {
+              issue('Bound-import forwarder reference contains an invalid module-name offset.')
+              validForwarders = false
+            } else {
+              forwarders.push({ library: forwarderName, timestamp: forwarderTimestamp })
+            }
+          }
+          result.boundImports.push({ library, timestamp, forwarders })
+          if (!validForwarders) break
+        }
+        if (forwarderCount && !library) {
+          const skipBytes = forwarderCount * 8
+          if (cursor + skipBytes > end) {
+            issue('Bound-import forwarder-reference table is truncated.')
+            break
+          }
+          cursor += skipBytes
+        }
+      }
+      if (!terminated && descriptors >= maxNames) issue('Bound-import descriptor scan stopped at the configured item limit.')
+      else if (!terminated && cursor + 8 > end) issue('Bound-import descriptor terminator was not found within the directory bounds.')
     }
   }
   const delayDir = dir(13)
