@@ -107,23 +107,36 @@ export function generateGameMesh(options: GameMeshOptions): GameMeshFiles {
     }
   } else if (options.shape === 'sphere' || options.shape === 'low_poly_rock') {
     const latitude = Math.max(6, Math.floor(segments / 2))
+    const roughness = (lat: number, lon: number) => options.shape === 'low_poly_rock'
+      ? 0.82 + 0.18 * Math.sin((lat + 1) * 12.9898 + (lon + 1) * 78.233)
+      : 1
+    const north = addVertex(0, 0, halfH)
     const rings: number[][] = []
-    for (let lat = 0; lat <= latitude; lat++) {
+    for (let lat = 1; lat < latitude; lat++) {
       const phi = Math.PI * lat / latitude
       const ring: number[] = []
       for (let lon = 0; lon < segments; lon++) {
         const theta = 2 * Math.PI * lon / segments
-        const rough = options.shape === 'low_poly_rock' ? 0.82 + 0.18 * Math.sin((lat + 1) * 12.9898 + (lon + 1) * 78.233) : 1
+        const rough = roughness(lat, lon)
         ring.push(addVertex(halfW * rough * Math.sin(phi) * Math.cos(theta), halfD * rough * Math.sin(phi) * Math.sin(theta), halfH * rough * Math.cos(phi)))
       }
       rings.push(ring)
     }
-    for (let lat = 0; lat < latitude; lat++) {
+    const south = addVertex(0, 0, -halfH)
+    const first = rings[0]!
+    const last = rings[rings.length - 1]!
+    for (let lon = 0; lon < segments; lon++) {
+      const next = (lon + 1) % segments
+      faces.push([north, first[lon]!, first[next]!])
+      faces.push([last[lon]!, south, last[next]!])
+    }
+    for (let lat = 0; lat < rings.length - 1; lat++) {
       for (let lon = 0; lon < segments; lon++) {
         const next = (lon + 1) % segments
         faces.push([rings[lat]![lon]!, rings[lat]![next]!, rings[lat + 1]![next]!, rings[lat + 1]![lon]!])
       }
     }
+
   } else {
     throw new Error('Unsupported mesh shape.')
   }
