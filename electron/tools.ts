@@ -2563,6 +2563,65 @@ const verifyReCaseSource: Tool = {
     ].join('\n') }
   },
 }
+
+const analyzeReCase: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'analyze_re_case',
+    description: 'Run the bounded static reconstruction dossier against a reverse-engineering case source and save the resulting report as analysis.md inside that case. Requires the original SHA-256 to match; never executes or modifies the source and never overwrites an existing report.',
+    input_schema: { type: 'object', properties: {
+      id: { type: 'string', description: 'Existing reverse-engineering case id.' },
+      max_strings: { type: 'integer', minimum: 0, maximum: 300, description: 'Maximum printable strings to include; defaults to 100.' },
+    }, required: ['id'], additionalProperties: false },
+  },
+  paths: (input, ws) => {
+    const paths = reCasePaths(str(input, 'id'), ws)
+    let source = ''
+    try {
+      const raw = require('node:fs').readFileSync(paths.metadata, 'utf8')
+      source = String(JSON.parse(raw)?.source?.path ?? '')
+    } catch {}
+    return [paths.metadata, paths.notes, ...(source ? [resolvePath(source, ws)] : []), path.join(paths.directory, 'analysis.md')]
+  },
+  async run(input, ctx) {
+    const id = str(input, 'id')
+    const paths = reCasePaths(id, ctx.workspace)
+    await assertReCaseStorageInside(paths, ctx.workspace)
+    const integrity = await verifyReCaseSource.run({ id }, ctx)
+    if (integrity.isError || !integrity.text.includes('integrity for case ' + id + ': MATCH')) {
+      throw new ToolError('Static analysis stopped because the recorded source does not match its SHA-256 provenance. Review the case integrity report before proceeding.')
+    }
+    const raw = await fs.promises.readFile(paths.metadata, 'utf8')
+    const record = JSON.parse(raw)
+    const dossier = await buildReconstructionDossier.run({
+      path: record.source.path,
+      max_strings: input.max_strings === undefined ? 100 : Number(input.max_strings),
+    }, ctx)
+    if (dossier.isError) throw new ToolError('Static reconstruction dossier failed: ' + dossier.text)
+    const output = path.join(paths.directory, 'analysis.md')
+    const workspaceReal = await fs.promises.realpath(ctx.workspace)
+    const directoryReal = await fs.promises.realpath(paths.directory)
+    if (!isInside(directoryReal, workspaceReal)) throw new ToolError('Analysis report directory must resolve inside the workspace.')
+    const handle = await fs.promises.open(output, 'wx').catch(error => {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new ToolError('This case already has an analysis.md report; no existing report was overwritten.')
+      throw error
+    })
+    try {
+      await handle.writeFile([
+        '# Case analysis: ' + record.title,
+        '',
+        '- Case ID: ' + id,
+        '- Provenance check: SHA-256 MATCH',
+        '- Original source: ' + record.source.path,
+        '',
+        dossier.text,
+        '',
+      ].join('\\n'), 'utf8')
+    } finally { await handle.close() }
+    return { text: 'Static analysis completed for case ' + id + '.\\nProvenance: SHA-256 MATCH.\\nSaved dossier: ' + output + '\\nThe original source was read as data only; it was not executed or modified.' }
+  },
+}
+
 import { discoverGhidra } from '../shared/re-tools'
 import { inspectBinaryHeader, inspectPeDirectories, inspectElfMetadata, inspectMachOMetadata } from '../shared/re-binary'
 import { extractBinaryStrings } from '../shared/re-strings'
@@ -2907,7 +2966,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
