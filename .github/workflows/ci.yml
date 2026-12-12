@@ -39,6 +39,8 @@ jobs:
         run: pnpm test:netcapture
       - name: Run local model validation tests
         run: pnpm test:local-model
+      - name: Run curated model library tests
+        run: pnpm test:model-library
 
       - name: Build renderer and Electron bundles
         run: pnpm build
