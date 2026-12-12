@@ -35,7 +35,7 @@ function TrainingLesson({ onBack }: { onBack: () => void }) {
   const [hintShown, setHintShown] = useState(false)
   const [score, setScore] = useState(0)
   const [answers, setAnswers] = useState<boolean[]>([])
-  const question = LESSON[step] ?? LESSON[0]
+  const question = LESSON[step] ?? LESSON[0]!
   const complete = step === LESSON.length
   const correct = submitted && selected === question?.answer
 
@@ -208,7 +208,7 @@ function NetworkTrafficLesson({ onBack }: { onBack: () => void }) {
   const [score, setScore] = useState(0)
   const [answers, setAnswers] = useState<boolean[]>([])
   const complete = step >= TRAFFIC_CASES.length
-  const item = TRAFFIC_CASES[step] ?? TRAFFIC_CASES[0]
+  const item = TRAFFIC_CASES[step] ?? TRAFFIC_CASES[0]!
   const correct = submitted && selected === item.answer
 
   const reset = () => {
