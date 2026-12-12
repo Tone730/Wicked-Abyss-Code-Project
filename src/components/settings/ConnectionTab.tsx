@@ -21,6 +21,7 @@ export function ConnectionTab() {
   const [error, setError] = useState<string | null>(null)
   const [localInfo, setLocalInfo] = useState<Awaited<ReturnType<typeof window.abyss.local.diagnostics>> | null>(null)
   const [localChecking, setLocalChecking] = useState(false)
+  const [downloadProgress, setDownloadProgress] = useState<Record<string, { receivedBytes: number; totalBytes: number | null; percent: number | null; phase: 'connecting' | 'downloading' | 'verifying' | 'complete' }>>({})
 
   const checkLocal = async () => {
     setLocalChecking(true)
@@ -33,6 +34,38 @@ export function ConnectionTab() {
     }
   }
   useEffect(() => { void checkLocal() }, [])
+  useEffect(() => window.abyss.local.onDownloadProgress(progress => {
+    setDownloadProgress(current => ({ ...current, [progress.modelId]: progress }))
+  }), [])
+
+  const downloadModel = async (modelId: string) => {
+    try {
+      const result = await window.abyss.local.download(modelId)
+      setLocalInfo(result.diagnostics)
+      await refreshModels()
+      toast('ok', 'Model downloaded and verified.')
+    } catch (cause) {
+      toast('error', cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setDownloadProgress(current => {
+        const next = { ...current }
+        delete next[modelId]
+        return next
+      })
+    }
+  }
+
+  const cancelModelDownload = async (modelId: string) => {
+    try {
+      await window.abyss.local.cancelDownload(modelId)
+    } catch (cause) {
+      toast('error', cause instanceof Error ? cause.message : String(cause))
+    }
+  }
+
+  const formatBytes = (bytes: number) => bytes >= 1024 ** 3
+    ? `${(bytes / 1024 ** 3).toFixed(2)} GB`
+    : `${(bytes / 1024 ** 2).toFixed(1)} MB`
 
   if (!settings) return null
   const connected = settings.connected
@@ -205,21 +238,38 @@ export function ConnectionTab() {
                 <p className="m-0 mt-1 text-[12px] text-fg-3">{model.description} Plan for roughly {model.minimumMemoryGb} GB or more of available memory.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button variant="secondary" onClick={() => void window.abyss.app.openExternal(model.repository)}>Model files & license</Button>
-                  {installed && !selected && <Button variant="primary" onClick={async () => {
-                    try {
-                      setSettingsView(await window.abyss.settings.update({ model: model.id }))
-                      await refreshModels()
-                      toast('ok', 'Local model selected.')
-                    } catch (cause) {
-                      toast('error', cause instanceof Error ? cause.message : String(cause))
-                    }
-                  }}>Use this model</Button>}
+                  {installed ? (
+                    !selected && <Button variant="primary" onClick={async () => {
+                      try {
+                        setSettingsView(await window.abyss.settings.update({ model: model.id }))
+                        await refreshModels()
+                        toast('ok', 'Local model selected.')
+                      } catch (cause) {
+                        toast('error', cause instanceof Error ? cause.message : String(cause))
+                      }
+                    }}>Use this model</Button>
+                  ) : downloadProgress[model.id] ? (
+                    <Button variant="danger" onClick={() => void cancelModelDownload(model.id)}>Cancel download</Button>
+                  ) : (
+                    <Button variant="primary" onClick={() => void downloadModel(model.id)}>Download model</Button>
+                  )}
                 </div>
+                {downloadProgress[model.id] && (
+                  <div className="mt-3">
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-fg-3">
+                      <span>{downloadProgress[model.id].phase === 'connecting' ? 'Connecting to model host…' : downloadProgress[model.id].phase === 'verifying' ? 'Verifying GGUF file…' : 'Downloading model…'}</span>
+                      <span className="tabular-nums">{downloadProgress[model.id].percent === null ? formatBytes(downloadProgress[model.id].receivedBytes) : `${downloadProgress[model.id].percent}% · ${formatBytes(downloadProgress[model.id].receivedBytes)}`}{downloadProgress[model.id].totalBytes ? ` / ${formatBytes(downloadProgress[model.id].totalBytes!)}` : ''}</span>
+                    </div>
+                    <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-canvas">
+                      <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${downloadProgress[model.id].percent ?? 3}%` }} />
+                    </div>
+                  </div>
+                )}
               </div>
             )
           })}
         </div>
-        <p className="m-0 mt-3 text-[11px] leading-relaxed text-fg-4">Current step: browse and choose a model. Automatic in-app downloading and fallback rotation are the next integration step; for now, download the GGUF from its model page into the models folder shown above, then refresh diagnostics. Read each model card and license before use.</p>
+        <p className="m-0 mt-3 text-[11px] leading-relaxed text-fg-4">Downloads now install directly into the local models folder, show transfer progress, and verify the GGUF header before making the file available. Cancelled or failed downloads are removed automatically. Read each model card and license before use.</p>
       </div>
 
       <div className="flex items-center gap-4 rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-5">
