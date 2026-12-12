@@ -65,6 +65,9 @@ jobs:
       - name: Run game project scaffold and manifest validation tests
         run: pnpm test:game-project
 
+      - name: Run reverse-engineering case workflow tests
+        run: pnpm test:re-case
+
       - name: Build renderer and Electron bundles
         run: pnpm build
   windows-installer:
