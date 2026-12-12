@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useT } from '../../i18n'
 import { useLogo } from '../../logos'
 import { useApp } from '../../store'
@@ -18,6 +18,20 @@ export function ConnectionTab() {
   const [show, setShow] = useState(false)
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [localInfo, setLocalInfo] = useState<Awaited<ReturnType<typeof window.abyss.local.diagnostics>> | null>(null)
+  const [localChecking, setLocalChecking] = useState(false)
+
+  const checkLocal = async () => {
+    setLocalChecking(true)
+    try {
+      setLocalInfo(await window.abyss.local.diagnostics())
+    } catch (cause) {
+      toast('error', cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setLocalChecking(false)
+    }
+  }
+  useEffect(() => { void checkLocal() }, [])
 
   if (!settings) return null
   const connected = settings.connected
@@ -134,6 +148,35 @@ export function ConnectionTab() {
             </motion.form>
           )}
         </AnimatePresence>
+      </div>
+
+      <div className="rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-5">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="m-0 text-[13.5px] font-medium text-fg">Local model diagnostics</p>
+            <p className="m-0 mt-1 text-[12px] text-fg-3">Read-only checks. Nothing is installed, started, moved or deleted.</p>
+          </div>
+          <Button variant="secondary" disabled={localChecking} onClick={() => void checkLocal()}>
+            {localChecking ? <><Spinner size={13} /> Checking</> : 'Refresh'}
+          </Button>
+        </div>
+        {localInfo && (
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-line p-3">
+              <p className="m-0 text-[12px] text-fg-3">llama-server</p>
+              <p className={`m-0 mt-1 text-[13px] font-medium ${localInfo.serverAvailable ? 'text-success' : 'text-danger'}`}>
+                {localInfo.serverAvailable ? 'Found' : 'Not found'}
+              </p>
+              <p className="m-0 mt-1 break-all font-mono text-[10.5px] text-fg-4">{localInfo.serverPath}</p>
+            </div>
+            <div className="rounded-xl border border-line p-3">
+              <p className="m-0 text-[12px] text-fg-3">GGUF model files</p>
+              <p className="m-0 mt-1 text-[13px] font-medium text-fg">{localInfo.modelCount} found</p>
+              <p className="m-0 mt-1 text-[10.5px] text-fg-4">{localInfo.modelsDirectoryAvailable ? 'Model folder available' : 'Model folder not found'}</p>
+              {localInfo.models.length > 0 && <p className="m-0 mt-2 break-words font-mono text-[10.5px] text-fg-3">{localInfo.models.join(', ')}</p>}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="flex items-center gap-4 rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-5">
