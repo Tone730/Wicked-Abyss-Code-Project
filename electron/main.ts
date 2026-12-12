@@ -35,13 +35,13 @@ import { checkForUpdate, installUpdate } from './update'
 if (isDev && process.env.ABYSS_USER_DATA) app.setPath('userData', process.env.ABYSS_USER_DATA)
 const HIDDEN_WINDOW = isDev && process.env.ABYSS_HIDE_WINDOW === '1'
 
-const APP_ID = 'com.tokkyo.abysscode'
+const APP_ID = 'com.wickedai.desktop'
 let mainWindow: BrowserWindow | null = null
 let discoveredModels: string[] = []
 
 // The interface is served from abyss://app/ instead of file://, so the
 // file-protocol fuse can stay off and the CSP's 'self' means only the app.
-const SCHEME = 'abyss'
+const SCHEME = 'wickedai'
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -84,7 +84,7 @@ const emit = (event: AgentEvent) => send('agent:event', event)
 function createWindow(): void {
   const settings = getSettings()
   mainWindow = new BrowserWindow({
-    title: 'AbyssCode',
+    title: 'Wicked AI',
     icon: nativeImage.createFromPath(iconPath(settings.logo)),
     width: 1320,
     height: 840,
@@ -331,7 +331,7 @@ if (!refuseDebugLaunch()) {
       serveInterface()
       ensureBundledSkills()
       await reloadPlugins()
-      logLine(`AbyssCode ${app.getVersion()} · plugins: ${plugins().map(p => p.id).join(', ') || 'none'}`)
+      logLine(`Wicked AI ${app.getVersion()} · plugins: ${plugins().map(p => p.id).join(', ') || 'none'}`)
       for (const { file, error } of pluginLoadErrors()) logLine(`plugin con error ${path.basename(file)}: ${error}`)
       registerIpc()
       createWindow()
