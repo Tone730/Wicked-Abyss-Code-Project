@@ -86,8 +86,8 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   maxNames = boundedItemLimit(maxNames)
   const result: PeDirectoryReport = {
-    isPe: false, imports: [], importedFunctions: [], exports: [], issues: [],
-    limitations: ['Static PE directory parsing only; forwarded exports, delay-load imports, bound imports, and runtime resolution are not covered. Ordinal imports are reported as ordinal references, not resolved names.'],
+    isPe: false, imports: [], importedFunctions: [], exports: [], exportedFunctions: [], issues: [],
+    limitations: ['Static PE directory parsing only; delay-load imports, bound imports, and runtime resolution are not covered. Forwarded exports are identified from the export-directory RVA range. Ordinal imports are reported as ordinal references, not resolved names.'],
   }
   const issue = (message: string) => { if (result.issues.length < 32) result.issues.push(message) }
   if (b.length < 64 || b[0] !== 0x4d || b[1] !== 0x5a) return result
