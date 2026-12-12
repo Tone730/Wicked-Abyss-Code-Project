@@ -1739,7 +1739,7 @@ const validateGameMesh: Tool = {
   kind: 'read',
   schema: {
     name: 'validate_game_mesh',
-    description: 'Validate a Wavefront OBJ mesh for vertices, faces, malformed values, and invalid face indices before importing into Blender, Roblox Studio, or a game asset pipeline.',
+    description: 'Validate Wavefront OBJ vertices, faces, UV coordinates, face normals, and all referenced indices before importing into Blender, Roblox Studio, or a game asset pipeline.',
     input_schema: { type: 'object', properties: { path: { type: 'string', description: 'OBJ file path.' } }, required: ['path'] },
   },
   paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
@@ -1749,7 +1749,7 @@ const validateGameMesh: Tool = {
     const source = await fs.promises.readFile(file, 'utf8').catch(() => null)
     if (source === null) throw new ToolError(`Mesh file not found: ${file}`)
     const result = validateObj(source)
-    return { text: `OBJ: ${file}\nVertices: ${result.vertices} | Faces: ${result.faces}\n${result.errors.length ? `Issues:\n- ${result.errors.join('\n- ')}` : 'Basic OBJ structure and face indices are valid.'}\nThis does not check UV quality, normals, scale, topology suitability, rigging, collision, or target-game import compatibility.` }
+    return { text: `OBJ: ${file}\nVertices: ${result.vertices} | Faces: ${result.faces} | UVs: ${result.textureCoordinates} | Normals: ${result.normals}\n${result.errors.length ? `Issues:\n- ${result.errors.join('\n- ')}` : 'Basic OBJ structure and face indices are valid.'}\nThis checks OBJ structure and referenced indices, not UV seam quality, shading quality, scale, topology suitability, rigging, collision, or target-game import compatibility.` }
   },
 }
 
