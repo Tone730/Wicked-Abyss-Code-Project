@@ -20,7 +20,7 @@ import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
 import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, parseFfmpegShowInfoTimestamp, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
-import { analyzeObjBounds, analyzeObjTopology, cleanupObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
+import { analyzeObjBounds, analyzeObjTopology, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 import { inspectGameProjectManifest } from '../shared/game-project'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
@@ -1888,6 +1888,40 @@ const validateGameMesh: Tool = {
 }
 
 
+const transformGameMesh: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'transform_game_mesh',
+    description: 'Create a transformed OBJ copy: optionally center its bounding box at the origin and/or uniformly scale its largest dimension to a target size. Uniform scaling preserves face winding and normal direction. Source is never overwritten.',
+    input_schema: { type: 'object', properties: { input: { type: 'string', description: 'Source OBJ path.' }, output: { type: 'string', description: 'New destination OBJ path.' }, center_at_origin: { type: 'boolean', description: 'Move the bounding-box center to (0,0,0).' }, target_size: { type: 'number', description: 'Optional positive target size for the largest bounding-box dimension, in output coordinate units.' } }, required: ['input', 'output'] },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'input'), ws), resolvePath(str(input, 'output'), ws)],
+  async run(input, ctx) {
+    const sourcePath = resolvePath(str(input, 'input'), ctx.workspace)
+    const outputPath = resolvePath(str(input, 'output'), ctx.workspace)
+    if (!/\.obj$/i.test(sourcePath) || !/\.obj$/i.test(outputPath)) throw new ToolError('Mesh transform currently supports Wavefront .obj files only.')
+    if (path.resolve(sourcePath) === path.resolve(outputPath)) throw new ToolError('Choose a different output path; the source mesh is never overwritten.')
+    const source = await fs.promises.readFile(sourcePath, 'utf8').catch(() => null)
+    if (source === null) throw new ToolError('Source mesh not found: ' + sourcePath)
+    let transformed
+    try { transformed = transformObjMesh(source, { centerAtOrigin: input.center_at_origin === true, targetSize: typeof input.target_size === 'number' ? input.target_size : undefined }) }
+    catch (error) { throw new ToolError(error instanceof Error ? error.message : String(error)) }
+    await fs.promises.mkdir(path.dirname(outputPath), { recursive: true })
+    const temporary = outputPath + '.' + process.pid + '.' + Date.now() + '.tmp'
+    try {
+      await fs.promises.writeFile(temporary, transformed.obj, { flag: 'wx' })
+      await fs.promises.link(temporary, outputPath)
+      await fs.promises.rm(temporary, { force: true })
+    } catch (error) {
+      await fs.promises.rm(temporary, { force: true }).catch(() => {})
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new ToolError('Output already exists; choose a new destination.')
+      throw error
+    }
+    return { text: 'Transformed OBJ copy: ' + outputPath + '\nUniform scale factor: ' + transformed.scale.toFixed(6) + '\nOrigin offset applied: (' + transformed.offset.join(', ') + ')\nSource preserved. Largest dimension is scaled uniformly; normals and UV coordinates are retained.' }
+  },
+}
+
+
 const cleanupGameMesh: Tool = {
   kind: 'write',
   schema: {
@@ -2015,7 +2049,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, inspectGameMeshBounds, analyzeGameMeshTopology,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, analyzeGameMeshTopology,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
