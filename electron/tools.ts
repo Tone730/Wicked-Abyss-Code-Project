@@ -19,6 +19,7 @@ import { osintLookup, osintCatalog } from './osint'
 import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
 import { videoFrameToAscii } from '../shared/video-ascii'
+import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -758,6 +759,69 @@ const imageToAscii: Tool = {
   },
 }
 
+const subtitleValidate: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'subtitle_validate',
+    description: 'Validate an SRT or WebVTT subtitle file. Reports valid cue count, malformed timestamps, missing text, out-of-order cues, and overlapping cues without modifying the file.',
+    input_schema: { type: 'object', properties: { path: { type: 'string', description: 'Subtitle file path, absolute or relative to the workspace.' } }, required: ['path'] },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const file = resolvePath(str(input, 'path'), ctx.workspace)
+    if (!/\.(srt|vtt)$/i.test(file)) throw new ToolError('Subtitle file must use .srt or .vtt.')
+    const source = await fs.promises.readFile(file, 'utf8').catch(() => null)
+    if (source === null) throw new ToolError(`Subtitle file not found: ${file}`)
+    const result = parseSubtitles(source)
+    const summary = [
+      `Format: ${result.format.toUpperCase()} | Valid cues: ${result.cues.length} | Overlaps: ${result.overlaps}`,
+      result.errors.length ? `Issues:\n- ${result.errors.join('\n- ')}` : 'No structural or timestamp errors found.',
+    ]
+    return { text: summary.join('\n') }
+  },
+}
+
+const subtitleConvert: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'subtitle_convert',
+    description: 'Convert subtitle files between SRT and WebVTT while preserving cue timing, text, and WebVTT cue settings where possible. Validates the source before writing.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        input: { type: 'string', description: 'Source .srt or .vtt path.' },
+        output: { type: 'string', description: 'Destination .srt or .vtt path; extension selects format.' },
+        overwrite: { type: 'boolean', description: 'Allow replacing an existing output file. Default false.' },
+      },
+      required: ['input', 'output'],
+    },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'input'), ws), resolvePath(str(input, 'output'), ws)],
+  async run(input, ctx) {
+    const sourcePath = resolvePath(str(input, 'input'), ctx.workspace)
+    const outputPath = resolvePath(str(input, 'output'), ctx.workspace)
+    if (!/\.(srt|vtt)$/i.test(sourcePath) || !/\.(srt|vtt)$/i.test(outputPath)) throw new ToolError('Both subtitle paths must use .srt or .vtt.')
+    const source = await fs.promises.readFile(sourcePath, 'utf8').catch(() => null)
+    if (source === null) throw new ToolError(`Subtitle file not found: ${sourcePath}`)
+    const parsed = parseSubtitles(source)
+    if (parsed.errors.length) throw new ToolError(`Source subtitles contain errors; fix them before conversion:\n- ${parsed.errors.join('\n- ')}`)
+    const format = path.extname(outputPath).slice(1).toLowerCase() as 'srt' | 'vtt'
+    const existing = await fs.promises.stat(outputPath).catch(() => null)
+    if (existing && input.overwrite !== true) throw new ToolError(`Output already exists; set overwrite=true to replace it: ${outputPath}`)
+    if (!fs.existsSync(path.dirname(outputPath))) throw new ToolError(`Output folder does not exist: ${path.dirname(outputPath)}`)
+    const temporary = `${outputPath}.wicked-tmp`
+    try {
+      await fs.promises.writeFile(temporary, formatSubtitles(parsed.cues, format), { flag: 'wx' })
+      if (input.overwrite === true) await fs.promises.rm(outputPath, { force: true })
+      await fs.promises.rename(temporary, outputPath)
+    } catch (error) {
+      await fs.promises.rm(temporary, { force: true }).catch(() => {})
+      throw error
+    }
+    return { text: `Converted ${parsed.cues.length} cues: ${sourcePath} → ${outputPath} (${format.toUpperCase()}).` }
+  },
+}
+
 const commandOutput: Tool = {
   kind: 'control',
   schema: {
@@ -799,7 +863,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, videoToAscii, imageToAscii,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, videoToAscii, imageToAscii, subtitleValidate, subtitleConvert,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
