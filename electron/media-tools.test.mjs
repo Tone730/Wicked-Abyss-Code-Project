@@ -4,6 +4,7 @@ import path from 'node:path'
 import test from 'node:test'
 
 const root = process.cwd()
+const shared = fs.readFileSync(path.join(root, 'shared', 'game-assets.ts'), 'utf8')
 const tools = fs.readFileSync(path.join(root, 'electron', 'tools.ts'), 'utf8')
 const skills = fs.readFileSync(path.join(root, 'electron', 'skills.ts'), 'utf8')
 const prompts = fs.readFileSync(path.join(root, 'electron', 'prompts.ts'), 'utf8')
@@ -116,4 +117,25 @@ test('Blender LOD generator invokes real decimation and publishes separate no-ov
   assert.ok(implementation.includes('ctx.signal.addEventListener'), 'must support cancellation')
   const registry = tools.slice(tools.lastIndexOf('export const TOOLS'), tools.indexOf('export function findTool'))
   assert.ok(registry.includes('generateGameMeshLods'), 'Blender LOD generator must be registered')
+})
+
+
+test('OBJ UV analyzer exposes missing, out-of-range, and degenerate UV diagnostics', () => {
+  const start = shared.indexOf('export function analyzeObjUvs')
+  const end = shared.indexOf('export interface ObjLodLevel', start)
+  assert.ok(start >= 0 && end > start, 'OBJ UV analyzer implementation not found')
+  const implementation = shared.slice(start, end)
+  for (const term of ['cornersWithoutUv', 'facesWithoutUv', 'outOfRangeReferences', 'degenerateUvTriangles', 'uvBounds']) assert.ok(implementation.includes(term), 'missing UV diagnostic: ' + term)
+})
+
+test('OBJ UV inspection tool is registered and explicitly diagnostic-only', () => {
+  const start = tools.indexOf('const inspectGameMeshUvs: Tool = {')
+  const end = tools.indexOf('const analyzeGameMeshTopology: Tool = {', start)
+  assert.ok(start >= 0 && end > start, 'OBJ UV inspection tool not found')
+  const implementation = tools.slice(start, end)
+  assert.ok(implementation.includes("name: 'inspect_game_mesh_uvs'"))
+  assert.ok(implementation.includes('analyzeObjUvs(source)'))
+  assert.ok(implementation.includes('does not unwrap or repair UVs'))
+  const registry = tools.slice(tools.lastIndexOf('export const TOOLS'), tools.indexOf('export function findTool'))
+  assert.ok(registry.includes('inspectGameMeshUvs'), 'UV inspection tool must be registered')
 })
