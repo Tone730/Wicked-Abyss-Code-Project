@@ -482,8 +482,6 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [savedContent, setSavedContent] = useState('')
-  const [newFileName, setNewFileName] = useState('')
-  const [showHighlightedPreview, setShowHighlightedPreview] = useState(false)
   const [selectedProject, setSelectedProject] = useState<StudioProject | null>(null)
   const [entries, setEntries] = useState<{ name: string; path: string; directory: boolean; size: number }[]>([])
   const [folder, setFolder] = useState('')
@@ -1072,6 +1070,8 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   const [fileContent, setFileContent] = useState('')
   const [fileBusy, setFileBusy] = useState(false)
   const [savedContent, setSavedContent] = useState('')
+  const [newFileName, setNewFileName] = useState('')
+  const [showHighlightedPreview, setShowHighlightedPreview] = useState(false)
 
   useEffect(() => {
     try { localStorage.setItem(STUDIO_PROJECTS_KEY, JSON.stringify(projects)) }
