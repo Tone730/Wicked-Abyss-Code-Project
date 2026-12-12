@@ -1606,6 +1606,99 @@ const inspectGameProject: Tool = {
   },
 }
 
+const validateGameProject: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'validate_game_project',
+    description: 'Validate a Roblox/Rojo, FiveM, or RedM project manifest and the local files it references. Checks JSON structure, platform target, script/UI paths, and missing files; does not launch the game or guarantee engine compatibility.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Project folder path, relative to workspace or absolute.' },
+        engine: { type: 'string', enum: ['auto', 'roblox', 'fivem', 'redm'], description: 'Expected engine; auto-detect by manifest when omitted.' },
+      },
+      required: ['path'],
+    },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input) {
+    const root = resolvePath(str(input, 'path'), process.cwd())
+    const stat = await fs.promises.stat(root).catch(() => null)
+    if (!stat?.isDirectory()) throw new ToolError(`Game project folder not found: ${root}`)
+    const requested = str(input, 'engine', false) || 'auto'
+    const issues: string[] = []
+    const checked: string[] = []
+    const exists = async (relative: string) => {
+      if (relative.startsWith('@')) return true
+      const target = path.resolve(root, relative)
+      if (!isInside(target, root)) { issues.push(`Path escapes project folder: ${relative}`); return false }
+      if (/[?*[{]/.test(relative)) {
+        const matches = await fg(relative.replace(/\\\\/g, '/'), { cwd: root, onlyFiles: true, ignore: IGNORE, suppressErrors: true })
+        if (!matches.length) issues.push(`No files match manifest pattern: ${relative}`)
+        else checked.push(...matches)
+        return matches.length > 0
+      }
+      const found = await fs.promises.stat(target).catch(() => null)
+      if (!found) issues.push(`Referenced file or folder is missing: ${relative}`)
+      else checked.push(relative)
+      return Boolean(found)
+    }
+    let engine = requested
+    if (engine === 'auto') {
+      if (await fs.promises.stat(path.join(root, 'default.project.json')).catch(() => null)) engine = 'roblox'
+      else {
+        const manifest = await fs.promises.readFile(path.join(root, 'fxmanifest.lua'), 'utf8').catch(() => '')
+        engine = /game\\s*['"]rdr3['"]/i.test(manifest) ? 'redm' : /fxmanifest\\.lua/.test(manifest) ? 'fivem' : 'unknown'
+      }
+    }
+    if (engine === 'roblox') {
+      const manifestPath = path.join(root, 'default.project.json')
+      const raw = await fs.promises.readFile(manifestPath, 'utf8').catch(() => null)
+      if (raw === null) issues.push('Missing default.project.json.')
+      else {
+        try {
+          const manifest = JSON.parse(raw) as { tree?: unknown }
+          if (!manifest.tree || typeof manifest.tree !== 'object' || (manifest.tree as Record<string, unknown>).$className !== 'DataModel') {
+            issues.push('Rojo project tree must define $className: DataModel.')
+          }
+          const collect = (node: unknown) => {
+            if (!node || typeof node !== 'object') return
+            for (const [key, value] of Object.entries(node)) {
+              if (key === '$path' && typeof value === 'string') void exists(value)
+              else collect(value)
+            }
+          }
+          collect(manifest.tree)
+        } catch (error) { issues.push(`Invalid Rojo JSON: ${error instanceof Error ? error.message : String(error)}`) }
+      }
+    } else if (engine === 'fivem' || engine === 'redm') {
+      const raw = await fs.promises.readFile(path.join(root, 'fxmanifest.lua'), 'utf8').catch(() => null)
+      if (raw === null) issues.push('Missing fxmanifest.lua.')
+      else {
+        if (!/fx_version\\s+['"]cerulean['"]/i.test(raw)) issues.push('Manifest is missing or does not use fx_version cerulean.')
+        const target = raw.match(/game\\s+['"]([^'"]+)['"]/i)?.[1]?.toLowerCase()
+        const expected = engine === 'redm' ? 'rdr3' : 'gta5'
+        if (target !== expected) issues.push(`Manifest game target is ${target || 'missing'}; expected ${expected}.`)
+        const refs = new Set<string>()
+        const singles = /(?:client_script|server_script|shared_script|ui_page)\\s+['"]([^'"]+)['"]/gi
+        const blocks = /(?:client_scripts|server_scripts|shared_scripts|files)\\s*\\{([^}]*)\\}/gi
+        for (const match of raw.matchAll(singles)) refs.add(match[1]!)
+        for (const match of raw.matchAll(blocks)) for (const item of match[1]!.matchAll(/['"]([^'"]+)['"]/g)) refs.add(item[1]!)
+        for (const ref of refs) await exists(ref)
+      }
+    } else {
+      issues.push('Could not identify a supported project manifest. Expected default.project.json or fxmanifest.lua.')
+    }
+    return { text: [
+      `Project: ${root}`,
+      `Engine: ${engine.toUpperCase()}`,
+      `Manifest references checked: ${checked.length}`,
+      issues.length ? `Issues ( ${issues.length} ):\\n- ${issues.join('\\n- ')}` : 'Manifest structure and referenced local paths passed these basic checks.',
+      'This validator does not run Roblox Studio, Rojo, FiveM, or RedM; validate in the target engine before release.',
+    ].join('\\n') }
+  },
+}
+
 const scaffoldGameProject: Tool = {
   kind: 'write',
   schema: {
