@@ -61,7 +61,7 @@ export function detectPc(): PcInfo {
 export function tuneFor(info: PcInfo): LocalTune {
   const tight = (info.vramGb !== null && info.vramGb <= 8) || info.ramGb <= 18
   const roomy = (info.vramGb ?? 0) >= 16 && info.ramGb >= 32
-  const where = [info.gpu ? `${info.gpu} ${info.vramGb} GB` : 'sin GPU NVIDIA', `${info.ramGb} GB RAM`].join(', ')
+  const where = [info.gpu ? `${info.gpu}${info.vramGb !== null ? ` ${info.vramGb} GB VRAM` : ''}` : 'sin GPU detectada', `${info.ramGb} GB RAM`].join(', ')
   if (tight) return { ctx: 16_384, batch: 1024, cacheType: 'q4_0', summary: where }
   if (roomy) return { ctx: 65_536, batch: 4096, cacheType: 'q8_0', summary: where }
   return { ctx: 32_768, batch: 2048, cacheType: 'q8_0', summary: where }
