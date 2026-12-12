@@ -143,7 +143,7 @@ export function skillsPrompt(): string {
     used += line.length
   }
   if (lines.length === 0) return ''
-  return '<skills>\nSkills instaladas. Antes de empezar una tarea visual o especializada, carga con read_skill las skills que correspondan y sigue sus flujos. En web usa web-pages y web-craft; en GUI usa ui-ux-craft; en ASCII usa ascii-art-studio; en FiveM usa fivem-nui; para imágenes usa image-art-direction y asset-production; para vídeo usa video-editing. Al terminar cualquier trabajo visual importante, ejecuta visual-qa y corrige los defectos de mayor impacto. No afirmes que generaste imágenes, renderizaste vídeo o verificaste una interfaz si no ejecutaste la herramienta y revisaste el resultado.\n' + lines.join('\n') + '\n</skills>'
+  return '<skills>\nSkills instaladas. Antes de empezar una tarea visual o especializada, carga con read_skill las skills que correspondan y sigue sus flujos. En web usa web-pages y web-craft; en GUI usa ui-ux-craft; en ASCII usa ascii-art-studio; en FiveM usa fivem-nui; para imágenes usa image-art-direction y asset-production; para vídeo usa video-editing + motion-design; para audio usa audio-production; para 3D usa 3d-production; para identidad visual usa brand-typography; para flujos y funciones de producto usa product-design. Al terminar cualquier trabajo visual importante, ejecuta visual-qa y corrige los defectos de mayor impacto. No afirmes que generaste imágenes, renderizaste vídeo o verificaste una interfaz si no ejecutaste la herramienta y revisaste el resultado.\n' + lines.join('\n') + '\n</skills>'
 }
 
 export function readSkillText(name: string): string | null {
