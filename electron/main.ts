@@ -260,6 +260,7 @@ function registerIpc(): void {
     localModelDownloads.set(id, controller)
     try {
       const backend = ['cpu', 'vulkan', 'cuda124', 'cuda135'].includes(String(backendInput)) ? backendInput as LocalRuntimeBackend : 'cpu'
+      stopLocal()
       const result = await installLocalRuntime(controller.signal, progress => send('local:download-progress', progress), backend)
       return { ok: true, ...result, diagnostics: localDiagnostics() }
     } finally {
