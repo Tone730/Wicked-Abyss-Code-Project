@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { STUDIOS, STUDIO_STATUS_LABEL } from '../studios/catalog'
 
 const LESSON = [
@@ -282,9 +282,99 @@ function NetworkTrafficLesson({ onBack }: { onBack: () => void }) {
   )
 }
 
+
+type LivePacket = { time: string; source: string; destination: string; protocol: string; sourcePort: string; destinationPort: string; length: string }
+
+function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
+  const [interfaces, setInterfaces] = useState<{ id: string; name: string }[]>([])
+  const [selected, setSelected] = useState('')
+  const [packets, setPackets] = useState<LivePacket[]>([])
+  const [running, setRunning] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [error, setError] = useState('')
+
+  const refresh = async () => {
+    setError('')
+    try {
+      const found = await window.abyss.netcapture.listInterfaces()
+      setInterfaces(found)
+      if (!selected && found.length) setSelected(found[0]!.id)
+      if (!found.length) setMessage('No capture interfaces were detected.')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  useState(() => {
+    void refresh()
+    void window.abyss.netcapture.status().then(status => setRunning(status.running)).catch(() => undefined)
+    return undefined
+  })
+
+  // Subscriptions are owned by this screen and removed when it closes.
+  useEffect(() => {
+    const offPacket = window.abyss.netcapture.onPacket(packet => {
+      setPackets(current => [...current.slice(-149), packet])
+    })
+    const offStopped = window.abyss.netcapture.onStopped(text => {
+      setRunning(false)
+      setBusy(false)
+      setMessage(text)
+    })
+    return () => { offPacket(); offStopped() }
+  }, [])
+
+  const start = async () => {
+    setBusy(true); setError(''); setMessage('')
+    try {
+      await window.abyss.netcapture.start(selected)
+      setPackets([])
+      setRunning(true)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally { setBusy(false) }
+  }
+  const stop = async () => {
+    setBusy(true)
+    try { await window.abyss.netcapture.stop(); setRunning(false); setMessage('Capture stopped.') }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)) }
+    finally { setBusy(false) }
+  }
+
+  return (
+    <section className="mx-auto w-full max-w-[850px]">
+      <button type="button" onClick={onBack} className="mb-5 rounded-lg border border-line px-3 py-2 text-xs text-fg-2 hover:bg-hover">← Back to training</button>
+      <p className="m-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-light">Wicked AI · Local lab</p>
+      <h3 className="mb-1 mt-1 text-lg font-semibold text-fg">Live network traffic</h3>
+      <p className="mb-4 text-xs leading-relaxed text-fg-3">Reads packet headers and connection metadata from a network interface on this computer. Payload contents are not collected or shown. Only capture networks and devices you own or are authorized to monitor.</p>
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-primary p-3">
+        <select aria-label="Capture interface" value={selected} onChange={event => setSelected(event.target.value)} disabled={running || busy} className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 text-xs text-fg">
+          {interfaces.map(item => <option key={item.id} value={item.id}>{item.id}. {item.name}</option>)}
+        </select>
+        <button type="button" onClick={() => void refresh()} disabled={running || busy} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Refresh</button>
+        {!running ? <button type="button" onClick={() => void start()} disabled={!selected || busy} className="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white disabled:opacity-40">{busy ? 'Starting…' : 'Start capture'}</button> : <button type="button" onClick={() => void stop()} disabled={busy} className="rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white">{busy ? 'Stopping…' : 'Stop capture'}</button>}
+      </div>
+      {error && <p role="alert" className="mb-3 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">{error}</p>}
+      {message && <p role="status" className="mb-3 rounded-lg border border-line bg-primary p-3 text-xs text-fg-2">{message}</p>}
+      <div className="mb-3 flex items-center justify-between text-xs text-fg-3"><span>{running ? 'Capture active' : 'Capture stopped'}</span><span>{packets.length} recent packets · max 150 shown</span></div>
+      <div className="overflow-x-auto rounded-xl border border-line">
+        <table className="w-full min-w-[680px] border-collapse text-left text-[11px]">
+          <thead className="bg-hover text-fg-3"><tr>{['Time', 'Source', 'Destination', 'Protocol', 'Ports', 'Bytes'].map(label => <th key={label} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
+          <tbody>{packets.length ? packets.slice().reverse().map((packet, index) => <tr key={`${packet.time}-${index}`} className="border-t border-line"><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-3">{packet.time}</td><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-2">{packet.source || '—'}</td><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-2">{packet.destination || '—'}</td><td className="px-3 py-2 font-semibold text-accent-light">{packet.protocol}</td><td className="px-3 py-2 text-fg-2">{packet.sourcePort || '—'} → {packet.destinationPort || '—'}</td><td className="px-3 py-2 text-fg-2">{packet.length || '—'}</td></tr>) : <tr><td colSpan={6} className="px-3 py-8 text-center text-fg-3">No packets yet. Start a capture to see live metadata.</td></tr>}</tbody>
+        </table>
+      </div>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" onClick={() => setPackets([])} disabled={running || packets.length === 0} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Clear results</button>
+      </div>
+      <p className="mb-0 mt-3 text-[10px] leading-relaxed text-fg-3">Requires Wireshark/TShark installed and capture permissions (Npcap on Windows). Capture stays local. Stop immediately if you are unsure whether you have authorization.</p>
+    </section>
+  )
+}
+
 export function StudioHub({ onClose, onLaunch }: { onClose: () => void; onLaunch: (prompt: string) => void }) {
   const [trainingOpen, setTrainingOpen] = useState(false)
-  const [trainingModule, setTrainingModule] = useState<'menu' | 'malware' | 'network'>('menu')
+  const [trainingModule, setTrainingModule] = useState<'menu' | 'malware' | 'network' | 'live'>('menu')
   return (
     <div
       className="fixed inset-0 z-[300] flex items-center justify-center bg-black/65 p-6 backdrop-blur-sm"
@@ -300,6 +390,7 @@ export function StudioHub({ onClose, onLaunch }: { onClose: () => void; onLaunch
         {trainingOpen ? (
           trainingModule === 'malware' ? <TrainingLesson onBack={() => setTrainingModule('menu')} />
             : trainingModule === 'network' ? <NetworkTrafficLesson onBack={() => setTrainingModule('menu')} />
+            : trainingModule === 'live' ? <LiveTrafficCapture onBack={() => setTrainingModule('menu')} />
               : (
                 <section className="mx-auto w-full max-w-[720px]">
                   <button type="button" onClick={() => setTrainingOpen(false)} className="mb-5 rounded-lg border border-line px-3 py-2 text-xs text-fg-2 hover:bg-hover">← Back to studios</button>
@@ -309,6 +400,7 @@ export function StudioHub({ onClose, onLaunch }: { onClose: () => void; onLaunch
                   <div className="grid gap-3 sm:grid-cols-2">
                     <button type="button" onClick={() => setTrainingModule('malware')} className="rounded-xl border border-line bg-primary p-4 text-left hover:border-accent"><span className="text-sm font-semibold text-fg">Malware Analysis</span><span className="mt-2 block text-xs text-fg-3">Recognize suspicious behavior, persistence clues, and process chains.</span><span className="mt-4 block text-xs font-semibold text-accent-light">Play lesson →</span></button>
                     <button type="button" onClick={() => setTrainingModule('network')} className="rounded-xl border border-line bg-primary p-4 text-left hover:border-accent"><span className="text-sm font-semibold text-fg">Network Traffic Analysis</span><span className="mt-2 block text-xs text-fg-3">Read fictional packet records, identify protocols, and investigate suspicious patterns.</span><span className="mt-4 block text-xs font-semibold text-accent-light">Play lesson →</span></button>
+                  <button type="button" onClick={() => setTrainingModule('live')} className="rounded-xl border border-line bg-primary p-4 text-left hover:border-accent"><span className="text-sm font-semibold text-fg">Live Network Capture</span><span className="mt-2 block text-xs text-fg-3">Inspect live packet headers and connection metadata locally.</span><span className="mt-4 block text-xs font-semibold text-accent-light">Open live lab →</span></button>
                   </div>
                 </section>
               )
