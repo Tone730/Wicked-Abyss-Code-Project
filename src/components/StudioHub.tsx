@@ -317,6 +317,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [caseTitle, setCaseTitle] = useState('Network investigation')
   const [caseNotes, setCaseNotes] = useState('')
   const [nextSteps, setNextSteps] = useState('')
+  const [dataSource, setDataSource] = useState('No real capture loaded yet')
 
   // Derived dashboard metrics are calculated only from the bounded, in-memory
   // metadata list. No packet contents are collected or persisted.
@@ -433,6 +434,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       '',
       'Case: ' + (caseTitle.trim() || 'Untitled investigation'),
       'Generated: ' + new Date().toISOString(),
+      'Data source: ' + dataSource,
       'Capture state: ' + (running ? 'Active' : 'Stopped'),
       'Records in current sample: ' + packets.length,
       'Records matching current filters: ' + filteredPackets.length,
@@ -482,7 +484,10 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       if (!result) return
       setPackets(result.packets.slice(-150))
       setSelectedPacket(null)
-      setMessage(`Imported ${result.fileName}: ${result.packets.length} packet metadata records read (up to 500).`)
+      setDataSource('Imported PCAP/PCAPNG: ' + result.fileName)
+      setMessage(result.packets.length
+        ? `Imported ${result.fileName}: ${result.packets.length} real packet metadata records read (up to 500).`
+        : `No packet metadata records could be decoded from ${result.fileName}. Check that the capture contains supported traffic and TShark can read it.`)
       setRunning(false)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -495,6 +500,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       await window.abyss.netcapture.start(selected)
       setPackets([])
       setSelectedPacket(null)
+      setDataSource('Live local interface: ' + (interfaces.find(item => item.id === selected)?.name || selected))
       setRunning(true)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -512,6 +518,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       <button type="button" onClick={onBack} className="mb-5 rounded-lg border border-line px-3 py-2 text-xs text-fg-2 hover:bg-hover">← Back to training</button>
       <p className="m-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-light">Wicked AI · Local lab</p>
       <h3 className="mb-1 mt-1 text-lg font-semibold text-fg">Live network traffic</h3>
+      <p className="mb-3 rounded-lg border border-line bg-primary px-3 py-2 text-[10px] text-fg-2">Data source: <span className="font-semibold text-fg">{dataSource}</span></p>
       <p className="mb-4 text-xs leading-relaxed text-fg-3">Reads packet headers and connection metadata from a network interface on this computer. Payload contents are not collected or shown. Only capture networks and devices you own or are authorized to monitor.</p>
       <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-primary p-3">
         <select aria-label="Capture interface" value={selected} onChange={event => setSelected(event.target.value)} disabled={running || busy} className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 text-xs text-fg">
