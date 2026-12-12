@@ -20,7 +20,7 @@ import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
 import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, parseFfmpegShowInfoTimestamp, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
-import { analyzeObjBounds, analyzeObjTopology, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
+import { analyzeObjBounds, analyzeObjMaterials, analyzeObjTopology, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 import { inspectGameProjectManifest } from '../shared/game-project'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
@@ -1982,6 +1982,28 @@ const inspectGameMeshBounds: Tool = {
 }
 
 
+const inspectGameMeshMaterials: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'inspect_game_mesh_materials',
+    description: 'Inspect OBJ material library references, used material names and face counts, faces without a material assignment, object names and groups. Does not parse external MTL files or validate texture paths.',
+    input_schema: { type: 'object', properties: { path: { type: 'string', description: 'Wavefront OBJ path.' } }, required: ['path'] },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const file = resolvePath(str(input, 'path'), ctx.workspace)
+    if (!/\.obj$/i.test(file)) throw new ToolError('Material inspection supports Wavefront .obj files only.')
+    const source = await fs.promises.readFile(file, 'utf8').catch(() => null)
+    if (source === null) throw new ToolError('Mesh file not found: ' + file)
+    const report = analyzeObjMaterials(source)
+    const usage = report.materialUsage.length
+      ? report.materialUsage.map(item => '- ' + item.name + ': ' + item.faces + ' face(s)').join('\n')
+      : 'No material assignments found.'
+    return { text: 'OBJ material report: ' + file + '\nMaterial libraries: ' + (report.materialLibraries.join(', ') || 'none referenced') + '\nUsed materials:\n' + usage + '\nFaces without material: ' + report.facesWithoutMaterial + '\nObjects: ' + (report.objects.join(', ') || 'none named') + '\nGroups: ' + (report.groups.join(', ') || 'none named') + '\nExternal MTL contents and texture file paths are not checked by this report.' }
+  },
+}
+
+
 const analyzeGameMeshTopology: Tool = {
   kind: 'read',
   schema: {
@@ -2049,7 +2071,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, analyzeGameMeshTopology,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, analyzeGameMeshTopology,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
