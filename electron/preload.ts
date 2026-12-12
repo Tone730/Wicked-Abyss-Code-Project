@@ -67,6 +67,7 @@ const api = {
     createProjectFile: (root: string, relativePath: string) => invoke<{ created: boolean; path: string }>('workspace:project-files:create', root, relativePath),
     createProjectDirectory: (root: string, relativePath: string) => invoke<{ created: boolean; path: string }>('workspace:project-directories:create', root, relativePath),
     renameProjectEntry: (root: string, relativePath: string, newName: string) => invoke<{ renamed: boolean; path: string }>('workspace:project-entry:rename', root, relativePath, newName),
+    deleteProjectEntry: (root: string, relativePath: string) => invoke<{ deleted: boolean; path: string; directory: boolean }>('workspace:project-entry:delete', root, relativePath),
   },
   library: {
     info: () => invoke<{ path: string }>('library:info'),
