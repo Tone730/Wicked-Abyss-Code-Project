@@ -5,6 +5,8 @@ description: Edit dialogue, music, effects, ambience, sound cues, and mixes with
 
 # Audio Editing & Sound Design
 
+Before using optional local media software, call `media_capabilities` and verify that the required backend is available. A PATH detection is not proof that codecs, models, GPU support, or every feature is usable.
+
 Use for sound effects, dialogue cleanup, music edits, ambience, podcast/audio work, and video soundtracks.
 
 1. Inspect source sample rate, bit depth, channels, loudness, clipping, duration, and codec. Preserve original recordings.
