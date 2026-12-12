@@ -1002,7 +1002,7 @@ const generateGameMeshTool: Tool = {
         depth: num(input, 'depth'),
         height: num(input, 'height'),
         segments: num(input, 'segments'),
-        name: path.basename(output, '.obj'),
+        name: path.parse(output).name,
       })
     } catch (error) {
       throw new ToolError(error instanceof Error ? error.message : String(error))
