@@ -18,7 +18,7 @@ import { mcpAdd, mcpList, mcpRemove, mcpTest, mcpTools, mcpCall } from './mcp'
 import { osintLookup, osintCatalog } from './osint'
 import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
-import { buildAsciiPlayerHtml, parseAsciiSequence, videoFrameToAscii } from '../shared/video-ascii'
+import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
 import { generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 
@@ -86,6 +86,25 @@ async function writeTextAtomically(destination: string, content: string, overwri
   } finally {
     if (!preserveStaging) await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => {})
   }
+}
+
+
+async function commitBinaryAtomically(staged: string, destination: string, overwrite: boolean, stagingRoot: string): Promise<void> {
+  const backup = path.join(stagingRoot, 'previous-output')
+  const existing = await fs.promises.stat(destination).catch(() => null)
+  if (existing && !overwrite) throw new ToolError(`Output already exists: ${destination}`)
+  let movedOriginal = false
+  if (existing) { await fs.promises.rename(destination, backup); movedOriginal = true }
+  try {
+    await fs.promises.rename(staged, destination)
+  } catch (error) {
+    if (movedOriginal) {
+      try { await fs.promises.rename(backup, destination); movedOriginal = false }
+      catch (restoreError) { throw new ToolError(`Render failed; previous output is preserved at ${backup}. Restore it to ${destination}. ${restoreError instanceof Error ? restoreError.message : String(restoreError)}`) }
+    }
+    throw error
+  }
+  if (movedOriginal) await fs.promises.rm(backup, { force: true }).catch(() => {})
 }
 
 function str(input: Record<string, unknown>, key: string, required = true): string {
@@ -1031,6 +1050,111 @@ const asciiPlayerExport: Tool = {
   },
 }
 
+
+const asciiSequenceRender: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'ascii_sequence_render',
+    description: 'Render a numbered ASCII .txt animation sequence into a real animated GIF or MP4 using FFmpeg drawtext. Requires a monospace font file and the relevant FFmpeg filters/encoder; keeps the editable text master and writes a separate video.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        input: { type: 'string', description: 'Editable ASCII animation .txt sequence.' },
+        output: { type: 'string', description: 'New .gif or .mp4 destination.' },
+        fps: { type: 'number', description: 'Optional render FPS override (0.1–30); defaults to sequence FPS.' },
+        width: { type: 'number', description: 'Output canvas width (320–3840, default 1280).' },
+        height: { type: 'number', description: 'Output canvas height (180–2160, default 720).' },
+        font_size: { type: 'number', description: 'Monospace font size (8–64, default 18).' },
+        font_file: { type: 'string', description: 'Optional monospace TTF/OTF font path.' },
+        foreground: { type: 'string', description: 'Foreground RGB hex color, default #e7edf7.' },
+        background: { type: 'string', description: 'Background RGB hex color, default #0b0e14.' },
+        overwrite: { type: 'boolean', description: 'Allow replacing existing output. Default false.' },
+      },
+      required: ['input', 'output'],
+    },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'input'), ws), resolvePath(str(input, 'output'), ws), ...(typeof input.font_file === 'string' && input.font_file ? [resolvePath(input.font_file, ws)] : [])],
+  async run(input, ctx) {
+    const sourcePath = resolvePath(str(input, 'input'), ctx.workspace)
+    const destination = resolvePath(str(input, 'output'), ctx.workspace)
+    const extension = path.extname(destination).toLowerCase()
+    if (!/\\.txt$/i.test(sourcePath) || !['.gif', '.mp4'].includes(extension)) throw new ToolError('ASCII input must be .txt and output must be .gif or .mp4.')
+    const source = await fs.promises.readFile(sourcePath, 'utf8').catch(() => null)
+    if (source === null) throw new ToolError(`ASCII sequence not found: ${sourcePath}`)
+    let parsed: { frames: string[]; fps: number }
+    try { parsed = parseAsciiSequence(source) } catch (error) { throw new ToolError(error instanceof Error ? error.message : String(error)) }
+    const fps = num(input, 'fps') ?? parsed.fps
+    const width = Math.round(num(input, 'width') ?? 1280)
+    const height = Math.round(num(input, 'height') ?? 720)
+    const fontSize = Math.round(num(input, 'font_size') ?? 18)
+    const foreground = str(input, 'foreground', false) || '#e7edf7'
+    const background = str(input, 'background', false) || '#0b0e14'
+    if (fps < 0.1 || fps > 30) throw new ToolError('Render FPS must be between 0.1 and 30.')
+    if (width < 320 || width > 3840 || height < 180 || height > 2160) throw new ToolError('Render canvas must be 320–3840 by 180–2160 pixels.')
+    if (fontSize < 8 || fontSize > 64) throw new ToolError('Font size must be 8–64.')
+    if (!/^#[0-9a-f]{6}$/i.test(foreground) || !/^#[0-9a-f]{6}$/i.test(background)) throw new ToolError('Colors must be six-digit RGB hex values.')
+    if (await fs.promises.stat(destination).catch(() => null) && input.overwrite !== true) throw new ToolError(`Output already exists: ${destination}`)
+    if (!fs.existsSync(path.dirname(destination))) throw new ToolError('Output folder does not exist.')
+    const candidates = process.platform === 'win32'
+      ? [path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts', 'consola.ttf'), path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts', 'lucon.ttf'), path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts', 'cour.ttf')]
+      : process.platform === 'darwin'
+        ? ['/System/Library/Fonts/Menlo.ttc', '/System/Library/Fonts/Monaco.ttf']
+        : ['/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf', '/usr/share/fonts/truetype/liberation2/LiberationMono-Regular.ttf']
+    const fontArg = str(input, 'font_file', false)
+    const fontFile = fontArg ? resolvePath(fontArg, ctx.workspace) : candidates.find(candidate => fs.existsSync(candidate))
+    if (!fontFile || !fs.existsSync(fontFile)) throw new ToolError('No monospace font file found. Install one or pass font_file explicitly.')
+    const filterProbe = spawnSync('ffmpeg', ['-hide_banner', '-filters'], { encoding: 'utf8', timeout: 4000, windowsHide: true })
+    const filterText = filterProbe.stdout || ''
+    if (filterProbe.error || filterProbe.status !== 0 || !/\\bdrawtext\\b/.test(filterText)) throw new ToolError('FFmpeg drawtext filter is unavailable in this installation.')
+    if (extension === '.gif' && !/\\bpalettegen\\b/.test(filterText)) throw new ToolError('FFmpeg palettegen filter is required for GIF export.')
+    if (extension === '.mp4') {
+      const encoders = spawnSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8', timeout: 4000, windowsHide: true })
+      if (encoders.error || encoders.status !== 0 || !/\\blibx264\\b/.test(encoders.stdout || '')) throw new ToolError('FFmpeg libx264 encoder is required for MP4 export.')
+    }
+    const stagingRoot = await fs.promises.mkdtemp(path.join(path.dirname(destination), '.wicked-ascii-render-'))
+    const outputTemp = path.join(stagingRoot, `rendered${extension}`)
+    try {
+      const splitFrames = parsed.frames.map(frame => frame.replace(/\\r/g, '').split('\\n'))
+      const rows = Math.max(...splitFrames.map(frame => frame.length))
+      const cols = Math.max(...splitFrames.flatMap(frame => frame.map(line => [...line].length)))
+      if (rows > 120 || cols > 240) throw new ToolError('ASCII sequence exceeds 240 columns or 120 rows.')
+      for (let index = 0; index < splitFrames.length; index++) {
+        const textFrame = Array.from({ length: rows }, (_, row) => (splitFrames[index]![row] ?? '').padEnd(cols, ' ')).join('\\n')
+        await fs.promises.writeFile(path.join(stagingRoot, `frame-${String(index + 1).padStart(4, '0')}.txt`), textFrame, { encoding: 'utf8', flag: 'wx' })
+      }
+      const drawFilters = buildAsciiRenderFilters(parsed.frames.length, fps, fontFile, fontSize)
+      const duration = (parsed.frames.length / fps).toFixed(6)
+      const colorInput = `color=c=0x${background.slice(1)}:s=${width}x${height}:r=${fps}:d=${duration}`
+      const args = ['-y', '-nostdin', '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', colorInput]
+      if (extension === '.gif') args.push('-filter_complex', `${drawFilters},split[base][palette];[palette]palettegen=stats_mode=diff[pal];[base][pal]paletteuse=dither=sierra2_4a`, '-t', duration, '-loop', '0', outputTemp)
+      else args.push('-vf', drawFilters, '-t', duration, '-r', String(fps), '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outputTemp)
+      const child = spawn('ffmpeg', args, { cwd: stagingRoot, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
+      const abort = () => killTree(child)
+      ctx.signal.addEventListener('abort', abort, { once: true })
+      let stderr = ''
+      child.stderr?.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString('utf8')).slice(-6000) })
+      let exitCode = -1
+      try {
+        exitCode = await new Promise<number>((resolve, reject) => {
+          child.once('error', reject)
+          child.once('close', code => resolve(code ?? -1))
+        })
+      } finally { ctx.signal.removeEventListener('abort', abort) }
+      if (ctx.signal.aborted) throw new ToolError('ASCII rendering was cancelled; staged output was removed.')
+      if (exitCode !== 0) throw new ToolError(`FFmpeg ASCII render failed (exit ${exitCode}). ${stderr.trim()}`)
+      const rendered = await fs.promises.stat(outputTemp).catch(() => null)
+      if (!rendered?.isFile() || rendered.size < 256) throw new ToolError('FFmpeg did not produce a credible render file.')
+      await commitBinaryAtomically(outputTemp, destination, input.overwrite === true, stagingRoot)
+      return { text: `Rendered ${parsed.frames.length} ASCII frames to ${destination} (${extension.slice(1).toUpperCase()})\\nFPS: ${fps} | Canvas: ${width}x${height} | Font: ${path.basename(fontFile)} | Size: ${rendered.size} bytes\\nEditable .txt source preserved.` }
+    } catch (error) {
+      if (error instanceof ToolError) throw error
+      throw new ToolError(`ASCII render failed: ${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      await fs.promises.rm(stagingRoot, { recursive: true, force: true }).catch(() => {})
+    }
+  },
+}
+
 const framesToAscii: Tool = {
   kind: 'write',
   schema: {
@@ -1638,7 +1762,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, scaffoldGameProject, generateGameMeshTool, validateGameMesh,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, scaffoldGameProject, generateGameMeshTool, validateGameMesh,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
