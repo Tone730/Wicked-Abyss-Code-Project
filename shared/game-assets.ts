@@ -76,10 +76,8 @@ export function generateGameMesh(options: GameMeshOptions): GameMeshFiles {
       left.push(addVertex(-halfW, y, z))
       right.push(addVertex(halfW, y, z))
     }
-    for (let i = 1; i < profile.length - 1; i++) {
-      faces.push([left[0]!, left[i]!, left[i + 1]!])
-      faces.push([right[0]!, right[i + 1]!, right[i]!])
-    }
+    // Keep the concave end caps as polygons; a simple fan would cross the stair notches.
+    faces.push([...left].reverse(), [...right])
     for (let i = 0; i < profile.length; i++) {
       const next = (i + 1) % profile.length
       faces.push([left[i]!, right[i]!, right[next]!, left[next]!])
