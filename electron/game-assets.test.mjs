@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { analyzeObjBounds, analyzeObjMaterials, analyzeObjTopology, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj } from '../shared/game-assets.ts'
+import { analyzeMtlMaterials, analyzeObjBounds, analyzeObjMaterials, analyzeObjTopology, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj } from '../shared/game-assets.ts'
 
 test('generates valid box, cylinder, cone, and sphere OBJ meshes', () => {
   for (const shape of ['box', 'cylinder', 'cone', 'sphere', 'torus', 'plane', 'stairs', 'low_poly_rock']) {
