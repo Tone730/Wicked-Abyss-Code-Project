@@ -393,6 +393,27 @@ function NetworkTrafficLesson({ onBack }: { onBack: () => void }) {
 }
 
 
+type SavedInvestigationNotes = { title: string; observations: string; nextSteps: string }
+const INVESTIGATION_NOTES_KEY = 'wicked-ai.network-investigation-notes.v1'
+
+function readSavedInvestigationNotes(): SavedInvestigationNotes {
+  const fallback = { title: 'Network investigation', observations: '', nextSteps: '' }
+  try {
+    const raw = localStorage.getItem(INVESTIGATION_NOTES_KEY)
+    if (!raw) return fallback
+    const value: unknown = JSON.parse(raw)
+    if (!value || typeof value !== 'object') return fallback
+    const saved = value as Record<string, unknown>
+    return {
+      title: typeof saved.title === 'string' ? saved.title.slice(0, 120) : fallback.title,
+      observations: typeof saved.observations === 'string' ? saved.observations.slice(0, 8000) : '',
+      nextSteps: typeof saved.nextSteps === 'string' ? saved.nextSteps.slice(0, 4000) : '',
+    }
+  } catch {
+    return fallback
+  }
+}
+
 type LivePacket = { time: string; source: string; destination: string; protocol: string; sourcePort: string; destinationPort: string; length: string; dnsQueryName?: string; dnsAnswerIp?: string }
 
 function explainLivePacket(packet: LivePacket): string {
@@ -434,9 +455,9 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [error, setError] = useState('')
   const [searchText, setSearchText] = useState('')
   const [protocolFilter, setProtocolFilter] = useState('all')
-  const [caseTitle, setCaseTitle] = useState('Network investigation')
-  const [caseNotes, setCaseNotes] = useState('')
-  const [nextSteps, setNextSteps] = useState('')
+  const [caseTitle, setCaseTitle] = useState(() => readSavedInvestigationNotes().title)
+  const [caseNotes, setCaseNotes] = useState(() => readSavedInvestigationNotes().observations)
+  const [nextSteps, setNextSteps] = useState(() => readSavedInvestigationNotes().nextSteps)
   const [dataSource, setDataSource] = useState('No real capture loaded yet')
   const [includeDnsNames, setIncludeDnsNames] = useState(false)
   const [dnsDataAvailable, setDnsDataAvailable] = useState(false)
@@ -592,6 +613,15 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
     void refresh()
     void window.abyss.netcapture.status().then(status => setRunning(status.running)).catch(() => undefined)
   }, [])
+
+  // Keep analyst notes available when the user leaves and reopens the lab.
+  useEffect(() => {
+    try {
+      localStorage.setItem(INVESTIGATION_NOTES_KEY, JSON.stringify({ title: caseTitle, observations: caseNotes, nextSteps }))
+    } catch {
+      setMessage('Could not save investigation notes in this app profile. Export the case summary to keep a copy.')
+    }
+  }, [caseTitle, caseNotes, nextSteps])
 
   // Subscriptions are owned by this screen and removed when it closes.
   useEffect(() => {
@@ -953,7 +983,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       <div className="mb-4 rounded-xl border border-line bg-primary p-3">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h4 className="m-0 text-xs font-semibold text-fg">Investigation case notes</h4>
-          <span className="text-[10px] text-fg-3">Local to this screen · not saved automatically</span>
+          <span className="text-[10px] text-fg-3">Auto-saved locally in this app profile</span>
         </div>
         <label className="mb-1 block text-[10px] text-fg-3" htmlFor="wicked-case-title">Case title</label>
         <input id="wicked-case-title" value={caseTitle} onChange={event => setCaseTitle(event.target.value)} maxLength={120} placeholder="e.g. Unexpected outbound connection" className="mb-3 w-full rounded-lg border border-line bg-panel px-3 py-2 text-xs text-fg" />
@@ -965,7 +995,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
           <button type="button" onClick={exportCaseReport} className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white hover:brightness-110">Export case summary (.txt)</button>
           <button type="button" onClick={() => { setCaseTitle('Network investigation'); setCaseNotes(''); setNextSteps('') }} disabled={!caseNotes && !nextSteps && caseTitle === 'Network investigation'} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Clear notes</button>
         </div>
-        <p className="mb-0 mt-2 text-[10px] leading-relaxed text-fg-3">The export includes aggregate metadata and the notes you enter, but never packet payloads. Save the exported report somewhere appropriate; clearing or closing this screen discards unsaved notes.</p>
+        <p className="mb-0 mt-2 text-[10px] leading-relaxed text-fg-3">Notes are saved locally in this app profile and remain available when you reopen the lab. Export a case summary to create a separate report file. Clearing notes removes the saved note text.</p>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" onClick={clearCaptureResults} disabled={running || busy || packets.length === 0} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Clear results</button>
