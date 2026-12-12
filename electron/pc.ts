@@ -38,7 +38,7 @@ function gpu(): { name: string; vramGb: number | null } | null {
         if (name) {
           // Win32_VideoController.AdapterRAM is a 32-bit field; do not pretend
           // values at its ceiling are an accurate VRAM reading.
-          const bytes = typeof adapter.AdapterRAM === 'number' ? adapter.AdapterRAM : 0
+          const bytes = typeof adapter?.AdapterRAM === 'number' ? adapter.AdapterRAM : 0
           const vramGb = bytes >= 256 * 1024 ** 2 && bytes < 4 * 1024 ** 3
             ? Math.max(1, Math.round(bytes / 1024 ** 3))
             : null
