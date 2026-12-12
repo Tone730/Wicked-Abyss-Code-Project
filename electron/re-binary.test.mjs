@@ -369,6 +369,51 @@ test('extracts named imported PE functions alongside their DLLs', () => {
   assert.deepEqual(report.importedFunctions, [{ library: 'KERNEL32.dll', name: 'CreateFileW' }])
 })
 
+function makePeWithTls({ is64 = false, truncatedCallbacks = false } = {}) {
+  const bytes = makePeWithImports({ is64 })
+  const pe = 0x80, optional = pe + 24, raw = 0x200
+  const imageBase = is64 ? 0x140000000n : 0x400000n
+  if (is64) bytes.writeBigUInt64LE(imageBase, optional + 24)
+  else bytes.writeUInt32LE(Number(imageBase), optional + 28)
+  const directory = optional + (is64 ? 112 : 96) + 9 * 8
+  bytes.writeUInt32LE(0x1180, directory)
+  bytes.writeUInt32LE(is64 ? 40 : 24, directory + 4)
+  const writeVa = (offset, value) => is64
+    ? bytes.writeBigUInt64LE(BigInt(value), offset)
+    : bytes.writeUInt32LE(Number(value), offset)
+  const width = is64 ? 8 : 4
+  const tlsAt = raw + 0x180
+  writeVa(tlsAt, imageBase + 0x1100n)
+  writeVa(tlsAt + width, imageBase + 0x1120n)
+  writeVa(tlsAt + width * 2, imageBase + 0x1170n)
+  writeVa(tlsAt + width * 3, imageBase + 0x11d0n)
+  bytes.writeUInt32LE(12, tlsAt + width * 4)
+  bytes.writeUInt32LE(0x400000, tlsAt + width * 4 + 4)
+  writeVa(raw + 0x1d0, imageBase + 0x1200n)
+  if (!truncatedCallbacks) writeVa(raw + 0x1d0 + width, 0n)
+  return bytes
+}
+
+test('extracts PE TLS template and callback RVAs for PE32', () => {
+  const report = inspectPeDirectories(makePeWithTls())
+  assert.deepEqual(report.tls, {
+    rawDataSize: 0x20, zeroFillSize: 12, characteristics: 0x400000, callbackRvas: [0x1200],
+  })
+  assert.deepEqual(report.issues, [])
+})
+
+test('extracts PE32+ TLS callbacks with 64-bit VA conversion', () => {
+  const report = inspectPeDirectories(makePeWithTls({ is64: true }))
+  assert.deepEqual(report.tls, {
+    rawDataSize: 0x20, zeroFillSize: 12, characteristics: 0x400000, callbackRvas: [0x1200],
+  })
+})
+
+test('reports malformed PE TLS callback arrays without throwing', () => {
+  const report = inspectPeDirectories(makePeWithTls({ truncatedCallbacks: true }))
+  assert.ok(report.issues.some(issue => issue.includes('TLS callback array is truncated')))
+})
+
 function makePeWithBoundImports({ malformedName = false } = {}) {
   const bytes = makePeWithImports()
   const pe = 0x80, optional = pe + 24, raw = 0x200
