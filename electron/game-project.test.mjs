@@ -85,7 +85,7 @@ test('Ghidra discovery supports Windows launcher names and reports absence hones
   assert.ok(missing.limitations.some(note => note.includes('not found')))
 })
 
-import { inspectBinaryHeader, inspectPeDirectories } from '../shared/re-binary.ts'
+import { inspectBinaryHeader, inspectPeDirectories, inspectElfMetadata } from '../shared/re-binary.ts'
 
 test('identifies PE architecture and bitness from a bounded header', () => {
   const b = Buffer.alloc(512)
@@ -151,4 +151,44 @@ test('does not treat arbitrary data as a PE directory table', () => {
   assert.equal(report.isPe, false)
   assert.deepEqual(report.imports, [])
   assert.deepEqual(report.exports, [])
+})
+
+
+test('reads ELF section names and global function symbols from bounded tables', () => {
+  const b = Buffer.alloc(0x500)
+  b.set([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1])
+  b.writeBigUInt64LE(0x300n, 40)
+  b.writeUInt16LE(64, 58); b.writeUInt16LE(4, 60); b.writeUInt16LE(1, 62)
+  Buffer.from([0, ...Buffer.from('.shstrtab'), 0, ...Buffer.from('.strtab'), 0, ...Buffer.from('.symtab'), 0]).copy(b, 0x200)
+  Buffer.from([0, ...Buffer.from('entry_point'), 0]).copy(b, 0x240)
+  const section = (index, name, type, offset, size, link = 0, entrySize = 0) => {
+    const at = 0x300 + index * 64
+    b.writeUInt32LE(name, at); b.writeUInt32LE(type, at + 4)
+    b.writeBigUInt64LE(BigInt(offset), at + 24)
+    b.writeBigUInt64LE(BigInt(size), at + 32)
+    b.writeUInt32LE(link, at + 40)
+    b.writeBigUInt64LE(BigInt(entrySize), at + 56)
+  }
+  section(1, 1, 3, 0x200, 28)
+  section(2, 11, 3, 0x240, 13)
+  section(3, 19, 2, 0x260, 48, 2, 24)
+  b.writeUInt32LE(1, 0x278)
+  b[0x27c] = 0x12
+  b.writeUInt16LE(1, 0x27e)
+  const report = inspectElfMetadata(b)
+  assert.equal(report.isElf, true)
+  assert.deepEqual(report.sections, ['.shstrtab', '.strtab', '.symtab'])
+  assert.deepEqual(report.symbols, [{ name: 'entry_point', binding: 'global', type: 'function', defined: true }])
+  assert.deepEqual(report.issues, [])
+})
+
+test('ELF metadata inspection reports truncated section tables without throwing', () => {
+  const b = Buffer.alloc(64)
+  b.set([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1])
+  b.writeBigUInt64LE(0x1000n, 40)
+  b.writeUInt16LE(64, 58); b.writeUInt16LE(2, 60); b.writeUInt16LE(1, 62)
+  const report = inspectElfMetadata(b)
+  assert.equal(report.isElf, true)
+  assert.deepEqual(report.sections, [])
+  assert.ok(report.issues.some(issue => issue.includes('section table')))
 })
