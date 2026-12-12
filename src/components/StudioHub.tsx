@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { STUDIOS, STUDIO_STATUS_LABEL } from '../studios/catalog'
 
 const LESSON = [
@@ -310,6 +310,11 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [selected, setSelected] = useState('')
   const [packets, setPackets] = useState<LivePacket[]>([])
   const [selectedPacket, setSelectedPacket] = useState<LivePacket | null>(null)
+  // Buffer the first events until the start IPC call is acknowledged. TShark can
+  // emit packets before the invoke promise resolves; clearing state afterward
+  // would otherwise discard those earliest records.
+  const captureStarting = useRef(false)
+  const pendingStartPackets = useRef<LivePacket[]>([])
   const [running, setRunning] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -478,6 +483,10 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     const offPacket = window.abyss.netcapture.onPacket(packet => {
       if (packet.dnsQueryName || packet.dnsAnswerIp) setDnsDataAvailable(true)
+      if (captureStarting.current) {
+        pendingStartPackets.current = [...pendingStartPackets.current.slice(-149), packet]
+        return
+      }
       setPackets(current => [...current.slice(-149), packet])
     })
     const offStopped = window.abyss.netcapture.onStopped(text => {
@@ -602,9 +611,14 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
 
   const start = async () => {
     setBusy(true); setError(''); setMessage('')
+    captureStarting.current = true
+    pendingStartPackets.current = []
     try {
       await window.abyss.netcapture.start(selected, includeDnsNames)
-      setPackets([])
+      // Keep packets that arrived between process launch and IPC acknowledgement.
+      setPackets(pendingStartPackets.current.slice(-150))
+      pendingStartPackets.current = []
+      captureStarting.current = false
       setDnsDataAvailable(false)
       setReviewedAlertIds([])
       setSelectedPacket(null)
@@ -613,6 +627,8 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       setDataSource('Live local interface: ' + (interfaces.find(item => item.id === selected)?.name || selected))
       setRunning(true)
     } catch (e) {
+      captureStarting.current = false
+      pendingStartPackets.current = []
       setError(e instanceof Error ? e.message : String(e))
     } finally { setBusy(false) }
   }
