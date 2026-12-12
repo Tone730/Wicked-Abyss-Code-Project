@@ -85,7 +85,7 @@ test('Ghidra discovery supports Windows launcher names and reports absence hones
   assert.ok(missing.limitations.some(note => note.includes('not found')))
 })
 
-import { inspectBinaryHeader, inspectPeDirectories, inspectElfMetadata } from '../shared/re-binary.ts'
+import { inspectBinaryHeader, inspectPeDirectories, inspectElfMetadata, inspectMachOMetadata } from '../shared/re-binary.ts'
 
 test('identifies PE architecture and bitness from a bounded header', () => {
   const b = Buffer.alloc(512)
@@ -191,4 +191,36 @@ test('ELF metadata inspection reports truncated section tables without throwing'
   assert.equal(report.isElf, true)
   assert.deepEqual(report.sections, [])
   assert.ok(report.issues.some(issue => issue.includes('section table')))
+})
+
+
+test('reads Mach-O load commands, linked dylibs, and external symbols', () => {
+  const b = Buffer.alloc(160)
+  b.writeUInt32LE(0xfeedfacf, 0); b.writeInt32LE(0x01000007, 4)
+  b.writeUInt32LE(2, 12); b.writeUInt32LE(2, 16); b.writeUInt32LE(72, 20)
+  const dylib = 32
+  b.writeUInt32LE(0xc, dylib); b.writeUInt32LE(48, dylib + 4); b.writeUInt32LE(24, dylib + 8)
+  b.write('libSystem.B.dylib', dylib + 24, 'ascii')
+  const sym = 80
+  b.writeUInt32LE(2, sym); b.writeUInt32LE(24, sym + 4)
+  b.writeUInt32LE(104, sym + 8); b.writeUInt32LE(1, sym + 12)
+  b.writeUInt32LE(120, sym + 16); b.writeUInt32LE(14, sym + 20)
+  b.writeUInt32LE(1, 104); b[108] = 0x0f; b[109] = 1
+  b.write('_entry', 121, 'ascii')
+  const report = inspectMachOMetadata(b)
+  assert.equal(report.isMachO, true)
+  assert.equal(report.fileType, 'executable')
+  assert.ok(report.commands.includes('LC_LOAD_DYLIB'))
+  assert.ok(report.commands.includes('LC_SYMTAB'))
+  assert.deepEqual(report.dylibs, ['libSystem.B.dylib'])
+  assert.deepEqual(report.symbols, [{ name: '_entry', type: 0x0f, section: 1, external: true }])
+  assert.deepEqual(report.issues, [])
+})
+
+test('Mach-O metadata inspection reports truncated load commands without throwing', () => {
+  const b = Buffer.alloc(32)
+  b.writeUInt32LE(0xfeedfacf, 0); b.writeUInt32LE(1, 16); b.writeUInt32LE(16, 20)
+  const report = inspectMachOMetadata(b)
+  assert.equal(report.isMachO, true)
+  assert.ok(report.issues.some(issue => issue.includes('load-command area')))
 })
