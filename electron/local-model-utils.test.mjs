@@ -30,6 +30,8 @@ test('local model IDs map to a single GGUF filename', () => {
 test('startup diagnostics classify common llama.cpp failures conservatively', () => {
   assert.equal(localStartupFailureKind('CUDA error: failed to allocate memory'), 'memory')
   assert.equal(localStartupFailureKind('illegal instruction'), 'hardware')
+  assert.equal(localStartupFailureKind('CPU requires AVX instructions'), 'hardware')
+  assert.equal(localStartupFailureKind('saved file: avx-notes.txt'), 'unknown')
   assert.equal(localStartupFailureKind('error: unknown argument --new-flag'), 'option')
   assert.equal(localStartupFailureKind('failed to load model: invalid GGUF header'), 'model')
   assert.equal(localStartupFailureKind('server stopped unexpectedly'), 'unknown')
