@@ -35,3 +35,19 @@ test('hardware fit uses system RAM plus conservative usable GPU memory', () => {
   assert.equal(modelMemoryFit(model, 4, null), 'tight')
   assert.equal(modelMemoryFit(model, 0, null), 'tight')
 })
+
+import { isSupportedRuntimeAsset, runtimeBackendLabel, type LocalRuntimeBackend } from '../shared/local-runtime.ts'
+
+test('runtime installer accepts only the selected official Windows x64 package family', () => {
+  const cases: [LocalRuntimeBackend, string, boolean][] = [
+    ['cpu', 'llama-b13171-bin-win-cpu-x64.zip', true],
+    ['vulkan', 'llama-b13171-bin-win-vulkan-x64.zip', true],
+    ['cuda124', 'llama-b13171-bin-win-cuda-12.4-x64.zip', true],
+    ['cuda135', 'llama-b13171-bin-win-cuda-13.5-x64.zip', true],
+    ['cuda124', 'llama-b13171-bin-win-cuda-13.5-x64.zip', false],
+    ['vulkan', 'llama-b13171-bin-win-cpu-x64.zip', false],
+    ['cpu', 'untrusted-runtime.zip', false],
+  ]
+  for (const [backend, asset, expected] of cases) assert.equal(isSupportedRuntimeAsset(backend, asset), expected)
+  assert.deepEqual(['cpu', 'vulkan', 'cuda124', 'cuda135'].map(value => runtimeBackendLabel(value as LocalRuntimeBackend)), ['CPU', 'Vulkan', 'CUDA 12.4', 'CUDA 13.5'])
+})
