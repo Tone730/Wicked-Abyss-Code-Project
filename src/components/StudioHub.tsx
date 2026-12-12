@@ -1073,9 +1073,9 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
 
   const linkFolder = async (project: StudioProject) => {
     try {
-      const settings = await window.abyss.workspace.pick()
-      if (!settings.workspace) return
-      setProjects(current => current.map(item => item.id === project.id ? { ...item, workspacePath: settings.workspace!, updatedAt: Date.now() } : item))
+      const folder = await window.abyss.workspace.pickProjectFolder()
+      if (!folder) return
+      setProjects(current => current.map(item => item.id === project.id ? { ...item, workspacePath: folder, updatedAt: Date.now() } : item))
       setMessage('Linked folder to ' + project.name + '.')
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not link that folder.')
