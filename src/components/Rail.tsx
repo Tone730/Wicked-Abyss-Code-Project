@@ -25,7 +25,7 @@ function RailButton({ label, active, onClick, children }: { label: string; activ
 }
 
 /** Narrow icon sidebar on the left edge. */
-export function Rail() {
+export function Rail({ onOpenStudios }: { onOpenStudios: () => void }) {
   const t = useT()
   const { mark } = useLogo()
   const historyOpen = useApp(s => s.historyOpen)
@@ -41,6 +41,9 @@ export function Rail() {
         <img src={mark} alt="AbyssCode" className="h-8 w-8 object-contain drop-shadow-[0_0_14px_rgba(123,63,242,0.45)]" draggable={false} />
       </div>
       <nav className="flex flex-1 flex-col items-center gap-2">
+        <RailButton label="Studios" onClick={onOpenStudios}>
+          <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg border border-current text-[11px] font-bold tracking-tight">W</span>
+        </RailButton>
         <RailButton label={t('sidebar.new_chat')} onClick={() => void newChat()}>
           <NewChat size={21} />
         </RailButton>
