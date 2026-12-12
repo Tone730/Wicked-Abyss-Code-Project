@@ -103,10 +103,10 @@ test('FFmpeg burns SRT subtitles into a verified H.264 video', { skip: !canBurnS
       '-f', 'lavfi', '-i', 'testsrc=size=320x180:rate=10:duration=2',
       '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', source,
     ], { stdio: 'pipe' })
-    fs.writeFileSync(subtitle, '1\\n00:00:00,200 --> 00:00:01,500\\nWICKED AI SUBTITLE TEST\\n')
+    fs.writeFileSync(subtitle, '1\n00:00:00,200 --> 00:00:01,500\nWICKED AI SUBTITLE TEST\n')
     execFileSync('ffmpeg', [
       '-y', '-nostdin', '-hide_banner', '-loglevel', 'error',
-      '-i', source, '-vf', \`subtitles=filename=\${subtitle.replace(/:/g, '\\\\:')}\`,
+      '-i', source, '-vf', `subtitles=filename=${subtitle.replace(/:/g, '\\:')}`,
       '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', output,
     ], { stdio: 'pipe' })
     assert.ok(fs.statSync(output).size > 512)
