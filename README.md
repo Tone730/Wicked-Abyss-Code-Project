@@ -57,7 +57,7 @@ The Training Center includes fictional packet exercises and an optional local tr
 
 ## Local model library
 
-Wicked AI includes a keyless GGUF catalogue with curated abliterated and uncensored community models. From Settings > Connection, install the official llama.cpp Windows x64 CPU runtime, then download a model directly into the app's local model folder. Downloads show progress, can be cancelled, are written to a temporary file, and are checked for a GGUF header before being installed. Failed or cancelled downloads do not become selectable models.
+Wicked AI includes a keyless GGUF catalogue with curated abliterated and uncensored community models. From Settings > Connection, install the official llama.cpp Windows x64 CPU runtime, then download a model directly into the app's local model folder. Downloads show progress, can be cancelled, are written to temporary files, and are checked for a GGUF header and a plausible minimum size before being installed. The runtime installer checks the official release asset size, ZIP signature, and published SHA-256 digest when available before extraction. Failed or cancelled downloads do not become selectable models.
 
 If the selected local model fails to start, Wicked AI can try another installed GGUF model, preferring smaller files first. This fallback requires the local llama.cpp runtime and at least one other installed model. The CPU runtime is a universal baseline; optimized GPU builds may provide better performance on supported hardware.
 
