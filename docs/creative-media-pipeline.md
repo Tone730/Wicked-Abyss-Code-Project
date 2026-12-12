@@ -55,3 +55,8 @@ Do not describe a tool as executed merely because it exists in this repository. 
 
 CI installs FFmpeg and a monospace font, then renders real two-frame GIF and MP4 outputs from an ASCII sequence and verifies their codecs, dimensions, and frame counts with FFprobe. It also generates a sample video, burns an SRT caption track into a second video, and verifies the resulting H.264 stream. A separate FFmpeg smoke test checks sampled frame timestamps. These checks validate the rendering primitives in the Linux CI environment; they do not replace testing on the target Windows machine with its installed FFmpeg build and fonts.
 
+
+
+## Inspect game texture images
+
+Use `inspect_texture_image` for a PNG, JPEG, DDS, or BMP texture. It reads image headers and reports dimensions plus available bit-depth, channel, and compression/pixel-format metadata. It does not decode pixels, inspect embedded color profiles or mipmap contents, repair images, or guarantee compatibility with a specific Roblox, FiveM, or RedM importer. Unsupported or malformed headers are reported instead of guessed.

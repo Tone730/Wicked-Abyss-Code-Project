@@ -20,7 +20,7 @@ import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
 import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, parseFfmpegShowInfoTimestamp, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
-import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjLod, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, parseMtlTexturePath, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
+import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjLod, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, parseMtlTexturePath, inspectTextureImage, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 import { inspectGameProjectManifest } from '../shared/game-project'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
@@ -2183,6 +2183,25 @@ const inspectGameMeshMaterials: Tool = {
 }
 
 
+const inspectTextureImageTool: Tool = {
+  kind: 'read',
+  schema: { name: 'inspect_texture_image', description: 'Inspect PNG, JPEG, DDS, and BMP texture headers for dimensions and basic format metadata. Does not decode pixels or guarantee game-engine compatibility.', input_schema: { type: 'object', properties: { path: { type: 'string', description: 'Texture image file path.' } }, required: ['path'] } },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const file = resolvePath(str(input, 'path'), ctx.workspace)
+    const data = await fs.promises.readFile(file).catch(() => null)
+    if (!data) throw new ToolError('Texture image not found: ' + file)
+    let report
+    try { report = inspectTextureImage(data) } catch (error) { throw new ToolError('Could not inspect texture image: ' + (error instanceof Error ? error.message : String(error))) }
+    const lines = ['Texture image: ' + file, 'Format: ' + report.format, 'Dimensions: ' + report.width + ' × ' + report.height, 'Bit depth: ' + (report.bitDepth ?? 'not reported')]
+    if (report.colorType !== undefined) lines.push('PNG color type: ' + report.colorType)
+    if (report.channels !== undefined) lines.push('Channels: ' + report.channels)
+    lines.push('Compression/pixel format: ' + (report.compression ?? 'not reported'))
+    lines.push('Header metadata only; pixels, color profiles, mipmap contents, alpha correctness, and engine import compatibility are not validated.')
+    return { text: lines.join('\n') }
+  },
+}
+
 const inspectGameMeshUvs: Tool = {
   kind: 'read',
   schema: {
@@ -2271,7 +2290,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,

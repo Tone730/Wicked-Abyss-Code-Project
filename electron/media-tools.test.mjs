@@ -161,3 +161,15 @@ test('OBJ material inspection checks texture files relative to MTL and skips wor
   assert.ok(implementation.includes('fs.promises.realpath(texturePath)'))
   assert.ok(implementation.includes('resolved symlink leaves workspace'))
 })
+
+
+test('texture image inspector is registered and documents header-only validation', () => {
+  const start = tools.indexOf('const inspectTextureImageTool: Tool = {')
+  const end = tools.indexOf('const inspectGameMeshUvs: Tool = {', start)
+  assert.ok(start >= 0 && end > start, 'texture image inspector not found')
+  const implementation = tools.slice(start, end)
+  assert.ok(implementation.includes("name: 'inspect_texture_image'"))
+  assert.ok(implementation.includes('inspectTextureImage(data)'))
+  assert.ok(implementation.includes('Header metadata only'))
+  assert.ok(tools.includes('inspectTextureImageTool'))
+})
