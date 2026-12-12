@@ -119,7 +119,7 @@ export function localModelFallbacks(exclude: string): string[] {
 }
 
 
-/** Install the official Windows x64 CPU llama.cpp runtime without requiring a separate installer. */
+/** Install a selected official Windows x64 llama.cpp runtime without requiring a separate installer. */
 export async function installLocalRuntime(
   signal: AbortSignal,
   onProgress: (progress: LocalModelDownloadProgress) => void,
