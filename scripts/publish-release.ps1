@@ -1,4 +1,4 @@
-# Publica AbyssCode en la release de GitHub.
+# Publica Wicked AI en la release de GitHub.
 #
 # Compila el instalador, sube el exe y las partes del modelo, y comprueba que lo
 # que quedo en la release es exactamente lo que se compilo aqui. Cada vez que
@@ -29,8 +29,10 @@ if (-not $Version) {
   $Version = (Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version
 }
 $tag = "v$Version"
-$setup = Join-Path $root "release\AbyssCode-Setup-$Version.exe"
-$parts = Join-Path $env:LOCALAPPDATA 'AbyssCode\model-parts'
+$setup = Join-Path $root "release\Wicked AI-Setup-$Version.exe"
+$parts = Join-Path $env:LOCALAPPDATA 'Wicked AI\model-parts'
+$legacyParts = Join-Path $env:LOCALAPPDATA 'AbyssCode\model-parts'
+if (-not (Test-Path $parts) -and (Test-Path $legacyParts)) { $parts = $legacyParts }
 $joiner = Join-Path $root 'unir-modelo.ps1'
 
 function Step($text) { Write-Host "== $text" -ForegroundColor Cyan }
@@ -45,7 +47,7 @@ function Run($log, [scriptblock]$block) {
 Step 'Revisando el repositorio'
 $dirty = @(git status --porcelain=v1 2>$null)
 if ($dirty.Count -gt 0) {
-  if (-not $Message) { $Message = "Actualiza AbyssCode a $tag" }
+  if (-not $Message) { $Message = "Actualiza Wicked AI a $tag" }
   git add -A 2>$null | Out-Null
   git commit -m $Message 2>$null | Out-Null
   if ($LASTEXITCODE -ne 0) { Fail 'No se pudo hacer el commit.' }
@@ -61,7 +63,7 @@ if (-not $SkipBuild) {
   # UTF-8 sin BOM: con BOM, JSON.parse del build.json falla en la app y Check Update
   # creeria siempre que esta al dia.
   [System.IO.File]::WriteAllText($buildInfo, $stamp, (New-Object System.Text.UTF8Encoding $false))
-  $log = Join-Path $env:TEMP "abyss-build-$Version.log"
+  $log = Join-Path $env:TEMP "wicked-ai-build-$Version.log"
   $code = Run $log { pnpm dist }
   if ($code -ne 0) {
     Get-Content $log -Tail 25
@@ -74,8 +76,8 @@ if (-not (Test-Path $setup)) { Fail "Falta el instalador: $setup" }
 
 # 3. Push del codigo
 Step "Subiendo $branch a GitHub"
-$push = Run (Join-Path $env:TEMP 'abyss-push.log') { git push origin $branch }
-if ($push -ne 0) { Get-Content (Join-Path $env:TEMP 'abyss-push.log') -Tail 10; Fail 'El push fallo.' }
+$push = Run (Join-Path $env:TEMP 'wicked-ai-push.log') { git push origin $branch }
+if ($push -ne 0) { Get-Content (Join-Path $env:TEMP 'wicked-ai-push.log') -Tail 10; Fail 'El push fallo.' }
 
 # 4. Subir a la release
 Step "Subiendo a la release $tag"
@@ -84,17 +86,17 @@ if (-not $NoModel) {
   if (Test-Path $parts) { $assets += (Get-ChildItem $parts -Filter '*.part*' -File | ForEach-Object { $_.FullName }) }
   if (Test-Path $joiner) { $assets += $joiner }
 }
-$upload = Run (Join-Path $env:TEMP 'abyss-upload.log') { gh release upload $tag @assets --clobber }
-if ($upload -ne 0) { Get-Content (Join-Path $env:TEMP 'abyss-upload.log') -Tail 10; Fail "La subida a la release $tag fallo." }
+$upload = Run (Join-Path $env:TEMP 'wicked-ai-upload.log') { gh release upload $tag @assets --clobber }
+if ($upload -ne 0) { Get-Content (Join-Path $env:TEMP 'wicked-ai-upload.log') -Tail 10; Fail "La subida a la release $tag fallo." }
 
 # 5. Comprobar que lo publicado es lo compilado
 Step 'Comprobando la descarga'
-$check = Join-Path $env:TEMP "abyss-release-check-$Version"
+$check = Join-Path $env:TEMP "wicked-ai-release-check-$Version"
 Remove-Item $check -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Path $check | Out-Null
-gh release download $tag -p "AbyssCode-Setup-$Version.exe" -D $check 2>$null
+gh release download $tag -p "Wicked AI-Setup-$Version.exe" -D $check 2>$null
 $local = (Get-FileHash $setup -Algorithm SHA256).Hash
-$remote = (Get-FileHash (Join-Path $check "AbyssCode-Setup-$Version.exe") -Algorithm SHA256).Hash
+$remote = (Get-FileHash (Join-Path $check "Wicked AI-Setup-$Version.exe") -Algorithm SHA256).Hash
 if ($local -ne $remote) { Fail 'El exe de la release no coincide con el compilado.' }
 
 $listed = (gh release view $tag --json assets | ConvertFrom-Json).assets
