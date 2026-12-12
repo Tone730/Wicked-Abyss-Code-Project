@@ -70,6 +70,8 @@ jobs:
       - name: Run static binary string extraction tests
         run: pnpm test:re-strings
 
+      - name: Run reconstruction dossier tests
+        run: pnpm test:re-reconstruction
       - name: Build renderer and Electron bundles
         run: pnpm build
   windows-installer:
