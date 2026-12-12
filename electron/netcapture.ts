@@ -25,7 +25,7 @@ let stopRequested = false
 let captureImportInProgress = false
 
 export function isValidCaptureInterfaceId(value: string): boolean {
-  return /^\\d{1,6}$/.test(value)
+  return /^\d{1,6}$/.test(value)
 }
 
 export function parseInterfaces(output: string): CaptureInterface[] {
