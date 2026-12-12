@@ -63,7 +63,7 @@ export function inspectBinaryHeader(bytes: Uint8Array): BinaryHeaderReport {
     if (info && b.length >= 8) {
       const cpu = info.endian === 'little' ? b.readInt32LE(4) : b.readInt32BE(4)
       const cpus: Record<number, string> = { 7: 'x86', 0x01000007: 'x86-64', 12: 'ARM', 0x0100000c: 'ARM64' }
-      return { format: 'Mach-O', architecture: cpus[cpu] ?? `unknown (cputype 0x${(cpu >>> 0).toString(16)})`, bitness: info.bitness, endian: info.endian, fileType: 'Mach-O object', details: [`CPU type: 0x${(cpu >>> 0).toString(16)}`], limitations: ['Mach-O header identification only; load commands, code signatures, universal/fat slices, and runtime behavior were not analyzed.'] }
+      return { format: 'Mach-O', architecture: cpus[cpu] ?? `unknown (cputype 0x${(cpu >>> 0).toString(16)})`, bitness: info.bitness, endian: info.endian, fileType: ({ 1: 'object', 2: 'executable', 3: 'fixed VM library', 4: 'core', 5: 'preloaded executable', 6: 'dylib', 7: 'dynamic linker', 8: 'bundle', 9: 'dylib stub', 10: 'DSYM' } as Record<number, string>)[info.endian === 'little' ? b.readUInt32LE(12) : b.readUInt32BE(12)] ?? 'Mach-O image', details: [`CPU type: 0x${(cpu >>> 0).toString(16)}`], limitations: ['Mach-O header identification only; load commands, code signatures, universal/fat slices, and runtime behavior were not analyzed.'] }
     }
     if ([0xcafebabe, 0xbebafeca, 0xcafebabf, 0xbfbafeca].includes(magic)) return { format: 'Mach-O', architecture: 'universal/fat binary', bitness: null, endian: magic === 0xbebafeca || magic === 0xbfbafeca ? 'little' : 'big', fileType: 'fat Mach-O container', details: [], limitations: ['Fat-container detected; individual architecture slices were not parsed.'] }
   }
@@ -335,7 +335,7 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
         if (type !== 2) continue
         const dataAt = dataPointer > 0 && dataPointer < b.length ? dataPointer : rvaToOffset(dataRva)
         if (dataAt === null || dataAt + Math.min(dataSize, 24) > b.length || dataSize < 16) {
-          issue('CodeView debug record is outside available file data or truncated.')
+          issue('CodeView record is truncated or outside available file data.')
           continue
         }
         const signature = b.toString('ascii', dataAt, dataAt + 4)
@@ -613,7 +613,9 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
     return b.toString('utf8', start, end) || null
   }
   const sectionNames = sections[shstrndx]
-  if (!sectionNames || sectionNames.type !== 3 || sectionNames.offset < 0 || sectionNames.offset + sectionNames.size > b.length) {
+  if (shstrndx === 0) {
+    // SHN_UNDEF explicitly means section names are not provided.
+  } else if (!sectionNames || sectionNames.type !== 3 || sectionNames.offset < 0 || sectionNames.offset + sectionNames.size > b.length) {
     issue('Section-name string table is missing or outside available file data.')
   } else {
     for (let i = 0; i < sections.length && report.sections.length < maxItems; i++) {
