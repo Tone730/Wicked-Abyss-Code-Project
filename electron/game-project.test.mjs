@@ -85,7 +85,7 @@ test('Ghidra discovery supports Windows launcher names and reports absence hones
   assert.ok(missing.limitations.some(note => note.includes('not found')))
 })
 
-import { inspectBinaryHeader } from '../shared/re-binary.ts'
+import { inspectBinaryHeader, inspectPeDirectories } from '../shared/re-binary.ts'
 
 test('identifies PE architecture and bitness from a bounded header', () => {
   const b = Buffer.alloc(512)
@@ -118,4 +118,37 @@ test('identifies Mach-O and safely reports unknown/truncated data', () => {
   assert.equal(inspectBinaryHeader(mach).architecture, 'x86-64')
   assert.equal(inspectBinaryHeader(Buffer.from([0x7f, 0x45, 0x4c, 0x46])).format, 'ELF')
   assert.equal(inspectBinaryHeader(Buffer.from('plain text')).format, 'unknown')
+})
+
+test('reads PE import DLL and export names from bounded section data', () => {
+  const b = Buffer.alloc(0x500)
+  b.write('MZ', 0, 'ascii'); b.writeUInt32LE(0x80, 0x3c)
+  Buffer.from([0x50, 0x45, 0, 0]).copy(b, 0x80)
+  b.writeUInt16LE(0x8664, 0x84); b.writeUInt16LE(1, 0x86)
+  b.writeUInt16LE(0x00f0, 0x94); b.writeUInt16LE(0x20b, 0x98)
+  const opt = 0x98
+  b.writeUInt32LE(16, opt + 108)
+  b.writeUInt32LE(0x1000, opt + 112); b.writeUInt32LE(40, opt + 116)
+  b.writeUInt32LE(0x1040, opt + 120); b.writeUInt32LE(40, opt + 124)
+  const section = 0x188
+  b.writeUInt32LE(0x400, section + 8); b.writeUInt32LE(0x1000, section + 12)
+  b.writeUInt32LE(0x400, section + 16); b.writeUInt32LE(0x200, section + 20)
+  const exp = 0x200
+  b.writeUInt32LE(1, exp + 24); b.writeUInt32LE(0x1080, exp + 32)
+  b.writeUInt32LE(0x1090, 0x280)
+  b.write('ExportedFn\\0', 0x290, 'ascii')
+  b.writeUInt32LE(0x10b0, 0x24c)
+  b.write('KERNEL32.dll\\0', 0x2b0, 'ascii')
+  const report = inspectPeDirectories(b)
+  assert.equal(report.isPe, true)
+  assert.deepEqual(report.exports, ['ExportedFn'])
+  assert.deepEqual(report.imports, ['KERNEL32.dll'])
+  assert.deepEqual(report.issues, [])
+})
+
+test('does not treat arbitrary data as a PE directory table', () => {
+  const report = inspectPeDirectories(Buffer.from('not a binary'))
+  assert.equal(report.isPe, false)
+  assert.deepEqual(report.imports, [])
+  assert.deepEqual(report.exports, [])
 })
