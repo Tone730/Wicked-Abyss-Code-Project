@@ -117,12 +117,6 @@ export async function installLocalRuntime(
     throw new Error('Automatic llama.cpp setup currently supports Windows x64 only.')
   }
   const executable = serverExe()
-  try {
-    const stat = await fs.promises.stat(executable)
-    if (stat.isFile() && stat.size > 0) throw new Error('The local llama.cpp runtime is already installed.')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-  }
   const root = localRoot()
   await fs.promises.mkdir(root, { recursive: true })
   const archive = path.join(root, 'llama-runtime-download.zip')
