@@ -1,0 +1,23 @@
+---
+name: ascii-art-studio
+description: Create high-quality text art, image-to-ASCII conversions, ANSI color compositions, terminal banners, and animated ASCII sequences.
+---
+
+# ASCII Art & Text Graphics
+
+Use for text art, image-to-ASCII, ANSI terminal graphics, banners, logos, and ASCII animation.
+
+## Workflow
+1. Determine output target: plain text, Unicode block art, ANSI 16/256/truecolor, HTML canvas, SVG, GIF, or video overlay. Confirm terminal width and character support when relevant.
+2. For image conversion, inspect source dimensions and aspect ratio. Convert to grayscale or luminance, compensate for character cell aspect ratio (typically characters are taller than wide), and map brightness to a carefully ordered ramp such as `@%#*+=-:. `.
+3. Preserve silhouette and important edges first. Use adaptive contrast, edge-aware mapping, dithering only when it improves detail, and crop/fit controls rather than stretching.
+4. For color art, sample or quantize a palette; group adjacent colors to reduce noisy ANSI escape churn. Keep foreground/background contrast readable.
+5. For logos and typography, design at the requested width and test monospace alignment. Use box-drawing and block characters only when target fonts support them.
+6. For animation, use a stable frame grid, consistent palette, controlled frame timing, and avoid flicker from per-frame re-quantization.
+7. Save a preview plus editable source (text/ANSI/JSON or script) when possible. Test in the target terminal/browser and verify wrapping, encoding, and color reset sequences.
+
+## Quality rules
+- Never use proportional fonts for aligned art.
+- Include a plain-text fallback for ANSI output and reset styles at line ends.
+- Do not claim image-to-ASCII was performed if no image-processing path was available; offer a text prompt-based composition instead.
+- Optimize for recognizability at the final display size, not detail in a zoomed screenshot.
