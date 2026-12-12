@@ -15,3 +15,29 @@ test('rejects malformed dimensions, byte counts, and ramps', () => {
   assert.throws(() => videoFrameToAscii(new Uint8Array([0]), 2, 1))
   assert.throws(() => videoFrameToAscii(new Uint8Array([0]), 1, 1, 'x'))
 })
+
+test('builds a standalone animated HTML player with working playback controls', async () => {
+  const { buildAsciiPlayerHtml } = await import('../shared/video-ascii.ts')
+  const html = buildAsciiPlayerHtml({ frames: ['first frame', 'second frame'], fps: 6, title: 'My ASCII clip', theme: 'green' })
+  assert.match(html, /<button id="toggle"/)
+  assert.match(html, /<input id="seek"/)
+  assert.match(html, /const frames=\["first frame","second frame"\]/)
+  assert.match(html, /Works offline in this browser/)
+  assert.match(html, /#7dff9a/)
+})
+
+test('escapes markup in embedded frame data and validates player settings', async () => {
+  const { buildAsciiPlayerHtml } = await import('../shared/video-ascii.ts')
+  const html = buildAsciiPlayerHtml({ frames: ['</script><script>alert(1)</script>'], fps: 8 })
+  assert.ok(!html.includes('</script><script>alert(1)</script>'))
+  assert.throws(() => buildAsciiPlayerHtml({ frames: [], fps: 6 }))
+  assert.throws(() => buildAsciiPlayerHtml({ frames: ['x'], fps: 0 }))
+})
+
+test('parses numbered text animation frames and sample rate', async () => {
+  const { parseAsciiSequence } = await import('../shared/video-ascii.ts')
+  const parsed = parseAsciiSequence('WICKED AI — VIDEO TO ASCII\nSample rate: 8 fps\n\nFRAME 0001\n@.\n\nFRAME 0002\n.#\n')
+  assert.equal(parsed.fps, 8)
+  assert.deepEqual(parsed.frames, ['@.', '.#'])
+  assert.throws(() => parseAsciiSequence('no frames here'))
+})
