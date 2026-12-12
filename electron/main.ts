@@ -252,13 +252,14 @@ function registerIpc(): void {
       if (localModelDownloads.get(modelId) === controller) localModelDownloads.delete(modelId)
     }
   })
-  handle('local:runtime-install', async () => {
+  handle('local:runtime-install', async (backendInput: string = 'cpu') => {
     const id = '__runtime__'
     if (localModelDownloads.has(id)) throw new Error('The local runtime is already installing.')
     const controller = new AbortController()
     localModelDownloads.set(id, controller)
     try {
-      const result = await installLocalRuntime(controller.signal, progress => send('local:download-progress', progress))
+      const backend = ['cpu', 'vulkan', 'cuda124', 'cuda135'].includes(String(backendInput)) ? backendInput as import('./local').LocalRuntimeBackend : 'cpu'
+      const result = await installLocalRuntime(controller.signal, progress => send('local:download-progress', progress), backend)
       return { ok: true, ...result, diagnostics: localDiagnostics() }
     } finally {
       if (localModelDownloads.get(id) === controller) localModelDownloads.delete(id)
