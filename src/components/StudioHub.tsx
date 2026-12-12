@@ -609,6 +609,18 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
     finally { setBusy(false) }
   }
 
+  const clearCaptureResults = () => {
+    if (running || busy) return
+    setPackets([])
+    setSelectedPacket(null)
+    setReviewedAlertIds([])
+    setSearchText('')
+    setProtocolFilter('all')
+    setDataSource('No real capture loaded yet')
+    setMessage('Current packet sample, alert reviews, and filters cleared.')
+    setError('')
+  }
+
   return (
     <section className="mx-auto w-full max-w-[850px]">
       <button type="button" onClick={onBack} className="mb-5 rounded-lg border border-line px-3 py-2 text-xs text-fg-2 hover:bg-hover">← Back to training</button>
@@ -775,7 +787,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
         <p className="mb-0 mt-2 text-[10px] leading-relaxed text-fg-3">The export includes aggregate metadata and the notes you enter, but never packet payloads. Save the exported report somewhere appropriate; clearing or closing this screen discards unsaved notes.</p>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" onClick={() => setPackets([])} disabled={running || packets.length === 0} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Clear results</button>
+        <button type="button" onClick={clearCaptureResults} disabled={running || busy || packets.length === 0} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Clear results</button>
         <button type="button" onClick={() => { setSearchText(''); setProtocolFilter('all') }} disabled={!searchText && protocolFilter === 'all'} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Reset filters</button>
         <button type="button" onClick={exportInvestigation} disabled={filteredPackets.length === 0} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Export filtered CSV</button>
       </div>
