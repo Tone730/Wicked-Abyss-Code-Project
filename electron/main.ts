@@ -9,7 +9,7 @@ import * as chats from './chats'
 import { ApiError, listModels } from './deepseek'
 import { tr } from './i18n'
 import { libraryRoot } from './library'
-import { stopLocal } from './local'
+import { localDiagnostics, stopLocal } from './local'
 import { cacheInfo, clearCache, detectPc, optimizeForThisPc } from './pc'
 import { addSkillsFrom, ensureBundledSkills, removeSkill, setSkillEnabled } from './skills'
 import { buildCatalog } from './models'
@@ -239,6 +239,7 @@ function registerIpc(): void {
     return settingsView()
   })
   handle('models:list', () => refreshModels())
+  handle('local:diagnostics', () => localDiagnostics())
 
   // workspace
   handle('workspace:pick', async () => {
