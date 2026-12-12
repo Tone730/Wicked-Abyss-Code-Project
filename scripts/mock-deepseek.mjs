@@ -1,6 +1,6 @@
-// Local stand-in for the DeepSeek API, used to test AbyssCode without a real key.
+// Local stand-in for the DeepSeek API, used to test Wicked AI without a real key.
 // Speaks the same Messages wire format (SSE streaming, thinking, tool_use) and
-// checks that every request AbyssCode sends is well formed.
+// checks that every request Wicked AI sends is well formed.
 //
 //   node scripts/mock-deepseek.mjs [port]
 //   ABYSS_API_BASE=http://127.0.0.1:8787 → point the app at it
@@ -100,7 +100,7 @@ function plan(body) {
 
   if (system.includes('Generas títulos')) return [{ type: 'text', text: user.includes('hello') ? 'Script hola en Python' : 'Chat de prueba' }]
 
-  if (system.includes('subagente de AbyssCode')) {
+  if (system.includes('subagente de Wicked AI')) {
     if (!done.includes('read_file')) {
       return [
         { type: 'thinking', text: 'Debo leer el archivo creado y ejecutarlo.' },
@@ -112,7 +112,7 @@ function plan(body) {
 
   if (system.includes('BUILD PLUGIN')) {
     if (/crear un plugin|create a plugin/i.test(user)) {
-      return [{ type: 'text', text: '¡Vamos a crear tu plugin! Dime:\n\n1. ¿De qué trata el plugin y para qué lo quieres?\n2. ¿Qué debe hacer AbyssCode siempre cuando esté activo?' }]
+      return [{ type: 'text', text: '¡Vamos a crear tu plugin! Dime:\n\n1. ¿De qué trata el plugin y para qué lo quieres?\n2. ¿Qué debe hacer Wicked AI siempre cuando esté activo?' }]
     }
     return [{ type: 'text', text: `Aquí tienes tu plugin:\n\n${PLUGIN}\n\nPulsa **Instalar plugin** para activarlo.` }]
   }
@@ -129,18 +129,18 @@ function plan(body) {
       return [
         ...(thinking ? [{ type: 'thinking', text: 'El usuario quiere un script en Python que imprima un saludo. Lo creo y luego lo ejecuto para comprobarlo.' }] : []),
         { type: 'text', text: 'Creo el script y lo ejecuto para comprobar que funciona.' },
-        { type: 'tool_use', name: 'write_file', input: { path: 'hello.py', content: "print('hola desde AbyssCode')\n" } },
+        { type: 'tool_use', name: 'write_file', input: { path: 'hello.py', content: "print('hola desde Wicked AI')\n" } },
       ]
     }
     if (!done.includes('run_command')) {
       return [{ type: 'tool_use', name: 'run_command', input: { command: 'python hello.py' } }]
     }
-    return [{ type: 'text', text: 'Listo. Creé `hello.py` y lo ejecuté:\n\n```python\nprint(\'hola desde AbyssCode\')\n```\n\nLa salida fue `hola desde AbyssCode`.' }]
+    return [{ type: 'text', text: 'Listo. Creé `hello.py` y lo ejecuté:\n\n```python\nprint(\'hola desde Wicked AI\')\n```\n\nLa salida fue `hola desde Wicked AI`.' }]
   }
 
   return [
     ...(thinking ? [{ type: 'thinking', text: 'Respondo de forma breve y directa.' }] : []),
-    { type: 'text', text: `Soy **AbyssCode**. Recibí: _${user.slice(0, 120)}_\n\n- Leo y escribo archivos\n- Ejecuto comandos\n\n\`\`\`js\nconsole.log('AbyssCode')\n\`\`\`` },
+    { type: 'text', text: `Soy **Wicked AI**. Recibí: _${user.slice(0, 120)}_\n\n- Leo y escribo archivos\n- Ejecuto comandos\n\n\`\`\`js\nconsole.log('Wicked AI')\n\`\`\`` },
   ]
 }
 
