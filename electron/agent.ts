@@ -378,6 +378,15 @@ function brief(chat: Chat, turnStart: number): string {
   const lines: string[] = ['# Petición del usuario', lastText(request) || '(sin texto)']
   const files = request?.meta?.attachments?.map(a => a.name) ?? []
   if (files.length) lines.push(`Archivos adjuntos: ${files.join(', ')}`)
+  // Include text attachment contents, not just their filenames, so reviewers can
+  // verify changes against the actual supplied source. Keep each excerpt bounded.
+  const attachedText = request?.content
+    .filter((block): block is TextBlock => block.type === 'text')
+    .slice(1)
+  for (const [index, block] of attachedText?.entries() ?? []) {
+    lines.push('', `## Contenido del adjunto de texto ${index + 1}`, block.text.slice(0, 4_000))
+    if (block.text.length > 4_000) lines.push('[Contenido truncado para mantener breve el informe de revisión.]')
+  }
   lines.push('', '# Lo que hizo el agente principal')
   for (const message of chat.messages.slice(turnStart + 1)) {
     for (const block of message.content) {
