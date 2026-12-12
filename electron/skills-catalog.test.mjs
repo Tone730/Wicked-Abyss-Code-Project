@@ -24,6 +24,16 @@ const expected = [
   'data-visualization',
   'accessibility-audit',
   'workflow-automation',
+  'roblox-development',
+  'roblox-luau',
+  'fivem-development',
+  'redm-rdr2-development',
+  'blender-modeling',
+  'procedural-modeling',
+  'game-asset-pipeline',
+  'game-character-rigging',
+  'game-ui-hud',
+  'world-building',
 ]
 
 test('bundled specialist skills exist, have valid frontmatter, and contain actionable workflows', () => {
