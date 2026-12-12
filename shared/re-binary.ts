@@ -253,6 +253,9 @@ export interface ElfMetadataReport {
   isElf: boolean
   sections: string[]
   dependencies: string[]
+  soname: string | null
+  rpaths: string[]
+  runpaths: string[]
   symbols: Array<{ name: string; binding: string; type: string; defined: boolean }>
   issues: string[]
   limitations: string[]
@@ -263,7 +266,7 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   maxItems = boundedItemLimit(maxItems)
   const report: ElfMetadataReport = {
-    isElf: false, sections: [], dependencies: [], symbols: [], issues: [],
+    isElf: false, sections: [], dependencies: [], soname: null, rpaths: [], runpaths: [], symbols: [], issues: [],
     limitations: ['Static ELF section, symbol, and DT_NEEDED dependency metadata only; relocations, symbol versioning, DWARF, signatures, and runtime behavior are not analyzed. Stripped binaries may not contain a regular symbol table.'],
   }
   const issue = (message: string) => { if (report.issues.length < 32) report.issues.push(message) }
@@ -333,7 +336,7 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
       else if (section.nameOffset !== 0) issue(`Section ${i} has an invalid name offset.`)
     }
   }
-  // DT_NEEDED entries in SHT_DYNAMIC identify shared-library dependencies.
+  // Dynamic string tags expose dependency names and loader search hints.\n  // These are observations only; paths are not resolved or loaded.
   // Parse only bounded section-backed tables; no loader or executable code is invoked.
   for (let index = 0; index < sections.length && report.dependencies.length < maxItems; index++) {
     const table = sections[index]
@@ -357,10 +360,16 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
       const value = is64 ? u64(at + 8) : u32(at + 4)
       if (tag === null || value === null) { issue(`Dynamic section ${index} contains an unsafe entry.`); break }
       if (tag === 0) { terminated = true; break }
-      if (tag === 1) {
+      if (tag === 1 || tag === 14 || tag === 15 || tag === 29) {
         const name = boundedString(strings, value)
-        if (name) report.dependencies.push(name)
-        else issue(`Dynamic section ${index} contains an invalid DT_NEEDED string offset.`)
+        if (!name) {
+          issue(`Dynamic section ${index} contains an invalid dynamic-string offset for tag ${tag}.`)
+          continue
+        }
+        if (tag === 1 && report.dependencies.length < maxItems) report.dependencies.push(name)
+        else if (tag === 14 && report.soname === null) report.soname = name
+        else if (tag === 15 && report.rpaths.length < maxItems) report.rpaths.push(name)
+        else if (tag === 29 && report.runpaths.length < maxItems) report.runpaths.push(name)
       }
     }
     if (!terminated && Math.floor(table.size / stride) <= count) {
