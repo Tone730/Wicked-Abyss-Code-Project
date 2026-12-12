@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isCandidateModelFile, isUsableModelFile, localModelFileName, localStartupFailureKind } from './local-model-utils.ts'
+import { isCandidateModelFile, isUsableModelFile, localLaunchTune, localModelFileName, localStartupFailureKind } from './local-model-utils.ts'
 
 test('model discovery accepts regular GGUF files and excludes auxiliary or non-files', () => {
   assert.equal(isCandidateModelFile('assistant.gguf', true), true)
@@ -36,4 +36,18 @@ test('startup diagnostics classify common llama.cpp failures conservatively', ()
   assert.equal(localStartupFailureKind('error: unknown argument --new-flag'), 'option')
   assert.equal(localStartupFailureKind('failed to load model: invalid GGUF header'), 'model')
   assert.equal(localStartupFailureKind('server stopped unexpectedly'), 'unknown')
+})
+
+test('local launch tuning accepts only bounded numeric settings', () => {
+  assert.deepEqual(localLaunchTune({ ctx: 32_768, batch: 2048, cacheType: 'q8_0' }), {
+    ctx: 32_768, batch: 2048, cache: 'q8_0',
+  })
+  assert.deepEqual(localLaunchTune({ ctx: 4096, batch: 256, cacheType: 'q4_0' }), {
+    ctx: 4096, batch: 256, cache: 'q4_0',
+  })
+  assert.equal(localLaunchTune({ ctx: 131_073, batch: 2048, cacheType: 'q8_0' }), null)
+  assert.equal(localLaunchTune({ ctx: 32_768, batch: 8193, cacheType: 'q8_0' }), null)
+  assert.equal(localLaunchTune({ ctx: '32768', batch: 2048, cacheType: 'q8_0' }), null)
+  assert.equal(localLaunchTune({ ctx: 32_768, batch: 2048, cacheType: 'auto' }), null)
+  assert.equal(localLaunchTune(null), null)
 })
