@@ -17,7 +17,7 @@ export interface PcInfo {
 function gpu(): { name: string; vramGb: number | null } | null {
   const nvidia = spawnSync('nvidia-smi', ['--query-gpu=name,memory.total', '--format=csv,noheader,nounits'], { encoding: 'utf8', windowsHide: true, timeout: 8_000 })
   if (nvidia.status === 0 && nvidia.stdout.trim()) {
-    const [name, mem] = nvidia.stdout.trim().split('\\n')[0]!.split(',').map(part => part.trim())
+    const [name, mem] = nvidia.stdout.trim().split('\n')[0]!.split(',').map(part => part.trim())
     const mb = Number(mem)
     if (name) return { name, vramGb: Number.isFinite(mb) && mb > 0 ? Math.round(mb / 1024) : null }
   }
