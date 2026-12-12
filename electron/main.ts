@@ -341,6 +341,9 @@ function registerIpc(): void {
   })
 }
 
+// Ensure a local packet capture is asked to stop whenever the desktop app exits.
+app.on('before-quit', () => stopMetadataCapture())
+
 process.on('uncaughtException', error => logLine(`error: ${error.stack ?? error.message}`))
 process.on('unhandledRejection', reason => logLine(`promesa rechazada: ${reason instanceof Error ? reason.stack : String(reason)}`))
 
