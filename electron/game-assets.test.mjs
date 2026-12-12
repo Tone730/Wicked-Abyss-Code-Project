@@ -112,17 +112,17 @@ test('collision proxy encloses source bounds and rejects invalid input', () => {
     const primitiveCheck = validateObj(primitive.obj)
     assert.equal(primitiveCheck.errors.length, 0)
     assert.ok(primitiveCheck.faces > 10)
-    const primitivePoints = primitive.obj.split('\\n').filter(line => line.startsWith('v ')).map(line => line.trim().split(/\\s+/).slice(1).map(Number))
+    const primitivePoints = primitive.obj.split('\n').filter(line => line.startsWith('v ')).map(line => line.trim().split(/\s+/).slice(1).map(Number))
     const primitiveBounds = [0, 1, 2].map(axis => [Math.min(...primitivePoints.map(point => point[axis])), Math.max(...primitivePoints.map(point => point[axis]))])
     assert.deepEqual(primitiveBounds, [[-2, 2], [-1, 1], [-3, 3]])
   }
 
-  const offsetSource = generateGameMesh({ shape: 'box', width: 2, depth: 4, height: 6 }).obj.replace(/^v ([^\\n]+)$/gm, line => {
-    const p = line.slice(2).split(/\\s+/).map(Number)
+  const offsetSource = generateGameMesh({ shape: 'box', width: 2, depth: 4, height: 6 }).obj.replace(/^v ([^\n]+)$/gm, line => {
+    const p = line.slice(2).split(/\s+/).map(Number)
     return `v ${p[0] + 10} ${p[1] - 5} ${p[2] + 2}`
   })
   const offsetProxy = generateCollisionProxy(offsetSource, 'OffsetProxy', 'box')
-  const offsetPoints = offsetProxy.obj.split('\\n').filter(line => line.startsWith('v ')).map(line => line.trim().split(/\\s+/).slice(1).map(Number))
+  const offsetPoints = offsetProxy.obj.split('\n').filter(line => line.startsWith('v ')).map(line => line.trim().split(/\s+/).slice(1).map(Number))
   const offsetBounds = [0, 1, 2].map(axis => [Math.min(...offsetPoints.map(point => point[axis])), Math.max(...offsetPoints.map(point => point[axis]))])
   assert.deepEqual(offsetBounds, [[9, 11], [-7, -3], [-1, 5]])
   assert.throws(() => generateCollisionProxy('not an obj'), /invalid OBJ/i)
