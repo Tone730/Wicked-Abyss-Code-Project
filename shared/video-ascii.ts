@@ -35,7 +35,7 @@ export function buildAsciiRenderFilters(frameCount: number, fps: number, fontFil
     const start = (index / fps).toFixed(6)
     const end = ((index + 1) / fps).toFixed(6)
     const file = `frame-${String(index + 1).padStart(4, '0')}.txt`
-    return `drawtext=fontfile='${escapedFont}':fontsize=${fontSize}:fontcolor=${fontColor}:x=(w-text_w)/2:y=(h-text_h)/2:line_spacing=1:expansion=none:textfile=${file}:enable=gte(t\\\\,${start})*lt(t\\\\,${end})`
+    return `drawtext=fontfile='${escapedFont}':fontsize=${fontSize}:fontcolor=${fontColor}:x=(w-text_w)/2:y=(h-text_h)/2:line_spacing=1:expansion=none:textfile=${file}:enable=gte(t\\,${start})*lt(t\\,${end})`
   }).join(',')
 }
 
