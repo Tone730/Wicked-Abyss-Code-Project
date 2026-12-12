@@ -62,3 +62,23 @@ toggle.addEventListener('click',()=>playing?stop():play());seek.addEventListener
 </script></body></html>
 `
 }
+
+export function parseAsciiSequence(source: string): { frames: string[]; fps: number } {
+  const normalized = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+  const markers = [...normalized.matchAll(/^FRAME\s+\d{4,}\s*$/gm)]
+  if (!markers.length) throw new Error('No FRAME markers found in the ASCII sequence.')
+  if (markers.length > 600) throw new Error('ASCII sequence exceeds the 600-frame playback limit.')
+  const frames: string[] = []
+  for (let index = 0; index < markers.length; index++) {
+    const marker = markers[index]!
+    const start = (marker.index ?? 0) + marker[0].length
+    const end = index + 1 < markers.length ? markers[index + 1]!.index! : normalized.length
+    const frame = normalized.slice(start, end).replace(/^\n/, '').replace(/\n+$/, '')
+    if (!frame) throw new Error(`ASCII frame ${index + 1} is empty.`)
+    frames.push(frame)
+  }
+  const fpsMatch = normalized.match(/Sample rate:\s*(\d+(?:\.\d+)?)\s*fps/i)
+  const fps = fpsMatch ? Number(fpsMatch[1]) : 6
+  if (!Number.isFinite(fps) || fps < 1 || fps > 30) throw new Error('ASCII sequence sample rate must be between 1 and 30 FPS.')
+  return { frames, fps }
+}
