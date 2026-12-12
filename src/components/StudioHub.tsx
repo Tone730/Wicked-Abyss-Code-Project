@@ -581,6 +581,8 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       setPackets(result.packets.slice(-150))
       setReviewedAlertIds([])
       setSelectedPacket(null)
+      setSearchText('')
+      setProtocolFilter('all')
       setDataSource('Imported PCAP/PCAPNG: ' + result.fileName)
       setMessage(result.packets.length
         ? `Imported ${result.fileName}: ${result.packets.length} real packet metadata records read (up to 500); the latest 150 are retained in this live sample.`
@@ -598,6 +600,8 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       setPackets([])
       setReviewedAlertIds([])
       setSelectedPacket(null)
+      setSearchText('')
+      setProtocolFilter('all')
       setDataSource('Live local interface: ' + (interfaces.find(item => item.id === selected)?.name || selected))
       setRunning(true)
     } catch (e) {
