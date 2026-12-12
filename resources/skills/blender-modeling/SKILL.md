@@ -15,3 +15,8 @@ description: Create, refine, rig, texture, light, and export professional 3D ass
 8. Re-import exported files into a clean scene or target tool and compare scale, axes, materials, normals, and pivots.
 
 Do not claim Blender rendered or exported an asset unless the application actually ran and the output was inspected.
+
+
+## OBJ UV diagnostics
+
+Use `inspect_game_mesh_uvs` on Wavefront OBJ files before texture painting, material assignment, or Blender LOD generation. It reports per-face-corner UV coverage, faces without any UVs, referenced coordinates outside the 0..1 tile, zero-area UV triangles, and the bounds of referenced UVs. Out-of-range UVs can be intentional for tiling or texture atlases. The tool is diagnostic only: it does not unwrap, repack, or repair UVs, and it does not establish engine compatibility.
