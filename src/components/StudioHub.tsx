@@ -319,7 +319,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [nextSteps, setNextSteps] = useState('')
   const [dataSource, setDataSource] = useState('No real capture loaded yet')
   const [includeDnsNames, setIncludeDnsNames] = useState(false)
-  const [alertFilter, setAlertFilter] = useState<'all' | 'Review' | 'Info' | 'Context'>('all')
+  const [alertFilter, setAlertFilter] = useState<'all' | 'unreviewed' | 'Review' | 'Info' | 'Context'>('all')
   const [reviewedAlertIds, setReviewedAlertIds] = useState<string[]>([])
 
   // Derived dashboard metrics are calculated only from the bounded, in-memory
@@ -380,9 +380,16 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
     })),
   ]
   const reviewedAlertCount = investigationAlerts.filter(alert => reviewedAlertIds.includes(alert.id)).length
-  const visibleInvestigationAlerts = alertFilter === 'all'
-    ? investigationAlerts
-    : investigationAlerts.filter(alert => alert.severity === alertFilter)
+  const unreviewedAlertCount = investigationAlerts.length - reviewedAlertCount
+  const alertSeverityCounts = investigationAlerts.reduce<Record<string, number>>((counts, alert) => {
+    counts[alert.severity] = (counts[alert.severity] ?? 0) + 1
+    return counts
+  }, {})
+  const visibleInvestigationAlerts = investigationAlerts.filter(alert => {
+    if (alertFilter === 'unreviewed') return !reviewedAlertIds.includes(alert.id)
+    if (alertFilter === 'all') return true
+    return alert.severity === alertFilter
+  })
   const availableProtocols = Array.from(new Set(packets.map(packet => packet.protocol || 'Unknown'))).sort()
   const normalizedSearch = searchText.trim().toLowerCase()
   const filteredPackets = packets.filter(packet => {
@@ -665,10 +672,15 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       <div className="mb-4 rounded-xl border border-line bg-primary p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h4 className="m-0 text-xs font-semibold text-fg">Investigation alerts</h4>
-          <span className="text-[10px] text-fg-3">{investigationAlerts.length} signals · {reviewedAlertCount} reviewed</span>
+          <span className="text-[10px] text-fg-3">{investigationAlerts.length} signals · {reviewedAlertCount} reviewed · {unreviewedAlertCount} unreviewed</span>
+        </div>
+        <div className="mb-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-fg-3" aria-label="Alert counts by severity">
+          <span>Review: {alertSeverityCounts.Review ?? 0}</span>
+          <span>Info: {alertSeverityCounts.Info ?? 0}</span>
+          <span>Context: {alertSeverityCounts.Context ?? 0}</span>
         </div>
         <div className="mb-3 flex flex-wrap gap-2" aria-label="Filter investigation alerts">
-          {(['all', 'Review', 'Info', 'Context'] as const).map(filter => <button key={filter} type="button" aria-pressed={alertFilter === filter} onClick={() => setAlertFilter(filter)} className={`rounded-lg border px-3 py-1.5 text-[10px] ${alertFilter === filter ? 'border-accent bg-accent-soft text-accent-light' : 'border-line text-fg-3 hover:bg-hover'}`}>{filter === 'all' ? 'All' : filter}</button>)}
+          {(['all', 'unreviewed', 'Review', 'Info', 'Context'] as const).map(filter => <button key={filter} type="button" aria-pressed={alertFilter === filter} onClick={() => setAlertFilter(filter)} className={`rounded-lg border px-3 py-1.5 text-[10px] ${alertFilter === filter ? 'border-accent bg-accent-soft text-accent-light' : 'border-line text-fg-3 hover:bg-hover'}`}>{filter === 'all' ? 'All' : filter === 'unreviewed' ? `Unreviewed (${unreviewedAlertCount})` : filter}</button>)}
         </div>
         {visibleInvestigationAlerts.length ? <div className="grid gap-2">
           {visibleInvestigationAlerts.map(alert => <article key={alert.id} className="rounded-lg border border-line bg-panel p-3">
