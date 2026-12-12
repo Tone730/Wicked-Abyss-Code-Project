@@ -1034,8 +1034,77 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   )
 }
 
+type StudioProject = { id: string; name: string; description: string; updatedAt: number }
+const STUDIO_PROJECTS_KEY = 'wicked-ai.studio-projects.v1'
+
+function readStudioProjects(): StudioProject[] {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(STUDIO_PROJECTS_KEY) || '[]')
+    if (!Array.isArray(raw)) return []
+    return raw.filter((item): item is StudioProject => Boolean(item) && typeof item === 'object'
+      && typeof item.id === 'string' && typeof item.name === 'string'
+      && typeof item.description === 'string' && typeof item.updatedAt === 'number')
+      .slice(0, 100)
+  } catch { return [] }
+}
+
+function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (prompt: string) => void }) {
+  const [projects, setProjects] = useState<StudioProject[]>(readStudioProjects)
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    try { localStorage.setItem(STUDIO_PROJECTS_KEY, JSON.stringify(projects)) }
+    catch { setMessage('Could not save the project library in this app profile.') }
+  }, [projects])
+
+  const createProject = () => {
+    const cleanName = name.trim().slice(0, 100)
+    const cleanDescription = description.trim().slice(0, 1000)
+    if (!cleanName) { setMessage('Enter a project name first.'); return }
+    const project = { id: globalThis.crypto?.randomUUID?.() ?? String(Date.now()), name: cleanName, description: cleanDescription, updatedAt: Date.now() }
+    setProjects(current => [project, ...current].slice(0, 100))
+    setName('')
+    setDescription('')
+    setMessage('Project added to your local library.')
+  }
+
+  const openProject = (project: StudioProject) => {
+    onLaunch([
+      'Open this Wicked AI project workspace.',
+      `Project: ${project.name}`,
+      project.description ? `Project brief: ${project.description}` : '',
+      'Inspect the current workspace and repository state before editing. Preserve existing files, explain the next concrete task, and make changes only after identifying the project structure. Do not claim files or tools exist until verified.',
+    ].filter(Boolean).join('\\n\\n'))
+  }
+
+  return (
+    <section className="mx-auto w-full max-w-[760px]">
+      <button type="button" onClick={onBack} className="mb-5 rounded-lg border border-line px-3 py-2 text-xs text-fg-2 hover:bg-hover">← Back to studios</button>
+      <p className="m-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-light">Wicked AI · Development</p>
+      <h3 className="mb-1 mt-1 text-lg font-semibold text-fg">Project Library</h3>
+      <p className="mb-5 mt-0 text-xs text-fg-3">Keep project briefs together and reopen a focused workspace whenever you return. Entries are saved locally in this app profile.</p>
+      <div className="mb-5 rounded-xl border border-line bg-primary p-4">
+        <label className="mb-1 block text-[10px] text-fg-3" htmlFor="wicked-project-name">Project name</label>
+        <input id="wicked-project-name" value={name} onChange={event => setName(event.target.value)} maxLength={100} placeholder="e.g. Wicked Clothing Studio" className="mb-3 w-full rounded-lg border border-line bg-panel px-3 py-2 text-xs text-fg" />
+        <label className="mb-1 block text-[10px] text-fg-3" htmlFor="wicked-project-description">Project brief (optional)</label>
+        <textarea id="wicked-project-description" value={description} onChange={event => setDescription(event.target.value)} maxLength={1000} rows={3} placeholder="What are you building? Record the goal and current milestone…" className="w-full resize-y rounded-lg border border-line bg-panel px-3 py-2 text-xs text-fg" />
+        <button type="button" onClick={createProject} className="mt-3 rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white hover:brightness-110">Add project</button>
+        {message && <p role="status" className="mb-0 mt-2 text-[10px] text-fg-3">{message}</p>}
+      </div>
+      <div className="mb-2 flex items-center justify-between"><h4 className="m-0 text-xs font-semibold text-fg">Your projects</h4><span className="text-[10px] text-fg-3">{projects.length} saved</span></div>
+      {projects.length ? <div className="grid gap-2">{projects.map(project => <article key={project.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-primary p-3">
+        <div className="min-w-0 flex-1"><h5 className="m-0 truncate text-xs font-semibold text-fg">{project.name}</h5><p className="mb-0 mt-1 line-clamp-2 text-[10px] text-fg-3">{project.description || 'No project brief added.'}</p><p className="mb-0 mt-1 text-[9px] text-fg-3">Updated {new Date(project.updatedAt).toLocaleString()}</p></div>
+        <div className="flex gap-2"><button type="button" onClick={() => openProject(project)} className="rounded-lg bg-accent px-3 py-2 text-[10px] font-semibold text-white">Open workspace</button><button type="button" onClick={() => setProjects(current => current.filter(item => item.id !== project.id))} aria-label={`Remove ${project.name}`} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2">Remove</button></div>
+      </article>)}</div> : <div className="rounded-xl border border-dashed border-line p-8 text-center"><p className="m-0 text-xs text-fg-3">Your project library is empty. Add your first project above.</p></div>}
+    </section>
+  )
+}
+
 export function StudioHub({ onClose, onLaunch }: { onClose: () => void; onLaunch: (prompt: string) => void }) {
   const [trainingOpen, setTrainingOpen] = useState(false)
+  const [projectLibraryOpen, setProjectLibraryOpen] = useState(false)
   const [trainingModule, setTrainingModule] = useState<'menu' | 'malware' | 'network' | 'live'>('menu')
   return (
     <div
@@ -1049,7 +1118,7 @@ export function StudioHub({ onClose, onLaunch }: { onClose: () => void; onLaunch
         aria-labelledby="studio-hub-title"
         className="max-h-[min(760px,90vh)] w-full max-w-[960px] overflow-y-auto rounded-2xl border border-line bg-panel p-6 shadow-2xl"
       >
-        {trainingOpen ? (
+        {projectLibraryOpen ? <ProjectLibrary onBack={() => setProjectLibraryOpen(false)} onLaunch={onLaunch} /> : trainingOpen ? (
           trainingModule === 'malware' ? <TrainingLesson onBack={() => setTrainingModule('menu')} />
             : trainingModule === 'network' ? <NetworkTrafficLesson onBack={() => setTrainingModule('menu')} />
             : trainingModule === 'live' ? <LiveTrafficCapture onBack={() => setTrainingModule('menu')} />
@@ -1078,6 +1147,7 @@ export function StudioHub({ onClose, onLaunch }: { onClose: () => void; onLaunch
               </div>
               <button type="button" onClick={onClose} aria-label="Close Studio Hub" className="rounded-lg border border-line px-3 py-2 text-sm text-fg-2 hover:bg-hover">Close</button>
             </header>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-primary p-4"><div><h3 className="m-0 text-sm font-semibold text-fg">Project Library</h3><p className="mb-0 mt-1 text-[11px] text-fg-3">Save project briefs and reopen focused workspaces.</p></div><button type="button" onClick={() => setProjectLibraryOpen(true)} className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white">Open project library</button></div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {STUDIOS.map(studio => (
                 <article key={studio.id} className="flex flex-col rounded-xl border border-line bg-primary/70 p-4">
