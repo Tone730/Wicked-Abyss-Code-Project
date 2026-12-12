@@ -277,6 +277,39 @@ export function validateObj(source: string): { vertices: number; faces: number; 
 }
 
 
+export interface ObjBoundsReport {
+  vertices: number
+  min: [number, number, number]
+  max: [number, number, number]
+  center: [number, number, number]
+  dimensions: [number, number, number]
+}
+
+/** Return axis-aligned bounds for valid OBJ vertex records. */
+export function analyzeObjBounds(source: string): ObjBoundsReport {
+  const checked = validateObj(source)
+  if (checked.errors.length) throw new Error(`Cannot inspect bounds of invalid OBJ: ${checked.errors.slice(0, 5).join('; ')}`)
+  const min: [number, number, number] = [Infinity, Infinity, Infinity]
+  const max: [number, number, number] = [-Infinity, -Infinity, -Infinity]
+  let vertices = 0
+  for (const raw of source.replace(/\\r\\n?/g, '\\n').split('\\n')) {
+    const parts = raw.trim().split(/\\s+/)
+    if (parts[0] !== 'v') continue
+    const point = parts.slice(1, 4).map(Number)
+    if (point.length !== 3 || !point.every(Number.isFinite)) continue
+    vertices++
+    for (let axis = 0; axis < 3; axis++) {
+      min[axis] = Math.min(min[axis]!, point[axis]!)
+      max[axis] = Math.max(max[axis]!, point[axis]!)
+    }
+  }
+  if (!vertices) throw new Error('OBJ contains no valid vertices.')
+  const dimensions: [number, number, number] = [0, 1, 2].map(axis => max[axis]! - min[axis]!) as [number, number, number]
+  const center: [number, number, number] = [0, 1, 2].map(axis => (max[axis]! + min[axis]!) / 2) as [number, number, number]
+  return { vertices, min, max, center, dimensions }
+}
+
+
 export interface ObjTopologyReport {
   vertices: number
   faces: number
