@@ -627,6 +627,64 @@ const runCommand: Tool = {
   },
 }
 
+const createMediaProject: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'create_media_project',
+    description: 'Create a non-destructive local media project workspace with organized source, frames, ASCII, subtitles, assets, and exports folders plus a project manifest. Refuses to overwrite an existing folder.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'New project folder path, absolute or relative to workspace.' },
+        name: { type: 'string', description: 'Project display name.' },
+        description: { type: 'string', description: 'Optional project description.' },
+        frame_rate: { type: 'number', description: 'Optional target frame rate (1–120, default 30).' },
+        width: { type: 'number', description: 'Optional target width in pixels (160–7680, default 1920).' },
+        height: { type: 'number', description: 'Optional target height in pixels (90–4320, default 1080).' },
+      },
+      required: ['path', 'name'],
+    },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const root = resolvePath(str(input, 'path'), ctx.workspace)
+    const name = str(input, 'name').trim()
+    const description = str(input, 'description', false).trim()
+    if (!name || name.length > 100) throw new ToolError('Project name must contain 1–100 characters.')
+    if (description.length > 1000) throw new ToolError('Project description must be 1000 characters or fewer.')
+    const frameRate = num(input, 'frame_rate') ?? 30
+    const width = Math.round(num(input, 'width') ?? 1920)
+    const height = Math.round(num(input, 'height') ?? 1080)
+    if (frameRate < 1 || frameRate > 120) throw new ToolError('Target frame rate must be 1–120.')
+    if (width < 160 || width > 7680 || height < 90 || height > 4320) throw new ToolError('Project dimensions are outside supported bounds.')
+    if (await fs.promises.stat(root).catch(() => null)) throw new ToolError(`Project folder already exists; choose a new path: ${root}`)
+    const staging = `${root}.wicked-project-tmp-${process.pid}`
+    if (await fs.promises.stat(staging).catch(() => null)) throw new ToolError('A previous interrupted project creation uses the staging path. Inspect it before retrying.')
+    const folders = ['source', 'frames', 'ascii', 'subtitles', 'assets', 'exports']
+    try {
+      await fs.promises.mkdir(staging, { recursive: false })
+      await Promise.all(folders.map(folder => fs.promises.mkdir(path.join(staging, folder))))
+      const manifest = {
+        schemaVersion: 1,
+        application: 'Wicked AI',
+        project: { name, description, createdAt: new Date().toISOString() },
+        settings: { frameRate, width, height, pixelAspectRatio: '1:1' },
+        folders: Object.fromEntries(folders.map(folder => [folder, folder])),
+        workflow: ['inspect_media_file', 'extract_video_frames', 'frames_to_ascii', 'subtitle_validate', 'subtitle_convert', 'subtitle_burn_in'],
+        assets: [],
+      }
+      await fs.promises.writeFile(path.join(staging, 'project.json'), JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx' })
+      if (await fs.promises.stat(root).catch(() => null)) throw new ToolError('Project folder appeared during creation; refusing to replace it.')
+      await fs.promises.rename(staging, root)
+    } catch (error) {
+      await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => {})
+      if (error instanceof ToolError) throw error
+      throw new ToolError(`Could not create media project: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    return { text: `Created Wicked AI media project: ${root}\nFolders: ${folders.join(', ')}\nManifest: project.json\nTarget: ${width}×${height} at ${frameRate} FPS. Originals are kept in source; rendered work belongs in exports.` }
+  },
+}
+
 const inspectMediaFile: Tool = {
   kind: 'read',
   schema: {
@@ -1513,7 +1571,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, inspectMediaFile, videoToAscii, asciiPlayerExport, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, scaffoldGameProject, generateGameMeshTool, validateGameMesh,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, inspectMediaFile, videoToAscii, asciiPlayerExport, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, scaffoldGameProject, generateGameMeshTool, validateGameMesh,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
