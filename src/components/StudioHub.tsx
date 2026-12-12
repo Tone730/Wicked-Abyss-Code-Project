@@ -364,6 +364,20 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
     return () => { offPacket(); offStopped(); void window.abyss.netcapture.stop().catch(() => undefined) }
   }, [])
 
+  const importCapture = async () => {
+    setBusy(true); setError(''); setMessage('')
+    try {
+      const result = await window.abyss.netcapture.importFile()
+      if (!result) return
+      setPackets(result.packets.slice(-150))
+      setSelectedPacket(null)
+      setMessage(`Imported ${result.fileName}: ${result.packets.length} packet metadata records read (up to 500).`)
+      setRunning(false)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally { setBusy(false) }
+  }
+
   const start = async () => {
     setBusy(true); setError(''); setMessage('')
     try {
@@ -393,6 +407,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
           {interfaces.map(item => <option key={item.id} value={item.id}>{item.id}. {item.name}</option>)}
         </select>
         <button type="button" onClick={() => void refresh()} disabled={running || busy} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Refresh</button>
+        <button type="button" onClick={() => void importCapture()} disabled={running || busy} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Import PCAP/PCAPNG</button>
         {!running ? <button type="button" onClick={() => void start()} disabled={!selected || busy} className="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white disabled:opacity-40">{busy ? 'Starting…' : 'Start capture'}</button> : <button type="button" onClick={() => void stop()} disabled={busy} className="rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white">{busy ? 'Stopping…' : 'Stop capture'}</button>}
       </div>
       {error && <p role="alert" className="mb-3 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">{error}</p>}
