@@ -172,10 +172,10 @@ export async function installLocalRuntime(
       `$exe = Get-ChildItem -LiteralPath ${quote(staging)} -Filter "llama-server.exe" -Recurse | Select-Object -First 1`,
       'if (-not $exe) { throw "llama-server.exe was not found in the official archive" }',
       `$dest = ${quote(path.dirname(executable))}`,
-      'Get-ChildItem -LiteralPath $dest -Force | Remove-Item -Recurse -Force',
       'Copy-Item -Path (Join-Path $exe.Directory.FullName "*") -Destination $dest -Recurse -Force',
       `if (-not (Test-Path -LiteralPath ${quote(executable)})) { throw "Runtime installation did not produce llama-server.exe" }`,
     ].join('; ')
+    signal.throwIfAborted()
     await new Promise<void>((resolve, reject) => {
       const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], {
         windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'],
