@@ -89,9 +89,16 @@ export function installedLibraryModels(installed: string[]): LocalModelRecommend
 }
 
 
-/** Conservative memory-fit estimate: reserve 2 GB of VRAM for the display and driver. */
+/** Estimate memory available to inference after reserving capacity for the OS and display. */
+export function estimatedInferenceMemoryGb(ramGb: number, vramGb: number | null): number {
+  const systemMemory = Number.isFinite(ramGb) && ramGb > 0 ? Math.max(0, ramGb - 4) : 0
+  const usableVram = vramGb !== null && Number.isFinite(vramGb) && vramGb > 0
+    ? Math.max(0, vramGb - 2) * 0.75
+    : 0
+  return Math.round((systemMemory + usableVram) * 10) / 10
+}
+
+/** Conservative estimate; never count all installed RAM/VRAM as free for model weights. */
 export function modelMemoryFit(model: LocalModelRecommendation, ramGb: number, vramGb: number | null): 'comfortable' | 'tight' {
-  const systemMemory = Number.isFinite(ramGb) && ramGb > 0 ? ramGb : 0
-  const usableVram = vramGb !== null && Number.isFinite(vramGb) ? Math.max(0, vramGb - 2) * 0.75 : 0
-  return systemMemory + usableVram >= model.minimumMemoryGb ? 'comfortable' : 'tight'
+  return estimatedInferenceMemoryGb(ramGb, vramGb) >= model.minimumMemoryGb ? 'comfortable' : 'tight'
 }
