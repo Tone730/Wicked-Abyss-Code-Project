@@ -345,9 +345,9 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const scanLikePeers = Object.entries(tcpPortFanout).filter(([, ports]) => ports.size >= 6)
   const unknownCount = packets.filter(packet => !packet.protocol || packet.protocol === 'Unknown').length
   const protocolPacketCount = (pattern: RegExp) => packets.filter(packet => pattern.test(packet.protocol || '')).length
-  const dnsPacketCount = protocolPacketCount(/\\bDNS\\b/i)
-  const tlsPacketCount = protocolPacketCount(/\\bTLS\\b|SSL/i)
-  const httpPacketCount = protocolPacketCount(/\\bHTTP\\b/i)
+  const dnsPacketCount = protocolPacketCount(/\bDNS\b/i)
+  const tlsPacketCount = protocolPacketCount(/\bTLS\b|SSL/i)
+  const httpPacketCount = protocolPacketCount(/\bHTTP\b/i)
   const availableProtocols = Array.from(new Set(packets.map(packet => packet.protocol || 'Unknown'))).sort()
   const normalizedSearch = searchText.trim().toLowerCase()
   const filteredPackets = packets.filter(packet => {
