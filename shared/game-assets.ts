@@ -737,7 +737,7 @@ export function generateCollisionProxy(source: string, name = 'WickedCollision',
   return { ...proxy, obj }
 }
 
-export interface TextureImageMetadata { format: 'PNG' | 'JPEG' | 'DDS' | 'BMP'; width: number; height: number; bitDepth?: number; colorType?: number; compression?: string; channels?: number }
+export interface TextureImageMetadata { format: 'PNG' | 'JPEG' | 'DDS' | 'BMP' | 'WebP'; width: number; height: number; bitDepth?: number; colorType?: number; compression?: string; channels?: number }
 /** Read common game-texture dimensions from headers without decoding pixel data. */
 export function inspectTextureImage(data: Uint8Array): TextureImageMetadata {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
@@ -760,6 +760,27 @@ export function inspectTextureImage(data: Uint8Array): TextureImageMetadata {
     const dib = u32le(14), width = Math.abs(view.getInt32(18,true)), height = Math.abs(view.getInt32(22,true)), bitDepth = view.getUint16(28,true), code = u32le(30)
     if (dib < 40 || !has(14,40) || !width || !height || ![1,4,8,16,24,32].includes(bitDepth)) return fail()
     return { format:'BMP', width, height, bitDepth, compression:code === 0 ? 'BI_RGB' : code === 3 ? 'BI_BITFIELDS' : 'BMP compression ' + code }
+  }
+  if (has(0,30) && String.fromCharCode(...data.slice(0,4)) === 'RIFF' && String.fromCharCode(...data.slice(8,12)) === 'WEBP') {
+    const chunk = String.fromCharCode(...data.slice(12,16))
+    if (chunk === 'VP8X') {
+      if (u32le(16) < 10) return fail()
+      const width = 1 + data[24]! + (data[25]! << 8) + (data[26]! << 16)
+      const height = 1 + data[27]! + (data[28]! << 8) + (data[29]! << 16)
+      if (!width || !height) return fail()
+      return { format:'WebP', width, height, compression:'VP8X extended' }
+    }
+    if (chunk === 'VP8 ' && has(0,30) && data[23] === 157 && data[24] === 1 && data[25] === 42) {
+      const width = (view.getUint16(26,true) & 16383), height = (view.getUint16(28,true) & 16383)
+      if (!width || !height) return fail()
+      return { format:'WebP', width, height, compression:'VP8 lossy' }
+    }
+    if (chunk === 'VP8L' && has(0,25) && data[20] === 47) {
+      const width = 1 + data[21]! + ((data[22]! & 63) << 8)
+      const height = 1 + (data[22]! >> 6) + (data[23]! << 2) + ((data[24]! & 15) << 10)
+      return { format:'WebP', width, height, compression:'VP8L lossless' }
+    }
+    return fail()
   }
   if (has(0,4) && data[0] === 255 && data[1] === 216) {
     let o = 2

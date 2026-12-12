@@ -304,6 +304,8 @@ test('texture headers report PNG, JPEG, DDS and BMP dimensions', () => {
   const bmp = new Uint8Array(54); bmp.set([66,77]); const bv = new DataView(bmp.buffer)
   bv.setUint32(14,40,true); bv.setInt32(18,320,true); bv.setInt32(22,-200,true); bv.setUint16(28,24,true); bv.setUint32(30,0,true)
   assert.deepEqual(inspectTextureImage(bmp), { format:'BMP', width:320, height:200, bitDepth:24, compression:'BI_RGB' })
+  const webp = new Uint8Array(30); webp.set([82,73,70,70,22,0,0,0,87,69,66,80,86,80,56,88,10,0,0,0,0,0,0,0,255,1,0,127,0,0])
+  assert.deepEqual(inspectTextureImage(webp), { format:'WebP', width:512, height:128, compression:'VP8X extended' })
 })
 test('texture header inspection rejects truncated and unknown data', () => {
   assert.throws(() => inspectTextureImage(new Uint8Array([137,80,78,71])), /Unsupported, truncated, or malformed/)

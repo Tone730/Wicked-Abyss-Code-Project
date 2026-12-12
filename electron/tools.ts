@@ -2185,7 +2185,7 @@ const inspectGameMeshMaterials: Tool = {
 
 const inspectTextureImageTool: Tool = {
   kind: 'read',
-  schema: { name: 'inspect_texture_image', description: 'Inspect PNG, JPEG, DDS, and BMP texture headers for dimensions and basic format metadata. Does not decode pixels or guarantee game-engine compatibility.', input_schema: { type: 'object', properties: { path: { type: 'string', description: 'Texture image file path.' } }, required: ['path'] } },
+  schema: { name: 'inspect_texture_image', description: 'Inspect PNG, JPEG, DDS, BMP, and WebP texture headers for dimensions and basic format metadata. Does not decode pixels or guarantee game-engine compatibility.', input_schema: { type: 'object', properties: { path: { type: 'string', description: 'Texture image file path.' } }, required: ['path'] } },
   paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
   async run(input, ctx) {
     const file = resolvePath(str(input, 'path'), ctx.workspace)
