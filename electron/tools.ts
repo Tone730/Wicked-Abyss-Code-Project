@@ -2307,6 +2307,69 @@ async function assertReCaseStorageInside(paths: ReturnType<typeof reCasePaths>, 
   }
 }
 
+const listReCases: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'list_re_cases',
+    description: 'List reverse-engineering cases in the current workspace, showing source provenance, creation date, and summary. Read-only; ignores malformed or unsafe case entries and never follows paths outside the workspace.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  paths: (_input, ws) => [resolvePath(RE_CASE_ROOT, ws)],
+  async run(_input, ctx) {
+    const workspaceReal = await fs.promises.realpath(ctx.workspace)
+    const root = resolvePath(RE_CASE_ROOT, ctx.workspace)
+    const rootStat = await fs.promises.lstat(root).catch(() => null)
+    if (!rootStat) return { text: 'No reverse-engineering cases have been created in this workspace.' }
+    if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) throw new ToolError('Reverse-engineering case root must be a real directory inside the workspace.')
+    const rootReal = await fs.promises.realpath(root)
+    if (!isInside(rootReal, workspaceReal)) throw new ToolError('Reverse-engineering case root resolves outside the workspace.')
+    const entries = await fs.promises.readdir(root, { withFileTypes: true })
+    const cases: Array<{ id: string; title: string; createdAt: string; sourcePath: string; sizeBytes: number; sha256: string; summary: string }> = []
+    let skipped = 0
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !RE_CASE_ID.test(entry.name)) { skipped++; continue }
+      const directory = path.join(root, entry.name)
+      const directoryReal = await fs.promises.realpath(directory).catch(() => null)
+      if (!directoryReal || !isInside(directoryReal, rootReal)) { skipped++; continue }
+      const metadataPath = path.join(directory, 'case.json')
+      const notesPath = path.join(directory, 'notes.md')
+      const metadataReal = await fs.promises.realpath(metadataPath).catch(() => null)
+      const notesReal = await fs.promises.realpath(notesPath).catch(() => null)
+      if (!metadataReal || !notesReal || !isInside(metadataReal, directoryReal) || !isInside(notesReal, directoryReal)) { skipped++; continue }
+      try {
+        const [metadataStat, notesStat, raw] = await Promise.all([
+          fs.promises.stat(metadataReal), fs.promises.stat(notesReal), fs.promises.readFile(metadataReal, 'utf8'),
+        ])
+        if (!metadataStat.isFile() || !notesStat.isFile()) { skipped++; continue }
+        const record = JSON.parse(raw)
+        if (record?.id !== entry.name || typeof record?.title !== 'string' || typeof record?.source?.path !== 'string') { skipped++; continue }
+        cases.push({
+          id: entry.name, title: record.title,
+          createdAt: typeof record.createdAt === 'string' ? record.createdAt : 'unknown',
+          sourcePath: record.source.path,
+          sizeBytes: Number.isSafeInteger(record.source.sizeBytes) && record.source.sizeBytes >= 0 ? record.source.sizeBytes : 0,
+          sha256: typeof record.source.sha256 === 'string' ? record.source.sha256 : 'not recorded',
+          summary: typeof record.summary === 'string' ? record.summary : '',
+        })
+      } catch { skipped++ }
+    }
+    cases.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id))
+    const lines = cases.map(item => [
+      item.title + ' [' + item.id + ']',
+      '  Created: ' + item.createdAt,
+      '  Source: ' + item.sourcePath + ' (' + item.sizeBytes + ' bytes)',
+      '  SHA-256: ' + item.sha256,
+      '  Summary: ' + item.summary.replace(/\\s+/g, ' ').slice(0, 400),
+    ].join('\\n'))
+    return { text: [
+      'Reverse-engineering cases: ' + cases.length,
+      ...lines,
+      skipped ? 'Skipped unsafe or malformed entries: ' + skipped : '',
+      cases.length ? 'Use read_re_case, verify_re_case_source, add_re_case_note, or export_re_case_report with a listed case id.' : 'No valid case records were found.',
+    ].filter(Boolean).join('\\n\\n') }
+  },
+}
+
 const createReCase: Tool = {
   kind: 'write',
   schema: {
@@ -2844,7 +2907,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
