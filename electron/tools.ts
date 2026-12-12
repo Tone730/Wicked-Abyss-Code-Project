@@ -20,7 +20,7 @@ import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
 import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, parseFfmpegShowInfoTimestamp, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
-import { analyzeObjBounds, analyzeObjMaterials, analyzeObjTopology, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
+import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjMaterials, analyzeObjTopology, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 import { inspectGameProjectManifest } from '../shared/game-project'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
@@ -1986,7 +1986,7 @@ const inspectGameMeshMaterials: Tool = {
   kind: 'read',
   schema: {
     name: 'inspect_game_mesh_materials',
-    description: 'Inspect OBJ material library references, used material names and face counts, faces without a material assignment, object names and groups. Does not parse external MTL files or validate texture paths.',
+    description: 'Inspect OBJ material assignments and parse referenced MTL files for common color, shading, opacity and texture-map directives. Reports missing MTL files. Texture-map values are shown as authored and are not resolved or validated.',
     input_schema: { type: 'object', properties: { path: { type: 'string', description: 'Wavefront OBJ path.' } }, required: ['path'] },
   },
   paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
@@ -1999,7 +1999,24 @@ const inspectGameMeshMaterials: Tool = {
     const usage = report.materialUsage.length
       ? report.materialUsage.map(item => '- ' + item.name + ': ' + item.faces + ' face(s)').join('\n')
       : 'No material assignments found.'
-    return { text: 'OBJ material report: ' + file + '\nMaterial libraries: ' + (report.materialLibraries.join(', ') || 'none referenced') + '\nUsed materials:\n' + usage + '\nFaces without material: ' + report.facesWithoutMaterial + '\nObjects: ' + (report.objects.join(', ') || 'none named') + '\nGroups: ' + (report.groups.join(', ') || 'none named') + '\nExternal MTL contents and texture file paths are not checked by this report.' }
+    const mtlReports: string[] = []
+    const missingLibraries: string[] = []
+    for (const library of report.materialLibraries) {
+      const libraryPath = path.resolve(path.dirname(file), library)
+      if (!isInside(libraryPath, ctx.workspace)) {
+        mtlReports.push(library + ': skipped (path resolves outside the workspace)')
+        continue
+      }
+      const mtlSource = await fs.promises.readFile(libraryPath, 'utf8').catch(() => null)
+      if (mtlSource === null) { missingLibraries.push(library); continue }
+      const materials = analyzeMtlMaterials(mtlSource)
+      mtlReports.push(library + ':\n' + (materials.length ? materials.map(material => {
+        const props = Object.entries(material.properties).flatMap(([key, values]) => values.map(value => '    ' + key + ' ' + value))
+        const maps = material.textureMaps.map(map => '    ' + map.directive + ' ' + map.value)
+        return '  ' + material.name + '\n' + [...props, ...maps].join('\n')
+      }).join('\n') : '  No supported material records found.'))
+    }
+    return { text: 'OBJ material report: ' + file + '\nMaterial libraries: ' + (report.materialLibraries.join(', ') || 'none referenced') + '\nUsed materials:\n' + usage + '\nFaces without material: ' + report.facesWithoutMaterial + '\nObjects: ' + (report.objects.join(', ') || 'none named') + '\nGroups: ' + (report.groups.join(', ') || 'none named') + '\nMTL details:\n' + (mtlReports.join('\n') || 'No readable MTL libraries.') + '\nMissing MTL libraries: ' + (missingLibraries.join(', ') || 'none') + '\nTexture map values are reported verbatim; file existence and engine compatibility are not checked.' }
   },
 }
 
