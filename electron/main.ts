@@ -28,7 +28,7 @@ import { buildPluginAutoprompt, quickPrompt } from './prompts'
 import { hardenSession, hardenWindow, isAllowedExternal, refuseDebugLaunch } from './security'
 import { getApiKey, getSettings, setApiKey, settingsView, updateSettings, workspaceOf } from './settings'
 import { stopAllBackground } from './tools'
-import { isCaptureRunning, listCaptureInterfaces, startMetadataCapture, stopMetadataCapture } from './netcapture'
+import { isCaptureRunning, listCaptureInterfaces, readCaptureFile, startMetadataCapture, stopMetadataCapture } from './netcapture'
 import { checkForUpdate, installUpdate } from './update'
 
 // Automated tests of the unpackaged app: isolated profile, and a window that
@@ -307,6 +307,17 @@ function registerIpc(): void {
   // Local packet training: metadata only, explicit start/stop, no payload capture.
   handle('netcapture:list', () => listCaptureInterfaces())
   handle('netcapture:status', () => ({ running: isCaptureRunning() }))
+  handle('netcapture:import', async () => {
+    if (!mainWindow) throw new Error('The application window is unavailable.')
+    if (isCaptureRunning()) throw new Error('Stop live capture before importing a saved capture.')
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Import network capture',
+      filters: [{ name: 'Packet captures', extensions: ['pcap', 'pcapng'] }],
+      properties: ['openFile'],
+    })
+    if (result.canceled || !result.filePaths[0]) return null
+    return { fileName: path.basename(result.filePaths[0]), packets: await readCaptureFile(result.filePaths[0]) }
+  })
   handle('netcapture:start', (interfaceId: string) => {
     if (!mainWindow) throw new Error('The application window is unavailable.')
     startMetadataCapture(String(interfaceId ?? ''), packet => {
