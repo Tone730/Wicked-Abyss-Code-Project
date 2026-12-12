@@ -72,3 +72,21 @@ test('refuses source paths outside the workspace', async () => {
     assert.equal(result.isError, true)
   })
 })
+
+
+test('rejects source symlinks that resolve outside the workspace', async () => {
+  await withWorkspace(async workspace => {
+    const outside = path.join(os.tmpdir(), `wicked-outside-${process.pid}.bin`)
+    await fs.writeFile(outside, Buffer.from([1, 2, 3]))
+    try {
+      await fs.symlink(outside, path.join(workspace, 'linked.bin'))
+      const result = await invoke('create_re_case', {
+        id: 'linked-analysis', title: 'Linked source', source_path: 'linked.bin', summary: 'Must remain inside.',
+      }, workspace)
+      assert.equal(result.isError, true)
+      assert.match(result.text, /external symlink targets/)
+    } finally {
+      await fs.rm(outside, { force: true })
+    }
+  })
+})
