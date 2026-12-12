@@ -1515,9 +1515,12 @@ const subtitleBurnIn: Tool = {
       throw new ToolError('FFmpeg reported success but did not produce a valid-sized video output.')
     }
     try {
-      await fs.promises.rename(outputTemp, output)
+      // A same-volume hard link publishes the completed file atomically and fails
+      // if another process creates the destination after our initial existence check.
+      await fs.promises.link(outputTemp, output)
+      await fs.promises.unlink(outputTemp)
     } catch (error) {
-      throw new ToolError(`Could not finalize rendered video: ${error instanceof Error ? error.message : String(error)}`)
+      throw new ToolError(`Could not safely finalize rendered video without replacing an existing file: ${error instanceof Error ? error.message : String(error)}`)
     } finally {
       await fs.promises.rm(tempRoot, { recursive: true, force: true })
     }
