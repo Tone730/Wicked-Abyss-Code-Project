@@ -24,6 +24,10 @@ let buffer = ''
 let stopRequested = false
 let captureImportInProgress = false
 
+export function isValidCaptureInterfaceId(value: string): boolean {
+  return /^\\d{1,6}$/.test(value)
+}
+
 export function parseInterfaces(output: string): CaptureInterface[] {
   return output.split(/\r?\n/).flatMap(line => {
     const match = line.match(/^\s*(\d+)\.\s+(.+?)\s*$/)
