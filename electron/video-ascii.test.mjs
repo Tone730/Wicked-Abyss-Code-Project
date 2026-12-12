@@ -56,3 +56,13 @@ test('parses numbered text animation frames and sample rate', async () => {
   assert.deepEqual(parsed.frames, ['@.', '.#'])
   assert.throws(() => parseAsciiSequence('no frames here'))
 })
+
+
+test('parses exact FFmpeg showinfo timestamps and rejects unrelated log lines', async () => {
+  const { parseFfmpegShowInfoTimestamp } = await import('../shared/video-ascii.ts')
+  assert.equal(parseFfmpegShowInfoTimestamp('[Parsed_showinfo] n: 0 pts: 0 pts_time:0.000000'), 0)
+  assert.equal(parseFfmpegShowInfoTimestamp('[Parsed_showinfo] n: 1 pts: 4 pts_time:0.500000'), 0.5)
+  assert.equal(parseFfmpegShowInfoTimestamp('pts_time:-0.125'), -0.125)
+  assert.equal(parseFfmpegShowInfoTimestamp('ordinary ffmpeg error'), null)
+  assert.equal(parseFfmpegShowInfoTimestamp('pts_time:nan'), null)
+})
