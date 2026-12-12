@@ -10,7 +10,7 @@ The application is built with Electron, React, TypeScript, Vite, Tailwind CSS, a
 
 - **Development Studio** — project workspaces, AI coding, debugging, build and test workflows.
 - **Reverse Engineering Studio** — planned Ghidra and REA adapters, binary metadata, analysis cases, and reports.
-- **Defensive Security Studio** — planned static malware analysis, PCAP/network inspection, detection engineering, and isolated lab workflows.
+- **Defensive Security Studio** — guided fictional network exercises plus an optional local live-traffic viewer that reads packet headers and connection metadata through Wireshark/TShark. Static malware analysis, richer PCAP workflows, detection engineering, and isolated labs remain planned.
 - **Game Modification & Security Research** — offline/single-player modding, authorized asset inspection, Windows internals learning, and defensive compatibility research.
 - **OSINT Studio** — passive public-source research with source provenance and case notes.
 - **Training Center** — guided, resettable malware-analysis and network-traffic exercises using safe or synthetic material.
@@ -33,6 +33,7 @@ The application is built with Electron, React, TypeScript, Vite, Tailwind CSS, a
 - pnpm.
 - Optional: a compatible NVIDIA GPU and sufficient system memory for local GGUF models.
 - Optional: a llama.cpp `llama-server.exe` build for local inference.
+- Optional, for live network training: Wireshark with TShark installed and available on `PATH`; Windows capture may also require Npcap and approved capture permissions.
 
 ## Development
 
@@ -49,6 +50,10 @@ pnpm dist
 ```
 
 The installer is written to `release`.
+
+## Live network training
+
+The Training Center includes fictional packet exercises and an optional live metadata capture screen. Live capture requires Wireshark/TShark to be installed separately. The capture process reads timestamps, endpoint addresses, ports, protocol labels, and packet lengths only; it does not request packet payloads, export captures, or send traffic data to a remote service. Capture starts only after the user selects an interface and presses Start, and stops when the user presses Stop or leaves the live lab. Use only on networks and devices you own or are authorized to monitor. A protocol or traffic pattern is an investigation clue, not a maliciousness verdict.
 
 ## Local model compatibility
 
