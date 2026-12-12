@@ -1219,11 +1219,6 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     setSelectedProject(project)
     setFolder(relative);
     setFileFilter('')
-    if (!switchingProject) {
-      setOpenedFile('')
-      setFileContent('')
-      setSavedContent('')
-    }
     setFileBusy(true)
     try { setEntries(await window.abyss.workspace.listProjectFiles(project.workspacePath, relative)) }
     catch (error) { setMessage(error instanceof Error ? error.message : 'Could not list project files.') }
