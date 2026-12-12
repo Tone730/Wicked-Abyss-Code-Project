@@ -252,6 +252,14 @@ function registerIpc(): void {
     if (!result.canceled && result.filePaths[0]) updateSettings({ workspace: result.filePaths[0] })
     return settingsView()
   })
+  handle('workspace:pick-project-folder', async () => {
+    if (!mainWindow) return null
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: tr('Elige la carpeta de este proyecto', 'Choose this project folder'),
+      properties: ['openDirectory', 'createDirectory'],
+    })
+    return result.canceled || !result.filePaths[0] ? null : result.filePaths[0]
+  })
   handle('workspace:open', (dir?: string) => {
     const target = typeof dir === 'string' && dir ? dir : workspaceOf(getSettings())
     fs.mkdirSync(target, { recursive: true })
