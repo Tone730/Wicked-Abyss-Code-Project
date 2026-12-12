@@ -804,7 +804,8 @@ export function inspectMachOMetadata(bytes: Uint8Array, maxItems = 256): MachOMe
         const platform = ({ 0x24: 1, 0x25: 2, 0x2f: 3, 0x30: 4, 0x31: 5 } as Record<number, number>)[command]
         const min = u32(cursor + 8)
         const version = (value: number) => [value >>> 16, (value >>> 8) & 0xff, value & 0xff].join('.')
-        report.buildVersion = { platform, minOS: version(min), sdk: 'not recorded', tools: [] }
+        if (platform !== undefined) report.buildVersion = { platform, minOS: version(min), sdk: 'not recorded', tools: [] }
+        else issue('An unrecognized legacy Mach-O minimum-version command was skipped.')
       }
     }
     if (command === 0x32) {
