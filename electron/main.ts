@@ -324,9 +324,11 @@ function registerIpc(): void {
   handle('netcapture:start', (interfaceId: string, includeDnsNames: boolean) => {
     if (!mainWindow) throw new Error('The application window is unavailable.')
     startMetadataCapture(String(interfaceId ?? ''), packet => {
-      mainWindow?.webContents.send('netcapture:packet', packet)
+      // Use the guarded sender so a packet arriving during window teardown
+      // cannot call webContents.send on a destroyed BrowserWindow.
+      send('netcapture:packet', packet)
     }, message => {
-      mainWindow?.webContents.send('netcapture:stopped', message)
+      send('netcapture:stopped', message)
     }, includeDnsNames === true)
     return { running: true }
   })
