@@ -1719,18 +1719,49 @@ const generateGameMeshTool: Tool = {
     } catch (error) {
       throw new ToolError(error instanceof Error ? error.message : String(error))
     }
-    const objTemp = `${output}.wicked-tmp`
-    const mtlTemp = `${material}.wicked-tmp`
+    const staging = await fs.promises.mkdtemp(path.join(path.dirname(output), '.wicked-mesh-'))
+    const objTemp = path.join(staging, 'asset.obj')
+    const mtlTemp = path.join(staging, 'asset.mtl')
+    const backups = [
+      { file: output, backup: path.join(staging, 'previous.obj') },
+      { file: material, backup: path.join(staging, 'previous.mtl') },
+    ]
+    const moved: typeof backups = []
+    const published: string[] = []
+    let preserveStaging = false
     try {
       await fs.promises.writeFile(objTemp, mesh.obj, { flag: 'wx' })
       await fs.promises.writeFile(mtlTemp, mesh.mtl, { flag: 'wx' })
-      if (input.overwrite === true) await Promise.all([fs.promises.rm(output, { force: true }), fs.promises.rm(material, { force: true })])
-      await fs.promises.rename(mtlTemp, material)
-      await fs.promises.rename(objTemp, output)
+      for (const item of backups) {
+        const exists = await fs.promises.stat(item.file).catch(() => null)
+        if (!exists) continue
+        if (input.overwrite !== true) throw new ToolError(`Refusing to overwrite existing mesh file: ${item.file}`)
+        await fs.promises.rename(item.file, item.backup)
+        moved.push(item)
+      }
+      // Hard-link publication is atomic and cannot overwrite a file created after
+      // the initial existence check. If either half fails, roll back the pair.
+      await fs.promises.link(mtlTemp, material)
+      published.push(material)
+      await fs.promises.link(objTemp, output)
+      published.push(output)
     } catch (error) {
-      await Promise.all([fs.promises.rm(objTemp, { force: true }), fs.promises.rm(mtlTemp, { force: true })])
+      await Promise.all(published.map(file => fs.promises.unlink(file).catch(() => {})))
+      const restoreErrors: string[] = []
+      for (const item of [...moved].reverse()) {
+        try { await fs.promises.rename(item.backup, item.file) }
+        catch (restoreError) { restoreErrors.push(`${item.backup} -> ${item.file}: ${restoreError instanceof Error ? restoreError.message : String(restoreError)}`) }
+      }
+      if (restoreErrors.length) {
+        preserveStaging = true
+        throw new ToolError(`Mesh export failed and prior files could not all be restored. Backups remain in ${staging}. ${restoreErrors.join('; ')}`)
+      }
       throw new ToolError(`Could not write mesh pair: ${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      if (!preserveStaging) await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => {})
     }
+    await Promise.all([fs.promises.unlink(objTemp).catch(() => {}), fs.promises.unlink(mtlTemp).catch(() => {})])
+    await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => {})
     return { text: `Generated ${str(input, 'shape')} mesh: ${output}\nVertices: ${mesh.vertices} | Faces: ${mesh.faces}\nMaterial: ${material}\nImport OBJ into Blender or Roblox Studio for further modeling. For FiveM/RedM, convert and validate in the appropriate game asset pipeline; this is not a native YDR/YDD export.` }
   },
 }
