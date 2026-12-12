@@ -13,7 +13,7 @@ test('generates valid box, cylinder, cone, and sphere OBJ meshes', () => {
     assert.ok(checked.normals > 0, `${shape} has face normals`)
     assert.match(mesh.obj, /^vt /m)
     assert.match(mesh.obj, /^vn /m)
-    assert.match(mesh.obj, /^f \\d+\\/\\d+\\/\\d+/m)
+    assert.match(mesh.obj, /^f \d+\/\d+\/\d+/m)
     assert.match(mesh.obj, /mtllib WickedGameAsset\.mtl/)
     assert.match(mesh.mtl, /newmtl WickedDefault/)
   }
@@ -30,6 +30,6 @@ test('OBJ validator catches malformed vertices and face references', () => {
 })
 
 test('OBJ validator rejects invalid UV and normal references', () => {
-  const result = validateObj('v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nvt 0 0\\nvn 0 0 1\\nf 1/2/1 2/1/1 3/1/1')
+  const result = validateObj('v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvn 0 0 1\nf 1/2/1 2/1/1 3/1/1')
   assert.ok(result.errors.some(error => error.includes('UV or normal index')))
 })
