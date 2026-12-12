@@ -1076,7 +1076,12 @@ const subtitleBurnIn: Tool = {
     const tempRoot = await fs.promises.mkdtemp(path.join(path.dirname(output), '.wicked-subtitles-'))
     const srtFile = path.join(tempRoot, 'captions.srt')
     const outputTemp = path.join(tempRoot, `rendered${path.extname(output)}`)
-    await fs.promises.writeFile(srtFile, formatSubtitles(parsed.cues, 'srt'), 'utf8')
+    try {
+      await fs.promises.writeFile(srtFile, formatSubtitles(parsed.cues, 'srt'), 'utf8')
+    } catch (error) {
+      await fs.promises.rm(tempRoot, { recursive: true, force: true })
+      throw new ToolError(`Could not stage subtitle track: ${error instanceof Error ? error.message : String(error)}`)
+    }
     const style = `FontName=${fontName},FontSize=${fontSize},PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=${outline},Shadow=1,Alignment=${alignment},MarginV=${marginV}`
     const filter = `subtitles=filename='${escapeFfmpegFilterPath(srtFile)}':force_style='${style}'`
     const args = ['-nostdin', '-hide_banner', '-loglevel', 'error', '-i', video, '-vf', filter, '-map', '0:v:0', '-map', '0:a?', '-map_metadata', '0', '-c:v', 'libx264', '-preset', 'medium', '-crf', '19', '-c:a', 'aac', '-b:a', '192k', '-y', outputTemp]
@@ -1114,8 +1119,13 @@ const subtitleBurnIn: Tool = {
       await fs.promises.rm(tempRoot, { recursive: true, force: true })
       throw new ToolError('FFmpeg reported success but did not produce a valid-sized video output.')
     }
-    await fs.promises.rename(outputTemp, output)
-    await fs.promises.rm(tempRoot, { recursive: true, force: true })
+    try {
+      await fs.promises.rename(outputTemp, output)
+    } catch (error) {
+      throw new ToolError(`Could not finalize rendered video: ${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      await fs.promises.rm(tempRoot, { recursive: true, force: true })
+    }
     return { text: `Rendered ${parsed.cues.length} subtitle cues into a new video: ${output}\nStyle: ${fontName}, ${fontSize}px, alignment ${alignment}. Original video and subtitle files were preserved. Review the rendered result before delivery.` }
   },
 }
