@@ -318,7 +318,8 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [caseNotes, setCaseNotes] = useState('')
   const [nextSteps, setNextSteps] = useState('')
   const [dataSource, setDataSource] = useState('No real capture loaded yet')
-  const [includeDnsNames, setIncludeDnsNames] = useState(false)\n  const [alertFilter, setAlertFilter] = useState<'all' | 'Review' | 'Info' | 'Context'>('all')
+  const [includeDnsNames, setIncludeDnsNames] = useState(false)
+  const [alertFilter, setAlertFilter] = useState<'all' | 'Review' | 'Info' | 'Context'>('all')
 
   // Derived dashboard metrics are calculated only from the bounded, in-memory
   // metadata list. No packet contents are collected or persisted.
