@@ -32,7 +32,7 @@ The application is built with Electron, React, TypeScript, Vite, Tailwind CSS, a
 - Node.js 22 or newer.
 - pnpm.
 - Optional: a compatible NVIDIA GPU and sufficient system memory for local GGUF models.
-- Optional: local inference; Wicked AI can install the official llama.cpp Windows x64 CPU runtime from Settings > Connection, then download GGUF models from its keyless model library.
+- Optional: local inference; Wicked AI can install official llama.cpp Windows x64 CPU, Vulkan, or NVIDIA CUDA runtimes from Settings > Connection, then download GGUF models from its keyless model library.
 - Optional, for live network training: Wireshark with TShark installed and available on `PATH`; Windows capture may also require Npcap and approved capture permissions.
 
 ## Development
@@ -57,9 +57,9 @@ The Training Center includes fictional packet exercises and an optional local tr
 
 ## Local model library
 
-Wicked AI includes a keyless GGUF catalogue with curated abliterated and uncensored community models. From Settings > Connection, install the official llama.cpp Windows x64 CPU runtime, then download a model directly into the app's local model folder. Downloads show progress, can be cancelled, are written to temporary files, and are checked for a GGUF header and a plausible minimum size before being installed. The runtime installer checks the official release asset size, ZIP signature, and published SHA-256 digest when available before extraction. Failed or cancelled downloads do not become selectable models.
+Wicked AI includes a keyless GGUF catalogue with curated abliterated and uncensored community models. From Settings > Connection, choose an official llama.cpp Windows x64 CPU, Vulkan, or NVIDIA CUDA 12.4/13.5 runtime, then download a model directly into the app's local model folder. CPU is the compatibility baseline; Vulkan supports compatible NVIDIA, AMD, and Intel graphics; CUDA packages are for NVIDIA GPUs and require a compatible NVIDIA driver. Downloads show progress, can be cancelled, are written to temporary files, and are checked for a GGUF header and a plausible minimum size before being installed. The runtime installer checks the official release asset size, ZIP signature, and published SHA-256 digest when available before extraction. Failed or cancelled downloads do not become selectable models.
 
-If the selected local model fails to start, Wicked AI can try another installed GGUF model, preferring smaller files first. This fallback requires the local llama.cpp runtime and at least one other installed model. The CPU runtime is a universal baseline; optimized GPU builds may provide better performance on supported hardware.
+If the selected local model fails to start, Wicked AI can try another installed GGUF model, preferring smaller files first. This fallback requires the local llama.cpp runtime and at least one other installed model. The CPU runtime is a compatibility baseline; Vulkan and CUDA builds can accelerate inference on supported hardware. The installer only offers packages published by the official llama.cpp release.
 
 Model weights are not bundled in the installer or Git repository. They are downloaded on demand from their upstream Hugging Face repositories. Review each model card and license before use; model sizes and memory requirements shown in the catalogue are estimates.
 
