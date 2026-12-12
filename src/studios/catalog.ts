@@ -53,9 +53,9 @@ export const STUDIOS: StudioDefinition[] = [
   {
     id: 'training',
     name: 'Training Center',
-    description: 'Learn through guided, resettable cybersecurity and network exercises.',
-    status: 'planned',
-    capabilities: ['Malware-analysis mini-games', 'Network traffic exercises', 'Guided lessons'],
+    description: 'Practice with offline malware-analysis and network-traffic exercises, plus an optional local capture lab.',
+    status: 'foundation',
+    capabilities: ['Synthetic malware-analysis lessons', 'Synthetic network traffic exercises', 'Optional local live-capture lab', 'Hints, scoring, and explanations'],
     launchPrompt: 'Start implementing the Wicked AI Training Center. Design the first interactive, resettable lesson as a safe mini-game: identify suspicious behavior from a fictional, pre-generated malware-analysis report and explain each clue. Include scoring, hints, a reset action, and a clear answer explanation. Then inspect the current UI architecture and implement the smallest working version with tests. Do not execute malware or use real victim data.',
   },
   {
