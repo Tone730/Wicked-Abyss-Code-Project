@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseCaptureOutput, parseInterfaces, parsePacketLine } from './netcapture.ts'
+import { isValidCaptureInterfaceId, parseCaptureOutput, parseInterfaces, parsePacketLine } from './netcapture.ts'
 
 test('parseInterfaces reads numbered TShark interfaces with CRLF and LF', () => {
   assert.deepEqual(parseInterfaces('1. Ethernet 2\r\n2. Wi-Fi\n'), [
@@ -87,4 +87,13 @@ test('parsePacketLine reads the first IPv6 DNS answer when present', () => {
   const packet = parsePacketLine(row, true)
   assert.equal(packet?.dnsQueryName, 'host.example.test')
   assert.equal(packet?.dnsAnswerIp, '2001:db8::53')
+})
+
+test('capture interface IDs are bounded numeric identifiers', () => {
+  assert.equal(isValidCaptureInterfaceId('1'), true)
+  assert.equal(isValidCaptureInterfaceId('123456'), true)
+  assert.equal(isValidCaptureInterfaceId(''), false)
+  assert.equal(isValidCaptureInterfaceId('1;quit'), false)
+  assert.equal(isValidCaptureInterfaceId('-1'), false)
+  assert.equal(isValidCaptureInterfaceId('1234567'), false)
 })
