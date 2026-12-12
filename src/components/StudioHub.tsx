@@ -198,6 +198,20 @@ const TRAFFIC_CASES = [
     explanation: 'Rapid SYN attempts to several ports on one host can be consistent with a port-scan pattern. It may also come from an authorized inventory or health-check tool. Verify the source device, owner, scope, and approved activity before escalating.',
     clue: 'Changing destination ports on one host is a useful scan-like indicator; context decides whether it is authorized.',
   },
+  {
+    title: 'Investigate unusual DNS query patterns',
+    capture: [
+      { time: '14:05:00.010', source: '10.0.0.24:53010', destination: '192.0.2.53:53', protocol: 'DNS', detail: 'TXT query: mfrggzdfmztwq2lk.example.test' },
+      { time: '14:05:02.015', source: '10.0.0.24:53011', destination: '192.0.2.53:53', protocol: 'DNS', detail: 'TXT query: nbswy3dpfqqho33s.example.test' },
+      { time: '14:05:04.020', source: '10.0.0.24:53012', destination: '192.0.2.53:53', protocol: 'DNS', detail: 'TXT query: onxw2zjan5xgk4tb.example.test' },
+    ],
+    question: 'What is the most useful next step when repeated DNS queries contain unusually long, encoded-looking labels?',
+    choices: ['Check query volume, the requesting process, domain ownership, and whether this pattern is expected', 'Declare confirmed data exfiltration from the labels alone', 'Ignore it because DNS is a normal protocol'],
+    answer: 0,
+    hint: 'Unusual label length and repeated TXT lookups can be clues, but context and a baseline are needed.',
+    explanation: 'High-volume DNS requests with long or encoded-looking labels can be consistent with DNS tunneling, but they can also arise from legitimate software, verification workflows, or telemetry. Correlate the hostname, query type, frequency, endpoint process, resolver logs, and approved software inventory before drawing a conclusion. All names and addresses in this exercise are fictional examples.',
+    clue: 'Look for repeated unusual DNS patterns, then corroborate them with endpoint and resolver evidence. A pattern is an investigation lead, not a verdict.',
+  },
 ]
 
 function NetworkTrafficLesson({ onBack }: { onBack: () => void }) {
