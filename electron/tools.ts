@@ -1018,9 +1018,16 @@ const extractVideoFrames: Tool = {
       frames: names.map((name, index) => ({ file: name, index: index + 1, timestampMs: sampledTimestamps[index] !== undefined ? Math.round(sampledTimestamps[index] * 1000) : Math.round(index * 1000 / fps) })),
       note: sampledTimestamps.length >= names.length ? 'Frame timestamps are taken from FFmpeg showinfo after the sampling filter.' : 'Some FFmpeg presentation timestamps were unavailable; missing entries use nominal sampling positions.',
     }
-    await fs.promises.writeFile(path.join(temporary, 'frames.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8')
-    await fs.promises.rename(temporary, destination)
-    return { text: `Extracted ${names.length} frames to ${destination}\nFormat: ${format.toUpperCase()} | Sampling: ${fps} fps\nCreated frames.json with filenames and nominal timestamps. The folder can be used by image-to-ASCII, asset-production, motion-design, and editing workflows.` }
+    try {
+      await fs.promises.writeFile(path.join(temporary, 'frames.json'), JSON.stringify(manifest, null, 2) + '\n', { encoding: 'utf8', flag: 'wx' })
+      if (await fs.promises.stat(destination).catch(() => null)) throw new ToolError('Output folder appeared during extraction; refusing to replace it.')
+      await fs.promises.rename(temporary, destination)
+    } catch (error) {
+      await fs.promises.rm(temporary, { recursive: true, force: true }).catch(() => {})
+      if (error instanceof ToolError) throw error
+      throw new ToolError(`Could not finalize extracted frames: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    return { text: `Extracted ${names.length} frames to ${destination}\nFormat: ${format.toUpperCase()} | Sampling: ${fps} fps\nRecorded actual FFmpeg presentation timestamps where available in frames.json. The folder can be used by image-to-ASCII, asset-production, motion-design, and editing workflows.` }
   },
 }
 
