@@ -208,3 +208,9 @@ Do not remove or silently change these working capabilities during the rebrand.
 - Added `analyzeObjUvs` shared analysis and registered `inspect_game_mesh_uvs` read-only tool.
 - Reports missing per-corner UV assignments, faces with no UVs, referenced UVs outside 0..1, zero-area UV triangles, and referenced UV bounds. Negative OBJ UV indices are supported.
 - Diagnostics only; UV unwrapping, repacking, automatic repair, texture-file existence checks, and engine-specific validation remain separate work.
+
+
+### MTL texture reference validation — implemented
+- `parseMtlTexturePath` extracts filenames from common Wavefront map options (`-o`, `-s`, `-t`, `-mm`, `-bm`, and related flags) and retains the authored directive value.
+- `inspect_game_mesh_materials` now resolves texture references relative to the MTL file, reports found/missing files, and skips references that resolve outside the workspace.
+- This validates file presence only; it does not decode image formats, inspect dimensions/color space, repair UVs, or guarantee game-engine compatibility.
