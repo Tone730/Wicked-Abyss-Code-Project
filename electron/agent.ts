@@ -34,6 +34,7 @@ type Emit = (event: AgentEvent) => void
 
 const MAX_STEPS = 80
 const MAX_SUBAGENT_STEPS = 30
+const MAX_SUBAGENT_TOOL_CALLS = 60
 const MAX_FIX_ROUNDS = 2
 
 interface Run {
@@ -324,6 +325,7 @@ async function runSubagent(plugin: Plugin, chat: Chat, run: Run, emit: Emit, api
   const tools = TOOLS.filter(t => t.kind === 'read' || (canRun && t.kind === 'exec'))
   const allowedKinds = (kind: ToolKind) => kind === 'read' || (canRun && kind === 'exec')
   const steps: VerifierStep[] = []
+  let toolCalls = 0
   const status = () => emit({ type: 'verifier', chatId: chat.id, status: 'running', name, steps: [...steps] })
   status()
 
@@ -352,9 +354,22 @@ async function runSubagent(plugin: Plugin, chat: Chat, run: Run, emit: Emit, api
     }
     const results: ToolResultBlock[] = []
     for (const use of uses) {
+      if (run.controller.signal.aborted) throw new ApiError(tr('Cancelado', 'Cancelled'), 'ABORTED')
+      if (toolCalls >= MAX_SUBAGENT_TOOL_CALLS) {
+        return {
+          verdict: 'error',
+          report: tr(
+            `La revisión alcanzó el límite de ${MAX_SUBAGENT_TOOL_CALLS} llamadas a herramientas.`,
+            `The review reached its limit of ${MAX_SUBAGENT_TOOL_CALLS} tool calls.`,
+          ),
+          steps,
+        }
+      }
+      toolCalls++
       steps.push({ tool: use.name, summary: describeTool(use.name, use.input) })
       status()
       const { block } = await executeTool(scratch, run, silent, use, allowedKinds)
+      if (run.controller.signal.aborted) throw new ApiError(tr('Cancelado', 'Cancelled'), 'ABORTED')
       results.push(block)
     }
     scratch.messages.push({ role: 'user', content: results })
