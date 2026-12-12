@@ -185,7 +185,7 @@ const es = {
   'settings.desc.plugins': 'Añade comportamientos, comandos y subagentes a Wicked AI.',
   'settings.desc.skills': 'Instrucciones que el modelo lee cuando la tarea lo necesita.',
   'settings.desc.system': 'Adapta el modelo a este equipo y limpia la caché.',
-  'settings.desc.logos': 'Elige el logo de Wicked AI.',
+  'settings.desc.logos': 'La identidad Wicked AI se utiliza de forma unificada en toda la aplicación.',
   'settings.desc.credits': 'Las personas y tecnologías detrás de Wicked AI.',
 
   'connection.status_on': 'Conectado',
@@ -446,7 +446,7 @@ const en: Record<Key, string> = {
   'settings.desc.plugins': 'Add behaviors, commands and subagents to Wicked AI.',
   'settings.desc.skills': 'Instructions the model reads when a task needs them.',
   'settings.desc.system': 'Fit the model to this computer and clear the cache.',
-  'settings.desc.logos': 'Choose the Wicked AI logo.',
+  'settings.desc.logos': 'The Wicked AI identity is used consistently across the app.',
   'settings.desc.credits': 'The people and technology behind Wicked AI.',
 
   'connection.status_on': 'Connected',
