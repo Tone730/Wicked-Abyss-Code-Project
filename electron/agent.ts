@@ -224,9 +224,19 @@ async function executeTool(
   const allowed = chatAllow.get(chat.id) ?? new Set<ToolKind>()
   // Subagents may inspect freely, but every shell/exec action requires a fresh user decision.
   // Do not let full-access mode or a prior chat-wide grant silently authorize reviewer execution.
+  let reviewerReadOutside = false
+  if (forceExecApproval && tool.kind === 'read') {
+    try {
+      reviewerReadOutside = tool.paths(use.input, chat.workspace).some(p => !isInside(p, chat.workspace))
+    } catch {
+      reviewerReadOutside = false
+    }
+  }
   const reason = forceExecApproval && tool.kind === 'exec'
     ? (use.input.visible === true ? 'exec-window' : 'exec')
-    : approvalReason(tool, use.input, settings, chat.workspace, allowed)
+    : reviewerReadOutside
+      ? 'read-outside'
+      : approvalReason(tool, use.input, settings, chat.workspace, allowed)
   if (reason) {
     const decision = await requestApproval(chat, run, emit, use, reason)
     if (decision === 'deny') {
