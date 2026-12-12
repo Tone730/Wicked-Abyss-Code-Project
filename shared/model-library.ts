@@ -87,3 +87,11 @@ export function installedLibraryModels(installed: string[]): LocalModelRecommend
   const available = new Set(installed)
   return LOCAL_MODEL_LIBRARY.filter(model => available.has(model.id))
 }
+
+
+/** Conservative memory-fit estimate: reserve 2 GB of VRAM for the display and driver. */
+export function modelMemoryFit(model: LocalModelRecommendation, ramGb: number, vramGb: number | null): 'comfortable' | 'tight' {
+  const systemMemory = Number.isFinite(ramGb) && ramGb > 0 ? ramGb : 0
+  const usableVram = vramGb !== null && Number.isFinite(vramGb) ? Math.max(0, vramGb - 2) * 0.75 : 0
+  return systemMemory + usableVram >= model.minimumMemoryGb ? 'comfortable' : 'tight'
+}
