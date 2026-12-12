@@ -85,15 +85,16 @@ export function startMetadataCapture(interfaceId: string, onPacket: (packet: Cap
   })
   proc.stderr.setEncoding('utf8')
   let stderr = ''
+  let exited = false
+  const finish = (message: string) => {
+    if (exited) return
+    exited = true
+    if (child === proc) child = null
+    onExit(message)
+  }
   proc.stderr.on('data', (chunk: string) => { stderr = (stderr + chunk).slice(-2_000) })
-  proc.once('error', error => {
-    if (child === proc) child = null
-    onExit(error.message)
-  })
-  proc.once('close', code => {
-    if (child === proc) child = null
-    onExit(code === 0 ? 'Capture stopped.' : (stderr.trim() || `TShark exited with code ${code ?? 'unknown'}.`))
-  })
+  proc.once('error', error => finish(error.message))
+  proc.once('close', code => finish(code === 0 ? 'Capture stopped.' : (stderr.trim() || `TShark exited with code ${code ?? 'unknown'}.`)))
 }
 
 export function stopMetadataCapture(): void {
