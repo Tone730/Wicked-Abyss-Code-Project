@@ -74,6 +74,7 @@ export function inspectBinaryHeader(bytes: Uint8Array): BinaryHeaderReport {
 export interface PeDirectoryReport {
   isPe: boolean
   imports: string[]
+  importedFunctions: Array<{ library: string; name: string; ordinal?: number }>
   exports: string[]
   issues: string[]
   limitations: string[]
@@ -84,8 +85,8 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   maxNames = boundedItemLimit(maxNames)
   const result: PeDirectoryReport = {
-    isPe: false, imports: [], exports: [], issues: [],
-    limitations: ['Static PE directory parsing only; forwarded exports, ordinal-only imports/exports, delay-load imports, bound imports, and runtime resolution are not covered.'],
+    isPe: false, imports: [], importedFunctions: [], exports: [], issues: [],
+    limitations: ['Static PE directory parsing only; forwarded exports, delay-load imports, bound imports, and runtime resolution are not covered. Ordinal imports are reported as ordinal references, not resolved names.'],
   }
   const issue = (message: string) => { if (result.issues.length < 32) result.issues.push(message) }
   if (b.length < 64 || b[0] !== 0x4d || b[1] !== 0x5a) return result
@@ -166,8 +167,35 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
         if (!originalThunk && !nameRva && !firstThunk) { terminated = true; break }
         const nameAt = rvaToOffset(nameRva)
         const name = nameAt === null ? null : readName(nameAt)
-        if (name) result.imports.push(name)
-        else issue('An import descriptor contains an invalid DLL name.')
+        if (name) {
+          result.imports.push(name)
+          const thunkRva = originalThunk || firstThunk
+          const thunkAt = rvaToOffset(thunkRva)
+          if (thunkAt === null) issue(`Import thunk table for ${name} is outside available file data.`)
+          else {
+            const width = is64 ? 8 : 4
+            const ordinalFlag = is64 ? 0x8000000000000000n : 0x80000000n
+            let thunkTerminated = false
+            for (let thunkIndex = 0; thunkIndex < maxNames && result.importedFunctions.length < maxNames; thunkIndex++) {
+              const slot = thunkAt + thunkIndex * width
+              if (slot + width > b.length) { issue(`Import thunk table for ${name} is truncated.`); break }
+              const value = is64 ? b.readBigUInt64LE(slot) : BigInt(b.readUInt32LE(slot))
+              if (value === 0n) { thunkTerminated = true; break }
+              if ((value & ordinalFlag) !== 0n) {
+                result.importedFunctions.push({ library: name, name: `ordinal #${Number(value & 0xffffn)}`, ordinal: Number(value & 0xffffn) })
+                continue
+              }
+              if (value > BigInt(Number.MAX_SAFE_INTEGER)) { issue(`Import thunk for ${name} contains an unsafe name RVA.`); continue }
+              const importByName = rvaToOffset(Number(value))
+              if (importByName === null || importByName + 2 > b.length) { issue(`Import thunk for ${name} points outside available file data.`); continue }
+              const functionName = readName(importByName + 2)
+              if (functionName) result.importedFunctions.push({ library: name, name: functionName })
+              else issue(`Import thunk for ${name} contains an invalid function name.`)
+            }
+            if (!thunkTerminated && result.importedFunctions.length < maxNames) issue(`Import thunk terminator for ${name} was not found within the bounded scan.`)
+            else if (!thunkTerminated) issue('Imported function scan stopped at the configured item limit.')
+          }
+        } else issue('An import descriptor contains an invalid DLL name.')
       }
       if (!terminated) issue('Import descriptor terminator was not found within the bounded scan.')
     }
