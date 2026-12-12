@@ -3,7 +3,7 @@ import test from 'node:test'
 import { generateGameMesh, validateObj } from '../shared/game-assets.ts'
 
 test('generates valid box, cylinder, cone, and sphere OBJ meshes', () => {
-  for (const shape of ['box', 'cylinder', 'cone', 'sphere']) {
+  for (const shape of ['box', 'cylinder', 'cone', 'sphere', 'torus', 'plane', 'stairs', 'low_poly_rock']) {
     const mesh = generateGameMesh({ shape, width: 2, depth: 1.5, height: 3, segments: 24 })
     const checked = validateObj(mesh.obj)
     assert.equal(checked.errors.length, 0, shape)
