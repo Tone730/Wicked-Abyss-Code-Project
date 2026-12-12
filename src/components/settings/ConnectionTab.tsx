@@ -237,7 +237,7 @@ export function ConnectionTab() {
             <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
               <div><p className="m-0 text-[10.5px] text-fg-4">System memory</p><p className="m-0 mt-0.5 text-[12px] text-fg">{hardware.ramGb} GB RAM</p></div>
               <div><p className="m-0 text-[10.5px] text-fg-4">Processor</p><p className="m-0 mt-0.5 text-[12px] text-fg">{hardware.cpu}</p></div>
-              <div><p className="m-0 text-[10.5px] text-fg-4">Graphics</p><p className="m-0 mt-0.5 text-[12px] text-fg">{hardware.gpu ? `${hardware.gpu}${hardware.vramGb ? ` · ${hardware.vramGb} GB VRAM` : ''}` : 'No NVIDIA GPU detected'}</p></div>
+              <div><p className="m-0 text-[10.5px] text-fg-4">Graphics</p><p className="m-0 mt-0.5 text-[12px] text-fg">{hardware.gpu ? `${hardware.gpu}${hardware.vramGb ? ` · ${hardware.vramGb} GB VRAM` : ''}` : 'NVIDIA GPU not detected by nvidia-smi'}</p></div>
             </div>
             <p className="m-0 mt-2 text-[10.5px] text-fg-4">Model memory guidance is approximate; actual performance depends on available RAM, VRAM, context size, and other running apps.</p>
           </div>
@@ -286,7 +286,7 @@ export function ConnectionTab() {
                 </div>
                 <p className="m-0 mt-1 text-[11.5px] text-fg-3">{model.parameters} parameters · {model.quantization} · about {model.approximateDownloadGb} GB download · {model.license}</p>
                 <p className="m-0 mt-1 text-[12px] text-fg-3">{model.description} Plan for roughly {model.minimumMemoryGb} GB or more of available memory.</p>
-                {hardware && <p className={`m-0 mt-1 text-[11px] ${hardware.ramGb >= model.minimumMemoryGb ? 'text-success' : 'text-warning'}`}>{hardware.ramGb >= model.minimumMemoryGb ? 'Meets the basic system-RAM estimate' : 'Below the basic system-RAM estimate'} · detected {hardware.ramGb} GB RAM</p>}
+                {hardware && <p className={`m-0 mt-1 text-[11px] ${hardware.ramGb >= model.minimumMemoryGb ? 'text-success' : 'text-danger'}`}>{hardware.ramGb >= model.minimumMemoryGb ? 'Meets the basic system-RAM estimate' : 'Below the basic system-RAM estimate'} · detected {hardware.ramGb} GB RAM</p>}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button variant="secondary" onClick={() => void window.abyss.app.openExternal(model.repository)}>Model files & license</Button>
                   {installed ? (
