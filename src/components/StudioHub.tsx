@@ -307,6 +307,8 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [searchText, setSearchText] = useState('')
+  const [protocolFilter, setProtocolFilter] = useState('all')
 
   // Derived dashboard metrics are calculated only from the bounded, in-memory
   // metadata list. No packet contents are collected or persisted.
@@ -333,6 +335,15 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   }, {})
   const scanLikePeers = Object.entries(tcpPortFanout).filter(([, ports]) => ports.size >= 6)
   const unknownCount = packets.filter(packet => !packet.protocol || packet.protocol === 'Unknown').length
+  const availableProtocols = Array.from(new Set(packets.map(packet => packet.protocol || 'Unknown'))).sort()
+  const normalizedSearch = searchText.trim().toLowerCase()
+  const filteredPackets = packets.filter(packet => {
+    const protocol = packet.protocol || 'Unknown'
+    if (protocolFilter !== 'all' && protocol !== protocolFilter) return false
+    if (!normalizedSearch) return true
+    return [packet.time, packet.source, packet.destination, packet.sourcePort, packet.destinationPort, protocol, packet.length]
+      .some(value => value.toLowerCase().includes(normalizedSearch))
+  })
 
   const refresh = async () => {
     setError('')
@@ -431,15 +442,24 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
         {scanLikePeers.length ? <div className="grid gap-2">{scanLikePeers.map(([peer, ports]) => <p key={peer} className="m-0 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2 text-[11px] leading-relaxed text-fg-2"><strong className="text-amber-300">Scan-like pattern to {peer}:</strong> {ports.size} distinct TCP destination ports appear in the recent sample. This can also be authorized inventory or health checking; verify device, process, and maintenance context.</p>)}</div> : <p className="m-0 text-[11px] leading-relaxed text-fg-3">No scan-like multi-port pattern detected in the current sample. {unknownCount ? `${unknownCount} packets have an unknown protocol label; verify capture decoding and application context.` : 'A quiet signal panel is not proof that a network is safe.'}</p>}
         <p className="mb-0 mt-2 text-[10px] text-fg-3">Signals use only the latest {packets.length} displayed packet records. They are investigation leads, not threat verdicts.</p>
       </div>
+      <div className="mb-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_190px]">
+        <input aria-label="Search packet records" value={searchText} onChange={event => setSearchText(event.target.value)} placeholder="Search IP, port, protocol, or timestamp…" className="min-w-0 rounded-lg border border-line bg-primary px-3 py-2 text-xs text-fg placeholder:text-fg-3" />
+        <select aria-label="Filter by protocol" value={protocolFilter} onChange={event => setProtocolFilter(event.target.value)} className="rounded-lg border border-line bg-primary px-3 py-2 text-xs text-fg">
+          <option value="all">All protocols</option>
+          {availableProtocols.map(protocol => <option key={protocol} value={protocol}>{protocol}</option>)}
+        </select>
+      </div>
+      <p className="mb-2 mt-0 text-[10px] text-fg-3">Showing {filteredPackets.length} of {packets.length} recent records.</p>
       <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full min-w-[680px] border-collapse text-left text-[11px]">
           <thead className="bg-hover text-fg-3"><tr>{['Time', 'Source', 'Destination', 'Protocol', 'Ports', 'Bytes'].map(label => <th key={label} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
-          <tbody>{packets.length ? packets.slice().reverse().map((packet, index) => <tr key={`${packet.time}-${index}`} onClick={() => setSelectedPacket(packet)} className={`cursor-pointer border-t border-line ${selectedPacket === packet ? 'bg-accent-soft' : 'hover:bg-hover'}`}><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-3">{packet.time}</td><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-2">{packet.source || '—'}</td><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-2">{packet.destination || '—'}</td><td className="px-3 py-2 font-semibold text-accent-light">{packet.protocol}</td><td className="px-3 py-2 text-fg-2">{packet.sourcePort || '—'} → {packet.destinationPort || '—'}</td><td className="px-3 py-2 text-fg-2">{packet.length || '—'}</td></tr>) : <tr><td colSpan={6} className="px-3 py-8 text-center text-fg-3">No packets yet. Start a capture to see live metadata.</td></tr>}</tbody>
+          <tbody>{filteredPackets.length ? filteredPackets.slice().reverse().map((packet, index) => <tr key={`${packet.time}-${index}`} onClick={() => setSelectedPacket(packet)} className={`cursor-pointer border-t border-line ${selectedPacket === packet ? 'bg-accent-soft' : 'hover:bg-hover'}`}><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-3">{packet.time}</td><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-2">{packet.source || '—'}</td><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-2">{packet.destination || '—'}</td><td className="px-3 py-2 font-semibold text-accent-light">{packet.protocol}</td><td className="px-3 py-2 text-fg-2">{packet.sourcePort || '—'} → {packet.destinationPort || '—'}</td><td className="px-3 py-2 text-fg-2">{packet.length || '—'}</td></tr>) : <tr><td colSpan={6} className="px-3 py-8 text-center text-fg-3">No matching records. Adjust the search or protocol filter, or start/import a capture.</td></tr>}</tbody>
         </table>
       </div>
       {selectedPacket && <div className="mt-4 rounded-xl border border-line bg-primary p-4"><p className="m-0 text-[10px] font-semibold uppercase tracking-widest text-accent-light">Guided protocol note</p><p className="mb-1 mt-2 text-sm font-semibold text-fg">{selectedPacket.protocol} · {selectedPacket.sourcePort || '—'} → {selectedPacket.destinationPort || '—'}</p><p className="m-0 text-xs leading-relaxed text-fg-2">{explainLivePacket(selectedPacket)}</p><p className="mb-0 mt-2 text-[10px] text-fg-3">This is general protocol guidance, not a maliciousness verdict.</p></div>}
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" onClick={() => setPackets([])} disabled={running || packets.length === 0} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Clear results</button>
+        <button type="button" onClick={() => { setSearchText(''); setProtocolFilter('all') }} disabled={!searchText && protocolFilter === 'all'} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Reset filters</button>
       </div>
       <p className="mb-0 mt-3 text-[10px] leading-relaxed text-fg-3">Requires Wireshark/TShark installed and capture permissions (Npcap on Windows). Capture stays local. Stop immediately if you are unsure whether you have authorization.</p>
     </section>
