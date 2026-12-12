@@ -34,7 +34,7 @@ export function buildAsciiPlayerHtml(options: AsciiPlayerOptions): string {
   if (!Array.isArray(options.frames) || options.frames.length < 1 || options.frames.length > 600) {
     throw new Error('ASCII player requires between 1 and 600 frames.')
   }
-  if (!Number.isFinite(options.fps) || options.fps < 1 || options.fps > 30) {
+  if (!Number.isFinite(options.fps) || options.fps < 0.1 || options.fps > 30) {
     throw new Error('ASCII player FPS must be between 1 and 30.')
   }
   const theme = options.theme ?? 'dark'
@@ -79,6 +79,6 @@ export function parseAsciiSequence(source: string): { frames: string[]; fps: num
   }
   const fpsMatch = normalized.match(/Sample rate:\s*(\d+(?:\.\d+)?)\s*fps/i)
   const fps = fpsMatch ? Number(fpsMatch[1]) : 6
-  if (!Number.isFinite(fps) || fps < 1 || fps > 30) throw new Error('ASCII sequence sample rate must be between 1 and 30 FPS.')
+  if (!Number.isFinite(fps) || fps < 0.1 || fps > 30) throw new Error('ASCII sequence sample rate must be between 0.1 and 30 FPS.')
   return { frames, fps }
 }
