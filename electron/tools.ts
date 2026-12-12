@@ -2277,6 +2277,44 @@ const analyzeGameMeshTopology: Tool = {
 }
 
 import { discoverGhidra } from '../shared/re-tools'
+import { inspectBinaryHeader } from '../shared/re-binary'
+
+const inspectBinaryHeaderTool: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'inspect_binary_header',
+    description: 'Read-only static identification of local PE, ELF, and Mach-O executable headers. Reports architecture, bitness, byte order, and basic file type without executing the file.',
+    input_schema: { type: 'object', properties: { path: { type: 'string', description: 'Path to a local file in the workspace.' } }, required: ['path'], additionalProperties: false },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const file = resolvePath(str(input, 'path'), ctx.workspace)
+    const handle = await fs.promises.open(file, 'r').catch(() => null)
+    if (!handle) throw new ToolError(`Binary file not found or unreadable: ${file}`)
+    let header: Buffer
+    try {
+      const stat = await handle.stat()
+      if (!stat.isFile()) throw new ToolError('Binary inspection requires a regular file.')
+      header = Buffer.alloc(Math.min(1024 * 1024, stat.size))
+      if (header.length) {
+        const read = await handle.read(header, 0, header.length, 0)
+        header = header.subarray(0, read.bytesRead)
+      }
+    } finally { await handle.close() }
+    const report = inspectBinaryHeader(header)
+    return { text: [
+      `Binary header report: ${file}`,
+      `Format: ${report.format}`,
+      `Architecture: ${report.architecture ?? 'unknown'}`,
+      `Bitness: ${report.bitness ? report.bitness + '-bit' : 'unknown'}`,
+      `Byte order: ${report.endian ?? 'unknown'}`,
+      `File type: ${report.fileType ?? 'unknown'}`,
+      ...report.details.map(item => '- ' + item),
+      ...report.limitations.map(item => 'Note: ' + item),
+      'The file was read as data only; it was not executed or modified.',
+    ].join('\\n') }
+  },
+}
 
 const discoverGhidraTool: Tool = {
   kind: 'read',
@@ -2361,7 +2399,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, discoverGhidraTool,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, discoverGhidraTool,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
