@@ -2559,6 +2559,7 @@ const inspectBinaryHeaderTool: Tool = {
       ] : []),
       ...(directories ? [
         `Imported DLLs (${directories.imports.length}): ${directories.imports.join(', ') || 'none found'}`,
+        `Imported functions (${directories.importedFunctions.length}): ${directories.importedFunctions.map(item => item.library + '!' + item.name).join(', ') || 'none found'}`,
         `Exported names (${directories.exports.length}): ${directories.exports.join(', ') || 'none found'}`,
         ...directories.issues.map(item => 'Directory note: ' + item),
         ...directories.limitations.map(item => 'Directory limitation: ' + item),
@@ -2673,6 +2674,7 @@ const buildReconstructionDossier: Tool = {
       '## Dependencies and exported interfaces',
       ...(pe ? [
         '- Imported DLLs: ' + (pe.imports.join(', ') || 'none found'),
+        '- Imported functions: ' + (pe.importedFunctions.map(item => item.library + '!' + item.name).join(', ') || 'none found'),
         '- Exported names: ' + (pe.exports.join(', ') || 'none found'),
         ...pe.issues.map(item => '- PE parser note: ' + item),
       ] : []),
