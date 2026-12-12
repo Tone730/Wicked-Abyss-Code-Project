@@ -115,3 +115,17 @@ test('rejects case folders redirected outside the workspace', async () => {
     }
   })
 })
+
+test('verifies source integrity and detects changed source bytes', async () => {
+  await withWorkspace(async workspace => {
+    await invoke('create_re_case', {
+      id: 'sample-analysis', title: 'Sample analysis', source_path: 'sample.bin', summary: 'Initial static review.',
+    }, workspace)
+    const intact = await invoke('verify_re_case_source', { id: 'sample-analysis' }, workspace)
+    assert.match(intact.text, /integrity for case sample-analysis: MATCH/)
+    await fs.writeFile(path.join(workspace, 'sample.bin'), Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0x00]))
+    const changed = await invoke('verify_re_case_source', { id: 'sample-analysis' }, workspace)
+    assert.match(changed.text, /integrity for case sample-analysis: MISMATCH/)
+    assert.match(changed.text, /source content has changed/)
+  })
+})
