@@ -393,6 +393,34 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
     return groups
   }, {})).sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)).slice(0, 12)
 
+  // Endpoint history is derived from the bounded in-memory packet metadata.
+  const endpointHistory = Object.values(packets.reduce<Record<string, {
+    address: string; sourceCount: number; destinationCount: number;
+    firstSeen: string; lastSeen: string; bytes: number;
+    protocols: Set<string>; ports: Set<string>;
+  }>>((groups, packet) => {
+    const protocol = packet.protocol || 'Unknown'
+    const frameBytes = Number(packet.length) || 0
+    const observe = (address: string, role: 'source' | 'destination', port: string) => {
+      if (!address) return
+      const entry = groups[address] ?? (groups[address] = {
+        address, sourceCount: 0, destinationCount: 0,
+        firstSeen: packet.time, lastSeen: packet.time, bytes: 0,
+        protocols: new Set<string>(), ports: new Set<string>(),
+      })
+      if (role === 'source') entry.sourceCount += 1
+      else entry.destinationCount += 1
+      entry.bytes += frameBytes
+      entry.protocols.add(protocol)
+      if (port) entry.ports.add(port)
+      if (packet.time && (!entry.firstSeen || packet.time < entry.firstSeen)) entry.firstSeen = packet.time
+      if (packet.time && packet.time > entry.lastSeen) entry.lastSeen = packet.time
+    }
+    observe(packet.source, 'source', packet.sourcePort)
+    observe(packet.destination, 'destination', packet.destinationPort)
+    return groups
+  }, {})).sort((a, b) => (b.sourceCount + b.destinationCount) - (a.sourceCount + a.destinationCount)).slice(0, 20)
+
   const refresh = async () => {
     setError('')
     try {
@@ -593,6 +621,28 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
         <h4 className="mb-2 mt-0 text-xs font-semibold text-fg">Explainable traffic signals</h4>
         {scanLikePeers.length ? <div className="grid gap-2">{scanLikePeers.map(([peer, ports]) => <p key={peer} className="m-0 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2 text-[11px] leading-relaxed text-fg-2"><strong className="text-amber-300">Scan-like pattern to {peer}:</strong> {ports.size} distinct TCP destination ports appear in the recent sample. This can also be authorized inventory or health checking; verify device, process, and maintenance context.</p>)}</div> : <p className="m-0 text-[11px] leading-relaxed text-fg-3">No scan-like multi-port pattern detected in the current sample. {unknownCount ? `${unknownCount} packets have an unknown protocol label; verify capture decoding and application context.` : 'A quiet signal panel is not proof that a network is safe.'}</p>}
         <p className="mb-0 mt-2 text-[10px] text-fg-3">Signals use only the latest {packets.length} displayed packet records. They are investigation leads, not threat verdicts.</p>
+      </div>
+      <div className="mb-4 rounded-xl border border-line bg-primary p-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h4 className="m-0 text-xs font-semibold text-fg">Endpoint history</h4>
+          <span className="text-[10px] text-fg-3">Top 20 observed endpoints · current sample only</span>
+        </div>
+        {endpointHistory.length ? <div className="overflow-x-auto">
+          <table className="w-full min-w-[680px] border-collapse text-left text-[10px]">
+            <thead className="text-fg-3"><tr>{['Endpoint', 'Source records', 'Destination records', 'Protocols', 'Ports', 'First seen', 'Last seen', 'Bytes'].map(label => <th key={label} className="px-2 py-2 font-semibold">{label}</th>)}</tr></thead>
+            <tbody>{endpointHistory.map(endpoint => <tr key={endpoint.address} className="border-t border-line">
+              <td className="whitespace-nowrap px-2 py-2 font-mono text-fg">{endpoint.address}</td>
+              <td className="px-2 py-2 tabular-nums text-fg-2">{endpoint.sourceCount}</td>
+              <td className="px-2 py-2 tabular-nums text-fg-2">{endpoint.destinationCount}</td>
+              <td className="px-2 py-2 text-fg-2">{Array.from(endpoint.protocols).join(', ')}</td>
+              <td className="px-2 py-2 font-mono text-fg-2">{Array.from(endpoint.ports).sort((a, b) => Number(a) - Number(b)).join(', ') || '—'}</td>
+              <td className="whitespace-nowrap px-2 py-2 font-mono text-fg-3">{endpoint.firstSeen || '—'}</td>
+              <td className="whitespace-nowrap px-2 py-2 font-mono text-fg-3">{endpoint.lastSeen || '—'}</td>
+              <td className="px-2 py-2 tabular-nums text-fg-2">{endpoint.bytes.toLocaleString()}</td>
+            </tr>)}</tbody>
+          </table>
+        </div> : <p className="m-0 text-[11px] text-fg-3">Endpoint history appears as packet metadata arrives or a capture is imported.</p>}
+        <p className="mb-0 mt-2 text-[10px] leading-relaxed text-fg-3">Counts reflect appearances in the latest in-memory packet sample (maximum 150 records). Bytes are summed for each packet observed with the endpoint, so a packet contributes to both its source and destination endpoint totals. This is not a complete device inventory or reputation lookup.</p>
       </div>
       <div className="mb-4 rounded-xl border border-line bg-primary p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
