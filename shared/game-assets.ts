@@ -197,40 +197,79 @@ export function generateGameMesh(options: GameMeshOptions): GameMeshFiles {
 
 export function validateObj(source: string): { vertices: number; faces: number; textureCoordinates: number; normals: number; errors: string[] } {
   const errors: string[] = []
-  let vertices = 0
+  const positions: Array<[number, number, number]> = []
   let faces = 0
   let textureCoordinates = 0
   let normals = 0
-  const lines = source.replace(/\r\n?/g, '\n').split('\n')
+  const lines = source.replace(/\\r\\n?/g, '\\n').split('\\n')
+  const validIndex = (raw: string, count: number): number | null => {
+    if (!/^-?\\d+$/.test(raw)) return null
+    const index = Number(raw)
+    if (!Number.isSafeInteger(index) || index === 0) return null
+    const resolved = index > 0 ? index - 1 : count + index
+    return resolved >= 0 && resolved < count ? resolved : null
+  }
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!.trim()
     if (!line || line.startsWith('#')) continue
-    const parts = line.split(/\s+/)
+    const parts = line.split(/\\s+/)
     if (parts[0] === 'v') {
-      if (parts.length < 4 || parts.slice(1, 4).some(value => !Number.isFinite(Number(value)))) errors.push(`Line ${i + 1}: invalid vertex.`)
-      else vertices++
+      const values = parts.slice(1, 4).map(Number)
+      if (parts.length < 4 || values.some(value => !Number.isFinite(value))) errors.push(`Line ${i + 1}: invalid vertex.`)
+      else positions.push([values[0]!, values[1]!, values[2]!])
     } else if (parts[0] === 'vt') {
-      if (parts.length < 3 || parts.slice(1, 3).some(value => !Number.isFinite(Number(value)))) errors.push(`Line ${i + 1}: invalid texture coordinate.`)
+      const values = parts.slice(1, 3).map(Number)
+      if (parts.length < 3 || values.some(value => !Number.isFinite(value))) errors.push(`Line ${i + 1}: invalid texture coordinate.`)
       else textureCoordinates++
     } else if (parts[0] === 'vn') {
-      if (parts.length < 4 || parts.slice(1, 4).some(value => !Number.isFinite(Number(value)))) errors.push(`Line ${i + 1}: invalid normal.`)
-      else normals++
+      const values = parts.slice(1, 4).map(Number)
+      if (parts.length < 4 || values.some(value => !Number.isFinite(value))) {
+        errors.push(`Line ${i + 1}: invalid normal.`)
+      } else {
+        if (Math.hypot(values[0]!, values[1]!, values[2]!) < 1e-10) errors.push(`Line ${i + 1}: zero-length normal.`)
+        normals++
+      }
     } else if (parts[0] === 'f') {
       if (parts.length < 4) { errors.push(`Line ${i + 1}: face needs at least 3 vertices.`); continue }
-      const invalid = parts.slice(1).some(token => {
+      const vertexRefs: number[] = []
+      let invalidReference = false
+      for (const token of parts.slice(1)) {
         const refs = token.split('/')
-        const vertex = Number(refs[0])
-        const texture = refs.length > 1 && refs[1] !== '' ? Number(refs[1]) : null
-        const normal = refs.length > 2 && refs[2] !== '' ? Number(refs[2]) : null
-        return !Number.isInteger(vertex) || vertex === 0 || Math.abs(vertex) > vertices
-          || (texture !== null && (!Number.isInteger(texture) || texture === 0 || Math.abs(texture) > textureCoordinates))
-          || (normal !== null && (!Number.isInteger(normal) || normal === 0 || Math.abs(normal) > normals))
-      })
-      if (invalid) errors.push(`Line ${i + 1}: face references an invalid vertex index, UV index, or normal index.`)
+        if (refs.length > 3 || refs[0] === '') { invalidReference = true; continue }
+        const vertex = validIndex(refs[0]!, positions.length)
+        const texture = refs.length > 1 && refs[1] !== '' ? validIndex(refs[1]!, textureCoordinates) : null
+        const normal = refs.length > 2 && refs[2] !== '' ? validIndex(refs[2]!, normals) : null
+        if (vertex === null
+          || (refs.length > 1 && refs[1] !== '' && texture === null)
+          || (refs.length > 2 && refs[2] !== '' && normal === null)
+          || (refs.length === 2 && refs[1] === '')
+          || (refs.length === 3 && refs[1] === '' && refs[2] === '')) {
+          invalidReference = true
+        } else vertexRefs.push(vertex)
+      }
+      if (invalidReference) {
+        errors.push(`Line ${i + 1}: face references an invalid vertex index, UV index, or normal index.`)
+        continue
+      }
+      if (new Set(vertexRefs).size !== vertexRefs.length) {
+        errors.push(`Line ${i + 1}: face repeats a vertex index.`)
+        continue
+      }
+      // Newell's polygon normal detects zero-area triangles and n-gons without
+      // incorrectly rejecting valid concave polygons such as extruded stairs.
+      let nx = 0, ny = 0, nz = 0
+      for (let j = 0; j < vertexRefs.length; j++) {
+        const a = positions[vertexRefs[j]!]!
+        const b = positions[vertexRefs[(j + 1) % vertexRefs.length]!]!
+        nx += (a[1] - b[1]) * (a[2] + b[2])
+        ny += (a[2] - b[2]) * (a[0] + b[0])
+        nz += (a[0] - b[0]) * (a[1] + b[1])
+      }
+      if (Math.hypot(nx, ny, nz) < 1e-10) errors.push(`Line ${i + 1}: face has zero area or degenerate geometry.`)
       else faces++
     }
   }
-  if (!vertices) errors.push('No vertices found.')
-  if (!faces) errors.push('No faces found.')
-  return { vertices, faces, textureCoordinates, normals, errors }
+  if (!positions.length) errors.push('No vertices found.')
+  if (!faces) errors.push('No valid faces found.')
+  return { vertices: positions.length, faces, textureCoordinates, normals, errors }
 }
