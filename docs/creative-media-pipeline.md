@@ -2,6 +2,10 @@
 
 These tools are available to the assistant through the desktop tool registry. They run locally on the user's machine and keep source media unchanged unless a tool explicitly says otherwise.
 
+## Start a reusable project workspace
+
+Use `create_media_project` to create a new project root with `source/`, `frames/`, `ascii/`, `subtitles/`, `assets/`, and `exports/`, plus a `project.json` manifest containing the project name, description, target frame rate, dimensions, folder map, and workflow stages. It refuses to overwrite an existing project folder. Keep original media in `source/` and final deliverables in `exports/`.
+
 ## Inspect before processing
 
 Use `inspect_media_file` with a media path to read container, duration, size, video dimensions/frame rate, audio streams, and embedded subtitle streams. Use `media_capabilities` to check local FFmpeg, FFprobe, Blender, ImageMagick, yt-dlp, whisper.cpp, Python, FFmpeg's `subtitles` filter, and the `libx264` encoder.
