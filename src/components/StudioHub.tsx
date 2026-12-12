@@ -479,6 +479,12 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [running, setRunning] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [selectedProject, setSelectedProject] = useState<StudioProject | null>(null)
+  const [entries, setEntries] = useState<{ name: string; path: string; directory: boolean; size: number }[]>([])
+  const [folder, setFolder] = useState('')
+  const [openedFile, setOpenedFile] = useState('')
+  const [fileContent, setFileContent] = useState('')
+  const [fileBusy, setFileBusy] = useState(false)
   const [error, setError] = useState('')
   const [searchText, setSearchText] = useState('')
   const [protocolFilter, setProtocolFilter] = useState('all')
@@ -1093,6 +1099,40 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     }
   }
 
+  const browseProject = async (project: StudioProject, relative = '') => {
+    if (!project.workspacePath) return
+    setSelectedProject(project)
+    setFolder(relative)
+    setOpenedFile('')
+    setFileContent('')
+    setFileBusy(true)
+    try { setEntries(await window.abyss.workspace.listProjectFiles(project.workspacePath, relative)) }
+    catch (error) { setMessage(error instanceof Error ? error.message : 'Could not list project files.') }
+    finally { setFileBusy(false) }
+  }
+
+  const openProjectFile = async (relative: string) => {
+    if (!selectedProject?.workspacePath) return
+    setFileBusy(true)
+    try {
+      const result = await window.abyss.workspace.readProjectFile(selectedProject.workspacePath, relative)
+      setOpenedFile(relative)
+      setFileContent(result.content)
+      setMessage('Opened ' + relative + '.')
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not open project file.') }
+    finally { setFileBusy(false) }
+  }
+
+  const saveProjectFile = async () => {
+    if (!selectedProject?.workspacePath || !openedFile) return
+    setFileBusy(true)
+    try {
+      await window.abyss.workspace.writeProjectFile(selectedProject.workspacePath, openedFile, fileContent)
+      setMessage('Saved ' + openedFile + '.')
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not save project file.') }
+    finally { setFileBusy(false) }
+  }
+
   const openProject = (project: StudioProject) => {
     onLaunch([
       'Open this Wicked AI project workspace.',
@@ -1118,9 +1158,17 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
         {message && <p role="status" className="mb-0 mt-2 text-[10px] text-fg-3">{message}</p>}
       </div>
       <div className="mb-2 flex items-center justify-between"><h4 className="m-0 text-xs font-semibold text-fg">Your projects</h4><span className="text-[10px] text-fg-3">{projects.length} saved</span></div>
+      {selectedProject && <section className="mb-5 rounded-xl border border-line bg-primary p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h4 className="m-0 text-xs font-semibold text-fg">Project Explorer · {selectedProject.name}</h4><p className="mb-0 mt-1 truncate text-[10px] text-fg-3">{selectedProject.workspacePath}</p></div><button type="button" onClick={() => { setSelectedProject(null); setEntries([]); setOpenedFile('') }} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2">Close explorer</button></div>
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-[10px]"><button type="button" disabled={!folder || fileBusy} onClick={() => void browseProject(selectedProject, folder.split('/').slice(0, -1).join('/'))} className="rounded-lg border border-line px-2 py-1 text-fg-2 disabled:opacity-40">↑ Up</button><span className="font-mono text-fg-3">/{folder}</span><button type="button" disabled={fileBusy} onClick={() => void browseProject(selectedProject, folder)} className="rounded-lg border border-line px-2 py-1 text-fg-2">Refresh</button></div>
+        <div className="grid gap-3 md:grid-cols-[minmax(180px,0.8fr)_minmax(0,1.2fr)]">
+          <div className="max-h-64 overflow-y-auto rounded-lg border border-line p-2">{fileBusy && <p className="text-[10px] text-fg-3">Loading…</p>}{entries.map(entry => <button key={entry.path} type="button" onClick={() => entry.directory ? void browseProject(selectedProject, entry.path) : void openProjectFile(entry.path)} className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[10px] text-fg-2 hover:bg-hover"><span className="truncate">{entry.directory ? '📁 ' : '📄 '}{entry.name}</span><span className="shrink-0 text-fg-3">{entry.directory ? '' : entry.size.toLocaleString() + ' B'}</span></button>)}{!entries.length && !fileBusy && <p className="text-[10px] text-fg-3">This folder is empty.</p>}</div>
+          <div className="min-w-0"><div className="mb-2 flex items-center justify-between gap-2"><span className="truncate font-mono text-[10px] text-fg-2">{openedFile || 'Select a text file to edit'}</span><button type="button" disabled={!openedFile || fileBusy} onClick={() => void saveProjectFile()} className="rounded-lg bg-accent px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40">Save file</button></div><textarea aria-label="Project file editor" value={fileContent} onChange={event => setFileContent(event.target.value)} disabled={!openedFile || fileBusy} spellCheck={false} className="min-h-48 w-full resize-y rounded-lg border border-line bg-panel p-3 font-mono text-[10px] leading-5 text-fg disabled:opacity-50" placeholder="Open a text file from the project tree to edit it." /></div>
+        </div>
+      </section>}
       {projects.length ? <div className="grid gap-2">{projects.map(project => <article key={project.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-primary p-3">
         <div className="min-w-0 flex-1"><h5 className="m-0 truncate text-xs font-semibold text-fg">{project.name}</h5><p className="mb-0 mt-1 line-clamp-2 text-[10px] text-fg-3">{project.description || 'No project brief added.'}</p><p className="mb-0 mt-1 text-[9px] text-fg-3">Updated {new Date(project.updatedAt).toLocaleString()}</p><p className="mb-0 mt-1 truncate text-[9px] text-fg-3">{project.workspacePath ? `Folder: ${project.workspacePath}` : "No folder linked"}</p></div>
-        <div className="flex flex-wrap gap-2"><button type="button" onClick={() => void linkFolder(project)} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2">{project.workspacePath ? "Change folder" : "Link folder"}</button>{project.workspacePath && <button type="button" onClick={() => void openProjectFolder(project)} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2">Open folder</button>}<button type="button" onClick={() => openProject(project)} className="rounded-lg bg-accent px-3 py-2 text-[10px] font-semibold text-white">Open workspace</button><button type="button" onClick={() => setProjects(current => current.filter(item => item.id !== project.id))} aria-label={`Remove ${project.name}`} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2">Remove</button></div>
+        <div className="flex flex-wrap gap-2"><button type="button" onClick={() => void linkFolder(project)} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2">{project.workspacePath ? "Change folder" : "Link folder"}</button>{project.workspacePath && <button type="button" onClick={() => void browseProject(project)} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2">Browse files</button>}{project.workspacePath && <button type="button" onClick={() => void openProjectFolder(project)} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2">Open folder</button>}<button type="button" onClick={() => openProject(project)} className="rounded-lg bg-accent px-3 py-2 text-[10px] font-semibold text-white">Open workspace</button><button type="button" onClick={() => setProjects(current => current.filter(item => item.id !== project.id))} aria-label={`Remove ${project.name}`} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2">Remove</button></div>
       </article>)}</div> : <div className="rounded-xl border border-dashed border-line p-8 text-center"><p className="m-0 text-xs text-fg-3">Your project library is empty. Add your first project above.</p></div>}
     </section>
   )
