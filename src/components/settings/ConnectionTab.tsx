@@ -291,11 +291,11 @@ export function ConnectionTab() {
                 {progress && (
                   <div className="mt-3">
                     <div className="flex items-center justify-between gap-2 text-[11px] text-fg-3">
-                      <span>{progress.phase === 'connecting' ? 'Connecting to model host…' : downloadProgress[model.id].phase === 'verifying' ? 'Verifying GGUF file…' : 'Downloading model…'}</span>
-                      <span className="tabular-nums">{progress.percent === null ? formatBytes(progress.receivedBytes) : `${downloadProgress[model.id].percent}% · ${formatBytes(downloadProgress[model.id].receivedBytes)}`}{progress.totalBytes ? ` / ${formatBytes(downloadProgress[model.id].totalBytes!)}` : ''}</span>
+                      <span>{progress.phase === 'connecting' ? 'Connecting to model host…' : progress.phase === 'verifying' ? 'Verifying GGUF file…' : 'Downloading model…'}</span>
+                      <span className="tabular-nums">{progress.percent === null ? formatBytes(progress.receivedBytes) : `${progress.percent}% · ${formatBytes(progress.receivedBytes)}`}{progress.totalBytes ? ` / ${formatBytes(progress.totalBytes!)}` : ''}</span>
                     </div>
                     <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-canvas">
-                      <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${downloadProgress[model.id].percent ?? 3}%` }} />
+                      <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${progress.percent ?? 3}%` }} />
                     </div>
                   </div>
                 )}
