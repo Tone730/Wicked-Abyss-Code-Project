@@ -28,7 +28,7 @@ test('creative media tools are registered and discoverable', () => {
     assert.match(tools, new RegExp(`\\b${constant}\\b`), `missing registry reference: ${constant}`)
   }
   const registry = tools.slice(tools.lastIndexOf('export const TOOLS'), tools.indexOf('export function findTool'))
-  for (const name of ['createMediaProject', 'registerMediaAsset', 'inspectMediaFile', 'videoToAscii', 'asciiPlayerExport', 'extractVideoFrames', 'framesToAscii', 'subtitleValidate', 'subtitleConvert', 'subtitleBurnIn', 'mediaCapabilities']) {
+  for (const name of ['createMediaProject', 'registerMediaAsset', 'inspectMediaFile', 'videoToAscii', 'asciiPlayerExport', 'asciiSequenceRender', 'extractVideoFrames', 'framesToAscii', 'subtitleValidate', 'subtitleConvert', 'subtitleBurnIn', 'mediaCapabilities']) {
     assert.match(registry, new RegExp(`\\b${name}\\b`), `not registered: ${name}`)
   }
 })
