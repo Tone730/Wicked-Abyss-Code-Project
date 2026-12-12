@@ -31,6 +31,23 @@ test('expanded keyless uncensored catalogue has valid GGUF download identities',
   }
 })
 
+test('additional coding and general-purpose models map to verified upstream GGUF files', () => {
+  const expected = [
+    ['local/Qwen2.5-Coder-7B-Instruct-abliterated-Q4_K_M', 'Qwen2.5-Coder-7B-Instruct-abliterated-Q4_K_M.gguf', 'bartowski/Qwen2.5-Coder-7B-Instruct-abliterated-GGUF', 'Apache-2.0'],
+    ['local/meta-llama-3.1-8b-instruct-abliterated.Q4_K_M', 'meta-llama-3.1-8b-instruct-abliterated.Q4_K_M.gguf', 'mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated-GGUF', 'Llama 3.1 Community License'],
+    ['local/Huihui-Qwen3.5-9B-abliterated.Q4_K_M', 'Huihui-Qwen3.5-9B-abliterated.Q4_K_M.gguf', 'mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF', 'Apache-2.0'],
+  ]
+  for (const [id, fileName, repository, license] of expected) {
+    const model = LOCAL_MODEL_LIBRARY.find(entry => entry.id === id)
+    assert.ok(model, `missing catalogue entry: ${id}`)
+    assert.equal(model.fileName, fileName)
+    assert.equal(model.repository, `https://huggingface.co/${repository}`)
+    assert.equal(model.license, license)
+    assert.ok(model.approximateDownloadGb > 0)
+    assert.ok(model.minimumMemoryGb > 0)
+  }
+})
+
 test('installed library filter returns only models present on disk', () => {
   const first = LOCAL_MODEL_LIBRARY[0]
   assert.deepEqual(installedLibraryModels([first.id]), [first])
