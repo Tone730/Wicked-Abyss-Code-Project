@@ -136,3 +136,33 @@ test('rejects malformed Mach-O dylib command name offsets without throwing', () 
   assert.deepEqual(report.dylibs, [])
   assert.ok(report.issues.some(issue => issue.includes('name offset')))
 })
+
+function makeMachOWithRpath(value = '@executable_path/Frameworks') {
+  const encoded = Buffer.from(value + '\\0', 'utf8')
+  const commandSize = Math.ceil((12 + encoded.length) / 8) * 8
+  const bytes = Buffer.alloc(32 + commandSize)
+  bytes.writeUInt32BE(0xfeedfacf, 0)
+  bytes.writeInt32BE(0x01000007, 4)
+  bytes.writeUInt32BE(2, 12)
+  bytes.writeUInt32BE(1, 16)
+  bytes.writeUInt32BE(commandSize, 20)
+  bytes.writeUInt32BE(0x8000001c, 32)
+  bytes.writeUInt32BE(commandSize, 36)
+  bytes.writeUInt32BE(12, 40)
+  encoded.copy(bytes, 44)
+  return bytes
+}
+
+test('extracts Mach-O LC_RPATH runtime search paths', () => {
+  const report = inspectMachOMetadata(makeMachOWithRpath())
+  assert.deepEqual(report.rpaths, ['@executable_path/Frameworks'])
+  assert.ok(report.commands.includes('LC_RPATH'))
+})
+
+test('rejects malformed Mach-O LC_RPATH offsets', () => {
+  const bytes = makeMachOWithRpath()
+  bytes.writeUInt32BE(0xffffffff, 40)
+  const report = inspectMachOMetadata(bytes)
+  assert.deepEqual(report.rpaths, [])
+  assert.ok(report.issues.some(issue => issue.includes('LC_RPATH path offset')))
+})
