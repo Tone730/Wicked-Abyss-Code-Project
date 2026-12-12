@@ -1160,6 +1160,31 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     finally { setFileBusy(false) }
   }
 
+  const closeProjectTab = (path: string) => {
+    const tab = openTabs.find(item => item.path === path)
+    const dirty = tab ? tab.content !== tab.savedContent : false
+    if (dirty && !window.confirm('This tab has unsaved changes. Close it anyway?')) return
+    const remaining = openTabs.filter(item => item.path !== path)
+    setOpenTabs(remaining)
+    if (openedFile === path) {
+      const next = remaining[remaining.length - 1]
+      setOpenedFile(next?.path ?? '')
+      setFileContent(next?.content ?? '')
+      setSavedContent(next?.savedContent ?? '')
+      setShowHighlightedPreview(false)
+    }
+  }
+
+  useEffect(() => {
+    const handleSaveShortcut = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's' || !openedFile) return
+      event.preventDefault()
+      if (!fileBusy && fileContent !== savedContent) void saveProjectFile()
+    }
+    window.addEventListener('keydown', handleSaveShortcut)
+    return () => window.removeEventListener('keydown', handleSaveShortcut)
+  }, [openedFile, fileContent, savedContent, fileBusy, selectedProject])
+
   const createProjectFile = async () => {
     if (!selectedProject?.workspacePath) return
     const name = newFileName.trim()
@@ -1207,7 +1232,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
         <div className="mb-3 flex flex-wrap items-center gap-2"><input aria-label="New file name" value={newFileName} onChange={event => setNewFileName(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void createProjectFile() }} maxLength={240} placeholder="New file name (e.g. notes.md)" disabled={fileBusy} className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 text-[10px] text-fg" /><button type="button" disabled={fileBusy || !newFileName.trim()} onClick={() => void createProjectFile()} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2 disabled:opacity-40">Create file</button></div>
         <div className="grid gap-3 md:grid-cols-[minmax(180px,0.8fr)_minmax(0,1.2fr)]">
           <div className="max-h-64 overflow-y-auto rounded-lg border border-line p-2">{fileBusy && <p className="text-[10px] text-fg-3">Loading…</p>}{entries.map(entry => <button key={entry.path} type="button" onClick={() => { if (fileContent !== savedContent && !window.confirm('Discard unsaved changes?')) return; if (entry.directory) void browseProject(selectedProject, entry.path); else void openProjectFile(entry.path) }} className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[10px] text-fg-2 hover:bg-hover"><span className="truncate">{entry.directory ? '📁 ' : '📄 '}{entry.name}</span><span className="shrink-0 text-fg-3">{entry.directory ? '' : entry.size.toLocaleString() + ' B'}</span></button>)}{!entries.length && !fileBusy && <p className="text-[10px] text-fg-3">This folder is empty.</p>}</div>
-          <div className="min-w-0">{openTabs.length > 0 && <div className="mb-2 flex flex-wrap gap-1 border-b border-line pb-2">{openTabs.map(tab => <button key={tab.path} type="button" onClick={() => { if (tab.path === openedFile) return; setOpenedFile(tab.path); setFileContent(tab.content); setSavedContent(tab.savedContent); setShowHighlightedPreview(false) }} className={tab.path === openedFile ? 'rounded-t-md border border-line border-b-0 bg-panel px-2 py-1 text-[9px] text-fg' : 'rounded-md px-2 py-1 text-[9px] text-fg-3 hover:bg-hover'}>{tab.path.split('/').pop()}{tab.content !== tab.savedContent ? ' •' : ''}</button>)}</div>}<div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="truncate font-mono text-[10px] text-fg-2">{openedFile ? openedFile + (fileContent !== savedContent ? ' • Unsaved' : '') : 'Select a text file to edit'}</span><div className="flex gap-2"><button type="button" disabled={!openedFile || fileBusy} onClick={() => setShowHighlightedPreview(value => !value)} className="rounded-lg border border-line px-3 py-1.5 text-[10px] text-fg-2 disabled:opacity-40">{showHighlightedPreview ? 'Edit' : 'Syntax preview'}</button><button type="button" disabled={!openedFile || fileBusy || fileContent === savedContent} onClick={() => void saveProjectFile()} className="rounded-lg bg-accent px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40">Save file</button></div></div>{showHighlightedPreview ? <pre aria-label="Syntax highlighted project file preview" className="min-h-48 max-h-[32rem] overflow-auto rounded-lg border border-line bg-[#0d1117] p-3 text-[10px] leading-5"><code dangerouslySetInnerHTML={{ __html: fileContent ? hljs.highlightAuto(fileContent).value : '' }} /></pre> : <textarea aria-label="Project file editor" value={fileContent} onChange={event => { const value = event.target.value; setFileContent(value); setOpenTabs(current => current.map(tab => tab.path === openedFile ? { ...tab, content: value } : tab)) }} disabled={!openedFile || fileBusy} spellCheck={false} className="min-h-48 w-full resize-y rounded-lg border border-line bg-panel p-3 font-mono text-[10px] leading-5 text-fg disabled:opacity-50" placeholder="Open a text file from the project tree to edit it." />}</div>
+          <div className="min-w-0">{openTabs.length > 0 && <div className="mb-2 flex flex-wrap gap-1 border-b border-line pb-2">{openTabs.map(tab => <div key={tab.path} className={tab.path === openedFile ? 'flex items-center rounded-t-md border border-line border-b-0 bg-panel' : 'flex items-center rounded-md hover:bg-hover'}><button type="button" onClick={() => { if (tab.path === openedFile) return; setOpenedFile(tab.path); setFileContent(tab.content); setSavedContent(tab.savedContent); setShowHighlightedPreview(false) }} className={tab.path === openedFile ? 'px-2 py-1 text-[9px] text-fg' : 'px-2 py-1 text-[9px] text-fg-3'}>{tab.path.split('/').pop()}{tab.content !== tab.savedContent ? ' •' : ''}</button><button type="button" onClick={() => closeProjectTab(tab.path)} aria-label={'Close ' + tab.path} title="Close tab" className="px-1.5 py-1 text-[10px] text-fg-3 hover:text-fg">×</button></div>)}</div>}<div className="mb-2 flex flex-wrap items-center justify-between gap-2"><span className="truncate font-mono text-[10px] text-fg-2">{openedFile ? openedFile + (fileContent !== savedContent ? ' • Unsaved' : '') : 'Select a text file to edit'}</span><div className="flex gap-2"><button type="button" disabled={!openedFile || fileBusy} onClick={() => setShowHighlightedPreview(value => !value)} className="rounded-lg border border-line px-3 py-1.5 text-[10px] text-fg-2 disabled:opacity-40">{showHighlightedPreview ? 'Edit' : 'Syntax preview'}</button><button type="button" disabled={!openedFile || fileBusy || fileContent === savedContent} onClick={() => void saveProjectFile()} className="rounded-lg bg-accent px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40">Save file</button></div></div>{showHighlightedPreview ? <pre aria-label="Syntax highlighted project file preview" className="min-h-48 max-h-[32rem] overflow-auto rounded-lg border border-line bg-[#0d1117] p-3 text-[10px] leading-5"><code dangerouslySetInnerHTML={{ __html: fileContent ? hljs.highlightAuto(fileContent).value : '' }} /></pre> : <textarea aria-label="Project file editor" value={fileContent} onChange={event => { const value = event.target.value; setFileContent(value); setOpenTabs(current => current.map(tab => tab.path === openedFile ? { ...tab, content: value } : tab)) }} disabled={!openedFile || fileBusy} spellCheck={false} className="min-h-48 w-full resize-y rounded-lg border border-line bg-panel p-3 font-mono text-[10px] leading-5 text-fg disabled:opacity-50" placeholder="Open a text file from the project tree to edit it." />}</div>
         </div>
       </section>}
       {projects.length ? <div className="grid gap-2">{projects.map(project => <article key={project.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-primary p-3">
