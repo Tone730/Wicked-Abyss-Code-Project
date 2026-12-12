@@ -127,7 +127,9 @@ function waitReady(base: string, proc: ChildProcess, log: () => string): Promise
 
 /** Start (or reuse) llama-server for `model` and return where to reach it. */
 export async function localEndpoint(model: string, signal: AbortSignal): Promise<{ base: string; key: string }> {
-  if (!server || server.model !== model || server.proc.exitCode !== null) {
+  // A caller may already have cancelled before model startup begins.
+  signal.throwIfAborted()
+  if (!server || server.model !== model || server.proc.exitCode !== null || server.proc.signalCode !== null || server.proc.killed) {
     stopLocal()
     const file = path.join(modelsDir(), `${model.slice(LOCAL_PREFIX.length)}.gguf`)
     if (!fs.existsSync(serverExe()) || !fs.existsSync(file)) {
@@ -166,12 +168,23 @@ export async function localEndpoint(model: string, signal: AbortSignal): Promise
     logLine(`llama-server ${path.basename(file)} en el puerto ${port}`)
   }
   const current = server!
-  // Cancelling stops waiting; the model keeps loading for the next message.
-  await Promise.race([
-    current.ready,
-    new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true })),
-  ])
-  return { base: current.base, key: current.key }
+  // Cancelling stops this request from waiting; the model keeps loading for reuse.
+  let onAbort: (() => void) | undefined
+  const aborted = new Promise<never>((_, reject) => {
+    onAbort = () => reject(signal.reason instanceof Error ? signal.reason : new Error('aborted'))
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+  try {
+    await Promise.race([current.ready, aborted])
+    signal.throwIfAborted()
+    // Do not return credentials for a process that exited during startup.
+    if (current.proc.exitCode !== null || current.proc.signalCode !== null || current.proc.killed) {
+      throw new Error(tr('El servidor del modelo local se cerró durante el inicio.', 'The local model server exited during startup.'))
+    }
+    return { base: current.base, key: current.key }
+  } finally {
+    if (onAbort) signal.removeEventListener('abort', onAbort)
+  }
 }
 
 export function stopLocal(): void {
