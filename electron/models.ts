@@ -32,7 +32,7 @@ export function modelInfo(id: string): ModelInfo {
   if (known) return { id, ...known }
   if (isLocal(id)) {
     const name = id.slice(LOCAL_PREFIX.length)
-    const label = name === 'Wicked AI-30B-Albitrated' || name === 'Wicked AIr-30B-A3B-IQ3XXS'
+    const label = name === 'AbyssCode-30B-Albitrated' || name === 'AbyssCoder-30B-A3B-IQ3XXS'
       ? 'Wicked AI 30B Albitrated'
       : `Wicked AI Local ${name}`
     return { id, label, vision: false }
