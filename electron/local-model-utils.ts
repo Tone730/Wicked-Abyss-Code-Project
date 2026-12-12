@@ -7,7 +7,7 @@ export type LocalStartupFailureKind = 'memory' | 'hardware' | 'option' | 'model'
 export function localStartupFailureKind(logText: string): LocalStartupFailureKind {
   const value = logText.toLowerCase()
   if (/out of memory|cuda.*alloc|failed to allocate|not enough memory|bad_alloc/.test(value)) return 'memory'
-  if (/unsupported.*(instruction|cpu)|illegal instruction|no kernel image|(?:cpu|processor|hardware).{0,40}\\bavx(?:2|512)?\\b/.test(value)) return 'hardware'
+  if (/unsupported.*(instruction|cpu)|illegal instruction|no kernel image|(?:cpu|processor|hardware).{0,40}\bavx(?:2|512)?\b/.test(value)) return 'hardware'
   if (/unknown argument|unrecognized option|invalid argument/.test(value)) return 'option'
   if (/failed to load model|invalid.*gguf|gguf.*(invalid|corrupt)|unsupported model/.test(value)) return 'model'
   return 'unknown'
