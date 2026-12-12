@@ -9,7 +9,7 @@ import { logLine, userPath } from './paths'
 
 /**
  * Local models: GGUF files run by llama.cpp's llama-server on this PC.
- * Layout under %LOCALAPPDATA%\AbyssCode\local (or ABYSS_LOCAL_DIR):
+ * Layout under %LOCALAPPDATA%\\Wicked AI\\local, with legacy AbyssCode storage reused when present:
  *   llama\llama-server.exe   llama.cpp build (CUDA)
  *   models\<name>.gguf        each file shows up as model id `local/<name>`
  */
