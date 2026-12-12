@@ -2694,6 +2694,8 @@ const buildReconstructionDossier: Tool = {
         '- Delay-load DLLs: ' + (pe.delayImports.join(', ') || 'none found'),
         '- Delay-load functions: ' + (pe.delayImportedFunctions.map(item => item.library + '!' + item.name).join(', ') || 'none found'),
         '- Bound-import modules: ' + (pe.boundImports.map(item => item.library + ' [timestamp 0x' + item.timestamp.toString(16) + '; forwarders: ' + item.forwarders.map(ref => ref.library + ' @ 0x' + ref.timestamp.toString(16)).join(', ') + ']').join('; ') || 'none found'),
+        '- TLS directory: ' + (pe.tls ? 'template ' + pe.tls.rawDataSize + ' bytes, zero-fill ' + pe.tls.zeroFillSize + ' bytes, callbacks ' + (pe.tls.callbackRvas.map(value => 'RVA 0x' + value.toString(16)).join(', ') || 'none') : 'not present'),
+        '- CodeView/PDB records: ' + (pe.codeView.map(item => item.format + ' ' + item.pdbPath + ' age ' + item.age + (item.guid ? ' GUID ' + item.guid : '')).join('; ') || 'none found'),
         '- Exported names: ' + (pe.exports.join(', ') || 'none found'),
         '- Exported functions: ' + (pe.exportedFunctions.map(item => (item.name ?? '[ordinal-only]') + ' #' + item.ordinal + ' RVA 0x' + item.rva.toString(16) + (item.forwardedTo ? ' -> ' + item.forwardedTo : '')).join(', ') || 'none found'),
         ...pe.issues.map(item => '- PE parser note: ' + item),
