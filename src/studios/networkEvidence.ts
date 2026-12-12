@@ -55,9 +55,9 @@ export function buildNetworkEvidenceTimeline(
       if (Number.isFinite(leftTime) && Number.isFinite(rightTime) && leftTime !== rightTime) return leftTime - rightTime
       return left.packet.time.localeCompare(right.packet.time) || left.index - right.index
     })
-    .slice(-safeLimit)
+  const selected = safeLimit === 0 ? [] : ordered.slice(-safeLimit)
 
-  return ordered.map(({ packet }) => {
+  return selected.map(({ packet }) => {
     const matchedAddress = [packet.destination, packet.source]
       .find(address => domainsByAddress.has(address))
     const domains = matchedAddress ? Array.from(domainsByAddress.get(matchedAddress) ?? []) : []
