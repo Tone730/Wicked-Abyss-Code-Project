@@ -43,6 +43,16 @@ export function localRoot(): string {
 
 const serverExe = () => path.join(localRoot(), 'llama', 'llama-server.exe')
 const modelsDir = () => path.join(localRoot(), 'models')
+const runtimeMetadataPath = () => path.join(localRoot(), 'llama', 'runtime.json')
+
+function installedRuntimeBackend(): LocalRuntimeBackend | null {
+  try {
+    const metadata = JSON.parse(fs.readFileSync(runtimeMetadataPath(), 'utf8')) as { backend?: LocalRuntimeBackend }
+    return metadata.backend && ['cpu', 'vulkan', 'cuda124', 'cuda135'].includes(metadata.backend) ? metadata.backend : null
+  } catch {
+    return null
+  }
+}
 
 interface ModelFileCheck {
   id: string
@@ -75,6 +85,7 @@ export function localDiagnostics(): {
   root: string
   serverPath: string
   serverAvailable: boolean
+  runtimeBackend: LocalRuntimeBackend | null
   modelsPath: string
   modelsDirectoryAvailable: boolean
   modelCount: number
@@ -89,6 +100,7 @@ export function localDiagnostics(): {
     root,
     serverPath: executable,
     serverAvailable: fs.existsSync(executable),
+    runtimeBackend: installedRuntimeBackend(),
     modelsPath: directory,
     modelsDirectoryAvailable: fs.existsSync(directory),
     modelCount: files.filter(file => file.valid).length,
@@ -203,6 +215,10 @@ export async function installLocalRuntime(
     })
     const installed = await fs.promises.stat(executable)
     if (!installed.isFile() || installed.size === 0) throw new Error('The llama.cpp runtime did not pass its installation check.')
+    const metadataPath = runtimeMetadataPath()
+    const metadataTemp = `${metadataPath}.tmp`
+    await fs.promises.writeFile(metadataTemp, JSON.stringify({ backend, version: release.tag_name, installedAt: new Date().toISOString() }, null, 2), 'utf8')
+    await fs.promises.rename(metadataTemp, metadataPath)
     onProgress({ modelId: '__runtime__', receivedBytes, totalBytes, percent: 100, phase: 'complete' })
     logLine(`Installed llama.cpp ${release.tag_name} Windows x64 ${backend} runtime`)
     return { version: release.tag_name, size: receivedBytes, backend }
