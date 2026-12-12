@@ -373,7 +373,14 @@ export function generateCollisionProxy(source: string, name = 'WickedCollision',
   const max = [0, 1, 2].map(axis => Math.max(...points.map(point => point[axis]!)))
   const center = min.map((value, axis) => (value + max[axis]!) / 2)
   const size = min.map((value, axis) => Math.max(max[axis]! - value, 0.001))
-  const proxy = generateGameMesh({ shape, width: size[0]!, depth: size[1]!, height: size[2]!, name })
+  // Expand curved primitives so their volume conservatively contains every corner of the source AABB.
+  // An ellipsoid needs sqrt(3) scaling on all radii; an elliptical cylinder needs sqrt(2) in XY.
+  const conservativeSize = shape === 'sphere'
+    ? size.map(value => value * Math.sqrt(3))
+    : shape === 'cylinder'
+      ? [size[0]! * Math.SQRT2, size[1]! * Math.SQRT2, size[2]!]
+      : size
+  const proxy = generateGameMesh({ shape, width: conservativeSize[0]!, depth: conservativeSize[1]!, height: conservativeSize[2]!, name })
   const obj = proxy.obj.replace(/^v ([^\n]+)$/gm, line => {
     const values = line.slice(2).trim().split(/\s+/).map(Number)
     return `v ${(values[0]! + center[0]!).toFixed(6)} ${(values[1]! + center[1]!).toFixed(6)} ${(values[2]! + center[2]!).toFixed(6)}`
