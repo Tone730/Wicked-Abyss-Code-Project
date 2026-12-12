@@ -240,7 +240,11 @@ export async function localEndpoint(model: string, signal: AbortSignal): Promise
     ], { cwd: path.dirname(serverExe()), windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
     let log = ''
     proc.stderr?.on('data', (chunk: Buffer) => { log = (log + chunk.toString()).slice(-8_000) })
-    proc.once('exit', code => logLine(`llama-server ${path.basename(file)} terminó (código ${code})`))
+    proc.once('exit', code => {
+      logLine(`llama-server ${path.basename(file)} terminó (código ${code})`)
+      // Clear only this process: an older process must never erase a newer server.
+      if (server?.proc === proc) server = null
+    })
     const base = `http://127.0.0.1:${port}`
     const ready = waitReady(base, proc, () => log)
     server = { model, base, key, proc, ready }
@@ -268,6 +272,14 @@ export async function localEndpoint(model: string, signal: AbortSignal): Promise
 }
 
 export function stopLocal(): void {
-  if (server && server.proc.exitCode === null) server.proc.kill()
+  const current = server
+  // Drop the reference first so an exit event cannot affect a later server.
   server = null
+  if (current && current.proc.exitCode === null && current.proc.signalCode === null && !current.proc.killed) {
+    try {
+      current.proc.kill()
+    } catch (error) {
+      logLine(`No se pudo detener llama-server: ${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
 }
