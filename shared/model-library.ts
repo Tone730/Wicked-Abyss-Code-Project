@@ -46,6 +46,21 @@ export const LOCAL_MODEL_LIBRARY: LocalModelRecommendation[] = [
     license: 'MIT',
     vision: false,
   },
+  {
+    id: 'local/qwen3-8b-abliterated-Q4_K_M',
+    name: 'Qwen3 8B Abliterated',
+    family: 'Qwen3',
+    style: 'Abliterated',
+    parameters: '8B',
+    quantization: 'Q4_K_M',
+    approximateDownloadGb: 5.03,
+    minimumMemoryGb: 8,
+    description: 'Balanced mid-size backup with a widely supported Qwen3 architecture.',
+    repository: 'https://huggingface.co/richardyoung/Qwen3-8B-Abliterated-GGUF',
+    fileName: 'qwen3-8b-abliterated-Q4_K_M.gguf',
+    license: 'Apache-2.0',
+    vision: false,
+  },
 ]
 
 export function installedLibraryModels(installed: string[]): LocalModelRecommendation[] {
