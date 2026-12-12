@@ -26,12 +26,20 @@ export function App() {
   const browserOpen = useApp(s => s.browserOpen)
   const language = useLanguage()
   const init = useApp(s => s.init)
+  const newChat = useApp(s => s.newChat)
+  const seedComposer = useApp(s => s.seedComposer)
   const [studioHubOpen, setStudioHubOpen] = useState(false)
 
   useEffect(() => { void init() }, [init])
   useEffect(() => { document.documentElement.lang = language }, [language])
 
   if (!ready) return <Splash />
+
+  const launchStudio = async (prompt: string) => {
+    setStudioHubOpen(false)
+    const chat = await newChat()
+    if (chat) seedComposer(prompt)
+  }
 
   return (
     <div className="flex h-full gap-1.5 bg-canvas p-1.5">
@@ -55,7 +63,7 @@ export function App() {
         {browserOpen && <BrowserPanel key="browser" />}
       </AnimatePresence>
       <SettingsModal />
-      {studioHubOpen && <StudioHub onClose={() => setStudioHubOpen(false)} />}
+      {studioHubOpen && <StudioHub onClose={() => setStudioHubOpen(false)} onLaunch={prompt => void launchStudio(prompt)} />}
       <Toasts />
     </div>
   )
