@@ -54,6 +54,29 @@ function installedRuntimeBackend(): LocalRuntimeBackend | null {
   }
 }
 
+function installedRuntimeVersion(): string | null {
+  try {
+    const metadata = JSON.parse(fs.readFileSync(runtimeMetadataPath(), 'utf8')) as { version?: unknown }
+    return typeof metadata.version === 'string' && metadata.version.trim() ? metadata.version.trim().slice(0, 80) : null
+  } catch {
+    return null
+  }
+}
+
+/** Free bytes on the volume that will hold local model downloads; null when unavailable. */
+function modelStorageFreeBytes(): number | null {
+  const root = localRoot()
+  const directory = modelsDir()
+  const probe = fs.existsSync(directory) ? directory : fs.existsSync(root) ? root : path.dirname(root)
+  try {
+    const stats = fs.statfsSync(probe)
+    const free = stats.bavail * stats.bsize
+    return Number.isFinite(free) && free >= 0 ? free : null
+  } catch {
+    return null
+  }
+}
+
 interface ModelFileCheck {
   id: string
   size: number
@@ -86,6 +109,8 @@ export function localDiagnostics(): {
   serverPath: string
   serverAvailable: boolean
   runtimeBackend: LocalRuntimeBackend | null
+  runtimeVersion: string | null
+  modelStorageFreeBytes: number | null
   modelsPath: string
   modelsDirectoryAvailable: boolean
   modelCount: number
@@ -101,6 +126,8 @@ export function localDiagnostics(): {
     serverPath: executable,
     serverAvailable: fs.existsSync(executable),
     runtimeBackend: installedRuntimeBackend(),
+    runtimeVersion: installedRuntimeVersion(),
+    modelStorageFreeBytes: modelStorageFreeBytes(),
     modelsPath: directory,
     modelsDirectoryAvailable: fs.existsSync(directory),
     modelCount: files.filter(file => file.valid).length,
