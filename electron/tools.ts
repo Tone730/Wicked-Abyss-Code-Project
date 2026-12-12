@@ -685,6 +685,79 @@ const videoToAscii: Tool = {
   },
 }
 
+const imageToAscii: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'image_to_ascii',
+    description: 'Convert a still image into editable ASCII art using FFmpeg. Supports PNG, JPEG, WebP, GIF, BMP and TIFF. Preserves aspect ratio inside a configurable character grid and writes a .txt file.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        input: { type: 'string', description: 'Source image path, absolute or relative to the workspace.' },
+        output: { type: 'string', description: 'Destination .txt path, absolute or relative to the workspace.' },
+        width: { type: 'number', description: 'Character columns (default 100, range 20–240).' },
+        height: { type: 'number', description: 'Character rows (default 40, range 8–120).' },
+        ramp: { type: 'string', description: 'Dark-to-light character ramp (default @%#*+=-:. ).' },
+        overwrite: { type: 'boolean', description: 'Allow replacing an existing output file. Default false.' },
+      },
+      required: ['input', 'output'],
+    },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'input'), ws), resolvePath(str(input, 'output'), ws)],
+  async run(input, ctx) {
+    const source = resolvePath(str(input, 'input'), ctx.workspace)
+    const destination = resolvePath(str(input, 'output'), ctx.workspace)
+    if (!/\.(png|jpe?g|webp|gif|bmp|tiff?)$/i.test(source)) throw new ToolError('Input must be PNG, JPEG, WebP, GIF, BMP or TIFF.')
+    if (!/\.txt$/i.test(destination)) throw new ToolError('Output must use the .txt extension.')
+    const stat = await fs.promises.stat(source).catch(() => null)
+    if (!stat?.isFile()) throw new ToolError(`Image file not found: ${source}`)
+    const width = Math.round(num(input, 'width') ?? 100)
+    const height = Math.round(num(input, 'height') ?? 40)
+    const ramp = str(input, 'ramp', false) || '@%#*+=-:. '
+    if (width < 20 || width > 240 || height < 8 || height > 120) throw new ToolError('ASCII dimensions must be width 20–240 and height 8–120.')
+    if (ramp.length < 2 || ramp.length > 128) throw new ToolError('Character ramp must contain 2–128 characters.')
+    const existing = await fs.promises.stat(destination).catch(() => null)
+    if (existing && input.overwrite !== true) throw new ToolError(`Output already exists; set overwrite=true to replace it: ${destination}`)
+    if (!fs.existsSync(path.dirname(destination))) throw new ToolError(`Output folder does not exist: ${path.dirname(destination)}`)
+    const child = spawn('ffmpeg', [
+      '-nostdin', '-hide_banner', '-loglevel', 'error', '-i', source, '-frames:v', '1',
+      '-vf', `scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,format=gray`,
+      '-an', '-f', 'rawvideo', '-pix_fmt', 'gray', 'pipe:1',
+    ], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    const abort = () => killTree(child)
+    ctx.signal.addEventListener('abort', abort, { once: true })
+    const chunks: Buffer[] = []
+    let bytes = 0
+    let stderr = ''
+    child.stdout?.on('data', (chunk: Buffer) => {
+      bytes += chunk.length
+      if (bytes <= width * height + 1) chunks.push(chunk)
+      else killTree(child)
+    })
+    child.stderr?.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString('utf8')).slice(-4000) })
+    const exitCode = await new Promise<number>((resolve, reject) => {
+      child.once('error', reject)
+      child.once('close', code => resolve(code ?? -1))
+    }).finally(() => ctx.signal.removeEventListener('abort', abort))
+    if (ctx.signal.aborted) throw new ToolError('Image-to-ASCII conversion was cancelled.')
+    if (exitCode !== 0) throw new ToolError(`FFmpeg failed (exit ${exitCode}). Is FFmpeg installed and on PATH? ${stderr.trim()}`)
+    const pixels = Buffer.concat(chunks)
+    if (pixels.length !== width * height) throw new ToolError(`FFmpeg returned an incomplete image frame (${pixels.length}/${width * height} bytes).`)
+    const art = videoFrameToAscii(pixels, width, height, ramp)
+    const output = `WICKED AI — IMAGE TO ASCII\nSource: ${path.basename(source)}\nGrid: ${width}x${height} characters\nRamp: ${ramp}\n\n${art}\n`
+    const temporary = `${destination}.wicked-tmp`
+    try {
+      await fs.promises.writeFile(temporary, output, { flag: 'wx' })
+      if (input.overwrite === true) await fs.promises.rm(destination, { force: true })
+      await fs.promises.rename(temporary, destination)
+    } catch (error) {
+      await fs.promises.rm(temporary, { force: true }).catch(() => {})
+      throw error
+    }
+    return { text: `Created ASCII image: ${destination}\nGrid: ${width}x${height} characters. The output is editable plain text.` }
+  },
+}
+
 const commandOutput: Tool = {
   kind: 'control',
   schema: {
@@ -726,7 +799,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, videoToAscii,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, videoToAscii, imageToAscii,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
