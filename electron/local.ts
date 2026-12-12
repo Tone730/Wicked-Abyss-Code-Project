@@ -104,6 +104,103 @@ export function localModelFallbacks(exclude: string): string[] {
     .map(file => file.id)
 }
 
+
+/** Install the official Windows x64 CPU llama.cpp runtime without requiring a separate installer. */
+export async function installLocalRuntime(
+  signal: AbortSignal,
+  onProgress: (progress: LocalModelDownloadProgress) => void,
+): Promise<{ version: string; size: number }> {
+  if (process.platform !== 'win32' || process.arch !== 'x64') {
+    throw new Error('Automatic llama.cpp setup currently supports Windows x64 only.')
+  }
+  const executable = serverExe()
+  try {
+    const stat = await fs.promises.stat(executable)
+    if (stat.isFile() && stat.size > 0) throw new Error('The local llama.cpp runtime is already installed.')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
+  const root = localRoot()
+  await fs.promises.mkdir(root, { recursive: true })
+  const archive = path.join(root, 'llama-runtime.zip.part')
+  const staging = path.join(root, 'llama-runtime-staging')
+  onProgress({ modelId: '__runtime__', receivedBytes: 0, totalBytes: null, percent: null, phase: 'connecting' })
+  try {
+    const releaseResponse = await fetch('https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=1', {
+      signal,
+      headers: { accept: 'application/vnd.github+json', 'user-agent': 'Wicked-AI-Desktop/1.0' },
+    })
+    if (!releaseResponse.ok) throw new Error(`Could not check the official llama.cpp release (HTTP ${releaseResponse.status}).`)
+    const releases = await releaseResponse.json() as { tag_name?: string; assets?: { name: string; browser_download_url: string; size: number }[] }[]
+    const release = releases[0]
+    const asset = release?.assets?.find(item => /^llama-b\d+-bin-win-cpu-x64\.zip$/i.test(item.name))
+    if (!release?.tag_name || !asset || !asset.browser_download_url.startsWith('https://github.com/ggml-org/llama.cpp/releases/download/')) {
+      throw new Error('The latest official llama.cpp release does not include the expected Windows x64 CPU package.')
+    }
+    if (asset.size > 1024 ** 3) throw new Error('The llama.cpp runtime archive exceeds the 1 GB download limit.')
+    const response = await fetch(asset.browser_download_url, { signal, redirect: 'follow', headers: { 'user-agent': 'Wicked-AI-Desktop/1.0' } })
+    if (!response.ok || !response.body) throw new Error(`The llama.cpp download failed (HTTP ${response.status}).`)
+    const totalBytes = Number(response.headers.get('content-length') || asset.size) || null
+    let receivedBytes = 0
+    await fs.promises.rm(archive, { force: true })
+    const meter = new Transform({
+      transform(chunk: Buffer, _encoding, callback) {
+        receivedBytes += chunk.length
+        onProgress({
+          modelId: '__runtime__', receivedBytes, totalBytes,
+          percent: totalBytes ? Math.min(99, Math.floor(receivedBytes / totalBytes * 100)) : null,
+          phase: 'downloading',
+        })
+        callback(null, chunk)
+      },
+    })
+    await pipeline(
+      Readable.fromWeb(response.body as import('node:stream/web').ReadableStream),
+      meter,
+      fs.createWriteStream(archive, { flags: 'wx' }),
+      { signal },
+    )
+    if (receivedBytes < 1024 * 1024) throw new Error('The llama.cpp runtime archive is unexpectedly small.')
+    onProgress({ modelId: '__runtime__', receivedBytes, totalBytes, percent: null, phase: 'verifying' })
+    await fs.promises.rm(staging, { recursive: true, force: true })
+    await fs.promises.mkdir(staging, { recursive: true })
+    await fs.promises.mkdir(path.dirname(executable), { recursive: true })
+    const quote = (value: string) => "'" + value.replace(/'/g, "''") + "'"
+    const script = [
+      '$ErrorActionPreference = "Stop"',
+      `Expand-Archive -LiteralPath ${quote(archive)} -DestinationPath ${quote(staging)} -Force`,
+      `$exe = Get-ChildItem -LiteralPath ${quote(staging)} -Filter "llama-server.exe" -Recurse | Select-Object -First 1`,
+      'if (-not $exe) { throw "llama-server.exe was not found in the official archive" }',
+      `$dest = ${quote(path.dirname(executable))}`,
+      'Get-ChildItem -LiteralPath $dest -Force | Remove-Item -Recurse -Force',
+      'Copy-Item -Path (Join-Path $exe.Directory.FullName "*") -Destination $dest -Recurse -Force',
+      `if (-not (Test-Path -LiteralPath ${quote(executable)})) { throw "Runtime installation did not produce llama-server.exe" }`,
+    ].join('; ')
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], {
+        windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'],
+      })
+      let stderr = ''
+      child.stderr?.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString()).slice(-4000) })
+      child.once('error', reject)
+      child.once('exit', code => code === 0 ? resolve() : reject(new Error(stderr.trim() || `Runtime extraction failed (exit ${code}).`)))
+      signal.addEventListener('abort', () => { child.kill(); reject(new Error('Runtime installation cancelled.')) }, { once: true })
+    })
+    const installed = await fs.promises.stat(executable)
+    if (!installed.isFile() || installed.size === 0) throw new Error('The llama.cpp runtime did not pass its installation check.')
+    onProgress({ modelId: '__runtime__', receivedBytes, totalBytes, percent: 100, phase: 'complete' })
+    logLine(`Installed llama.cpp ${release.tag_name} Windows x64 CPU runtime`)
+    return { version: release.tag_name, size: receivedBytes }
+  } catch (error) {
+    await fs.promises.rm(archive, { force: true }).catch(() => undefined)
+    await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => undefined)
+    throw error
+  } finally {
+    await fs.promises.rm(archive, { force: true }).catch(() => undefined)
+    await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => undefined)
+  }
+}
+
 /** Context length the running local server was started with. */
 export function contextLimit(): number {
   return launchTune().ctx
