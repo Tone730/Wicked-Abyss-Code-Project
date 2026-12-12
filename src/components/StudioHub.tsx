@@ -78,21 +78,7 @@ function TrainingLesson({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
-      <details className="mb-5 rounded-xl border border-line bg-primary">
-        <summary className="cursor-pointer px-4 py-3 text-xs font-semibold text-fg">Protocol field guide · 9 common protocols</summary>
-        <div className="grid gap-2 border-t border-line p-3 sm:grid-cols-2">
-          {NETWORK_PROTOCOL_GUIDE.map(protocol => (
-            <article key={protocol.name} className="rounded-lg border border-line bg-panel p-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h4 className="m-0 text-xs font-semibold text-fg">{protocol.name}</h4>
-                <span className="text-[10px] text-fg-3">{protocol.ports}</span>
-              </div>
-              <p className="mb-0 mt-2 text-[11px] leading-relaxed text-fg-2">{protocol.purpose}</p>
-            </article>
-          ))}
-        </div>
-        <p className="m-0 px-3 pb-3 text-[10px] text-fg-3">Ports are common defaults, not proof of application identity. Validate using decoded protocol evidence and environment context.</p>
-      </details>
+
       <div className="mb-5 h-1.5 overflow-hidden rounded-full bg-hover">
         <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${(step / LESSON.length) * 100}%` }} />
       </div>
@@ -347,6 +333,21 @@ function NetworkTrafficLesson({ onBack }: { onBack: () => void }) {
           <p className="m-0 text-lg font-semibold tabular-nums text-fg">{score}/{TRAFFIC_CASES.length}</p>
         </div>
       </div>
+      <details className="mb-5 rounded-xl border border-line bg-primary">
+        <summary className="cursor-pointer px-4 py-3 text-xs font-semibold text-fg">Protocol field guide · 9 common protocols</summary>
+        <div className="grid gap-2 border-t border-line p-3 sm:grid-cols-2">
+          {NETWORK_PROTOCOL_GUIDE.map(protocol => (
+            <article key={protocol.name} className="rounded-lg border border-line bg-panel p-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h4 className="m-0 text-xs font-semibold text-fg">{protocol.name}</h4>
+                <span className="text-[10px] text-fg-3">{protocol.ports}</span>
+              </div>
+              <p className="mb-0 mt-2 text-[11px] leading-relaxed text-fg-2">{protocol.purpose}</p>
+            </article>
+          ))}
+        </div>
+        <p className="m-0 px-3 pb-3 text-[10px] text-fg-3">Ports are common defaults, not proof of application identity. Validate using decoded protocol evidence and environment context.</p>
+      </details>
       <div className="mb-5 h-1.5 overflow-hidden rounded-full bg-hover">
         <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${(step / TRAFFIC_CASES.length) * 100}%` }} />
       </div>
