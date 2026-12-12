@@ -237,3 +237,21 @@ test('MTL parser reports common material properties and texture directives', () 
   assert.deepEqual(materials[1].properties.illum, ['2'])
   assert.equal(materials[1].textureMaps[0].directive, 'map_Bump')
 })
+
+
+test('LOD analysis estimates triangle budgets without changing source geometry', () => {
+  const source = [
+    'v 0 0 0', 'v 1 0 0', 'v 1 1 0', 'v 0 1 0', 'v 0 0 1',
+    'f 1 2 3 4',
+    'f 1 4 5',
+  ].join('\n')
+  const report = analyzeObjLod(source, [0.5, 0.25, 0.5])
+  assert.equal(report.vertices, 5)
+  assert.equal(report.faces, 2)
+  assert.equal(report.triangles, 3)
+  assert.deepEqual(report.levels.map(level => level.ratio), [0.5, 0.25])
+  assert.deepEqual(report.levels.map(level => level.targetTriangles), [2, 1])
+  assert.match(source, /f 1 2 3 4/)
+  assert.throws(() => analyzeObjLod(source, [1]), /greater than 0 and less than 1/)
+  assert.throws(() => analyzeObjLod('not an OBJ'), /invalid OBJ/i)
+})
