@@ -81,7 +81,7 @@ const api = {
   chats: {
     list: () => invoke<ChatSummary[]>('chats:list'),
     get: (id: string) => invoke<Chat | null>('chats:get', id),
-    create: (mode: ChatMode = 'chat') => invoke<Chat>('chats:create', mode),
+    create: (mode: ChatMode = 'chat', workspace?: string) => invoke<Chat>('chats:create', mode, workspace),
     remove: (id: string) => invoke<ChatSummary[]>('chats:delete', id),
     rename: (id: string, title: string) => invoke<Chat | null>('chats:rename', id, title),
   },
