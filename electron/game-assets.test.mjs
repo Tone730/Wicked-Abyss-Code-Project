@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { analyzeObjTopology, generateCollisionProxy, generateGameMesh, validateObj } from '../shared/game-assets.ts'
+import { analyzeObjBounds, analyzeObjTopology, generateCollisionProxy, generateGameMesh, validateObj } from '../shared/game-assets.ts'
 
 test('generates valid box, cylinder, cone, and sphere OBJ meshes', () => {
   for (const shape of ['box', 'cylinder', 'cone', 'sphere', 'torus', 'plane', 'stairs', 'low_poly_rock']) {
@@ -133,4 +133,19 @@ test('collision proxy encloses source bounds and rejects invalid input', () => {
   const offsetBounds = [0, 1, 2].map(axis => [Math.min(...offsetPoints.map(point => point[axis])), Math.max(...offsetPoints.map(point => point[axis]))])
   assert.deepEqual(offsetBounds, [[9, 11], [-7, -3], [-1, 5]])
   assert.throws(() => generateCollisionProxy('not an obj'), /invalid OBJ/i)
+})
+
+
+test('OBJ bounds report exact minimum, maximum, dimensions, and center', () => {
+  const source = generateGameMesh({ shape: 'box', width: 2, depth: 4, height: 6 }).obj.replace(/^v ([^\\n]+)$/gm, line => {
+    const point = line.slice(2).trim().split(/\\s+/).map(Number)
+    return `v ${point[0] + 10} ${point[1] - 5} ${point[2] + 2}`
+  })
+  const bounds = analyzeObjBounds(source)
+  assert.equal(bounds.vertices, 8)
+  assert.deepEqual(bounds.min, [9, -7, -1])
+  assert.deepEqual(bounds.max, [11, -3, 5])
+  assert.deepEqual(bounds.dimensions, [2, 4, 6])
+  assert.deepEqual(bounds.center, [10, -5, 2])
+  assert.throws(() => analyzeObjBounds('not an OBJ'), /invalid OBJ/i)
 })
