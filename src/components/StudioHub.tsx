@@ -262,7 +262,7 @@ function NetworkTrafficLesson({ onBack }: { onBack: () => void }) {
           <div className="overflow-x-auto rounded-xl border border-line">
             <table className="w-full min-w-[680px] border-collapse text-left text-[11px]">
               <thead className="bg-hover text-fg-3"><tr>{['Time', 'Source', 'Destination', 'Protocol', 'Packet / flow detail'].map(label => <th key={label} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
-              <tbody>{item.capture.map((packet, index) => <tr key={`${packet.time}-${index}`} className="border-t border-line"><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-3">{packet.time}</td><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-2">{packet.source}</td><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-2">{packet.destination}</td><td className="px-3 py-2 font-semibold text-accent-light">{packet.protocol}</td><td className="px-3 py-2 text-fg-2">{packet.detail}</td></tr>)}</tbody>
+              <tbody>{item.capture.map((packet, index) => <tr key={`${packet.time}-${index}`} onClick={() => setSelectedPacket(packet)} className={`cursor-pointer border-t border-line ${selectedPacket === packet ? 'bg-accent-soft' : 'hover:bg-hover'}`}><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-3">{packet.time}</td><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-2">{packet.source}</td><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-2">{packet.destination}</td><td className="px-3 py-2 font-semibold text-accent-light">{packet.protocol}</td><td className="px-3 py-2 text-fg-2">{packet.detail}</td></tr>)}</tbody>
             </table>
           </div>
           <p className="mb-2 mt-4 text-xs font-semibold text-fg">{item.question}</p>
@@ -285,10 +285,24 @@ function NetworkTrafficLesson({ onBack }: { onBack: () => void }) {
 
 type LivePacket = { time: string; source: string; destination: string; protocol: string; sourcePort: string; destinationPort: string; length: string }
 
+function explainLivePacket(packet: LivePacket): string {
+  const protocol = packet.protocol.toUpperCase()
+  const port = packet.destinationPort || packet.sourcePort
+  if (protocol.includes('DNS') || port === '53') return 'DNS translates names to IP addresses. Queries are routine; investigate unexpected domains, unusual volume, or answers that do not match expected services.'
+  if (protocol.includes('TLS') || protocol.includes('QUIC') || port === '443') return 'TLS/QUIC commonly protects web and app traffic. Encryption is normal and does not prove malicious activity; use destination, timing, process context, and certificate metadata for further review.'
+  if (protocol.includes('HTTP') || port === '80') return 'HTTP is web traffic that is not encrypted by TLS. Check whether the destination and application are expected; avoid assuming that plain HTTP alone means compromise.'
+  if (protocol.includes('SSH') || port === '22') return 'SSH is commonly used for secure remote administration. Confirm that the connection was initiated by an authorized tool and is going to an expected host.'
+  if (protocol.includes('TCP')) return 'TCP provides a reliable connection between endpoints. A single TCP packet is not suspicious by itself; review the handshake, direction, destination port, and surrounding flow.'
+  if (protocol.includes('UDP')) return 'UDP is used by DNS, voice, streaming, games, and many other services. Identify the application context before interpreting an unfamiliar UDP flow.'
+  if (protocol.includes('ICMP')) return 'ICMP carries network control and diagnostic messages such as reachability checks. Repeated or unexpected patterns may merit context, but ICMP is a normal network protocol.'
+  return 'Identify the application and compare this traffic with a known-good baseline. Protocol labels are clues, not verdicts.'
+}
+
 function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [interfaces, setInterfaces] = useState<{ id: string; name: string }[]>([])
   const [selected, setSelected] = useState('')
   const [packets, setPackets] = useState<LivePacket[]>([])
+  const [selectedPacket, setSelectedPacket] = useState<LivePacket | null>(null)
   const [running, setRunning] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -329,6 +343,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
     try {
       await window.abyss.netcapture.start(selected)
       setPackets([])
+      setSelectedPacket(null)
       setRunning(true)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -363,6 +378,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
           <tbody>{packets.length ? packets.slice().reverse().map((packet, index) => <tr key={`${packet.time}-${index}`} className="border-t border-line"><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-3">{packet.time}</td><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-2">{packet.source || '—'}</td><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-2">{packet.destination || '—'}</td><td className="px-3 py-2 font-semibold text-accent-light">{packet.protocol}</td><td className="px-3 py-2 text-fg-2">{packet.sourcePort || '—'} → {packet.destinationPort || '—'}</td><td className="px-3 py-2 text-fg-2">{packet.length || '—'}</td></tr>) : <tr><td colSpan={6} className="px-3 py-8 text-center text-fg-3">No packets yet. Start a capture to see live metadata.</td></tr>}</tbody>
         </table>
       </div>
+      {selectedPacket && <div className="mt-4 rounded-xl border border-line bg-primary p-4"><p className="m-0 text-[10px] font-semibold uppercase tracking-widest text-accent-light">Guided protocol note</p><p className="mb-1 mt-2 text-sm font-semibold text-fg">{selectedPacket.protocol} · {selectedPacket.sourcePort || '—'} → {selectedPacket.destinationPort || '—'}</p><p className="m-0 text-xs leading-relaxed text-fg-2">{explainLivePacket(selectedPacket)}</p><p className="mb-0 mt-2 text-[10px] text-fg-3">This is general protocol guidance, not a maliciousness verdict.</p></div>}
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" onClick={() => setPackets([])} disabled={running || packets.length === 0} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Clear results</button>
       </div>
