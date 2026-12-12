@@ -84,3 +84,38 @@ test('Ghidra discovery supports Windows launcher names and reports absence hones
   assert.equal(missing.home, null)
   assert.ok(missing.limitations.some(note => note.includes('not found')))
 })
+
+import { inspectBinaryHeader } from '../shared/re-binary.ts'
+
+test('identifies PE architecture and bitness from a bounded header', () => {
+  const b = Buffer.alloc(512)
+  b.write('MZ', 0, 'ascii'); b.writeUInt32LE(0x80, 0x3c)
+  b.write('PE\\0\\0', 0x80, 'binary'); b.writeUInt16LE(0x8664, 0x84)
+  b.writeUInt16LE(3, 0x86); b.writeUInt16LE(0x00f0, 0x94); b.writeUInt16LE(0x20b, 0x98)
+  const report = inspectBinaryHeader(b)
+  assert.equal(report.format, 'PE')
+  assert.equal(report.architecture, 'x86-64')
+  assert.equal(report.bitness, 64)
+  assert.equal(report.endian, 'little')
+  assert.equal(report.details[0], 'Sections: 3')
+})
+
+test('identifies ELF class, endianness, machine, and file type', () => {
+  const b = Buffer.alloc(64)
+  b.set([0x7f, 0x45, 0x4c, 0x46, 2, 2, 1])
+  b.writeUInt16BE(2, 16); b.writeUInt16BE(183, 18)
+  const report = inspectBinaryHeader(b)
+  assert.equal(report.format, 'ELF')
+  assert.equal(report.architecture, 'ARM64')
+  assert.equal(report.bitness, 64)
+  assert.equal(report.endian, 'big')
+  assert.equal(report.fileType, 'executable')
+})
+
+test('identifies Mach-O and safely reports unknown/truncated data', () => {
+  const mach = Buffer.alloc(32)
+  mach.writeUInt32BE(0xfeedfacf, 0); mach.writeInt32BE(0x01000007, 4)
+  assert.equal(inspectBinaryHeader(mach).architecture, 'x86-64')
+  assert.equal(inspectBinaryHeader(Buffer.from([0x7f, 0x45, 0x4c, 0x46])).format, 'ELF')
+  assert.equal(inspectBinaryHeader(Buffer.from('plain text')).format, 'unknown')
+})
