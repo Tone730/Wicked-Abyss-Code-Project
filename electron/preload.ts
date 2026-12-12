@@ -24,6 +24,14 @@ function listen<T>(channel: string, cb: (payload: T) => void): () => void {
 }
 
 const api = {
+  netcapture: {
+    listInterfaces: () => invoke<{ id: string; name: string }[]>('netcapture:list'),
+    status: () => invoke<{ running: boolean }>('netcapture:status'),
+    start: (interfaceId: string) => invoke<{ running: boolean }>('netcapture:start', interfaceId),
+    stop: () => invoke<{ running: boolean }>('netcapture:stop'),
+    onPacket: (cb: (packet: { time: string; source: string; destination: string; protocol: string; sourcePort: string; destinationPort: string; length: string }) => void) => listen('netcapture:packet', cb),
+    onStopped: (cb: (message: string) => void) => listen('netcapture:stopped', cb),
+  },
   platform: process.platform,
   window: {
     minimize: () => invoke<void>('win:minimize'),
