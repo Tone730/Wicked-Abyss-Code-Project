@@ -380,6 +380,7 @@ export async function localEndpoint(model: string, signal: AbortSignal): Promise
       '--port', String(port),
       '--api-key', key,
       '--alias', model,
+      '--jinja',
       '-c', String(tune.ctx),
       '-np', '1',
       '-fa', 'on',
