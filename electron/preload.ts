@@ -62,6 +62,7 @@ const api = {
     listProjectFiles: (root: string, relativePath = '') => invoke<{ name: string; path: string; directory: boolean; size: number }[]>('workspace:project-files:list', root, relativePath),
     readProjectFile: (root: string, relativePath: string) => invoke<{ content: string; size: number }>('workspace:project-files:read', root, relativePath),
     writeProjectFile: (root: string, relativePath: string, content: string) => invoke<{ saved: boolean; size: number }>('workspace:project-files:write', root, relativePath, content),
+    createProjectFile: (root: string, relativePath: string) => invoke<{ created: boolean; path: string }>('workspace:project-files:create', root, relativePath),
   },
   library: {
     info: () => invoke<{ path: string }>('library:info'),
