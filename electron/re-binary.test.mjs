@@ -95,3 +95,12 @@ test('bounds reported metadata counts for large caller limits', () => {
   assert.equal(report.isMachO, true)
   assert.ok(report.issues.length <= 32)
 })
+
+
+test('normalizes invalid caller-supplied metadata scan limits', () => {
+  const mach = makeMachO64()
+  assert.doesNotThrow(() => inspectMachOMetadata(mach, -100))
+  assert.doesNotThrow(() => inspectMachOMetadata(mach, Number.POSITIVE_INFINITY))
+  assert.doesNotThrow(() => inspectElfMetadata(makeElf64(), Number.NaN))
+  assert.doesNotThrow(() => inspectPeDirectories(Buffer.alloc(128), Number.MAX_SAFE_INTEGER))
+})
