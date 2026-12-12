@@ -67,10 +67,10 @@ try {
   await shot('01-inicio-sin-conectar')
   check('cambia a español', true)
 
-  // Connect AbyssCode → AbyssCode API
-  await win.getByRole('button', { name: 'Connect AbyssCode' }).first().click()
+  // Connect Wicked AI → Wicked AI API
+  await win.getByRole('button', { name: 'Connect Wicked AI' }).first().click()
   await win.waitForSelector('[role="dialog"]')
-  await win.locator('[role="dialog"]').getByRole('button', { name: 'Connect AbyssCode' }).click()
+  await win.locator('[role="dialog"]').getByRole('button', { name: 'Connect Wicked AI' }).click()
   await win.getByPlaceholder('Pega tu clave aquí').fill('sk-bad-key-1234567890')
   await win.getByRole('button', { name: 'Conectar', exact: true }).click()
   await win.waitForSelector('text=no es válida', { timeout: 10_000 })
@@ -89,7 +89,7 @@ try {
   const box = win.locator('textarea')
   await box.fill('Crea hello.py que imprima hola y ejecútalo')
   await box.press('Enter')
-  await win.waitForSelector('text=AbyssCode necesita tu permiso', { timeout: 20_000 })
+  await win.waitForSelector('text=Wicked AI necesita tu permiso', { timeout: 20_000 })
   await sleep(300)
   await shot('04-permiso-escribir')
   await win.getByRole('button', { name: 'Permitir', exact: true }).click()
@@ -102,14 +102,14 @@ try {
   await shot('06-tarea-terminada')
   const created = fs.existsSync(path.join(WORKSPACE, 'hello.py'))
   check('crea hello.py en la carpeta de trabajo', created)
-  const output = await win.locator('text=hola desde AbyssCode').count()
+  const output = await win.locator('text=hola desde Wicked AI').count()
   check('muestra la salida del comando', output > 0)
 
   await win.getByRole('button', { name: 'Modelo' }).click()
   await sleep(300)
   await shot('07-selector-modelo')
-  const flashLabel = await win.getByText('AbyssCode V4.1 Flash').count()
-  check('el selector muestra nombres AbyssCode', flashLabel > 0)
+  const flashLabel = await win.getByText('Wicked AI V4.1 Flash').count()
+  check('el selector muestra nombres Wicked AI', flashLabel > 0)
   await win.getByRole('button', { name: 'Máximo' }).click()
   await win.keyboard.press('Escape')
   await win.getByRole('button', { name: 'Permisos' }).click()
@@ -117,14 +117,14 @@ try {
   await shot('08-permisos')
   await win.keyboard.press('Escape')
 
-  // Abyss button on a new chat
+  // Wicked AI button on a new chat
   await win.getByRole('button', { name: 'Nuevo chat' }).click()
   await sleep(300)
-  await win.getByRole('button', { name: 'Abyss', exact: true }).click()
-  await win.waitForSelector('text=Soy AbyssCode', { timeout: 20_000 })
+  await win.getByRole('button', { name: 'Wicked AI', exact: true }).click()
+  await win.waitForSelector('text=Soy Wicked AI', { timeout: 20_000 })
   await sleep(900)
   await shot('09-boton-abyss')
-  check('el botón Abyss envía el prompt del archivo', true)
+  check('el botón Wicked AI envía el prompt del archivo', true)
 
   // Plugins: list, then Build Plugin flow and install from the chat
   await win.getByRole('button', { name: 'Plugins' }).click()
@@ -132,7 +132,7 @@ try {
   await shot('10-plugins')
   const builtins = (await win.getByText('No AI Slop').count()) > 0 && (await win.getByText('Verificador', { exact: true }).count()) > 0
   check('plugins incluidos cargados (No AI Slop, Verificador)', builtins)
-  await win.getByRole('button', { name: /Crear plugin con AbyssCode/ }).click()
+  await win.getByRole('button', { name: /Crear plugin con Wicked AI/ }).click()
   await win.waitForSelector('text=Vamos a crear tu plugin', { timeout: 20_000 })
   // Wait until the reply finished streaming (the send button is back).
   await win.getByRole('button', { name: 'Enviar' }).waitFor({ timeout: 20_000 })
@@ -163,7 +163,7 @@ try {
   await box.fill('Ejecuta algo lento')
   await box.press('Enter')
   await win.getByText('Start-Sleep -Seconds 30').first().waitFor({ timeout: 15_000 })
-  const approvalShown = await win.getByText('AbyssCode necesita tu permiso').count()
+  const approvalShown = await win.getByText('Wicked AI necesita tu permiso').count()
   check('acceso total no pide permiso', approvalShown === 0)
   await sleep(1_500)
   await win.getByRole('button', { name: 'Detener' }).click()
@@ -200,11 +200,10 @@ try {
   // Settings: logos, credits, language
   await win.getByRole('button', { name: 'Ajustes' }).click()
   await win.getByRole('tab', { name: 'Logos' }).click()
-  await win.getByRole('button', { name: /04/ }).click()
+  await win.getByText('Wicked AI identity', { exact: true }).waitFor({ timeout: 10_000 })
   await sleep(500)
-  await shot('14-logos')
-  const saved = JSON.parse(fs.readFileSync(path.join(USER_DATA, 'settings.json'), 'utf8'))
-  check('guarda el logo elegido', saved.logo === 4)
+  await shot('14-wicked-ai-brand')
+  check('la identidad Wicked AI se muestra', (await win.getByAltText('Wicked AI').count()) > 0)
   await win.getByRole('tab', { name: 'Créditos' }).click()
   await sleep(400)
   await shot('15-creditos')
