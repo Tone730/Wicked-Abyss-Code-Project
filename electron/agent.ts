@@ -206,6 +206,7 @@ async function executeTool(
   emit: Emit,
   use: ToolUseBlock,
   allowedKinds: (kind: ToolKind) => boolean,
+  forceExecApproval = false,
 ): Promise<{ block: ToolResultBlock; meta: ToolRunMeta; kind?: ToolKind }> {
   const result = (text: string, meta: ToolRunMeta, kind?: ToolKind) => ({
     block: { type: 'tool_result' as const, tool_use_id: use.id, content: [{ type: 'text' as const, text }], ...meta.status === 'ok' ? {} : { is_error: true } },
@@ -221,7 +222,11 @@ async function executeTool(
 
   const settings = getSettings()
   const allowed = chatAllow.get(chat.id) ?? new Set<ToolKind>()
-  const reason = approvalReason(tool, use.input, settings, chat.workspace, allowed)
+  // Subagents may inspect freely, but every shell/exec action requires a fresh user decision.
+  // Do not let full-access mode or a prior chat-wide grant silently authorize reviewer execution.
+  const reason = forceExecApproval && tool.kind === 'exec'
+    ? (use.input.visible === true ? 'exec-window' : 'exec')
+    : approvalReason(tool, use.input, settings, chat.workspace, allowed)
   if (reason) {
     const decision = await requestApproval(chat, run, emit, use, reason)
     if (decision === 'deny') {
@@ -368,7 +373,7 @@ async function runSubagent(plugin: Plugin, chat: Chat, run: Run, emit: Emit, api
       toolCalls++
       steps.push({ tool: use.name, summary: describeTool(use.name, use.input) })
       status()
-      const { block } = await executeTool(scratch, run, silent, use, allowedKinds)
+      const { block } = await executeTool(scratch, run, silent, use, allowedKinds, true)
       if (run.controller.signal.aborted) throw new ApiError(tr('Cancelado', 'Cancelled'), 'ABORTED')
       results.push(block)
     }
