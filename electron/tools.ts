@@ -1865,7 +1865,7 @@ const generateCollisionProxyTool: Tool = {
     } finally {
       await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => {})
     }
-    return { text: `Created separate box collision proxy: ${output}\\nMaterial: ${material}\\nVertices: ${proxy.vertices} | Faces: ${proxy.faces}\\nThe source mesh was not changed. This is a bounds-based starter collider; refine it for complex shapes and convert it with the target game's supported asset pipeline.` }
+    return { text: `Created separate ${input.shape === 'sphere' || input.shape === 'cylinder' ? input.shape : 'box'} collision proxy: ${output}\\nMaterial: ${material}\\nVertices: ${proxy.vertices} | Faces: ${proxy.faces}\\nThe source mesh was not changed. Curved proxies are conservatively expanded to contain the source bounding box; they may be loose for irregular meshes. This is not convex decomposition or a native game collision export.` }
   },
 }
 
