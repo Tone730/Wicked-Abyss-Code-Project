@@ -434,7 +434,7 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
     addNotice(chat, emit, {
       type: 'error',
       afterIndex: turnStart,
-      message: tr('Conecta AbyssCode en Ajustes → Conexión para empezar a usarlo.', 'Connect AbyssCode in Settings → Connection to start using it.'),
+      message: tr('Conecta Wicked AI en Ajustes → Conexión para empezar a usarlo.', 'Connect Wicked AI in Settings → Connection to start using it.'),
     })
     chats.save(chat)
     return
@@ -444,8 +444,8 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
       type: 'error',
       afterIndex: turnStart,
       message: tr(
-        'Este modelo no puede ver imágenes. Cambia a AbyssCode V4.1 Flash en el selector de modelo.',
-        'This model cannot see images. Switch to AbyssCode V4.1 Flash in the model picker.',
+        'Este modelo no puede ver imágenes. Cambia a Wicked AI V4.1 Flash en el selector de modelo.',
+        'This model cannot see images. Switch to Wicked AI V4.1 Flash in the model picker.',
       ),
     })
     chats.save(chat)
@@ -470,8 +470,8 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
           type: 'error',
           afterIndex: chat.messages.length - 1,
           message: tr(
-            `AbyssCode se detuvo tras ${MAX_STEPS} pasos seguidos. Escribe "continúa" si quieres que siga.`,
-            `AbyssCode stopped after ${MAX_STEPS} steps in a row. Type "continue" if you want it to keep going.`,
+            `Wicked AI se detuvo tras ${MAX_STEPS} pasos seguidos. Escribe "continúa" si quieres que siga.`,
+            `Wicked AI stopped after ${MAX_STEPS} steps in a row. Type "continue" if you want it to keep going.`,
           ),
         })
         break
