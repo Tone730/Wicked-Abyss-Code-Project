@@ -188,7 +188,7 @@ export async function installLocalRuntime(
       `$backup = ${quote(path.join(staging, 'previous-runtime'))}`,
       'New-Item -ItemType Directory -Path $install -Force | Out-Null',
       'Copy-Item -Path (Join-Path $exe.Directory.FullName "*") -Destination $install -Recurse -Force',
-      'try { if (Test-Path -LiteralPath $dest) { Move-Item -LiteralPath $dest -Destination $backup }; Move-Item -LiteralPath $install -Destination $dest; if (-not (Test-Path -LiteralPath ' + quote(executable) + ')) { throw "Runtime installation did not produce llama-server.exe" }; if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Recurse -Force } } catch { if ((Test-Path -LiteralPath $backup) -and -not (Test-Path -LiteralPath $dest)) { Move-Item -LiteralPath $backup -Destination $dest }; throw }',
+      'try { if (Test-Path -LiteralPath $dest) { Move-Item -LiteralPath $dest -Destination $backup }; Move-Item -LiteralPath $install -Destination $dest; if (-not (Test-Path -LiteralPath ' + quote(executable) + ')) { throw "Runtime installation did not produce llama-server.exe" }; if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Recurse -Force } } catch { if (Test-Path -LiteralPath $backup) { if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }; Move-Item -LiteralPath $backup -Destination $dest }; throw }',
     ].join('; ')
     signal.throwIfAborted()
     await new Promise<void>((resolve, reject) => {
