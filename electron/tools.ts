@@ -1078,7 +1078,7 @@ const asciiSequenceRender: Tool = {
     const sourcePath = resolvePath(str(input, 'input'), ctx.workspace)
     const destination = resolvePath(str(input, 'output'), ctx.workspace)
     const extension = path.extname(destination).toLowerCase()
-    if (!/\\.txt$/i.test(sourcePath) || !['.gif', '.mp4'].includes(extension)) throw new ToolError('ASCII input must be .txt and output must be .gif or .mp4.')
+    if (!/\.txt$/i.test(sourcePath) || !['.gif', '.mp4'].includes(extension)) throw new ToolError('ASCII input must be .txt and output must be .gif or .mp4.')
     const source = await fs.promises.readFile(sourcePath, 'utf8').catch(() => null)
     if (source === null) throw new ToolError(`ASCII sequence not found: ${sourcePath}`)
     let parsed: { frames: string[]; fps: number }
@@ -1105,21 +1105,21 @@ const asciiSequenceRender: Tool = {
     if (!fontFile || !fs.existsSync(fontFile)) throw new ToolError('No monospace font file found. Install one or pass font_file explicitly.')
     const filterProbe = spawnSync('ffmpeg', ['-hide_banner', '-filters'], { encoding: 'utf8', timeout: 4000, windowsHide: true })
     const filterText = filterProbe.stdout || ''
-    if (filterProbe.error || filterProbe.status !== 0 || !/\\bdrawtext\\b/.test(filterText)) throw new ToolError('FFmpeg drawtext filter is unavailable in this installation.')
-    if (extension === '.gif' && (!/\\bpalettegen\\b/.test(filterText) || !/\\bpaletteuse\\b/.test(filterText))) throw new ToolError('FFmpeg palettegen filter is required for GIF export.')
+    if (filterProbe.error || filterProbe.status !== 0 || !/\bdrawtext\b/.test(filterText)) throw new ToolError('FFmpeg drawtext filter is unavailable in this installation.')
+    if (extension === '.gif' && (!/\bpalettegen\b/.test(filterText) || !/\bpaletteuse\b/.test(filterText))) throw new ToolError('FFmpeg palettegen filter is required for GIF export.')
     if (extension === '.mp4') {
       const encoders = spawnSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8', timeout: 4000, windowsHide: true })
-      if (encoders.error || encoders.status !== 0 || !/\\blibx264\\b/.test(encoders.stdout || '')) throw new ToolError('FFmpeg libx264 encoder is required for MP4 export.')
+      if (encoders.error || encoders.status !== 0 || !/\blibx264\b/.test(encoders.stdout || '')) throw new ToolError('FFmpeg libx264 encoder is required for MP4 export.')
     }
     const stagingRoot = await fs.promises.mkdtemp(path.join(path.dirname(destination), '.wicked-ascii-render-'))
     const outputTemp = path.join(stagingRoot, `rendered${extension}`)
     try {
-      const splitFrames = parsed.frames.map(frame => frame.replace(/\\r/g, '').split('\\n'))
+      const splitFrames = parsed.frames.map(frame => frame.replace(/\r/g, '').split('\n'))
       const rows = Math.max(...splitFrames.map(frame => frame.length))
       const cols = Math.max(...splitFrames.flatMap(frame => frame.map(line => [...line].length)))
       if (rows > 120 || cols > 240) throw new ToolError('ASCII sequence exceeds 240 columns or 120 rows.')
       for (let index = 0; index < splitFrames.length; index++) {
-        const textFrame = Array.from({ length: rows }, (_, row) => (splitFrames[index]![row] ?? '').padEnd(cols, ' ')).join('\\n')
+        const textFrame = Array.from({ length: rows }, (_, row) => (splitFrames[index]![row] ?? '').padEnd(cols, ' ')).join('\n')
         await fs.promises.writeFile(path.join(stagingRoot, `frame-${String(index + 1).padStart(4, '0')}.txt`), textFrame, { encoding: 'utf8', flag: 'wx' })
       }
       const drawFilters = buildAsciiRenderFilters(parsed.frames.length, fps, fontFile, fontSize, foreground)
