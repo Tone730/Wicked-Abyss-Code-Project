@@ -1826,12 +1826,13 @@ const generateCollisionProxyTool: Tool = {
   kind: 'write',
   schema: {
     name: 'generate_collision_proxy',
-    description: 'Create a separate axis-aligned box collision proxy OBJ+MTL around an existing valid OBJ mesh. Preserves the source and reports the proxy bounds. This is a simple starter collider, not a convex decomposition or native game collision export.',
+    description: 'Create a separate axis-aligned box, ellipsoid sphere, or cylinder collision proxy OBJ+MTL around an existing valid OBJ mesh. Preserves the source. This is a simple starter collider, not a convex decomposition or native game collision export.',
     input_schema: {
       type: 'object',
       properties: {
         input: { type: 'string', description: 'Source OBJ path.' },
         output: { type: 'string', description: 'Destination collision OBJ path; matching MTL is created beside it.' },
+        shape: { type: 'string', enum: ['box', 'sphere', 'cylinder'], description: 'Proxy primitive; defaults to box.' },
       },
       required: ['input', 'output'],
     },
@@ -1848,7 +1849,7 @@ const generateCollisionProxyTool: Tool = {
     const source = await fs.promises.readFile(sourcePath, 'utf8').catch(() => null)
     if (source === null) throw new ToolError(`Source mesh not found: ${sourcePath}`)
     let proxy
-    try { proxy = generateCollisionProxy(source, path.parse(output).name) }
+    try { proxy = generateCollisionProxy(source, path.parse(output).name, (input.shape === 'sphere' || input.shape === 'cylinder' ? input.shape : 'box')) }
     catch (error) { throw new ToolError(error instanceof Error ? error.message : String(error)) }
     const material = output.replace(/\\.obj$/i, '.mtl')
     const staging = await fs.promises.mkdtemp(path.join(path.dirname(output), '.wicked-collision-'))
