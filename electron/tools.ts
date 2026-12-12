@@ -2376,7 +2376,8 @@ const addReCaseNote: Tool = {
     const kind = str(input, 'kind', false) || 'observation'
     if (!['observation', 'finding', 'hypothesis', 'todo'].includes(kind)) throw new ToolError('Unsupported note kind.')
     if (!note || note.length > 12000) throw new ToolError('Note must contain 1–12,000 characters.')
-    await assertReCaseStorageInside(paths, ctx.workspace)\n    const metadata = await fs.promises.readFile(paths.metadata, 'utf8').catch(() => '')
+    await assertReCaseStorageInside(paths, ctx.workspace)
+    const metadata = await fs.promises.readFile(paths.metadata, 'utf8').catch(() => '')
     if (!metadata) throw new ToolError('Reverse-engineering case not found.')
     const stamp = new Date().toISOString()
     await fs.promises.appendFile(paths.notes, `\\n### ${kind.toUpperCase()} — ${stamp}\\n\\n${note.replace(/\\r\\n/g, '\\n')}\\n`, { encoding: 'utf8', flag: 'a' })
@@ -2394,7 +2395,8 @@ const readReCase: Tool = {
   paths: (input, ws) => { const p = reCasePaths(str(input, 'id'), ws); return [p.metadata, p.notes] },
   async run(input, ctx) {
     const paths = reCasePaths(str(input, 'id'), ctx.workspace)
-    await assertReCaseStorageInside(paths, ctx.workspace)\n    const [metadata, notes] = await Promise.all([
+    await assertReCaseStorageInside(paths, ctx.workspace)
+    const [metadata, notes] = await Promise.all([
       fs.promises.readFile(paths.metadata, 'utf8').catch(() => null),
       fs.promises.readFile(paths.notes, 'utf8').catch(() => null),
     ])
