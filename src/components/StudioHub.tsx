@@ -1306,6 +1306,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       setOpenedFile(next?.path ?? '')
       setFileContent(next?.content ?? '')
       setSavedContent(next?.savedContent ?? '')
+      setCursorPosition({ line: 1, column: 1 })
       setShowHighlightedPreview(false)
     }
   }
