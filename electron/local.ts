@@ -184,8 +184,11 @@ export async function installLocalRuntime(
       `$exe = Get-ChildItem -LiteralPath ${quote(staging)} -Filter "llama-server.exe" -Recurse | Select-Object -First 1`,
       'if (-not $exe) { throw "llama-server.exe was not found in the official archive" }',
       `$dest = ${quote(path.dirname(executable))}`,
-      'Copy-Item -Path (Join-Path $exe.Directory.FullName "*") -Destination $dest -Recurse -Force',
-      `if (-not (Test-Path -LiteralPath ${quote(executable)})) { throw "Runtime installation did not produce llama-server.exe" }`,
+      `$install = ${quote(path.join(staging, 'install'))}`,
+      `$backup = ${quote(path.join(staging, 'previous-runtime'))}`,
+      'New-Item -ItemType Directory -Path $install -Force | Out-Null',
+      'Copy-Item -Path (Join-Path $exe.Directory.FullName "*") -Destination $install -Recurse -Force',
+      'try { if (Test-Path -LiteralPath $dest) { Move-Item -LiteralPath $dest -Destination $backup }; Move-Item -LiteralPath $install -Destination $dest; if (-not (Test-Path -LiteralPath ' + quote(executable) + ')) { throw "Runtime installation did not produce llama-server.exe" }; if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Recurse -Force } } catch { if ((Test-Path -LiteralPath $backup) -and -not (Test-Path -LiteralPath $dest)) { Move-Item -LiteralPath $backup -Destination $dest }; throw }',
     ].join('; ')
     signal.throwIfAborted()
     await new Promise<void>((resolve, reject) => {
@@ -201,7 +204,7 @@ export async function installLocalRuntime(
     const installed = await fs.promises.stat(executable)
     if (!installed.isFile() || installed.size === 0) throw new Error('The llama.cpp runtime did not pass its installation check.')
     onProgress({ modelId: '__runtime__', receivedBytes, totalBytes, percent: 100, phase: 'complete' })
-    logLine(`Installed llama.cpp ${release.tag_name} Windows x64 CPU runtime`)
+    logLine(`Installed llama.cpp ${release.tag_name} Windows x64 ${backend} runtime`)
     return { version: release.tag_name, size: receivedBytes, backend }
   } catch (error) {
     await fs.promises.rm(archive, { force: true }).catch(() => undefined)
