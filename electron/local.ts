@@ -98,6 +98,7 @@ export function localDiagnostics(): {
 
 /** Installed alternatives ordered from smallest to largest for automatic recovery. */
 export function localModelFallbacks(exclude: string): string[] {
+  if (!fs.existsSync(serverExe())) return []
   return inspectModelFiles()
     .filter(file => file.valid && file.id !== exclude)
     .sort((a, b) => a.size - b.size)
@@ -312,10 +313,16 @@ export async function localEndpoint(model: string, signal: AbortSignal): Promise
     } catch {
       modelIsReadable = false
     }
-    if (!fs.existsSync(serverExe()) || !modelIsReadable) {
+    if (!fs.existsSync(serverExe())) {
       throw new Error(tr(
-        `No se encuentra el modelo local. Debe estar en ${file} junto a ${serverExe()}.`,
-        `The local model was not found. It must be at ${file} next to ${serverExe()}.`,
+        'Falta el runtime local de llama.cpp. Instálalo desde Ajustes > Conexión > Instalar llama.cpp.',
+        'The local llama.cpp runtime is missing. Install it from Settings > Connection > Install llama.cpp.',
+      ))
+    }
+    if (!modelIsReadable) {
+      throw new Error(tr(
+        `No se encuentra el modelo local. Debe estar en ${file}.`,
+        `The local model was not found. It must be at ${file}.`,
       ))
     }
     const port = await freePort()
