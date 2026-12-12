@@ -639,7 +639,7 @@ const videoToAscii: Tool = {
     if (!fs.existsSync(parent)) throw new ToolError(`Output folder does not exist: ${parent}`)
     const frameBytes = width * height
     const frames: string[] = []
-    let pending = Buffer.alloc(0)
+    let pending: Uint8Array = new Uint8Array(0)
     let stderr = ''
     let totalBytes = 0
     const child = spawn('ffmpeg', [
