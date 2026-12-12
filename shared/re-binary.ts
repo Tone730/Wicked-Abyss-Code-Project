@@ -292,7 +292,89 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
   const shnum = u16(is64 ? 60 : 48)
   const shstrndx = u16(is64 ? 62 : 50)
   const minimumEntry = is64 ? 64 : 40
-  if (shoff === null || shentsize < minimumEntry || shnum === 0) {
+  // Section headers are optional in ELF. Recover dynamic dependencies from
+  // PT_DYNAMIC + PT_LOAD when section headers were removed or omitted.
+  if (shnum === 0) {
+    const phoff = is64 ? u64(32) : u32(28)
+    const phentsize = u16(is64 ? 54 : 42)
+    const phnum = u16(is64 ? 56 : 44)
+    const minimumProgramEntry = is64 ? 56 : 32
+    if (phoff === null || phentsize < minimumProgramEntry || phnum === 0 || phnum > Math.min(maxItems, 512) || phoff + phentsize * phnum > b.length) {
+      issue('ELF section headers are absent and the program-header table is unavailable or outside the bounded input.')
+      return report
+    }
+    type Segment = { type: number; offset: number; vaddr: number; filesz: number }
+    const segments: Segment[] = []
+    let dynamic: Segment | null = null
+    for (let i = 0; i < phnum; i++) {
+      const at = phoff + i * phentsize
+      const type = u32(at)
+      const offset = is64 ? u64(at + 8) : u32(at + 4)
+      const vaddr = is64 ? u64(at + 16) : u32(at + 8)
+      const filesz = is64 ? u64(at + 32) : u32(at + 16)
+      if (offset === null || vaddr === null || filesz === null || offset + filesz > b.length) {
+        issue(`ELF program header ${i} contains an unsafe or out-of-file segment range.`)
+        continue
+      }
+      const segment = { type, offset, vaddr, filesz }
+      if (type === 1) segments.push(segment)
+      if (type === 2) dynamic = segment
+    }
+    const virtualToOffset = (address: number): number | null => {
+      for (const segment of segments) {
+        if (address >= segment.vaddr && address - segment.vaddr < segment.filesz) {
+          const offset = segment.offset + address - segment.vaddr
+          return offset < b.length ? offset : null
+        }
+      }
+      return null
+    }
+    if (!dynamic) {
+      issue('ELF section headers are absent and no PT_DYNAMIC segment was found.')
+      return report
+    }
+    const dynamicStride = is64 ? 16 : 8
+    const tags: Array<{ tag: number; value: number }> = []
+    let stringAddress: number | null = null
+    let stringSize: number | null = null
+    let terminated = false
+    const count = Math.min(Math.floor(dynamic.filesz / dynamicStride), maxItems * 8)
+    for (let i = 0; i < count; i++) {
+      const at = dynamic.offset + i * dynamicStride
+      const tagValue = is64 ? u64(at) : u32(at)
+      const value = is64 ? u64(at + (is64 ? 8 : 4)) : u32(at + 4)
+      if (tagValue === null || value === null) { issue('ELF PT_DYNAMIC contains an unsafe entry.'); break }
+      const tag = tagValue
+      if (tag === 0) { terminated = true; break }
+      if (tag === 5) stringAddress = value
+      if (tag === 10) stringSize = value
+      if ([1, 14, 15, 29].includes(tag)) tags.push({ tag, value })
+    }
+    if (!terminated) issue('ELF PT_DYNAMIC has no DT_NULL terminator within the bounded scan.')
+    const stringOffset = stringAddress === null ? null : virtualToOffset(stringAddress)
+    if (stringOffset === null || stringSize === null || stringOffset + stringSize > b.length) {
+      if (tags.length) issue('ELF dynamic string table could not be mapped safely from PT_LOAD segments.')
+      return report
+    }
+    const dynamicString = (index: number): string | null => {
+      if (index < 0 || index >= stringSize!) return null
+      const start = stringOffset! + index
+      const end = b.indexOf(0, start)
+      if (end < 0 || end >= stringOffset! + stringSize! || end - start > 512) return null
+      return b.toString('utf8', start, end) || null
+    }
+    for (const entry of tags) {
+      const value = dynamicString(entry.value)
+      if (!value) { issue(`ELF dynamic tag ${entry.tag} contains an invalid string-table offset.`); continue }
+      if (entry.tag === 1 && report.dependencies.length < maxItems) report.dependencies.push(value)
+      else if (entry.tag === 14 && report.soname === null) report.soname = value
+      else if (entry.tag === 15 && report.rpaths.length < maxItems) report.rpaths.push(value)
+      else if (entry.tag === 29 && report.runpaths.length < maxItems) report.runpaths.push(value)
+    }
+    report.limitations.push('Section headers were unavailable; dynamic dependencies and loader paths were recovered from bounded PT_DYNAMIC/PT_LOAD segments. Section names and symbol tables are therefore unavailable.')
+    return report
+  }
+  if (shoff === null || shentsize < minimumEntry) {
     issue('ELF section table is absent, unsupported, or uses extended numbering.')
     return report
   }
