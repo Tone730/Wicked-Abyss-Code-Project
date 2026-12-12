@@ -394,6 +394,47 @@ export function analyzeMtlMaterials(source: string): MtlMaterial[] {
 }
 
 
+export interface ObjLodLevel {
+  ratio: number
+  targetTriangles: number
+  reductionPercent: number
+}
+export interface ObjLodReport {
+  vertices: number
+  faces: number
+  triangles: number
+  levels: ObjLodLevel[]
+  notes: string[]
+}
+
+/** Estimate useful LOD triangle budgets; does not alter or decimate the source mesh. */
+export function analyzeObjLod(source: string, ratios: number[] = [0.75, 0.5, 0.25, 0.1]): ObjLodReport {
+  const checked = validateObj(source)
+  if (checked.errors.length) throw new Error('Cannot estimate LOD budgets for invalid OBJ: ' + checked.errors.slice(0, 5).join('; '))
+  const triangleCount = source.replace(/\r\n?/g, '\n').split('\n').reduce((total, raw) => {
+    const line = raw.trim()
+    if (!line.startsWith('f ')) return total
+    return total + line.split(/\s+/).length - 3
+  }, 0)
+  const normalized = [...new Set(ratios)]
+  if (!normalized.length || normalized.some(ratio => !Number.isFinite(ratio) || ratio <= 0 || ratio >= 1)) {
+    throw new Error('LOD ratios must be unique finite values greater than 0 and less than 1.')
+  }
+  normalized.sort((a, b) => b - a)
+  const levels = normalized.map(ratio => {
+    const targetTriangles = Math.max(1, Math.min(triangleCount, Math.round(triangleCount * ratio)))
+    return { ratio, targetTriangles, reductionPercent: Number(((1 - targetTriangles / triangleCount) * 100).toFixed(1)) }
+  })
+  const notes = [
+    'Triangle budgets are estimates only; no geometry is generated or removed.',
+    'Automatic decimation must preserve silhouette, UV seams, material boundaries, normals, and rig weights; review every generated LOD visually.',
+  ]
+  if (triangleCount < 100) notes.push('Low triangle count: additional LOD levels may provide little benefit.')
+  if (checked.vertices > triangleCount * 3) notes.push('Many vertices relative to triangles: inspect disconnected geometry and unused vertices before decimation.')
+  return { vertices: checked.vertices, faces: checked.faces, triangles: triangleCount, levels, notes }
+}
+
+
 export interface ObjCleanupReport {
   obj: string
   mergedVertices: number
