@@ -184,26 +184,42 @@ export function generateGameMesh(options: GameMeshOptions): GameMeshFiles {
   return { obj, mtl, vertices: vertices.length, faces: faces.length }
 }
 
-export function validateObj(source: string): { vertices: number; faces: number; errors: string[] } {
+export function validateObj(source: string): { vertices: number; faces: number; textureCoordinates: number; normals: number; errors: string[] } {
   const errors: string[] = []
   let vertices = 0
   let faces = 0
-  const lines = source.replace(/\r\n?/g, '\n').split('\n')
+  let textureCoordinates = 0
+  let normals = 0
+  const lines = source.replace(/\\r\\n?/g, '\\n').split('\\n')
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!.trim()
     if (!line || line.startsWith('#')) continue
-    const parts = line.split(/\s+/)
+    const parts = line.split(/\\s+/)
     if (parts[0] === 'v') {
-      if (parts.length < 4 || parts.slice(1,4).some(value => !Number.isFinite(Number(value)))) errors.push(`Line ${i + 1}: invalid vertex.`)
+      if (parts.length < 4 || parts.slice(1, 4).some(value => !Number.isFinite(Number(value)))) errors.push(`Line ${i + 1}: invalid vertex.`)
       else vertices++
+    } else if (parts[0] === 'vt') {
+      if (parts.length < 3 || parts.slice(1, 3).some(value => !Number.isFinite(Number(value)))) errors.push(`Line ${i + 1}: invalid texture coordinate.`)
+      else textureCoordinates++
+    } else if (parts[0] === 'vn') {
+      if (parts.length < 4 || parts.slice(1, 4).some(value => !Number.isFinite(Number(value)))) errors.push(`Line ${i + 1}: invalid normal.`)
+      else normals++
     } else if (parts[0] === 'f') {
       if (parts.length < 4) { errors.push(`Line ${i + 1}: face needs at least 3 vertices.`); continue }
-      const indices = parts.slice(1).map(part => Number(part.split('/')[0]))
-      if (indices.some(index => !Number.isInteger(index) || index === 0 || Math.abs(index) > vertices)) errors.push(`Line ${i + 1}: face references an invalid vertex index.`)
+      const invalid = parts.slice(1).some(token => {
+        const refs = token.split('/')
+        const vertex = Number(refs[0])
+        const texture = refs.length > 1 && refs[1] !== '' ? Number(refs[1]) : null
+        const normal = refs.length > 2 && refs[2] !== '' ? Number(refs[2]) : null
+        return !Number.isInteger(vertex) || vertex === 0 || Math.abs(vertex) > vertices
+          || (texture !== null && (!Number.isInteger(texture) || texture === 0 || Math.abs(texture) > textureCoordinates))
+          || (normal !== null && (!Number.isInteger(normal) || normal === 0 || Math.abs(normal) > normals))
+      })
+      if (invalid) errors.push(`Line ${i + 1}: face references an invalid vertex, UV, or normal index.`)
       else faces++
     }
   }
   if (!vertices) errors.push('No vertices found.')
   if (!faces) errors.push('No faces found.')
-  return { vertices, faces, errors }
+  return { vertices, faces, textureCoordinates, normals, errors }
 }
