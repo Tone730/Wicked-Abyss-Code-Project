@@ -35,6 +35,20 @@ test('escapes markup in embedded frame data and validates player settings', asyn
   assert.doesNotThrow(() => buildAsciiPlayerHtml({ frames: ['x'], fps: 0.5 }))
 })
 
+
+test('builds time-gated native ASCII video filters and validates render settings', async () => {
+  const { buildAsciiRenderFilters } = await import('../shared/video-ascii.ts')
+  const graph = buildAsciiRenderFilters(2, 6, '/fonts/Mono.ttf', 18, '#7dff9a')
+  assert.match(graph, /fontcolor=#7dff9a/)
+  assert.match(graph, /frame-0001\\.txt/)
+  assert.match(graph, /gte\\(t\\\\,0\\.000000\\)/)
+  assert.match(graph, /frame-0002\\.txt/)
+  assert.throws(() => buildAsciiRenderFilters(0, 6, '/fonts/Mono.ttf', 18))
+  assert.throws(() => buildAsciiRenderFilters(2, 0, '/fonts/Mono.ttf', 18))
+  assert.throws(() => buildAsciiRenderFilters(2, 6, '/fonts/Mono.ttf', 100))
+  assert.throws(() => buildAsciiRenderFilters(2, 6, '/fonts/Mono.ttf', 18, 'red'))
+})
+
 test('parses numbered text animation frames and sample rate', async () => {
   const { parseAsciiSequence } = await import('../shared/video-ascii.ts')
   const parsed = parseAsciiSequence('WICKED AI — VIDEO TO ASCII\nSample rate: 8 fps\n\nFRAME 0001\n@.\n\nFRAME 0002\n.#\n')
