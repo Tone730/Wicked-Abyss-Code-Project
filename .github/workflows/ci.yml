@@ -71,7 +71,8 @@ jobs:
           const path = require('node:path')
           const root = path.join(process.env.RUNNER_TEMP, 'wicked-icon-tools', 'node_modules')
           const { Resvg } = require(path.join(root, '@resvg', 'resvg-js'))
-          const pngToIco = require(path.join(root, 'png-to-ico'))
+          const icoModule = require(path.join(root, 'png-to-ico'))
+          const pngToIco = icoModule.default || icoModule
           async function main() {
             const svg = fs.readFileSync('resources/icons/wicked-ai.svg')
             const png = new Resvg(svg, { fitTo: { mode: 'width', value: 1024 } }).render().asPng()
