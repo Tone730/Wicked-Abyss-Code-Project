@@ -35,5 +35,8 @@ jobs:
       - name: Type-check
         run: pnpm typecheck
 
+      - name: Test network capture parsing
+        run: pnpm test:netcapture
+
       - name: Build renderer and Electron bundles
         run: pnpm build
