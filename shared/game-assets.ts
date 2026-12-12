@@ -394,6 +394,30 @@ export function analyzeMtlMaterials(source: string): MtlMaterial[] {
 }
 
 
+export interface MtlTexturePath {
+  directive: string
+  authoredValue: string
+  path: string
+}
+
+/** Extract the filename from common MTL map options while preserving paths containing spaces. */
+export function parseMtlTexturePath(directive: string, value: string): MtlTexturePath {
+  const tokens = value.trim().match(/(?:[^\s"]+|"[^"]*")+/g) ?? []
+  const unquote = (token: string) => token.startsWith('"') && token.endsWith('"') ? token.slice(1, -1) : token
+  let i = 0
+  while (i < tokens.length && tokens[i]!.startsWith('-')) {
+    const option = tokens[i++]!
+    const counts: Record<string, number> = { '-blendu': 1, '-blendv': 1, '-boost': 1, '-mm': 2, '-o': 3, '-s': 3, '-t': 3, '-texres': 1, '-clamp': 1, '-bm': 1, '-imfchan': 1, '-type': 1, '-cc': 1 }
+    const count = counts[option]
+    if (count === undefined) { i--; break }
+    let consumed = 0
+    while (consumed < count && i < tokens.length && !tokens[i]!.startsWith('-')) { i++; consumed++ }
+  }
+  const path = tokens.slice(i).map(unquote).join(' ').trim()
+  return { directive, authoredValue: value, path }
+}
+
+
 export interface ObjUvReport {
   textureCoordinates: number
   faces: number
