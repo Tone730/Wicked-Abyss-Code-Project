@@ -5,6 +5,7 @@ import { useLogo } from '../../logos'
 import { useApp } from '../../store'
 import { CheckCircle, Eye, FolderOpen, Key, Plug } from '../icons'
 import { Badge, Button, Spinner } from '../ui'
+import { LOCAL_MODEL_LIBRARY } from '../../../shared/model-library'
 
 export function ConnectionTab() {
   const t = useT()
@@ -178,6 +179,47 @@ export function ConnectionTab() {
             </div>
           </div>
         )}
+      </div>
+
+      <div className="rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-5">
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="m-0 text-[13.5px] font-medium text-fg">Keyless model library</p>
+            <p className="m-0 mt-1 text-[12px] leading-relaxed text-fg-3">These open-weight GGUF models run locally through llama.cpp. No API key or cloud account is needed. Model files are downloaded separately and are not bundled with Wicked AI.</p>
+          </div>
+          <Badge tone="ok">No API key</Badge>
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-3">
+          {LOCAL_MODEL_LIBRARY.map(model => {
+            const installed = Boolean(localInfo?.models.includes(model.id))
+            const selected = settings.model === model.id
+            return (
+              <div key={model.id} className="rounded-xl border border-line p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="m-0 text-[13px] font-semibold text-fg">{model.name}</p>
+                  <Badge tone={model.style === 'Abliterated' ? 'warn' : 'info'}>{model.style}</Badge>
+                  {installed && <Badge tone="ok">Installed</Badge>}
+                  {selected && <Badge tone="ok">Selected</Badge>}
+                </div>
+                <p className="m-0 mt-1 text-[11.5px] text-fg-3">{model.parameters} parameters · {model.quantization} · about {model.approximateDownloadGb} GB download · {model.license}</p>
+                <p className="m-0 mt-1 text-[12px] text-fg-3">{model.description} Plan for roughly {model.minimumMemoryGb} GB or more of available memory.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button variant="secondary" onClick={() => void window.abyss.app.openExternal(model.repository)}>Model files & license</Button>
+                  {installed && !selected && <Button variant="primary" onClick={async () => {
+                    try {
+                      setSettingsView(await window.abyss.settings.update({ model: model.id }))
+                      await refreshModels()
+                      toast('ok', 'Local model selected.')
+                    } catch (cause) {
+                      toast('error', cause instanceof Error ? cause.message : String(cause))
+                    }
+                  }}>Use this model</Button>}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+        <p className="m-0 mt-3 text-[11px] leading-relaxed text-fg-4">Current step: browse and choose a model. Automatic in-app downloading and fallback rotation are the next integration step; for now, download the GGUF from its model page into the models folder shown above, then refresh diagnostics. Read each model card and license before use.</p>
       </div>
 
       <div className="flex items-center gap-4 rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-5">
