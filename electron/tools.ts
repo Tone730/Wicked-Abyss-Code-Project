@@ -1,4 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -2288,6 +2289,24 @@ function reCasePaths(id: string, workspace: string) {
   return { directory, metadata: path.join(directory, 'case.json'), notes: path.join(directory, 'notes.md') }
 }
 
+async function hashReCaseSource(file: string): Promise<string> {
+  const hash = createHash('sha256')
+  for await (const chunk of fs.createReadStream(file)) hash.update(chunk)
+  return hash.digest('hex')
+}
+
+async function assertReCaseStorageInside(paths: ReturnType<typeof reCasePaths>, workspace: string) {
+  const workspaceReal = await fs.promises.realpath(workspace)
+  const directoryReal = await fs.promises.realpath(paths.directory).catch(() => null)
+  if (!directoryReal || !isInside(directoryReal, workspaceReal)) throw new ToolError('Case storage must resolve to a directory inside the workspace.')
+  for (const file of [paths.metadata, paths.notes]) {
+    const fileReal = await fs.promises.realpath(file).catch(() => null)
+    if (!fileReal || !isInside(fileReal, directoryReal)) throw new ToolError('Case files must resolve inside their case directory.')
+    const stat = await fs.promises.stat(fileReal)
+    if (!stat.isFile()) throw new ToolError('Case metadata and notes must be regular files.')
+  }
+}
+
 const createReCase: Tool = {
   kind: 'write',
   schema: {
@@ -2324,7 +2343,7 @@ const createReCase: Tool = {
     })
     const record = {
       schemaVersion: 1, id, title, createdAt: new Date().toISOString(),
-      source: { path: toPosix(path.relative(ctx.workspace, source)), sizeBytes: stat.size, modifiedAt: stat.mtime.toISOString() },
+      source: { path: toPosix(path.relative(ctx.workspace, source)), sizeBytes: stat.size, modifiedAt: stat.mtime.toISOString(), sha256 },
       summary,
       safety: 'Source file was inspected for metadata only; this case manager does not execute or modify source files.',
     }
@@ -2357,7 +2376,7 @@ const addReCaseNote: Tool = {
     const kind = str(input, 'kind', false) || 'observation'
     if (!['observation', 'finding', 'hypothesis', 'todo'].includes(kind)) throw new ToolError('Unsupported note kind.')
     if (!note || note.length > 12000) throw new ToolError('Note must contain 1–12,000 characters.')
-    const metadata = await fs.promises.readFile(paths.metadata, 'utf8').catch(() => '')
+    await assertReCaseStorageInside(paths, ctx.workspace)\n    const metadata = await fs.promises.readFile(paths.metadata, 'utf8').catch(() => '')
     if (!metadata) throw new ToolError('Reverse-engineering case not found.')
     const stamp = new Date().toISOString()
     await fs.promises.appendFile(paths.notes, `\\n### ${kind.toUpperCase()} — ${stamp}\\n\\n${note.replace(/\\r\\n/g, '\\n')}\\n`, { encoding: 'utf8', flag: 'a' })
@@ -2375,7 +2394,7 @@ const readReCase: Tool = {
   paths: (input, ws) => { const p = reCasePaths(str(input, 'id'), ws); return [p.metadata, p.notes] },
   async run(input, ctx) {
     const paths = reCasePaths(str(input, 'id'), ctx.workspace)
-    const [metadata, notes] = await Promise.all([
+    await assertReCaseStorageInside(paths, ctx.workspace)\n    const [metadata, notes] = await Promise.all([
       fs.promises.readFile(paths.metadata, 'utf8').catch(() => null),
       fs.promises.readFile(paths.notes, 'utf8').catch(() => null),
     ])
