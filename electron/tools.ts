@@ -2403,6 +2403,42 @@ const readReCase: Tool = {
   },
 }
 
+const verifyReCaseSource: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'verify_re_case_source',
+    description: 'Re-hash the original source file recorded by a reverse-engineering case and compare it with the SHA-256 provenance value. Read-only; never executes or modifies the source.',
+    input_schema: { type: 'object', properties: { id: { type: 'string', description: 'Existing case id.' } }, required: ['id'], additionalProperties: false },
+  },
+  paths: (input, ws) => [reCasePaths(str(input, 'id'), ws).metadata],
+  async run(input, ctx) {
+    const id = str(input, 'id')
+    const paths = reCasePaths(id, ctx.workspace)
+    await assertReCaseStorageInside(paths, ctx.workspace)
+    const raw = await fs.promises.readFile(paths.metadata, 'utf8')
+    let record: any
+    try { record = JSON.parse(raw) } catch { throw new ToolError('Case metadata is not valid JSON.') }
+    if (record?.id !== id || typeof record?.source?.path !== 'string' || !/^[a-f0-9]{64}$/i.test(record?.source?.sha256 ?? '')) {
+      throw new ToolError('Case metadata is missing a valid source path or SHA-256 provenance hash.')
+    }
+    const source = resolvePath(record.source.path, ctx.workspace)
+    if (!isInside(source, ctx.workspace)) throw new ToolError('Recorded source path escapes the workspace.')
+    const workspaceReal = await fs.promises.realpath(ctx.workspace)
+    const sourceReal = await fs.promises.realpath(source).catch(() => null)
+    if (!sourceReal || !isInside(sourceReal, workspaceReal)) throw new ToolError('Recorded source must resolve inside the workspace; external symlink targets are not allowed.')
+    const stat = await fs.promises.stat(sourceReal)
+    if (!stat.isFile()) throw new ToolError('Recorded source is no longer a regular file.')
+    const actual = await hashReCaseSource(sourceReal)
+    const matches = actual.toLowerCase() === record.source.sha256.toLowerCase()
+    return { text: [
+      'Source integrity for case ' + id + ': ' + (matches ? 'MATCH' : 'MISMATCH'),
+      'Recorded SHA-256: ' + record.source.sha256,
+      'Current SHA-256:  ' + actual,
+      'Current size: ' + stat.size + ' bytes',
+      matches ? 'The source content matches the case provenance hash.' : 'The source content has changed since this case was created.',
+    ].join('\\n') }
+  },
+}
 import { discoverGhidra } from '../shared/re-tools'
 import { inspectBinaryHeader, inspectPeDirectories, inspectElfMetadata, inspectMachOMetadata } from '../shared/re-binary'
 import { extractBinaryStrings } from '../shared/re-strings'
@@ -2593,7 +2629,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, discoverGhidraTool, createReCase, addReCaseNote, readReCase,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, discoverGhidraTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
