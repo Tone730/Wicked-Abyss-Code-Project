@@ -48,6 +48,23 @@ test('additional coding and general-purpose models map to verified upstream GGUF
   }
 })
 
+test('NeuralDaredevil and Gemma 4 entries point to published Q4_K_M GGUF files', () => {
+  const expected = [
+    ['local/NeuralDaredevil-8B-abliterated-Q4_K_M', 'NeuralDaredevil-8B-abliterated-Q4_K_M.gguf', 'bartowski/NeuralDaredevil-8B-abliterated-GGUF', 'Other (see model card)'],
+    ['local/gemma-4-12B-it-uncensored-Q4_K_M', 'gemma-4-12B-it-uncensored-Q4_K_M.gguf', 'TrevorJS/gemma-4-12B-it-uncensored-GGUF', 'Apache-2.0'],
+  ]
+  for (const [id, fileName, repository, license] of expected) {
+    const model = LOCAL_MODEL_LIBRARY.find(entry => entry.id === id)
+    assert.ok(model, `missing catalogue entry: ${id}`)
+    assert.equal(model.fileName, fileName)
+    assert.equal(model.id, `local/${fileName.replace(/\\.gguf$/i, '')}`)
+    assert.equal(model.repository, `https://huggingface.co/${repository}`)
+    assert.equal(model.license, license)
+    assert.ok(model.approximateDownloadGb > 0)
+    assert.ok(model.minimumMemoryGb > 0)
+  }
+})
+
 test('installed library filter returns only models present on disk', () => {
   const first = LOCAL_MODEL_LIBRARY[0]
   assert.deepEqual(installedLibraryModels([first.id]), [first])
