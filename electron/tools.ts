@@ -2574,15 +2574,7 @@ const analyzeReCase: Tool = {
       max_strings: { type: 'integer', minimum: 0, maximum: 300, description: 'Maximum printable strings to include; defaults to 100.' },
     }, required: ['id'], additionalProperties: false },
   },
-  paths: (input, ws) => {
-    const paths = reCasePaths(str(input, 'id'), ws)
-    let source = ''
-    try {
-      const raw = require('node:fs').readFileSync(paths.metadata, 'utf8')
-      source = String(JSON.parse(raw)?.source?.path ?? '')
-    } catch {}
-    return [paths.metadata, paths.notes, ...(source ? [resolvePath(source, ws)] : []), path.join(paths.directory, 'analysis.md')]
-  },
+  paths: (input, ws) => [reCasePaths(str(input, 'id'), ws).directory],
   async run(input, ctx) {
     const id = str(input, 'id')
     const paths = reCasePaths(id, ctx.workspace)
