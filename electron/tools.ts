@@ -2276,6 +2276,109 @@ const analyzeGameMeshTopology: Tool = {
   },
 }
 
+
+const RE_CASE_ROOT = '.wicked/re-cases'
+const RE_CASE_ID = /^[a-z0-9][a-z0-9_-]{2,47}$/
+
+function reCasePaths(id: string, workspace: string) {
+  if (!RE_CASE_ID.test(id)) throw new ToolError('Case id must be 3–48 lowercase letters, numbers, hyphens, or underscores.')
+  const root = resolvePath(RE_CASE_ROOT, workspace)
+  const directory = path.resolve(root, id)
+  if (!isInside(directory, root) || !isInside(directory, workspace)) throw new ToolError('Case directory must stay inside the workspace.')
+  return { directory, metadata: path.join(directory, 'case.json'), notes: path.join(directory, 'notes.md') }
+}
+
+const createReCase: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'create_re_case',
+    description: 'Create a non-overwriting reverse-engineering case in .wicked/re-cases with source-file provenance, a summary, and an empty notes log. The source binary is only statted, never changed or executed.',
+    input_schema: { type: 'object', properties: {
+      id: { type: 'string', description: 'Unique case id: 3–48 lowercase letters, digits, hyphens, or underscores.' },
+      title: { type: 'string', description: 'Short case title.' },
+      source_path: { type: 'string', description: 'Existing local source file, relative to workspace or absolute inside it.' },
+      summary: { type: 'string', description: 'Initial purpose or analysis summary.' },
+    }, required: ['id', 'title', 'source_path', 'summary'], additionalProperties: false },
+  },
+  paths: (input, ws) => [reCasePaths(str(input, 'id'), ws).directory, resolvePath(str(input, 'source_path'), ws)],
+  async run(input, ctx) {
+    const id = str(input, 'id')
+    const title = str(input, 'title').trim()
+    const summary = str(input, 'summary').trim()
+    if (!title || title.length > 240) throw new ToolError('Case title must contain 1–240 characters.')
+    if (!summary || summary.length > 8000) throw new ToolError('Case summary must contain 1–8,000 characters.')
+    const source = resolvePath(str(input, 'source_path'), ctx.workspace)
+    if (!isInside(source, ctx.workspace)) throw new ToolError('Source file must be inside the workspace.')
+    const stat = await fs.promises.stat(source).catch(() => null)
+    if (!stat?.isFile()) throw new ToolError('Source path must identify an existing regular file inside the workspace.')
+    const paths = reCasePaths(id, ctx.workspace)
+    await fs.promises.mkdir(path.dirname(paths.directory), { recursive: true })
+    await fs.promises.mkdir(paths.directory, { recursive: false }).catch(error => {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new ToolError(`Case "${id}" already exists; no files were overwritten.`)
+      throw error
+    })
+    const record = {
+      schemaVersion: 1, id, title, createdAt: new Date().toISOString(),
+      source: { path: toPosix(path.relative(ctx.workspace, source)), sizeBytes: stat.size, modifiedAt: stat.mtime.toISOString() },
+      summary,
+      safety: 'Source file was inspected for metadata only; this case manager does not execute or modify source files.',
+    }
+    try {
+      await fs.promises.writeFile(paths.metadata, JSON.stringify(record, null, 2) + '\\n', { encoding: 'utf8', flag: 'wx' })
+      await fs.promises.writeFile(paths.notes, `# ${title}\\n\\nCase created: ${record.createdAt}\\n\\n## Notes\\n\\n`, { encoding: 'utf8', flag: 'wx' })
+    } catch (error) {
+      await fs.promises.rm(paths.directory, { recursive: true, force: true }).catch(() => {})
+      throw error
+    }
+    return { text: `Created reverse-engineering case "${id}".\\nMetadata: ${paths.metadata}\\nNotes: ${paths.notes}\\nSource recorded: ${record.source.path} (${stat.size} bytes). The source file was not modified.` }
+  },
+}
+
+const addReCaseNote: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'add_re_case_note',
+    description: 'Append a timestamped observation or finding to an existing reverse-engineering case. Existing notes are preserved.',
+    input_schema: { type: 'object', properties: {
+      id: { type: 'string', description: 'Existing case id.' },
+      note: { type: 'string', description: 'Observation, hypothesis, or finding to append.' },
+      kind: { type: 'string', enum: ['observation', 'finding', 'hypothesis', 'todo'], description: 'Note classification.' },
+    }, required: ['id', 'note'], additionalProperties: false },
+  },
+  paths: (input, ws) => [reCasePaths(str(input, 'id'), ws).notes],
+  async run(input, ctx) {
+    const paths = reCasePaths(str(input, 'id'), ctx.workspace)
+    const note = str(input, 'note').trim()
+    const kind = str(input, 'kind', false) || 'observation'
+    if (!['observation', 'finding', 'hypothesis', 'todo'].includes(kind)) throw new ToolError('Unsupported note kind.')
+    if (!note || note.length > 12000) throw new ToolError('Note must contain 1–12,000 characters.')
+    const metadata = await fs.promises.readFile(paths.metadata, 'utf8').catch(() => '')
+    if (!metadata) throw new ToolError('Reverse-engineering case not found.')
+    const stamp = new Date().toISOString()
+    await fs.promises.appendFile(paths.notes, `\\n### ${kind.toUpperCase()} — ${stamp}\\n\\n${note.replace(/\\r\\n/g, '\\n')}\\n`, { encoding: 'utf8', flag: 'a' })
+    return { text: `Appended ${kind} to case "${str(input, 'id')}". Existing notes were preserved.` }
+  },
+}
+
+const readReCase: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'read_re_case',
+    description: 'Read the metadata and accumulated notes for a reverse-engineering case.',
+    input_schema: { type: 'object', properties: { id: { type: 'string', description: 'Existing case id.' } }, required: ['id'], additionalProperties: false },
+  },
+  paths: (input, ws) => { const p = reCasePaths(str(input, 'id'), ws); return [p.metadata, p.notes] },
+  async run(input, ctx) {
+    const paths = reCasePaths(str(input, 'id'), ctx.workspace)
+    const [metadata, notes] = await Promise.all([
+      fs.promises.readFile(paths.metadata, 'utf8').catch(() => null),
+      fs.promises.readFile(paths.notes, 'utf8').catch(() => null),
+    ])
+    if (!metadata || notes === null) throw new ToolError('Reverse-engineering case not found or incomplete.')
+    return { text: `Case metadata:\\n${metadata}\\n\\nCase notes:\\n${truncate(notes)}` }
+  },
+}
+
 import { discoverGhidra } from '../shared/re-tools'
 import { inspectBinaryHeader, inspectPeDirectories, inspectElfMetadata, inspectMachOMetadata } from '../shared/re-binary'
 
@@ -2421,7 +2524,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, discoverGhidraTool,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, discoverGhidraTool, createReCase, addReCaseNote, readReCase,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
