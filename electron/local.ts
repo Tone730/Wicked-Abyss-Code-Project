@@ -45,6 +45,32 @@ export function localRoot(): string {
 const serverExe = () => path.join(localRoot(), 'llama', 'llama-server.exe')
 const modelsDir = () => path.join(localRoot(), 'models')
 
+interface ModelFileCheck {
+  id: string
+  size: number
+  valid: boolean
+}
+
+/** Inspect model file metadata only; never reads model contents or changes files. */
+function inspectModelFiles(): ModelFileCheck[] {
+  try {
+    return fs.readdirSync(modelsDir(), { withFileTypes: true })
+      .filter(entry => entry.isFile() && entry.name.toLowerCase().endsWith('.gguf') && !/mmproj|imatrix/i.test(entry.name))
+      .map(entry => {
+        const file = path.join(modelsDir(), entry.name)
+        try {
+          const stat = fs.statSync(file)
+          return { id: LOCAL_PREFIX + entry.name.slice(0, -'.gguf'.length), size: stat.size, valid: stat.size > 0 }
+        } catch {
+          return { id: LOCAL_PREFIX + entry.name.slice(0, -'.gguf'.length), size: 0, valid: false }
+        }
+      })
+      .sort((a, b) => a.id.localeCompare(b.id))
+  } catch {
+    return []
+  }
+}
+
 /** Read-only local model diagnostics; never starts a process or modifies model files. */
 export function localDiagnostics(): {
   root: string
@@ -54,27 +80,21 @@ export function localDiagnostics(): {
   modelsDirectoryAvailable: boolean
   modelCount: number
   models: string[]
+  emptyModels: string[]
 } {
   const root = localRoot()
   const executable = serverExe()
   const directory = modelsDir()
-  let models: string[] = []
-  try {
-    models = fs.readdirSync(directory)
-      .filter(file => file.toLowerCase().endsWith('.gguf') && !/mmproj|imatrix/i.test(file))
-      .map(file => LOCAL_PREFIX + file.slice(0, -'.gguf'.length))
-      .sort((a, b) => a.localeCompare(b))
-  } catch {
-    // Missing or unreadable model folders are reported as unavailable.
-  }
+  const files = inspectModelFiles()
   return {
     root,
     serverPath: executable,
     serverAvailable: fs.existsSync(executable),
     modelsPath: directory,
     modelsDirectoryAvailable: fs.existsSync(directory),
-    modelCount: models.length,
-    models,
+    modelCount: files.filter(file => file.valid).length,
+    models: files.filter(file => file.valid).map(file => file.id),
+    emptyModels: files.filter(file => !file.valid).map(file => file.id),
   }
 }
 
@@ -90,13 +110,7 @@ export function isLocal(model: string): boolean {
 /** Model ids of the GGUF files in the models folder; empty when llama-server is missing. */
 export function localModels(): string[] {
   if (!fs.existsSync(serverExe())) return []
-  try {
-    return fs.readdirSync(modelsDir())
-      .filter(f => f.toLowerCase().endsWith('.gguf') && !/mmproj|imatrix/i.test(f))
-      .map(f => LOCAL_PREFIX + f.slice(0, -'.gguf'.length))
-  } catch {
-    return []
-  }
+  return inspectModelFiles().filter(file => file.valid).map(file => file.id)
 }
 
 interface Server {
@@ -191,7 +205,14 @@ export async function localEndpoint(model: string, signal: AbortSignal): Promise
       throw new Error(tr('El identificador del modelo local no es válido.', 'The local model identifier is invalid.'))
     }
     const file = path.join(modelsDir(), fileName)
-    if (!fs.existsSync(serverExe()) || !fs.existsSync(file)) {
+    let modelIsReadable = false
+    try {
+      const stat = fs.statSync(file)
+      modelIsReadable = stat.isFile() && stat.size > 0
+    } catch {
+      modelIsReadable = false
+    }
+    if (!fs.existsSync(serverExe()) || !modelIsReadable) {
       throw new Error(tr(
         `No se encuentra el modelo local. Debe estar en ${file} junto a ${serverExe()}.`,
         `The local model was not found. It must be at ${file} next to ${serverExe()}.`,
