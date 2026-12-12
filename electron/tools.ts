@@ -20,7 +20,7 @@ import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
 import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, parseFfmpegShowInfoTimestamp, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
-import { analyzeObjTopology, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
+import { analyzeObjTopology, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 import { inspectGameProjectManifest } from '../shared/game-project'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
@@ -1821,6 +1821,53 @@ const generateGameMeshTool: Tool = {
   },
 }
 
+
+const generateCollisionProxyTool: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'generate_collision_proxy',
+    description: 'Create a separate axis-aligned box collision proxy OBJ+MTL around an existing valid OBJ mesh. Preserves the source and reports the proxy bounds. This is a simple starter collider, not a convex decomposition or native game collision export.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        input: { type: 'string', description: 'Source OBJ path.' },
+        output: { type: 'string', description: 'Destination collision OBJ path; matching MTL is created beside it.' },
+      },
+      required: ['input', 'output'],
+    },
+  },
+  paths: (input, ws) => {
+    const output = resolvePath(str(input, 'output'), ws)
+    return [resolvePath(str(input, 'input'), ws), output, output.replace(/\\.obj$/i, '.mtl')]
+  },
+  async run(input, ctx) {
+    const sourcePath = resolvePath(str(input, 'input'), ctx.workspace)
+    const output = resolvePath(str(input, 'output'), ctx.workspace)
+    if (!/\\.obj$/i.test(sourcePath) || !/\\.obj$/i.test(output)) throw new ToolError('Both source and output must use the .obj extension.')
+    if (!fs.existsSync(path.dirname(output))) throw new ToolError('Output folder does not exist.')
+    const source = await fs.promises.readFile(sourcePath, 'utf8').catch(() => null)
+    if (source === null) throw new ToolError(`Source mesh not found: ${sourcePath}`)
+    let proxy
+    try { proxy = generateCollisionProxy(source, path.parse(output).name) }
+    catch (error) { throw new ToolError(error instanceof Error ? error.message : String(error)) }
+    const material = output.replace(/\\.obj$/i, '.mtl')
+    const staging = await fs.promises.mkdtemp(path.join(path.dirname(output), '.wicked-collision-'))
+    const objTemp = path.join(staging, 'proxy.obj'), mtlTemp = path.join(staging, 'proxy.mtl')
+    try {
+      await fs.promises.writeFile(objTemp, proxy.obj, { flag: 'wx' })
+      await fs.promises.writeFile(mtlTemp, proxy.mtl, { flag: 'wx' })
+      await fs.promises.link(mtlTemp, material)
+      try { await fs.promises.link(objTemp, output) }
+      catch (error) { await fs.promises.unlink(material).catch(() => {}); throw error }
+    } catch (error) {
+      throw new ToolError(`Could not publish collision proxy (existing files are never overwritten): ${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => {})
+    }
+    return { text: `Created separate box collision proxy: ${output}\\nMaterial: ${material}\\nVertices: ${proxy.vertices} | Faces: ${proxy.faces}\\nThe source mesh was not changed. This is a bounds-based starter collider; refine it for complex shapes and convert it with the target game's supported asset pipeline.` }
+  },
+}
+
 const validateGameMesh: Tool = {
   kind: 'read',
   schema: {
@@ -1905,7 +1952,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, validateGameMesh, analyzeGameMeshTopology,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, analyzeGameMeshTopology,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
