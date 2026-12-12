@@ -19,7 +19,7 @@ Call `extract_video_frames` with:
 - `format`: `png` or `jpg`
 - optional `width` and `max_frames`
 
-The output folder contains numbered images and `frames.json`. Manifest times are nominal sample positions based on the requested FPS, not exact source presentation timestamps.
+The output folder contains numbered images and `frames.json`. Each frame records its actual presentation timestamp after the sampling filter, captured from FFmpeg `showinfo`; if FFmpeg omits a timestamp, that entry falls back to the nominal sample position and the manifest identifies the fallback.
 
 ## Create animated ASCII
 
