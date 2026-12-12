@@ -212,6 +212,74 @@ const TRAFFIC_CASES = [
     explanation: 'High-volume DNS requests with long or encoded-looking labels can be consistent with DNS tunneling, but they can also arise from legitimate software, verification workflows, or telemetry. Correlate the hostname, query type, frequency, endpoint process, resolver logs, and approved software inventory before drawing a conclusion. All names and addresses in this exercise are fictional examples.',
     clue: 'Look for repeated unusual DNS patterns, then corroborate them with endpoint and resolver evidence. A pattern is an investigation lead, not a verdict.',
   },
+  {
+    title: 'Follow a DHCP address assignment',
+    capture: [
+      { time: '14:20:00.000', source: '0.0.0.0:68', destination: '255.255.255.255:67', protocol: 'DHCP', detail: 'Discover: client requests network configuration' },
+      { time: '14:20:00.120', source: '192.0.2.1:67', destination: '255.255.255.255:68', protocol: 'DHCP', detail: 'Offer: proposed address 192.0.2.120' },
+      { time: '14:20:00.240', source: '0.0.0.0:68', destination: '255.255.255.255:67', protocol: 'DHCP', detail: 'Request: client asks to use offered address' },
+      { time: '14:20:00.310', source: '192.0.2.1:67', destination: '255.255.255.255:68', protocol: 'DHCP', detail: 'ACK: lease configuration accepted' },
+    ],
+    question: 'Which sequence is shown by these four DHCP messages?',
+    choices: ['Discover, Offer, Request, Acknowledge', 'SYN, SYN/ACK, ACK, FIN', 'Query, Answer, Authority, Additional'],
+    answer: 0,
+    hint: 'The client first discovers a server; the server offers a lease before the client requests it.',
+    explanation: 'The common DHCP DORA exchange is Discover, Offer, Request, Acknowledge. It allows a client to obtain network configuration such as an IP address, gateway, and DNS server. The addresses in this exercise are documentation examples.',
+    clue: 'DHCP commonly uses UDP ports 67 (server) and 68 (client); the message sequence is more informative than the port alone.',
+  },
+  {
+    title: 'Read an ARP neighbor lookup',
+    capture: [
+      { time: '14:24:10.001', source: '10.0.0.24', destination: 'Broadcast', protocol: 'ARP', detail: 'Who has 10.0.0.1? Tell 10.0.0.24' },
+      { time: '14:24:10.004', source: '10.0.0.1', destination: '10.0.0.24', protocol: 'ARP', detail: '10.0.0.1 is at 02:00:00:00:00:01 (fictional MAC)' },
+    ],
+    question: 'What is the purpose of this ARP exchange on a local IPv4 network?',
+    choices: ['Resolve a local IPv4 address to a link-layer MAC address', 'Encrypt an HTTP session', 'Assign a DHCP lease'],
+    answer: 0,
+    hint: 'The request asks “who has” an IPv4 address and the reply supplies a hardware address.',
+    explanation: 'ARP maps an IPv4 address to a link-layer address on the local network. A broadcast request followed by a reply is routine neighbor discovery. Unexpected or conflicting replies may deserve investigation, but one ordinary exchange is not evidence of spoofing.',
+    clue: 'Check whether the reply matches the expected gateway or host mapping; avoid treating normal ARP broadcasts as malicious.',
+  },
+  {
+    title: 'Interpret an ICMP reachability check',
+    capture: [
+      { time: '14:28:00.000', source: '10.0.0.24', destination: '192.0.2.10', protocol: 'ICMP', detail: 'Echo request (type 8, code 0)' },
+      { time: '14:28:00.012', source: '192.0.2.10', destination: '10.0.0.24', protocol: 'ICMP', detail: 'Echo reply (type 0, code 0)' },
+    ],
+    question: 'What does this request-and-reply pair most directly indicate?',
+    choices: ['The destination responded to an ICMP echo request', 'A TLS certificate was validated', 'A TCP port scan completed'],
+    answer: 0,
+    hint: 'Echo request and echo reply are the messages commonly used by ping.',
+    explanation: 'ICMP echo request/reply is commonly used to test IP reachability and round-trip time. A response does not prove that an application service is healthy, and a lack of response does not always mean a host is offline because filtering may block ICMP.',
+    clue: 'Use ICMP as one connectivity signal and check the application port separately when testing a service.',
+  },
+  {
+    title: 'Identify an SSH administration session',
+    capture: [
+      { time: '14:32:01.000', source: '10.0.0.24:55120', destination: '192.0.2.40:22', protocol: 'TCP', detail: 'Connection established' },
+      { time: '14:32:01.090', source: '10.0.0.24:55120', destination: '192.0.2.40:22', protocol: 'SSH', detail: 'SSH protocol identification and key exchange begin' },
+      { time: '14:32:01.400', source: '192.0.2.40:22', destination: '10.0.0.24:55120', protocol: 'SSH', detail: 'Encrypted session traffic' },
+    ],
+    question: 'What is the most useful first check for this SSH connection?',
+    choices: ['Confirm the source user/device, destination host, and whether remote administration was approved', 'Assume every SSH session is an attack', 'Treat port 22 as proof that a file was transferred'],
+    answer: 0,
+    hint: 'SSH is a normal secure administration protocol; authorization and endpoint context matter.',
+    explanation: 'SSH commonly provides encrypted remote shell and file-transfer services, often over TCP port 22. Confirm who initiated the session, which account and host were involved, and whether the activity matches an approved maintenance task. The port alone does not reveal what commands or data were exchanged.',
+    clue: 'Correlate network metadata with authentication and endpoint logs; this training record contains no command or payload data.',
+  },
+  {
+    title: 'Distinguish HTTP from HTTPS',
+    capture: [
+      { time: '14:36:00.000', source: '10.0.0.24:55200', destination: '192.0.2.80:80', protocol: 'HTTP', detail: 'GET /status HTTP/1.1; Host: status.example.test' },
+      { time: '14:36:00.025', source: '192.0.2.80:80', destination: '10.0.0.24:55200', protocol: 'HTTP', detail: 'HTTP/1.1 200 OK' },
+    ],
+    question: 'What can an analyst reasonably conclude from this metadata?',
+    choices: ['The flow contains an HTTP request and response without TLS protection shown', 'The content is encrypted because it uses TCP', 'The server is malicious because it returned status 200'],
+    answer: 0,
+    hint: 'Port 80 and readable HTTP request/response labels indicate ordinary unencrypted HTTP.',
+    explanation: 'HTTP commonly uses TCP port 80 and does not provide TLS encryption by itself. A 200 response means the request succeeded at the HTTP layer; it says nothing about whether the site or content is trustworthy. Prefer HTTPS for sensitive information and verify the service context.',
+    clue: 'Do not confuse a successful HTTP response with a security verdict; inspect the destination, application, and expected behavior.',
+  },
 ]
 
 function NetworkTrafficLesson({ onBack }: { onBack: () => void }) {
@@ -246,7 +314,7 @@ function NetworkTrafficLesson({ onBack }: { onBack: () => void }) {
         <div>
           <p className="m-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-light">Wicked AI Training Center</p>
           <h3 className="mb-0 mt-1 text-lg font-semibold text-fg">Network Traffic: Read the Capture</h3>
-          <p className="mb-0 mt-1 text-xs text-fg-3">Fictional packet records only · no live capture · no network access</p>
+          <p className="mb-0 mt-1 text-xs text-fg-3">Fictional packet records only · protocol fundamentals and defensive triage · no network access</p>
         </div>
         <div className="rounded-xl border border-line bg-primary px-3 py-2 text-right">
           <p className="m-0 text-[10px] text-fg-3">Score</p>
