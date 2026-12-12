@@ -34,6 +34,7 @@ const expected = [
   'game-character-rigging',
   'game-ui-hud',
   'world-building',
+  'media-production-pipeline',
 ]
 
 test('bundled specialist skills exist, have valid frontmatter, and contain actionable workflows', () => {
