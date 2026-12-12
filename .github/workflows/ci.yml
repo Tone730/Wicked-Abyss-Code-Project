@@ -37,6 +37,8 @@ jobs:
 
       - name: Run focused network-capture parser tests
         run: pnpm test:netcapture
+      - name: Run local model validation tests
+        run: pnpm test:local-model
 
       - name: Build renderer and Electron bundles
         run: pnpm build
