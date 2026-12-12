@@ -26,10 +26,11 @@ test('sphere and rock meshes use single poles without degenerate faces', () => {
     const faces = mesh.obj.split('\n').filter(line => line.startsWith('f ')).map(line => line.split(/\s+/).slice(1).map(token => Number(token.split('/')[0]) - 1))
     for (const face of faces) {
       assert.ok(face.length >= 3)
-      const a = vertices[face[0]!]!, b = vertices[face[1]!]!, d = vertices[face[2]!]!
-      const ab = b.map((value, i) => value - a[i]!)
-      const ad = d.map((value, i) => value - a[i]!)
-      const cross = [ab[1]! * ad[2]! - ab[2]! * ad[1]!, ab[2]! * ad[0]! - ab[0]! * ad[2]!, ab[0]! * ad[1]! - ab[1]! * ad[0]!]
+      const a = vertices[face[0]], b = vertices[face[1]], d = vertices[face[2]]
+      assert.ok(a && b && d, `${shape} face references an existing vertex`)
+      const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+      const ad = [d[0] - a[0], d[1] - a[1], d[2] - a[2]]
+      const cross = [ab[1] * ad[2] - ab[2] * ad[1], ab[2] * ad[0] - ab[0] * ad[2], ab[0] * ad[1] - ab[1] * ad[0]]
       assert.ok(Math.hypot(...cross) > 1e-8, `${shape} contains a degenerate face`)
     }
   }
