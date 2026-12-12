@@ -464,7 +464,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       '- Automated traffic signals are leads for review, not proof of malicious activity.',
       '- Validate device ownership, authorization, application context, and known-good baselines.',
       '',
-    ].join('\\n')
+    ].join('\n')
     const blob = new Blob([report], { type: 'text/plain;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
