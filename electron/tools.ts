@@ -1113,6 +1113,7 @@ const asciiSequenceRender: Tool = {
     }
     const stagingRoot = await fs.promises.mkdtemp(path.join(path.dirname(destination), '.wicked-ascii-render-'))
     const outputTemp = path.join(stagingRoot, `rendered${extension}`)
+    let preserveStagingForRecovery = false
     try {
       const splitFrames = parsed.frames.map(frame => frame.replace(/\r/g, '').split('\n'))
       const rows = Math.max(...splitFrames.map(frame => frame.length))
@@ -1147,10 +1148,13 @@ const asciiSequenceRender: Tool = {
       await commitBinaryAtomically(outputTemp, destination, input.overwrite === true, stagingRoot)
       return { text: `Rendered ${parsed.frames.length} ASCII frames to ${destination} (${extension.slice(1).toUpperCase()})\\nFPS: ${fps} | Canvas: ${width}x${height} | Font: ${path.basename(fontFile)} | Size: ${rendered.size} bytes\\nEditable .txt source preserved.` }
     } catch (error) {
-      if (error instanceof ToolError) throw error
+      if (error instanceof ToolError) {
+        if (error.message.includes('previous output is preserved at')) preserveStagingForRecovery = true
+        throw error
+      }
       throw new ToolError(`ASCII render failed: ${error instanceof Error ? error.message : String(error)}`)
     } finally {
-      await fs.promises.rm(stagingRoot, { recursive: true, force: true }).catch(() => {})
+      if (!preserveStagingForRecovery) await fs.promises.rm(stagingRoot, { recursive: true, force: true }).catch(() => {})
     }
   },
 }
