@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { LOCAL_MODEL_LIBRARY, installedLibraryModels } from '../shared/model-library.ts'
+import { isPlausibleModelSize, LOCAL_MODEL_LIBRARY, installedLibraryModels } from '../shared/model-library.ts'
 
 test('local model library entries have unique safe GGUF identities', () => {
   const ids = LOCAL_MODEL_LIBRARY.map(model => model.id)
@@ -18,4 +18,11 @@ test('installed library filter returns only models present on disk', () => {
   const first = LOCAL_MODEL_LIBRARY[0]
   assert.deepEqual(installedLibraryModels([first.id]), [first])
   assert.deepEqual(installedLibraryModels([]), [])
+})
+
+test('download size validation rejects truncated files and accepts plausible model weights', () => {
+  const model = LOCAL_MODEL_LIBRARY[0]
+  assert.equal(isPlausibleModelSize(model, 1024), false)
+  assert.equal(isPlausibleModelSize(model, Math.floor(model.approximateDownloadGb * 1024 ** 3)), true)
+  assert.equal(isPlausibleModelSize(model, Number.NaN), false)
 })
