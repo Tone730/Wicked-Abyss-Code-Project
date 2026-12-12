@@ -1633,7 +1633,7 @@ const validateGameProject: Tool = {
       const target = path.resolve(root, relative)
       if (!isInside(target, root)) { issues.push(`Path escapes project folder: ${relative}`); return false }
       if (/[?*[{]/.test(relative)) {
-        const matches = await fg(relative.replace(/\\\\/g, '/'), { cwd: root, onlyFiles: true, ignore: IGNORE, suppressErrors: true })
+        const matches = await fg(relative.replace(/\\/g, '/'), { cwd: root, onlyFiles: true, ignore: IGNORE, suppressErrors: true })
         if (!matches.length) issues.push(`No files match manifest pattern: ${relative}`)
         else checked.push(...matches)
         return matches.length > 0
@@ -1648,7 +1648,7 @@ const validateGameProject: Tool = {
       if (await fs.promises.stat(path.join(root, 'default.project.json')).catch(() => null)) engine = 'roblox'
       else {
         const manifest = await fs.promises.readFile(path.join(root, 'fxmanifest.lua'), 'utf8').catch(() => '')
-        engine = /game\\s*['"]rdr3['"]/i.test(manifest) ? 'redm' : manifest ? 'fivem' : 'unknown'
+        engine = /game\s*['"]rdr3['"]/i.test(manifest) ? 'redm' : manifest ? 'fivem' : 'unknown'
       }
     }
     if (engine === 'roblox') {
@@ -1678,16 +1678,16 @@ const validateGameProject: Tool = {
       const raw = await fs.promises.readFile(path.join(root, 'fxmanifest.lua'), 'utf8').catch(() => null)
       if (raw === null) issues.push('Missing fxmanifest.lua.')
       else {
-        if (!/fx_version\\s+['"][^'"]+['"]/i.test(raw)) issues.push('Manifest is missing an fx_version declaration.')
-        const target = raw.match(/game\\s+['"]([^'"]+)['"]/i)?.[1]?.toLowerCase()
+        if (!/fx_version\s+['"][^'"]+['"]/i.test(raw)) issues.push('Manifest is missing an fx_version declaration.')
+        const target = raw.match(/game\s+['"]([^'"]+)['"]/i)?.[1]?.toLowerCase()
         const expected = engine === 'redm' ? 'rdr3' : 'gta5'
         if (target !== expected) issues.push(`Manifest game target is ${target || 'missing'}; expected ${expected}.`)
         const refs = new Set<string>()
-        const singles = /(?:client_script|server_script|shared_script|ui_page)\\s+['"]([^'"]+)['"]/gi
-        const blocks = /(?:client_scripts|server_scripts|shared_scripts|files)\\s*\\{([^}]*)\\}/gi
+        const singles = /(?:client_script|server_script|shared_script|ui_page)\s+['"]([^'"]+)['"]/gi
+        const blocks = /(?:client_scripts|server_scripts|shared_scripts|files)\s*\{([^}]*)\}/gi
         for (const match of raw.matchAll(singles)) refs.add(match[1]!)
         for (const match of raw.matchAll(blocks)) for (const item of match[1]!.matchAll(/['"]([^'"]+)['"]/g)) refs.add(item[1]!)
-        for (const match of raw.matchAll(/data_file\\s+['"][^'"]+['"]\\s+['"]([^'"]+)['"]/gi)) refs.add(match[1]!)
+        for (const match of raw.matchAll(/data_file\s+['"][^'"]+['"]\s+['"]([^'"]+)['"]/gi)) refs.add(match[1]!)
         for (const ref of refs) await exists(ref)
       }
     } else {
@@ -1697,9 +1697,9 @@ const validateGameProject: Tool = {
       `Project: ${root}`,
       `Engine: ${engine.toUpperCase()}`,
       `Manifest references checked: ${checked.length}`,
-      issues.length ? `Issues ( ${issues.length} ):\\n- ${issues.join('\\n- ')}` : 'Manifest structure and referenced local paths passed these basic checks.',
+      issues.length ? `Issues ( ${issues.length} ):\n- ${issues.join('\n- ')}` : 'Manifest structure and referenced local paths passed these basic checks.',
       'This validator does not run Roblox Studio, Rojo, FiveM, or RedM; validate in the target engine before release.',
-    ].join('\\n') }
+    ].join('\n') }
   },
 }
 
