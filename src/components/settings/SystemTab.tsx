@@ -69,8 +69,9 @@ export function SystemTab() {
       setUpdateNote(result.behind ? t('system.update_available', { message: result.message || result.remote }) : t('system.up_to_date'))
     } catch (error) {
       toast('error', error instanceof Error ? error.message : String(error))
+    } finally {
+      setBusy(null)
     }
-    setBusy(null)
   }
 
   const installUpdate = async () => {
