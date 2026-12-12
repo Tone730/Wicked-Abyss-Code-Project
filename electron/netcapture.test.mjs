@@ -53,9 +53,9 @@ test('parsePacketLine rejects malformed and oversized rows and sanitizes length'
 })
 
 test('parseCaptureOutput splits LF and CRLF records without dropping packets', () => {
-  const first = ['t1', '192.0.2.1', '', '198.51.100.1', '', '10', '', '443', '', 'TCP', '60'].join('\\t')
-  const second = ['t2', '', '2001:db8::1', '', '2001:db8::2', '', '53', '', '5353', 'UDP', '72'].join('\\t')
-  assert.deepEqual(parseCaptureOutput(first + '\\r\\n' + second + '\\n', false), [
+  const first = ['t1', '192.0.2.1', '', '198.51.100.1', '', '10', '', '443', '', 'TCP', '60'].join('\t')
+  const second = ['t2', '', '2001:db8::1', '', '2001:db8::2', '', '53', '', '5353', 'UDP', '72'].join('\t')
+  assert.deepEqual(parseCaptureOutput(first + '\r\n' + second + '\n', false), [
     {
       time: 't1', source: '192.0.2.1', destination: '198.51.100.1',
       sourcePort: '10', destinationPort: '443', protocol: 'TCP', length: '60',
@@ -68,8 +68,8 @@ test('parseCaptureOutput splits LF and CRLF records without dropping packets', (
 })
 
 test('parseCaptureOutput ignores empty and malformed lines', () => {
-  const row = ['t1', '192.0.2.1', '', '198.51.100.1', '', '10', '', '443', '', 'TCP', '60'].join('\\t')
-  assert.equal(parseCaptureOutput('\\r\\n' + row + '\\ninvalid\\n', false).length, 1)
+  const row = ['t1', '192.0.2.1', '', '198.51.100.1', '', '10', '', '443', '', 'TCP', '60'].join('\t')
+  assert.equal(parseCaptureOutput('\r\n' + row + '\ninvalid\n', false).length, 1)
 })
 
 test('parsePacketLine reads the first IPv6 DNS answer when present', () => {
@@ -77,7 +77,7 @@ test('parsePacketLine reads the first IPv6 DNS answer when present', () => {
     'time', '192.0.2.1', '', '198.51.100.2', '',
     '53000', '', '53', '', 'DNS', '96',
     'host.example.test', '', '2001:db8::53',
-  ].join('\\t')
+  ].join('\t')
   const packet = parsePacketLine(row, true)
   assert.equal(packet?.dnsQueryName, 'host.example.test')
   assert.equal(packet?.dnsAnswerIp, '2001:db8::53')
