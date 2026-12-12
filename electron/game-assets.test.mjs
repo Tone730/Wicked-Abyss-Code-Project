@@ -99,7 +99,7 @@ test('collision proxy encloses source bounds and rejects invalid input', () => {
   const proxy = generateCollisionProxy(source, 'SphereProxy')
   const checked = validateObj(proxy.obj)
   assert.equal(checked.errors.length, 0)
-  const points = proxy.obj.split('\\n').filter(line => line.startsWith('v ')).map(line => line.trim().split(/\\s+/).slice(1).map(Number))
+  const points = proxy.obj.split('\n').filter(line => line.startsWith('v ')).map(line => line.trim().split(/\s+/).slice(1).map(Number))
   const bounds = [0, 1, 2].map(axis => [Math.min(...points.map(point => point[axis])), Math.max(...points.map(point => point[axis]))])
   assert.deepEqual(bounds, [[-2, 2], [-1, 1], [-3, 3]])
   assert.throws(() => generateCollisionProxy('not an obj'), /invalid OBJ/i)
