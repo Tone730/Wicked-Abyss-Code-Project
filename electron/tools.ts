@@ -21,6 +21,7 @@ import { webFetch, webSearch } from './web'
 import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, parseFfmpegShowInfoTimestamp, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
 import { generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
+import { inspectGameProjectManifest } from '../shared/game-project'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -1626,7 +1627,13 @@ const validateGameProject: Tool = {
     const stat = await fs.promises.stat(root).catch(() => null)
     if (!stat?.isDirectory()) throw new ToolError(`Game project folder not found: ${root}`)
     const requested = str(input, 'engine', false) || 'auto'
-    const issues: string[] = []
+    const [rojo, cfx] = await Promise.all([
+      fs.promises.readFile(path.join(root, 'default.project.json'), 'utf8').catch(() => undefined),
+      fs.promises.readFile(path.join(root, 'fxmanifest.lua'), 'utf8').catch(() => undefined),
+    ])
+    const parsed = inspectGameProjectManifest(requested as 'auto' | 'roblox' | 'fivem' | 'redm', { rojo, cfx })
+    const engine = parsed.engine
+    const issues = [...parsed.issues]
     const checked: string[] = []
     const exists = async (relative: string) => {
       if (relative.startsWith('@')) return true
@@ -1643,56 +1650,7 @@ const validateGameProject: Tool = {
       else checked.push(relative)
       return Boolean(found)
     }
-    let engine = requested
-    if (engine === 'auto') {
-      if (await fs.promises.stat(path.join(root, 'default.project.json')).catch(() => null)) engine = 'roblox'
-      else {
-        const manifest = await fs.promises.readFile(path.join(root, 'fxmanifest.lua'), 'utf8').catch(() => '')
-        engine = /game\s*['"]rdr3['"]/i.test(manifest) ? 'redm' : manifest ? 'fivem' : 'unknown'
-      }
-    }
-    if (engine === 'roblox') {
-      const manifestPath = path.join(root, 'default.project.json')
-      const raw = await fs.promises.readFile(manifestPath, 'utf8').catch(() => null)
-      if (raw === null) issues.push('Missing default.project.json.')
-      else {
-        try {
-          const manifest = JSON.parse(raw) as { tree?: unknown }
-          if (!manifest.tree || typeof manifest.tree !== 'object' || (manifest.tree as Record<string, unknown>).$className !== 'DataModel') {
-            issues.push('Rojo project tree must define $className: DataModel.')
-          }
-          const mappings: string[] = []
-          const collect = (node: unknown) => {
-            if (!node || typeof node !== 'object') return
-            for (const [key, value] of Object.entries(node)) {
-              if (key === '$path' && typeof value === 'string') mappings.push(value)
-              else collect(value)
-            }
-          }
-          collect(manifest.tree)
-          for (const mapping of mappings) await exists(mapping)
-          if (!mappings.length) issues.push('Rojo tree contains no $path source mappings.')
-        } catch (error) { issues.push(`Invalid Rojo JSON: ${error instanceof Error ? error.message : String(error)}`) }
-      }
-    } else if (engine === 'fivem' || engine === 'redm') {
-      const raw = await fs.promises.readFile(path.join(root, 'fxmanifest.lua'), 'utf8').catch(() => null)
-      if (raw === null) issues.push('Missing fxmanifest.lua.')
-      else {
-        if (!/fx_version\s+['"][^'"]+['"]/i.test(raw)) issues.push('Manifest is missing an fx_version declaration.')
-        const target = raw.match(/game\s+['"]([^'"]+)['"]/i)?.[1]?.toLowerCase()
-        const expected = engine === 'redm' ? 'rdr3' : 'gta5'
-        if (target !== expected) issues.push(`Manifest game target is ${target || 'missing'}; expected ${expected}.`)
-        const refs = new Set<string>()
-        const singles = /(?:client_script|server_script|shared_script|ui_page)\s+['"]([^'"]+)['"]/gi
-        const blocks = /(?:client_scripts|server_scripts|shared_scripts|files)\s*\{([^}]*)\}/gi
-        for (const match of raw.matchAll(singles)) refs.add(match[1]!)
-        for (const match of raw.matchAll(blocks)) for (const item of match[1]!.matchAll(/['"]([^'"]+)['"]/g)) refs.add(item[1]!)
-        for (const match of raw.matchAll(/data_file\s+['"][^'"]+['"]\s+['"]([^'"]+)['"]/gi)) refs.add(match[1]!)
-        for (const ref of refs) await exists(ref)
-      }
-    } else {
-      issues.push('Could not identify a supported project manifest. Expected default.project.json or fxmanifest.lua.')
-    }
+    for (const ref of parsed.references) await exists(ref)
     return { text: [
       `Project: ${root}`,
       `Engine: ${engine.toUpperCase()}`,
