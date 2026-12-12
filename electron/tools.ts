@@ -2702,6 +2702,20 @@ const buildReconstructionDossier: Tool = {
         ...mach.issues.map(item => '- Mach-O parser note: ' + item),
       ] : []),
       '',
+      '## Normalized dependency summary',
+      ...Array.from(new Set([
+        ...(pe?.imports ?? []),
+        ...(elf?.dependencies ?? []),
+        ...(mach?.dylibs ?? []),
+      ])).sort((a, b) => a.localeCompare(b)).map(item => '- Linked dependency: ' + item),
+      ...((pe?.importedFunctions ?? []).map(item => '- PE symbol requirement: ' + item.library + '!' + item.name)),
+      ...((elf?.symbols ?? []).filter(item => !item.defined).map(item => '- ELF unresolved symbol: ' + item.name)),
+      ...((mach?.symbols ?? []).filter(item => item.external && (item.type & 0x0e) === 0).map(item => '- Mach-O unresolved external symbol: ' + item.name)),
+      ...((pe?.imports.length ?? 0) + (elf?.dependencies.length ?? 0) + (mach?.dylibs.length ?? 0) === 0
+        ? ['- No linked library dependencies were identified by the available static parsers.']
+        : []),
+      '- Dependency names are reported as observed; this summary does not resolve runtime library paths or prove that a symbol belongs to a particular library.',
+      '',
       '## Printable strings',
       ...strings.strings.map(item => '- 0x' + item.offset.toString(16) + ' [' + item.encoding + '] ' + item.value),
       ...(strings.truncated ? ['- String list truncated at the configured result limit.'] : []),
