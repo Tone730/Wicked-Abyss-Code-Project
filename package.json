@@ -23,7 +23,9 @@
     "e2e:local": "node scripts/e2e-local.mjs",
     "probar-clave": "node scripts/probar-clave.mjs",
     "release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-release.ps1",
-    "test:netcapture": "node --experimental-strip-types --test electron/netcapture.test.mjs src/studios/networkEvidence.test.mjs"
+    "test:netcapture": "node --experimental-strip-types --test electron/netcapture.test.mjs src/studios/networkEvidence.test.mjs",
+    "test:local-model": "node --experimental-strip-types --test electron/local-model-utils.test.mjs",
+    "test": "npm run test:netcapture && npm run test:local-model"
   },
   "dependencies": {
     "eventsource-parser": "4.1.2",
