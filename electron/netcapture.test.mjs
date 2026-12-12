@@ -67,6 +67,12 @@ test('parseCaptureOutput splits LF and CRLF records without dropping packets', (
   ])
 })
 
+test('parseCaptureOutput accepts a final packet without a trailing newline', () => {
+  const row = ['final', '192.0.2.1', '', '198.51.100.1', '', '10', '', '443', '', 'TCP', '60'].join('\\t')
+  assert.equal(parseCaptureOutput(row, false).length, 1)
+  assert.equal(parseCaptureOutput(row, false)[0]?.time, 'final')
+})
+
 test('parseCaptureOutput ignores empty and malformed lines', () => {
   const row = ['t1', '192.0.2.1', '', '198.51.100.1', '', '10', '', '443', '', 'TCP', '60'].join('\t')
   assert.equal(parseCaptureOutput('\r\n' + row + '\ninvalid\n', false).length, 1)
