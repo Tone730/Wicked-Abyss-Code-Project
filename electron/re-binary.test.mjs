@@ -198,6 +198,46 @@ test('normalizes invalid caller-supplied metadata scan limits', () => {
   assert.doesNotThrow(() => inspectPeDirectories(Buffer.alloc(128), Number.MAX_SAFE_INTEGER))
 })
 
+function makeMachOWithBuildMetadata() {
+  const bytes = Buffer.alloc(32 + 24 + 32)
+  bytes.writeUInt32BE(0xfeedfacf, 0)
+  bytes.writeInt32BE(0x01000007, 4)
+  bytes.writeUInt32BE(2, 12)
+  bytes.writeUInt32BE(2, 16)
+  bytes.writeUInt32BE(56, 20)
+  // LC_UUID
+  bytes.writeUInt32BE(0x1b, 32)
+  bytes.writeUInt32BE(24, 36)
+  Buffer.from('00112233445566778899aabbccddeeff', 'hex').copy(bytes, 40)
+  // LC_BUILD_VERSION: macOS 13.2, SDK 14.0, one linker tool.
+  bytes.writeUInt32BE(0x32, 56)
+  bytes.writeUInt32BE(32, 60)
+  bytes.writeUInt32BE(1, 64)
+  bytes.writeUInt32BE((13 << 16) | (2 << 8), 68)
+  bytes.writeUInt32BE(14 << 16, 72)
+  bytes.writeUInt32BE(1, 76)
+  bytes.writeUInt32BE(3, 80)
+  bytes.writeUInt32BE((100 << 16) | (1 << 8), 84)
+  return bytes
+}
+
+test('extracts Mach-O UUID and build-version deployment metadata', () => {
+  const report = inspectMachOMetadata(makeMachOWithBuildMetadata())
+  assert.equal(report.uuid, '00112233-4455-6677-8899-aabbccddeeff')
+  assert.deepEqual(report.buildVersion, {
+    platform: 1, minOS: '13.2.0', sdk: '14.0.0',
+    tools: [{ tool: 3, version: '100.1.0' }],
+  })
+  assert.deepEqual(report.issues, [])
+})
+
+test('reports truncated Mach-O build-version tool arrays', () => {
+  const bytes = makeMachOWithBuildMetadata()
+  bytes.writeUInt32BE(2, 76)
+  const report = inspectMachOMetadata(bytes)
+  assert.ok(report.issues.some(issue => issue.includes('tool list is truncated')))
+})
+
 function makeMachOWithDylib(name = '/usr/lib/libSystem.B.dylib') {
   const encoded = Buffer.from(name + '\\0', 'utf8')
   const commandSize = Math.ceil((24 + encoded.length) / 8) * 8
