@@ -4,7 +4,7 @@ These tools are available to the assistant through the desktop tool registry. Th
 
 ## Start a reusable project workspace
 
-Use `create_media_project` to create a new project root with `source/`, `frames/`, `ascii/`, `subtitles/`, `assets/`, and `exports/`, plus a `project.json` manifest containing the project name, description, target frame rate, dimensions, folder map, and workflow stages. It refuses to overwrite an existing project folder. Keep original media in `source/` and final deliverables in `exports/`.
+Use `create_media_project` to create a new project root with `source/`, `frames/`, `ascii/`, `subtitles/`, `assets/`, and `exports/`, plus a `project.json` manifest containing the project name, description, target frame rate, dimensions, folder map, and workflow stages. It refuses to overwrite an existing project folder. Use `register_media_asset` after each stage to track files by relative path, pipeline stage, kind, size, and description; it updates a record by path and refuses files outside the project. Keep original media in `source/` and final deliverables in `exports/`.
 
 ## Inspect before processing
 
