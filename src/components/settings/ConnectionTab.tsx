@@ -21,12 +21,15 @@ export function ConnectionTab() {
   const [error, setError] = useState<string | null>(null)
   const [localInfo, setLocalInfo] = useState<Awaited<ReturnType<typeof window.abyss.local.diagnostics>> | null>(null)
   const [localChecking, setLocalChecking] = useState(false)
+  const [hardware, setHardware] = useState<Awaited<ReturnType<typeof window.abyss.pc.info>> | null>(null)
   const [downloadProgress, setDownloadProgress] = useState<Record<string, { receivedBytes: number; totalBytes: number | null; percent: number | null; phase: 'connecting' | 'downloading' | 'verifying' | 'complete' }>>({})
 
   const checkLocal = async () => {
     setLocalChecking(true)
     try {
-      setLocalInfo(await window.abyss.local.diagnostics())
+      const [diagnostics, pc] = await Promise.all([window.abyss.local.diagnostics(), window.abyss.pc.info()])
+      setLocalInfo(diagnostics)
+      setHardware(pc)
     } catch (cause) {
       toast('error', cause instanceof Error ? cause.message : String(cause))
     } finally {
@@ -228,6 +231,17 @@ export function ConnectionTab() {
             </div>
           </div>
         )}
+        {hardware && (
+          <div className="mt-4 rounded-xl border border-line p-3">
+            <p className="m-0 text-[12px] font-medium text-fg">Detected hardware</p>
+            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <div><p className="m-0 text-[10.5px] text-fg-4">System memory</p><p className="m-0 mt-0.5 text-[12px] text-fg">{hardware.ramGb} GB RAM</p></div>
+              <div><p className="m-0 text-[10.5px] text-fg-4">Processor</p><p className="m-0 mt-0.5 text-[12px] text-fg">{hardware.cpu}</p></div>
+              <div><p className="m-0 text-[10.5px] text-fg-4">Graphics</p><p className="m-0 mt-0.5 text-[12px] text-fg">{hardware.gpu ? `${hardware.gpu}${hardware.vramGb ? ` · ${hardware.vramGb} GB VRAM` : ''}` : 'No NVIDIA GPU detected'}</p></div>
+            </div>
+            <p className="m-0 mt-2 text-[10.5px] text-fg-4">Model memory guidance is approximate; actual performance depends on available RAM, VRAM, context size, and other running apps.</p>
+          </div>
+        )}
         {localInfo && (
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-line p-3">
@@ -272,6 +286,7 @@ export function ConnectionTab() {
                 </div>
                 <p className="m-0 mt-1 text-[11.5px] text-fg-3">{model.parameters} parameters · {model.quantization} · about {model.approximateDownloadGb} GB download · {model.license}</p>
                 <p className="m-0 mt-1 text-[12px] text-fg-3">{model.description} Plan for roughly {model.minimumMemoryGb} GB or more of available memory.</p>
+                {hardware && <p className={`m-0 mt-1 text-[11px] ${hardware.ramGb >= model.minimumMemoryGb ? 'text-success' : 'text-warning'}`}>{hardware.ramGb >= model.minimumMemoryGb ? 'Meets the basic system-RAM estimate' : 'Below the basic system-RAM estimate'} · detected {hardware.ramGb} GB RAM</p>}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button variant="secondary" onClick={() => void window.abyss.app.openExternal(model.repository)}>Model files & license</Button>
                   {installed ? (
