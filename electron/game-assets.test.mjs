@@ -91,6 +91,10 @@ test('topology analyzer distinguishes closed, open, disconnected and non-manifol
 
   const nonManifold = analyzeObjTopology('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 -1 0\nv 0 0 1\nf 1 2 3\nf 2 1 4\nf 1 2 5')
   assert.ok(nonManifold.nonManifoldEdges > 0)
+
+  const malformed = analyzeObjTopology('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 9 9 9\nf 1 2 3\nf 1 nope 3\nf 1 2')
+  assert.equal(malformed.invalidFaces, 2)
+  assert.equal(malformed.isolatedVertices, 1)
 })
 
 
