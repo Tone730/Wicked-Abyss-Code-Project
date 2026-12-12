@@ -61,7 +61,13 @@ class Client {
   tools: McpToolInfo[] = []
   name = ''
 
-  constructor(readonly server: string, readonly config: McpServerConfig) {}
+  readonly server: string
+  readonly config: McpServerConfig
+
+  constructor(server: string, config: McpServerConfig) {
+    this.server = server
+    this.config = config
+  }
 
   private debug(line: string): void {
     try {
