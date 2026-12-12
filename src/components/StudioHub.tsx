@@ -614,9 +614,15 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   }
   const stop = async () => {
     setBusy(true)
-    try { await window.abyss.netcapture.stop(); setRunning(false); setMessage('Capture stopped.') }
-    catch (e) { setError(e instanceof Error ? e.message : String(e)) }
-    finally { setBusy(false) }
+    setError('')
+    try {
+      await window.abyss.netcapture.stop()
+      // The stopped event confirms TShark has actually exited. Keep the UI in
+      // the running state until then so another capture cannot race shutdown.
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+      setBusy(false)
+    }
   }
 
   const clearCaptureResults = () => {
