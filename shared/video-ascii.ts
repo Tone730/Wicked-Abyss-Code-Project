@@ -35,7 +35,7 @@ export function buildAsciiPlayerHtml(options: AsciiPlayerOptions): string {
     throw new Error('ASCII player requires between 1 and 600 frames.')
   }
   if (!Number.isFinite(options.fps) || options.fps < 0.1 || options.fps > 30) {
-    throw new Error('ASCII player FPS must be between 1 and 30.')
+    throw new Error('ASCII player FPS must be between 0.1 and 30.')
   }
   const theme = options.theme ?? 'dark'
   const themes = {
