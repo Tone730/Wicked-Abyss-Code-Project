@@ -23,7 +23,7 @@ let child: ChildProcessWithoutNullStreams | null = null
 let buffer = ''
 let stopRequested = false
 
-function parseInterfaces(output: string): CaptureInterface[] {
+export function parseInterfaces(output: string): CaptureInterface[] {
   return output.split(/\r?\n/).flatMap(line => {
     const match = line.match(/^\s*(\d+)\.\s+(.+?)\s*$/)
     return match ? [{ id: match[1]!, name: match[2]! }] : []
@@ -32,7 +32,7 @@ function parseInterfaces(output: string): CaptureInterface[] {
 
 // TShark's /t separator avoids ambiguity with the pipe character in decoded
 // text fields. Packet payload is never requested by this field-only parser.
-function parsePacketLine(line: string, includeDnsNames: boolean): CapturedPacket | null {
+export function parsePacketLine(line: string, includeDnsNames: boolean): CapturedPacket | null {
   if (!line || line.length > MAX_LINE) return null
   const fields = line.split('\t')
   if (fields.length < 11) return null
