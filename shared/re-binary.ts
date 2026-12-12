@@ -179,6 +179,7 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
 export interface ElfMetadataReport {
   isElf: boolean
   sections: string[]
+  dependencies: string[]
   symbols: Array<{ name: string; binding: string; type: string; defined: boolean }>
   issues: string[]
   limitations: string[]
@@ -189,7 +190,7 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   maxItems = boundedItemLimit(maxItems)
   const report: ElfMetadataReport = {
-    isElf: false, sections: [], symbols: [], issues: [],
+    isElf: false, sections: [], dependencies: [], symbols: [], issues: [],
     limitations: ['Static ELF section/symbol metadata only; relocations, dynamic linking, DWARF, signatures, and runtime behavior are not analyzed. Stripped binaries may not contain a regular symbol table.'],
   }
   const issue = (message: string) => { if (report.issues.length < 32) report.issues.push(message) }
@@ -257,6 +258,42 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
       const name = boundedString(sectionNames, section.nameOffset)
       if (name) report.sections.push(name)
       else if (section.nameOffset !== 0) issue(`Section ${i} has an invalid name offset.`)
+    }
+  }
+  // DT_NEEDED entries in SHT_DYNAMIC identify shared-library dependencies.
+  // Parse only bounded section-backed tables; no loader or executable code is invoked.
+  for (let index = 0; index < sections.length && report.dependencies.length < maxItems; index++) {
+    const table = sections[index]
+    if (!table || table.type !== 6) continue
+    const minimumDynamic = is64 ? 16 : 8
+    const stride = table.entrySize || minimumDynamic
+    if (stride < minimumDynamic || table.offset < 0 || table.offset + table.size > b.length || table.link >= sections.length) {
+      issue(`Dynamic section ${index} is malformed or outside available file data.`)
+      continue
+    }
+    const strings = sections[table.link]
+    if (!strings || strings.type !== 3 || strings.offset < 0 || strings.offset + strings.size > b.length) {
+      issue(`Dynamic section ${index} links to an invalid string table.`)
+      continue
+    }
+    const count = Math.min(Math.floor(table.size / stride), maxItems - report.dependencies.length)
+    let terminated = false
+    for (let i = 0; i < count; i++) {
+      const at = table.offset + i * stride
+      const tag = is64 ? u64(at) : u32(at)
+      const value = is64 ? u64(at + 8) : u32(at + 4)
+      if (tag === null || value === null) { issue(`Dynamic section ${index} contains an unsafe entry.`); break }
+      if (tag === 0) { terminated = true; break }
+      if (tag === 1) {
+        const name = boundedString(strings, value)
+        if (name) report.dependencies.push(name)
+        else issue(`Dynamic section ${index} contains an invalid DT_NEEDED string offset.`)
+      }
+    }
+    if (!terminated && Math.floor(table.size / stride) <= count) {
+      issue(`Dynamic section ${index} has no DT_NULL terminator.`)
+    } else if (Math.floor(table.size / stride) > count) {
+      issue('Dynamic dependency scan stopped at the configured item limit.')
     }
   }
   const bindings: Record<number, string> = { 0: 'local', 1: 'global', 2: 'weak', 10: 'GNU-unique' }
