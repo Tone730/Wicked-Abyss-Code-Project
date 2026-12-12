@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
@@ -132,7 +132,7 @@ export async function installLocalRuntime(
       headers: { accept: 'application/vnd.github+json', 'user-agent': 'Wicked-AI-Desktop/1.0' },
     })
     if (!releaseResponse.ok) throw new Error(`Could not check the official llama.cpp release (HTTP ${releaseResponse.status}).`)
-    const releases = await releaseResponse.json() as { tag_name?: string; assets?: { name: string; browser_download_url: string; size: number }[] }[]
+    const releases = await releaseResponse.json() as { tag_name?: string; assets?: { name: string; browser_download_url: string; size: number; digest?: string | null }[] }[]
     const release = releases[0]
     const asset = release?.assets?.find(item => /^llama-b\d+-bin-win-cpu-x64\.zip$/i.test(item.name))
     if (!release?.tag_name || !asset || !asset.browser_download_url.startsWith('https://github.com/ggml-org/llama.cpp/releases/download/')) {
@@ -143,10 +143,12 @@ export async function installLocalRuntime(
     if (!response.ok || !response.body) throw new Error(`The llama.cpp download failed (HTTP ${response.status}).`)
     const totalBytes = Number(response.headers.get('content-length') || asset.size) || null
     let receivedBytes = 0
+    const archiveHash = createHash('sha256')
     await fs.promises.rm(archive, { force: true })
     const meter = new Transform({
       transform(chunk: Buffer, _encoding, callback) {
         receivedBytes += chunk.length
+        archiveHash.update(chunk)
         onProgress({
           modelId: '__runtime__', receivedBytes, totalBytes,
           percent: totalBytes ? Math.min(99, Math.floor(receivedBytes / totalBytes * 100)) : null,
@@ -162,6 +164,19 @@ export async function installLocalRuntime(
       { signal },
     )
     if (receivedBytes < 1024 * 1024) throw new Error('The llama.cpp runtime archive is unexpectedly small.')
+    if (asset.size > 0 && receivedBytes !== asset.size) throw new Error('The llama.cpp runtime download size does not match the official release metadata.')
+    const archiveDigest = archiveHash.digest('hex')
+    if (asset.digest && /^sha256:[a-f0-9]{64}$/i.test(asset.digest) && archiveDigest.toLowerCase() !== asset.digest.slice(7).toLowerCase()) {
+      throw new Error('The llama.cpp runtime SHA-256 checksum does not match the official release metadata.')
+    }
+    const header = await fs.promises.open(archive, 'r')
+    try {
+      const signature = Buffer.alloc(4)
+      const read = await header.read(signature, 0, 4, 0)
+      if (read.bytesRead !== 4 || signature[0] !== 0x50 || signature[1] !== 0x4b) throw new Error('The llama.cpp download is not a valid ZIP archive.')
+    } finally {
+      await header.close()
+    }
     onProgress({ modelId: '__runtime__', receivedBytes, totalBytes, percent: null, phase: 'verifying' })
     await fs.promises.rm(staging, { recursive: true, force: true })
     await fs.promises.mkdir(staging, { recursive: true })
