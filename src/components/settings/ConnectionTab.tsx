@@ -54,7 +54,7 @@ export function ConnectionTab() {
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <span className="text-[15px] font-semibold text-fg">AbyssCode</span>
+              <span className="text-[15px] font-semibold text-fg">Wicked AI</span>
               {connected ? <Badge tone="ok"><CheckCircle size={12} />{t('connection.status_on')}</Badge> : <Badge tone="warn">{t('connection.status_off')}</Badge>}
             </div>
             <p className="m-0 mt-1 text-[12.5px] text-fg-3">
