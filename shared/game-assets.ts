@@ -277,6 +277,61 @@ export function validateObj(source: string): { vertices: number; faces: number; 
 }
 
 
+export interface ObjCleanupReport {
+  obj: string
+  mergedVertices: number
+  removedFaces: number
+}
+
+/** Weld exact duplicate positions, remap face position indices, and drop collapsed faces. */
+export function cleanupObjMesh(source: string): ObjCleanupReport {
+  const lines = source.replace(/\r\n?/g, '\n').split('\n')
+  const remap: number[] = []
+  const firstByPosition = new Map<string, number>()
+  let mergedVertices = 0
+  let removedFaces = 0
+  const output: string[] = []
+  for (const raw of lines) {
+    const trimmed = raw.trim()
+    if (!trimmed || trimmed.startsWith('#')) { output.push(raw); continue }
+    const parts = trimmed.split(/\s+/)
+    if (parts[0] === 'v') {
+      const point = parts.slice(1, 4).map(Number)
+      if (point.length !== 3 || !point.every(Number.isFinite)) throw new Error('Cannot clean OBJ with an invalid vertex record.')
+      const key = point.map(value => Object.is(value, -0) ? '0' : String(value)).join(',')
+      const existing = firstByPosition.get(key)
+      if (existing !== undefined) { remap.push(existing); mergedVertices++ }
+      else {
+        const index = remap.length
+        firstByPosition.set(key, index)
+        remap.push(index)
+        output.push(raw)
+      }
+      continue
+    }
+    if (parts[0] === 'f') {
+      if (parts.length < 4) { removedFaces++; continue }
+      const rewritten = parts.slice(1).map(token => {
+        const refs = token.split('/')
+        if (!/^-?\d+$/.test(refs[0]!)) throw new Error('Cannot clean OBJ with an invalid face position index.')
+        const parsed = Number(refs[0])
+        const original = parsed > 0 ? parsed - 1 : parsed < 0 ? remap.length + parsed : -1
+        if (!Number.isSafeInteger(original) || original < 0 || original >= remap.length) throw new Error('Cannot clean OBJ with an out-of-range face position index.')
+        refs[0] = String(remap[original]! + 1)
+        return refs.join('/')
+      })
+      const indices = rewritten.map(token => Number(token.split('/')[0]))
+      if (new Set(indices).size < 3) { removedFaces++; continue }
+      output.push('f ' + rewritten.join(' '))
+      continue
+    }
+    output.push(raw)
+  }
+  if (!remap.length) throw new Error('Cannot clean OBJ without valid vertex records.')
+  return { obj: output.join('\n'), mergedVertices, removedFaces }
+}
+
+
 export interface ObjBoundsReport {
   vertices: number
   min: [number, number, number]
