@@ -885,6 +885,113 @@ const asciiPlayerExport: Tool = {
   },
 }
 
+const framesToAscii: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'frames_to_ascii',
+    description: 'Convert a folder previously created by extract_video_frames into an animated ASCII sequence or standalone offline HTML player. Reads frames.json and reuses the extracted images instead of decoding the source video again.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        input_dir: { type: 'string', description: 'Folder created by extract_video_frames containing frames.json and numbered frames.' },
+        output: { type: 'string', description: 'Destination .txt or .html file.' },
+        width: { type: 'number', description: 'Character columns (20–240, default 100).' },
+        height: { type: 'number', description: 'Character rows (8–120, default 40).' },
+        fps: { type: 'number', description: 'Playback FPS (1–15; defaults to manifest sampling FPS clamped to this range).' },
+        max_frames: { type: 'number', description: 'Maximum frames to convert (1–600, default 180).' },
+        ramp: { type: 'string', description: 'Dark-to-light character ramp.' },
+        theme: { type: 'string', enum: ['dark', 'light', 'green'], description: 'HTML player theme.' },
+        overwrite: { type: 'boolean', description: 'Allow replacing existing output. Default false.' },
+      },
+      required: ['input_dir', 'output'],
+    },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'input_dir'), ws), resolvePath(str(input, 'output'), ws)],
+  async run(input, ctx) {
+    const inputDir = resolvePath(str(input, 'input_dir'), ctx.workspace)
+    const destination = resolvePath(str(input, 'output'), ctx.workspace)
+    if (!['.txt', '.html'].includes(path.extname(destination).toLowerCase())) throw new ToolError('Output must use .txt or .html.')
+    const manifestPath = path.join(inputDir, 'frames.json')
+    const manifestSource = await fs.promises.readFile(manifestPath, 'utf8').catch(() => null)
+    if (manifestSource === null) throw new ToolError('frames.json not found. Use extract_video_frames to create a numbered frame folder first.')
+    let manifest: { format?: string; samplingFps?: number; frames?: Array<{ file?: string }> }
+    try { manifest = JSON.parse(manifestSource) } catch { throw new ToolError('frames.json is not valid JSON.') }
+    const format = manifest.format
+    if (!['png', 'jpg'].includes(String(format))) throw new ToolError('Frame manifest has an unsupported image format.')
+    const names = (manifest.frames ?? []).map(frame => frame.file ?? '')
+    if (!names.length || names.length > 2000 || names.some((name, index) => name !== `frame-${String(index + 1).padStart(5, '0')}.${format}`)) {
+      throw new ToolError('Frame manifest is empty, too large, or does not contain a contiguous numbered frame sequence.')
+    }
+    const maxFrames = Math.round(num(input, 'max_frames') ?? 180)
+    const width = Math.round(num(input, 'width') ?? 100)
+    const height = Math.round(num(input, 'height') ?? 40)
+    const fps = num(input, 'fps') ?? Math.max(1, Math.min(15, manifest.samplingFps ?? 6))
+    const ramp = str(input, 'ramp', false) || '@%#*+=-:. '
+    if (maxFrames < 1 || maxFrames > 600) throw new ToolError('Maximum frames must be between 1 and 600.')
+    if (width < 20 || width > 240 || height < 8 || height > 120) throw new ToolError('ASCII dimensions must be width 20–240 and height 8–120.')
+    if (fps < 1 || fps > 15) throw new ToolError('Playback FPS must be between 1 and 15.')
+    if (ramp.length < 2 || ramp.length > 128) throw new ToolError('Character ramp must contain 2–128 characters.')
+    const count = Math.min(maxFrames, names.length)
+    for (const name of names.slice(0, count)) {
+      const stat = await fs.promises.stat(path.join(inputDir, name)).catch(() => null)
+      if (!stat?.isFile()) throw new ToolError(`Frame image is missing: ${name}`)
+    }
+    if (!fs.existsSync(path.dirname(destination))) throw new ToolError('Output folder does not exist.')
+    if (await fs.promises.stat(destination).catch(() => null) && input.overwrite !== true) throw new ToolError(`Output already exists: ${destination}`)
+    const frameBytes = width * height
+    const frames: string[] = []
+    let pending: Uint8Array = new Uint8Array(0)
+    let stderr = ''
+    const pattern = path.join(inputDir, `frame-%05d.${format}`)
+    const child = spawn('ffmpeg', [
+      '-nostdin', '-hide_banner', '-loglevel', 'error', '-framerate', String(fps), '-start_number', '1', '-i', pattern,
+      '-vf', `scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,format=gray`,
+      '-frames:v', String(count), '-an', '-f', 'rawvideo', '-pix_fmt', 'gray', 'pipe:1',
+    ], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    const abort = () => killTree(child)
+    ctx.signal.addEventListener('abort', abort, { once: true })
+    let totalBytes = 0
+    child.stdout?.on('data', (chunk: Buffer) => {
+      totalBytes += chunk.length
+      if (totalBytes > frameBytes * count + frameBytes) { killTree(child); return }
+      pending = pending.length ? Buffer.concat([pending, chunk]) : chunk
+      while (pending.length >= frameBytes && frames.length < count) {
+        frames.push(videoFrameToAscii(pending.subarray(0, frameBytes), width, height, ramp))
+        pending = pending.subarray(frameBytes)
+      }
+    })
+    child.stderr?.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString('utf8')).slice(-5000) })
+    let exitCode = -1
+    try {
+      exitCode = await new Promise<number>((resolve, reject) => {
+        child.once('error', reject)
+        child.once('close', code => resolve(code ?? -1))
+      })
+    } catch (error) {
+      throw new ToolError(`Could not start FFmpeg: ${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      ctx.signal.removeEventListener('abort', abort)
+    }
+    if (ctx.signal.aborted) throw new ToolError('Frame-to-ASCII conversion was cancelled.')
+    if (exitCode !== 0) throw new ToolError(`FFmpeg could not convert the extracted frames (exit ${exitCode}). ${stderr.trim()}`)
+    if (!frames.length) throw new ToolError('No ASCII frames were produced from the extraction folder.')
+    const extension = path.extname(destination).toLowerCase()
+    const output = extension === '.html'
+      ? buildAsciiPlayerHtml({ frames, fps, title: path.basename(inputDir), theme: (str(input, 'theme', false) || 'dark') as 'dark' | 'light' | 'green' })
+      : `WICKED AI — EXTRACTED FRAMES TO ASCII\nSource folder: ${path.basename(inputDir)}\nGrid: ${width}x${height} | FPS: ${fps} | Frames: ${frames.length}\nRamp: ${ramp}\n\n${frames.map((frame, index) => `FRAME ${String(index + 1).padStart(4, '0')}\n${frame}`).join('\n\n')}\n`
+    const temporary = `${destination}.wicked-tmp`
+    try {
+      await fs.promises.writeFile(temporary, output, { flag: 'wx' })
+      if (input.overwrite === true) await fs.promises.rm(destination, { force: true })
+      await fs.promises.rename(temporary, destination)
+    } catch (error) {
+      await fs.promises.rm(temporary, { force: true }).catch(() => {})
+      throw error
+    }
+    return { text: `Converted ${frames.length} previously extracted images to animated ASCII: ${destination}\n${extension === '.html' ? 'Standalone offline HTML player created.' : 'Editable ASCII frame sequence created.'}` }
+  },
+}
+
 const imageToAscii: Tool = {
   kind: 'write',
   schema: {
@@ -1393,7 +1500,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, inspectMediaFile, videoToAscii, asciiPlayerExport, extractVideoFrames, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, scaffoldGameProject, generateGameMeshTool, validateGameMesh,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, inspectMediaFile, videoToAscii, asciiPlayerExport, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, scaffoldGameProject, generateGameMeshTool, validateGameMesh,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
