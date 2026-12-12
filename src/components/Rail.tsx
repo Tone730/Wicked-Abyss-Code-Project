@@ -38,7 +38,7 @@ export function Rail({ onOpenStudios }: { onOpenStudios: () => void }) {
   return (
     <aside className="drag flex h-full w-[60px] shrink-0 flex-col items-center rounded-2xl bg-primary py-3">
       <div className="mb-4 flex h-10 w-10 items-center justify-center">
-        <img src={mark} alt="AbyssCode" className="h-8 w-8 object-contain drop-shadow-[0_0_14px_rgba(123,63,242,0.45)]" draggable={false} />
+        <img src={mark} alt="Wicked AI" className="h-8 w-8 object-contain drop-shadow-[0_0_14px_rgba(123,63,242,0.45)]" draggable={false} />
       </div>
       <nav className="flex flex-1 flex-col items-center gap-2">
         <RailButton label="Studios" onClick={onOpenStudios}>
