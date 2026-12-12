@@ -54,6 +54,9 @@ const api = {
   },
   local: {
     diagnostics: () => invoke<{ root: string; serverPath: string; serverAvailable: boolean; modelsPath: string; modelsDirectoryAvailable: boolean; modelCount: number; models: string[]; emptyModels: string[] }>('local:diagnostics'),
+    download: (modelId: string) => invoke<{ ok: boolean; modelId: string; size: number; diagnostics: { root: string; serverPath: string; serverAvailable: boolean; modelsPath: string; modelsDirectoryAvailable: boolean; modelCount: number; models: string[]; emptyModels: string[] } }>('local:download', modelId),
+    cancelDownload: (modelId: string) => invoke<boolean>('local:download-cancel', modelId),
+    onDownloadProgress: (cb: (progress: { modelId: string; receivedBytes: number; totalBytes: number | null; percent: number | null; phase: 'connecting' | 'downloading' | 'verifying' | 'complete' }) => void) => listen('local:download-progress', cb),
   },
   workspace: {
     pick: () => invoke<SettingsView>('workspace:pick'),
