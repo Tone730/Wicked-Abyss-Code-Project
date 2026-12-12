@@ -5,7 +5,7 @@ import { useLogo } from '../../logos'
 import { useApp } from '../../store'
 import { CheckCircle, Eye, FolderOpen, Key, Plug } from '../icons'
 import { Badge, Button, Spinner } from '../ui'
-import { LOCAL_MODEL_LIBRARY, modelMemoryFit } from '../../../shared/model-library'
+import { LOCAL_MODEL_LIBRARY, modelMemoryFit, estimatedInferenceMemoryGb } from '../../../shared/model-library'
 
 export function ConnectionTab() {
   const t = useT()
@@ -303,7 +303,7 @@ export function ConnectionTab() {
                 </div>
                 <p className="m-0 mt-1 text-[11.5px] text-fg-3">{model.parameters} parameters · {model.quantization} · about {model.approximateDownloadGb} GB download · {model.license}</p>
                 <p className="m-0 mt-1 text-[12px] text-fg-3">{model.description} Plan for roughly {model.minimumMemoryGb} GB or more of available memory.</p>
-                {memoryFit && <p className={`m-0 mt-1 text-[11px] ${memoryFit === 'comfortable' ? 'text-success' : 'text-danger'}`}>{memoryFit === 'comfortable' ? 'Estimated memory fit' : 'May exceed available memory'} · {hardware!.ramGb} GB RAM{hardware!.vramGb ? ` + ${hardware!.vramGb} GB VRAM` : ''}</p>}
+                {memoryFit && <p className={`m-0 mt-1 text-[11px] ${memoryFit === 'comfortable' ? 'text-success' : 'text-danger'}`}>{memoryFit === 'comfortable' ? 'Estimated memory fit' : 'May exceed available memory'} · about {estimatedInferenceMemoryGb(hardware!.ramGb, hardware!.vramGb)} GB usable for inference after system reserves</p>}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button variant="secondary" onClick={() => void window.abyss.app.openExternal(model.repository)}>Model files & license</Button>
                   {installed ? (
