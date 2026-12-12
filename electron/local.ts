@@ -5,6 +5,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { tr } from './i18n'
+import { isCandidateModelFile, isUsableModelFile, localModelFileName } from './local-model-utils'
 import { logLine, userPath } from './paths'
 
 /**
@@ -55,12 +56,12 @@ interface ModelFileCheck {
 function inspectModelFiles(): ModelFileCheck[] {
   try {
     return fs.readdirSync(modelsDir(), { withFileTypes: true })
-      .filter(entry => entry.isFile() && entry.name.toLowerCase().endsWith('.gguf') && !/mmproj|imatrix/i.test(entry.name))
+      .filter(entry => isCandidateModelFile(entry.name, entry.isFile()))
       .map(entry => {
         const file = path.join(modelsDir(), entry.name)
         try {
           const stat = fs.statSync(file)
-          return { id: LOCAL_PREFIX + entry.name.slice(0, -'.gguf'.length), size: stat.size, valid: stat.size > 0 }
+          return { id: LOCAL_PREFIX + entry.name.slice(0, -'.gguf'.length), size: stat.size, valid: isUsableModelFile(stat.size) }
         } catch {
           return { id: LOCAL_PREFIX + entry.name.slice(0, -'.gguf'.length), size: 0, valid: false }
         }
@@ -197,18 +198,17 @@ export async function localEndpoint(model: string, signal: AbortSignal): Promise
   signal.throwIfAborted()
   if (!server || server.model !== model || server.proc.exitCode !== null || server.proc.signalCode !== null || server.proc.killed) {
     stopLocal()
-    const modelName = model.slice(LOCAL_PREFIX.length)
-    const fileName = `${modelName}.gguf`
-    // Model IDs must resolve to one filename inside the configured models folder.
+    // Validate the full prefix and filename before joining any filesystem path.
     // This also protects against malformed IDs persisted in older settings.
-    if (!modelName || path.basename(fileName) !== fileName || /[\\/]/.test(modelName)) {
+    const fileName = localModelFileName(model)
+    if (!fileName) {
       throw new Error(tr('El identificador del modelo local no es válido.', 'The local model identifier is invalid.'))
     }
     const file = path.join(modelsDir(), fileName)
     let modelIsReadable = false
     try {
       const stat = fs.statSync(file)
-      modelIsReadable = stat.isFile() && stat.size > 0
+      modelIsReadable = stat.isFile() && isUsableModelFile(stat.size)
     } catch {
       modelIsReadable = false
     }
