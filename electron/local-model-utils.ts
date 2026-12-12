@@ -1,6 +1,18 @@
 /** Pure helpers shared by local model discovery and startup validation. */
 export const LOCAL_MODEL_PREFIX = 'local/'
 
+export type LocalStartupFailureKind = 'memory' | 'hardware' | 'option' | 'model' | 'unknown'
+
+/** Classify llama.cpp startup output without exposing raw logs as a verdict. */
+export function localStartupFailureKind(logText: string): LocalStartupFailureKind {
+  const value = logText.toLowerCase()
+  if (/out of memory|cuda.*alloc|failed to allocate|not enough memory|bad_alloc/.test(value)) return 'memory'
+  if (/unsupported.*(instruction|cpu)|illegal instruction|\\bavx\\b|no kernel image/.test(value)) return 'hardware'
+  if (/unknown argument|unrecognized option|invalid argument/.test(value)) return 'option'
+  if (/failed to load model|invalid.*gguf|gguf.*(invalid|corrupt)|unsupported model/.test(value)) return 'model'
+  return 'unknown'
+}
+
 export function isCandidateModelFile(name: string, isFile: boolean): boolean {
   return isFile && name.toLowerCase().endsWith('.gguf') && !/mmproj|imatrix/i.test(name)
 }
