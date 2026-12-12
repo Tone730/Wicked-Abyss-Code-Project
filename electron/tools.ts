@@ -2572,6 +2572,8 @@ const inspectBinaryHeaderTool: Tool = {
         `Delay-load DLLs (${directories.delayImports.length}): ${directories.delayImports.join(', ') || 'none found'}`,
         `Delay-load functions (${directories.delayImportedFunctions.length}): ${directories.delayImportedFunctions.map(item => item.library + '!' + item.name).join(', ') || 'none found'}`,
         `Bound-import modules (${directories.boundImports.length}): ${directories.boundImports.map(item => item.library + ' [timestamp 0x' + item.timestamp.toString(16) + '; forwarders: ' + item.forwarders.map(ref => ref.library + ' @ 0x' + ref.timestamp.toString(16)).join(', ') + ']').join('; ') || 'none found'}`,
+        `TLS callbacks (${directories.tls?.callbackRvas.length ?? 0}): ${directories.tls?.callbackRvas.map(value => 'RVA 0x' + value.toString(16)).join(', ') || 'none found'}`,
+        `TLS directory: ${directories.tls ? 'template ' + directories.tls.rawDataSize + ' bytes, zero-fill ' + directories.tls.zeroFillSize + ' bytes, characteristics 0x' + directories.tls.characteristics.toString(16) + ', callbacks RVA ' + (directories.tls.callbackRvas.map(value => '0x' + value.toString(16)).join(', ') || 'none') : 'not present'}`,
         `Exported names (${directories.exports.length}): ${directories.exports.join(', ') || 'none found'}`,
         `Exported functions (${directories.exportedFunctions.length}): ${directories.exportedFunctions.map(item => `${item.name ?? '[ordinal-only]'} #${item.ordinal} RVA 0x${item.rva.toString(16)}${item.forwardedTo ? ' -> ' + item.forwardedTo : ''}`).join(', ') || 'none found'}`,
         ...directories.issues.map(item => 'Directory note: ' + item),
