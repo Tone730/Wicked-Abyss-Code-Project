@@ -377,6 +377,8 @@ function explainLivePacket(packet: LivePacket): string {
   if (protocol.includes('TCP')) return 'TCP provides a reliable connection between endpoints. A single TCP packet is not suspicious by itself; review the handshake, direction, destination port, and surrounding flow.'
   if (protocol.includes('UDP')) return 'UDP is used by DNS, voice, streaming, games, and many other services. Identify the application context before interpreting an unfamiliar UDP flow.'
   if (protocol.includes('ICMP')) return 'ICMP carries network control and diagnostic messages such as reachability checks. Repeated or unexpected patterns may merit context, but ICMP is a normal network protocol.'
+  if (protocol.includes('ARP')) return 'ARP resolves local IPv4 addresses to link-layer MAC addresses. Broadcast requests are normal; investigate unexpected or conflicting replies by checking the expected gateway and neighbor mappings.'
+  if (protocol.includes('DHCP') || port === '67' || port === '68') return 'DHCP provides network configuration through the Discover, Offer, Request, Acknowledge exchange. Confirm that the responding server is an approved network service before treating an unfamiliar offer as suspicious.'
   return 'Identify the application and compare this traffic with a known-good baseline. Protocol labels are clues, not verdicts.'
 }
 
