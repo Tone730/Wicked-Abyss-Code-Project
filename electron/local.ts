@@ -120,6 +120,23 @@ function freePort(): Promise<number> {
   })
 }
 
+function startupHint(logText: string): string {
+  const value = logText.toLowerCase()
+  if (/out of memory|cuda.*alloc|failed to allocate|not enough memory|bad_alloc/.test(value)) {
+    return tr('Parece que no hay memoria RAM/VRAM suficiente para cargar este modelo. Prueba un modelo más pequeño o reduce el contexto y el batch en Optimizar para tu PC.', 'The model appears to need more RAM/VRAM than is available. Try a smaller model or reduce context and batch in Optimize for your PC.')
+  }
+  if (/unsupported.*(instruction|cpu)|illegal instruction| avx| no kernel image/.test(value)) {
+    return tr('Esta compilación de llama.cpp puede no ser compatible con el procesador o la GPU. Usa una compilación compatible con tu hardware.', 'This llama.cpp build may not support this CPU or GPU. Use a build compatible with your hardware.')
+  }
+  if (/unknown argument|unrecognized option|invalid argument/.test(value)) {
+    return tr('La versión de llama-server no reconoce una opción de inicio usada por Wicked AI. Actualiza llama.cpp a una compilación compatible.', 'This llama-server build does not recognize a startup option used by Wicked AI. Update llama.cpp to a compatible build.')
+  }
+  if (/failed to load model|invalid.*gguf|gguf.*(invalid|corrupt)|unsupported model/.test(value)) {
+    return tr('No se pudo cargar el archivo GGUF. Comprueba que la descarga esté completa y que el modelo sea compatible con llama.cpp.', 'The GGUF file could not be loaded. Check that the download is complete and the model is supported by llama.cpp.')
+  }
+  return ''
+}
+
 function waitReady(base: string, proc: ChildProcess, log: () => string): Promise<void> {
   const deadline = Date.now() + START_TIMEOUT_MS
   return new Promise((resolve, reject) => {
@@ -130,10 +147,12 @@ function waitReady(base: string, proc: ChildProcess, log: () => string): Promise
       reject(new Error(message))
     }
     proc.once('exit', code => {
-      const lastLines = log().trim().split('\n').slice(-6).join('\n')
+      const output = log().trim()
+      const lastLines = output.split('\n').slice(-6).join('\n')
+      const hint = startupHint(output)
       fail(tr(
-        `El modelo local se cerró al cargar (código ${code}).\n${lastLines}`,
-        `The local model closed while loading (code ${code}).\n${lastLines}`,
+        `El modelo local se cerró al cargar (código ${code}).${hint ? `\\n\\n${hint}` : ''}\\n${lastLines}`,
+        `The local model closed while loading (code ${code}).${hint ? `\\n\\n${hint}` : ''}\\n${lastLines}`,
       ))
     })
     proc.once('error', error => fail(error.message))
@@ -164,7 +183,14 @@ export async function localEndpoint(model: string, signal: AbortSignal): Promise
   signal.throwIfAborted()
   if (!server || server.model !== model || server.proc.exitCode !== null || server.proc.signalCode !== null || server.proc.killed) {
     stopLocal()
-    const file = path.join(modelsDir(), `${model.slice(LOCAL_PREFIX.length)}.gguf`)
+    const modelName = model.slice(LOCAL_PREFIX.length)
+    const fileName = `${modelName}.gguf`
+    // Model IDs must resolve to one filename inside the configured models folder.
+    // This also protects against malformed IDs persisted in older settings.
+    if (!modelName || path.basename(fileName) !== fileName || /[\\/]/.test(modelName)) {
+      throw new Error(tr('El identificador del modelo local no es válido.', 'The local model identifier is invalid.'))
+    }
+    const file = path.join(modelsDir(), fileName)
     if (!fs.existsSync(serverExe()) || !fs.existsSync(file)) {
       throw new Error(tr(
         `No se encuentra el modelo local. Debe estar en ${file} junto a ${serverExe()}.`,
