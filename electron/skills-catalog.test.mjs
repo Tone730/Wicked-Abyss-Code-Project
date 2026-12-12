@@ -19,6 +19,11 @@ const expected = [
   '3d-production',
   'brand-typography',
   'product-design',
+  'subtitle-captioning',
+  'game-development',
+  'data-visualization',
+  'accessibility-audit',
+  'workflow-automation',
 ]
 
 test('bundled specialist skills exist, have valid frontmatter, and contain actionable workflows', () => {
