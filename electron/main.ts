@@ -28,6 +28,7 @@ import { buildPluginAutoprompt, quickPrompt } from './prompts'
 import { hardenSession, hardenWindow, isAllowedExternal, refuseDebugLaunch } from './security'
 import { getApiKey, getSettings, setApiKey, settingsView, updateSettings, workspaceOf } from './settings'
 import { stopAllBackground } from './tools'
+import { isCaptureRunning, listCaptureInterfaces, startMetadataCapture, stopMetadataCapture } from './netcapture'
 import { checkForUpdate, installUpdate } from './update'
 
 // Automated tests of the unpackaged app: isolated profile, and a window that
@@ -303,6 +304,23 @@ function registerIpc(): void {
   handle('plugins:open-folder', () => shell.openPath(userPluginDir()))
   handle('plugins:autoprompt', () => buildPluginAutoprompt())
 
+  // Local packet training: metadata only, explicit start/stop, no payload capture.
+  handle('netcapture:list', () => listCaptureInterfaces())
+  handle('netcapture:status', () => ({ running: isCaptureRunning() }))
+  handle('netcapture:start', (interfaceId: string) => {
+    if (!mainWindow) throw new Error('The application window is unavailable.')
+    startMetadataCapture(String(interfaceId ?? ''), packet => {
+      mainWindow?.webContents.send('netcapture:packet', packet)
+    }, message => {
+      mainWindow?.webContents.send('netcapture:stopped', message)
+    })
+    return { running: true }
+  })
+  handle('netcapture:stop', () => {
+    stopMetadataCapture()
+    return { running: false }
+  })
+
   // misc
   handle('prompt:quick', () => quickPrompt().text)
   handle('app:info', () => ({ version: app.getVersion(), userData: userPath() }))
@@ -343,6 +361,7 @@ if (!refuseDebugLaunch()) {
     app.on('before-quit', () => {
       agent.stopAll()
       stopAllBackground()
+      stopMetadataCapture()
       stopLocal()
       destroyBrowser()
       closeMcp()
