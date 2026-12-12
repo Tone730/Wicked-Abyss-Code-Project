@@ -1906,6 +1906,8 @@ const analyzeGameMeshTopology: Tool = {
       report.nonManifoldEdges ? `Non-manifold edges: ${report.nonManifoldEdges}` : 'No edges shared by more than two faces detected.',
       report.inconsistentWindingEdges ? `Inconsistent adjacent-face winding edges: ${report.inconsistentWindingEdges}` : 'No adjacent-face winding conflicts detected.',
       `Connected mesh islands: ${report.connectedComponents}`,
+      `Unreferenced vertices: ${report.isolatedVertices}`,
+      `Invalid or malformed faces skipped: ${report.invalidFaces}`,
     ]
     return { text: `Topology report: ${file}\\nVertices: ${report.vertices} | Faces: ${report.faces}\\n- ${notes.join('\\n- ')}\\nInterpretation: open boundaries can be intentional for planes/sheets; closed collision or solid meshes generally need zero boundary and non-manifold edges. Multiple islands may be intentional. Review the target engine's scale, normals, collision and import rules separately.` }
   },
