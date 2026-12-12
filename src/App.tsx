@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { BrowserPanel } from './components/BrowserPanel'
 import { ChatView } from './components/ChatView'
 import { HistoryPanel } from './components/HistoryPanel'
 import { Rail } from './components/Rail'
 import { SettingsModal } from './components/settings/SettingsModal'
+import { StudioHub } from './components/StudioHub'
 import { Toasts } from './components/Toasts'
 import { useLanguage } from './i18n'
 import { useLogo } from './logos'
@@ -25,15 +26,16 @@ export function App() {
   const browserOpen = useApp(s => s.browserOpen)
   const language = useLanguage()
   const init = useApp(s => s.init)
+  const [studioHubOpen, setStudioHubOpen] = useState(false)
 
   useEffect(() => { void init() }, [init])
-  useEffect(() => { document.documentElement.lang = language }, [language])
+  useEffect(() => { document.documentElement.lang = language }, [language)
 
   if (!ready) return <Splash />
 
   return (
     <div className="flex h-full gap-1.5 bg-canvas p-1.5">
-      <Rail />
+      <Rail onOpenStudios={() => setStudioHubOpen(true)} />
       <AnimatePresence initial={false}>
         {historyOpen && (
           <motion.div
@@ -53,6 +55,7 @@ export function App() {
         {browserOpen && <BrowserPanel key="browser" />}
       </AnimatePresence>
       <SettingsModal />
+      {studioHubOpen && <StudioHub onClose={() => setStudioHubOpen(false)} />}
       <Toasts />
     </div>
   )
