@@ -12,6 +12,10 @@ const PE_MACHINES: Record<number, string> = {
   0x014c: 'x86', 0x8664: 'x86-64', 0x01c0: 'ARM', 0x01c4: 'ARMv7',
   0xaa64: 'ARM64', 0x0200: 'IA-64', 0x5032: 'RISC-V 32', 0x5064: 'RISC-V 64',
 }
+function boundedItemLimit(value: number): number {
+  return Number.isFinite(value) ? Math.max(1, Math.min(4096, Math.floor(value))) : 256
+}
+
 const ELF_MACHINES: Record<number, string> = {
   3: 'x86', 8: 'MIPS', 20: 'PowerPC', 21: 'PowerPC64', 40: 'ARM',
   62: 'x86-64', 183: 'ARM64', 243: 'RISC-V',
@@ -78,6 +82,7 @@ export interface PeDirectoryReport {
 /** Parse bounded PE import/export name tables without loading or executing the image. */
 export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirectoryReport {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  maxNames = boundedItemLimit(maxNames)
   const result: PeDirectoryReport = {
     isPe: false, imports: [], exports: [], issues: [],
     limitations: ['Static PE directory parsing only; forwarded exports, ordinal-only imports/exports, delay-load imports, bound imports, and runtime resolution are not covered.'],
@@ -182,6 +187,7 @@ export interface ElfMetadataReport {
 /** Parse bounded ELF section names and symbol tables from an already-read file prefix. */
 export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetadataReport {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  maxItems = boundedItemLimit(maxItems)
   const report: ElfMetadataReport = {
     isElf: false, sections: [], symbols: [], issues: [],
     limitations: ['Static ELF section/symbol metadata only; relocations, dynamic linking, DWARF, signatures, and runtime behavior are not analyzed. Stripped binaries may not contain a regular symbol table.'],
@@ -304,6 +310,7 @@ export interface MachOMetadataReport {
 /** Parse bounded thin Mach-O load commands and nlist symbols; never maps or executes the image. */
 export function inspectMachOMetadata(bytes: Uint8Array, maxItems = 256): MachOMetadataReport {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  maxItems = boundedItemLimit(maxItems)
   const report: MachOMetadataReport = {
     isMachO: false, fileType: null, commands: [], dylibs: [], symbols: [], issues: [],
     limitations: ['Static thin Mach-O load-command and symbol-table metadata only; fat slices, chained fixups, code signatures, Objective-C runtime data, and execution behavior are not analyzed.'],
