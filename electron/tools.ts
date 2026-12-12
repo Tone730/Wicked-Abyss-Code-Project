@@ -998,9 +998,9 @@ const subtitleBurnIn: Tool = {
     if (!/^[\p{L}\p{N} _-]{1,48}$/u.test(fontName)) throw new ToolError('Font name contains unsupported characters.')
     if (await fs.promises.stat(output).catch(() => null)) throw new ToolError(`Output already exists; choose a new filename: ${output}`)
     if (!fs.existsSync(path.dirname(output))) throw new ToolError('Output folder does not exist.')
-    const tempRoot = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'wicked-subtitles-'))
+    const tempRoot = await fs.promises.mkdtemp(path.join(path.dirname(output), '.wicked-subtitles-'))
     const srtFile = path.join(tempRoot, 'captions.srt')
-    const outputTemp = path.join(path.dirname(output), `.${path.basename(output, path.extname(output))}.wicked-tmp${path.extname(output)}`)
+    const outputTemp = path.join(tempRoot, `rendered${path.extname(output)}`)
     await fs.promises.writeFile(srtFile, formatSubtitles(parsed.cues, 'srt'), 'utf8')
     const style = `FontName=${fontName},FontSize=${fontSize},PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=${outline},Shadow=1,Alignment=${alignment},MarginV=${marginV}`
     const filter = `subtitles=filename='${escapeFfmpegFilterPath(srtFile)}':force_style='${style}'`
@@ -1011,29 +1011,36 @@ const subtitleBurnIn: Tool = {
     let stderr = ''
     child.stderr?.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString('utf8')).slice(-8000) })
     let exitCode = -1
+    let spawnError: Error | null = null
     try {
       exitCode = await new Promise<number>((resolve, reject) => {
         child.once('error', reject)
         child.once('close', code => resolve(code ?? -1))
       })
+    } catch (error) {
+      spawnError = error instanceof Error ? error : new Error(String(error))
     } finally {
       ctx.signal.removeEventListener('abort', abort)
+    }
+    if (spawnError) {
       await fs.promises.rm(tempRoot, { recursive: true, force: true })
+      throw new ToolError(`Could not start FFmpeg: ${spawnError.message}`)
     }
     if (ctx.signal.aborted) {
-      await fs.promises.rm(outputTemp, { force: true })
+      await fs.promises.rm(tempRoot, { recursive: true, force: true })
       throw new ToolError('Subtitle rendering was cancelled; temporary output was removed.')
     }
     if (exitCode !== 0) {
-      await fs.promises.rm(outputTemp, { force: true })
+      await fs.promises.rm(tempRoot, { recursive: true, force: true })
       throw new ToolError(`FFmpeg subtitle rendering failed (exit ${exitCode}). This requires FFmpeg with the subtitles/libass filter and an H.264 encoder. ${stderr.trim()}`)
     }
     const rendered = await fs.promises.stat(outputTemp).catch(() => null)
     if (!rendered?.isFile() || rendered.size < 1024) {
-      await fs.promises.rm(outputTemp, { force: true })
+      await fs.promises.rm(tempRoot, { recursive: true, force: true })
       throw new ToolError('FFmpeg reported success but did not produce a valid-sized video output.')
     }
     await fs.promises.rename(outputTemp, output)
+    await fs.promises.rm(tempRoot, { recursive: true, force: true })
     return { text: `Rendered ${parsed.cues.length} subtitle cues into a new video: ${output}\nStyle: ${fontName}, ${fontSize}px, alignment ${alignment}. Original video and subtitle files were preserved. Review the rendered result before delivery.` }
   },
 }
