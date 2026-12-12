@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { analyzeObjBounds, analyzeObjTopology, generateCollisionProxy, generateGameMesh, validateObj } from '../shared/game-assets.ts'
+import { analyzeObjBounds, analyzeObjTopology, cleanupObjMesh, generateCollisionProxy, generateGameMesh, validateObj } from '../shared/game-assets.ts'
 
 test('generates valid box, cylinder, cone, and sphere OBJ meshes', () => {
   for (const shape of ['box', 'cylinder', 'cone', 'sphere', 'torus', 'plane', 'stairs', 'low_poly_rock']) {
@@ -149,4 +149,24 @@ test('OBJ bounds report exact minimum, maximum, dimensions, and center', () => {
   assert.deepEqual(bounds.dimensions, [2, 4, 6])
   assert.deepEqual(bounds.center, [10, -5, 2])
   assert.throws(() => analyzeObjBounds('not an OBJ'), /invalid OBJ/i)
+})
+
+
+test('OBJ cleanup welds exact duplicate positions and drops collapsed faces', () => {
+  const source = [
+    'v 0 0 0',
+    'v 1 0 0',
+    'v 0 1 0',
+    'v 0 0 0',
+    'vt 0 0',
+    'vn 0 0 1',
+    'f 1/1/1 2/1/1 3/1/1',
+    'f 1/1/1 4/1/1 2/1/1',
+  ].join('\n')
+  const result = cleanupObjMesh(source)
+  assert.equal(result.mergedVertices, 1)
+  assert.equal(result.removedFaces, 1)
+  assert.equal(validateObj(result.obj).errors.length, 0)
+  assert.match(result.obj, /f 1\/1\/1 2\/1\/1 3\/1\/1/)
+  assert.throws(() => cleanupObjMesh('v 0 0 0\nf 1 2 3'), /invalid face position index/i)
 })
