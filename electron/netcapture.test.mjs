@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isValidCaptureInterfaceId, parseCaptureOutput, parseInterfaces, parsePacketLine } from './netcapture.ts'
+import { captureExitMessage, isValidCaptureInterfaceId, parseCaptureOutput, parseInterfaces, parsePacketLine } from './netcapture.ts'
 
 test('parseInterfaces reads numbered TShark interfaces with CRLF and LF', () => {
   assert.deepEqual(parseInterfaces('1. Ethernet 2\r\n2. Wi-Fi\n1234567. Unsupported long ID\n'), [
@@ -96,4 +96,12 @@ test('capture interface IDs are bounded numeric identifiers', () => {
   assert.equal(isValidCaptureInterfaceId('1;quit'), false)
   assert.equal(isValidCaptureInterfaceId('-1'), false)
   assert.equal(isValidCaptureInterfaceId('1234567'), false)
+})
+
+test('capture exit messages explain common Windows capture permission failures', () => {
+  assert.match(captureExitMessage(2, 'You do not have permission to capture on that device', false), /Npcap.*permission/i)
+  assert.match(captureExitMessage(2, 'The NPF driver is not running', false), /Npcap.*permission/i)
+  assert.equal(captureExitMessage(0, '', false), 'Capture stopped.')
+  assert.equal(captureExitMessage(1, 'unexpected TShark failure', false), 'unexpected TShark failure')
+  assert.equal(captureExitMessage(1, 'permission denied', true), 'Capture stopped.')
 })
