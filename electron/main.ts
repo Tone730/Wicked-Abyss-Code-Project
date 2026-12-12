@@ -316,6 +316,9 @@ function registerIpc(): void {
       properties: ['openFile'],
     })
     if (result.canceled || !result.filePaths[0]) return null
+    // The native dialog yields control to the event loop. Re-check after it
+    // closes so a capture started while the picker was open cannot overlap an import.
+    if (isCaptureRunning()) throw new Error('A live packet capture started while the file picker was open. Stop it before importing a saved capture.')
     return { fileName: path.basename(result.filePaths[0]), packets: await readCaptureFile(result.filePaths[0], includeDnsNames === true) }
   })
   handle('netcapture:start', (interfaceId: string, includeDnsNames: boolean) => {
