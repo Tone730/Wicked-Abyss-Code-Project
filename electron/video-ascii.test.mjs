@@ -40,7 +40,7 @@ test('builds time-gated native ASCII video filters and validates render settings
   const { buildAsciiRenderFilters } = await import('../shared/video-ascii.ts')
   const graph = buildAsciiRenderFilters(2, 6, '/fonts/Mono.ttf', 18, '#7dff9a')
   assert.match(graph, /fontcolor=#7dff9a/)
-  assert.match(graph, /frame-0001\\.txt/)
+  assert.match(graph, /frame-0001\.txt/)
   assert.match(graph, /gte\\(t\\\\,0\\.000000\\)/)
   assert.match(graph, /frame-0002\\.txt/)
   assert.throws(() => buildAsciiRenderFilters(0, 6, '/fonts/Mono.ttf', 18))
