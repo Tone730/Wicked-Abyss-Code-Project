@@ -1363,7 +1363,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     }
     window.addEventListener('keydown', handleSaveShortcut)
     return () => window.removeEventListener('keydown', handleSaveShortcut)
-  }, [openedFile, fileContent, savedContent, fileBusy, selectedProject])
+  }, [openedFile, fileContent, savedContent, fileBusy, selectedProject, openTabs])
 
   const createProjectFile = async () => {
     if (!selectedProject?.workspacePath) return
