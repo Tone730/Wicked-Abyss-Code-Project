@@ -101,7 +101,8 @@ export function generateGameMesh(options: GameMeshOptions): GameMeshFiles {
       const ring: number[] = []
       for (let lon = 0; lon < segments; lon++) {
         const theta = 2 * Math.PI * lon / segments
-        const rough = options.shape === 'low_poly_rock' ? 0.82 + 0.18 * Math.sin((lat + 1) * 12.9898 + (lon + 1) * 78.233) : 1\n        ring.push(addVertex(halfW * rough * Math.sin(phi) * Math.cos(theta), halfD * rough * Math.sin(phi) * Math.sin(theta), halfH * rough * Math.cos(phi)))
+        const rough = options.shape === 'low_poly_rock' ? 0.82 + 0.18 * Math.sin((lat + 1) * 12.9898 + (lon + 1) * 78.233) : 1
+        ring.push(addVertex(halfW * rough * Math.sin(phi) * Math.cos(theta), halfD * rough * Math.sin(phi) * Math.sin(theta), halfH * rough * Math.cos(phi)))
       }
       rings.push(ring)
     }
