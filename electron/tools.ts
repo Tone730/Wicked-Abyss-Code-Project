@@ -1912,9 +1912,12 @@ const cleanupGameMesh: Tool = {
     const temporary = outputPath + '.' + process.pid + '.' + Date.now() + '.tmp'
     try {
       await fs.promises.writeFile(temporary, cleaned.obj, { flag: 'wx' })
-      await fs.promises.rename(temporary, outputPath)
+      // Hard-link publication is atomic and fails if the destination already exists.
+      await fs.promises.link(temporary, outputPath)
+      await fs.promises.rm(temporary, { force: true })
     } catch (error) {
       await fs.promises.rm(temporary, { force: true }).catch(() => {})
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new ToolError('Output already exists; choose a new destination to avoid overwriting files.')
       throw error
     }
     return { text: 'Cleaned OBJ copy: ' + outputPath + '\nMerged exact duplicate vertices: ' + cleaned.mergedVertices + '\nRemoved collapsed faces: ' + cleaned.removedFaces + '\nRemaining vertices: ' + validation.vertices + ' | Faces: ' + validation.faces + '\nOriginal preserved. No approximate welding, hole filling, decimation, or native game conversion.' }
