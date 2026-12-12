@@ -32,7 +32,7 @@ The application is built with Electron, React, TypeScript, Vite, Tailwind CSS, a
 - Node.js 22 or newer.
 - pnpm.
 - Optional: a compatible NVIDIA GPU and sufficient system memory for local GGUF models.
-- Optional: a llama.cpp `llama-server.exe` build for local inference.
+- Optional: local inference; Wicked AI can install the official llama.cpp Windows x64 CPU runtime from Settings > Connection, then download GGUF models from its keyless model library.
 - Optional, for live network training: Wireshark with TShark installed and available on `PATH`; Windows capture may also require Npcap and approved capture permissions.
 
 ## Development
@@ -55,7 +55,13 @@ The installer is written to `release`.
 
 The Training Center includes fictional packet exercises and an optional local traffic-analysis screen. Live capture and saved-capture import require Wireshark/TShark to be installed separately. The reader supports `.pcap` and `.pcapng` files and processes at most 500 packets per import; the dashboard retains the latest 150 packet-metadata records in memory. The capture process reads timestamps, endpoint addresses, ports, protocol labels, and frame lengths only; it does not request packet payloads or send traffic data to a remote service. Optional DNS query names and answer IPs are off by default and require explicit opt-in; turning the option off clears those fields from the current sample. The live lab can export filtered metadata as CSV and investigation summaries as text, but never exports packet payloads or rewrites the original capture file. Capture starts only after the user selects an interface and presses Start, and stops when the user presses Stop or leaves the live lab. Use only on networks and devices you own or are authorized to monitor. Automated alerts are local investigation leads, not threat-intelligence verdicts.
 
-## Local model compatibility
+## Local model library
+
+Wicked AI includes a keyless GGUF catalogue with curated abliterated and uncensored community models. From Settings > Connection, install the official llama.cpp Windows x64 CPU runtime, then download a model directly into the app's local model folder. Downloads show progress, can be cancelled, are written to a temporary file, and are checked for a GGUF header before being installed. Failed or cancelled downloads do not become selectable models.
+
+If the selected local model fails to start, Wicked AI can try another installed GGUF model, preferring smaller files first. This fallback requires the local llama.cpp runtime and at least one other installed model. The CPU runtime is a universal baseline; optimized GPU builds may provide better performance on supported hardware.
+
+Model weights are not bundled in the installer or Git repository. They are downloaded on demand from their upstream Hugging Face repositories. Review each model card and license before use; model sizes and memory requirements shown in the catalogue are estimates.
 
 New local model files are looked up under:
 
