@@ -123,7 +123,7 @@ export function isCaptureRunning(): boolean {
 export function startMetadataCapture(interfaceId: string, onPacket: (packet: CapturedPacket) => void, onExit: (message: string) => void, includeDnsNames = false): void {
   if (child) throw new Error('A packet capture is already running.')
   if (captureImportInProgress) throw new Error('Wait for the saved capture import to finish before starting live capture.')
-  if (!/^\d+$/.test(interfaceId)) throw new Error('Choose a valid interface from the detected list.')
+  if (!isValidCaptureInterfaceId(interfaceId)) throw new Error('Choose a valid interface from the detected list.')
   const args = [
     '-i', interfaceId, '-l', '-n', ...packetFieldArgs(includeDnsNames),
   ]
