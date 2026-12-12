@@ -92,7 +92,7 @@ test('extracts ELF DT_NEEDED, SONAME, RPATH, and RUNPATH metadata', () => {
 })
 
 function makeSectionlessElf64() {
-  const bytes = Buffer.alloc(512)
+  const bytes = Buffer.alloc(1024)
   bytes.set([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1])
   bytes.writeUInt16LE(3, 16)
   bytes.writeUInt16LE(62, 18)
@@ -431,7 +431,7 @@ function makePeWithTls({ is64 = false, truncatedCallbacks = false } = {}) {
   bytes.writeUInt32LE(0x400000, tlsAt + width * 4 + 4)
   writeVa(raw + 0x1d0, imageBase + 0x1200n)
   if (!truncatedCallbacks) writeVa(raw + 0x1d0 + width, 0n)
-  else bytes.fill(0xff, raw + 0x1d0 + width)
+  else return bytes.subarray(0, raw + 0x1d0 + width)
   return bytes
 }
 
