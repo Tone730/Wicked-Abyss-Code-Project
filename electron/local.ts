@@ -107,10 +107,20 @@ export function localModelFallbacks(exclude: string): string[] {
 
 
 /** Install the official Windows x64 CPU llama.cpp runtime without requiring a separate installer. */
+export type LocalRuntimeBackend = 'cpu' | 'vulkan' | 'cuda124' | 'cuda135'
+
+const RUNTIME_ASSETS: Record<LocalRuntimeBackend, RegExp> = {
+  cpu: /^llama-b\d+-bin-win-cpu-x64\.zip$/i,
+  vulkan: /^llama-b\d+-bin-win-vulkan-x64\.zip$/i,
+  cuda124: /^llama-b\d+-bin-win-cuda-12\.4-x64\.zip$/i,
+  cuda135: /^llama-b\d+-bin-win-cuda-13\.5-x64\.zip$/i,
+}
+
 export async function installLocalRuntime(
   signal: AbortSignal,
   onProgress: (progress: LocalModelDownloadProgress) => void,
-): Promise<{ version: string; size: number }> {
+  backend: LocalRuntimeBackend = 'cpu',
+): Promise<{ version: string; size: number; backend: LocalRuntimeBackend }> {
   if (process.platform !== 'win32' || process.arch !== 'x64') {
     throw new Error('Automatic llama.cpp setup currently supports Windows x64 only.')
   }
@@ -134,9 +144,9 @@ export async function installLocalRuntime(
     if (!releaseResponse.ok) throw new Error(`Could not check the official llama.cpp release (HTTP ${releaseResponse.status}).`)
     const releases = await releaseResponse.json() as { tag_name?: string; assets?: { name: string; browser_download_url: string; size: number; digest?: string | null }[] }[]
     const release = releases[0]
-    const asset = release?.assets?.find(item => /^llama-b\d+-bin-win-cpu-x64\.zip$/i.test(item.name))
+    const asset = release?.assets?.find(item => RUNTIME_ASSETS[backend].test(item.name))
     if (!release?.tag_name || !asset || !asset.browser_download_url.startsWith('https://github.com/ggml-org/llama.cpp/releases/download/')) {
-      throw new Error('The latest official llama.cpp release does not include the expected Windows x64 CPU package.')
+      throw new Error('The latest official llama.cpp release does not include the selected Windows x64 runtime package.')
     }
     if (asset.size > 1024 ** 3) throw new Error('The llama.cpp runtime archive exceeds the 1 GB download limit.')
     const response = await fetch(asset.browser_download_url, { signal, redirect: 'follow', headers: { 'user-agent': 'Wicked-AI-Desktop/1.0' } })
@@ -206,7 +216,7 @@ export async function installLocalRuntime(
     if (!installed.isFile() || installed.size === 0) throw new Error('The llama.cpp runtime did not pass its installation check.')
     onProgress({ modelId: '__runtime__', receivedBytes, totalBytes, percent: 100, phase: 'complete' })
     logLine(`Installed llama.cpp ${release.tag_name} Windows x64 CPU runtime`)
-    return { version: release.tag_name, size: receivedBytes }
+    return { version: release.tag_name, size: receivedBytes, backend }
   } catch (error) {
     await fs.promises.rm(archive, { force: true }).catch(() => undefined)
     await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => undefined)
