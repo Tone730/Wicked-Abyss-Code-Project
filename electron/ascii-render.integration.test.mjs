@@ -59,3 +59,30 @@ test('FFmpeg renders the same ASCII filter pipeline to valid animated GIF and MP
     fs.rmSync(root, { recursive: true, force: true })
   }
 })
+
+
+test('FFmpeg frame extraction captures actual sampled presentation timestamps', { skip: !available && 'FFmpeg is required for this integration test' }, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wicked-frame-pts-'))
+  try {
+    const pattern = path.join(root, 'frame-%05d.png')
+    const result = spawnSync('ffmpeg', [
+      '-y', '-nostdin', '-hide_banner', '-nostats', '-loglevel', 'info',
+      '-f', 'lavfi', '-i', 'testsrc=size=160x90:rate=8:duration=1',
+      '-vf', 'fps=2,showinfo', '-frames:v', '2', pattern,
+    ], { encoding: 'utf8' })
+    assert.equal(result.status, 0, result.stderr)
+    const names = fs.readdirSync(root).filter(name => /^frame-\d{5}\.png$/.test(name)).sort()
+    assert.equal(names.length, 2)
+    const timestamps = [...result.stderr.matchAll(/pts_time:([+-]?(?:\d+(?:\.\d*)?|\.\d+))/g)].map(match => Number(match[1]))
+    assert.equal(timestamps.length, names.length)
+    assert.deepEqual(timestamps.map(value => Math.round(value * 1000)), [0, 500])
+    const manifest = {
+      timestampSource: timestamps.length >= names.length ? 'ffmpeg-showinfo-presentation-timestamp' : 'nominal-fallback',
+      frames: names.map((file, index) => ({ file, timestampMs: timestamps[index] !== undefined ? Math.round(timestamps[index] * 1000) : Math.round(index * 500) })),
+    }
+    assert.equal(manifest.timestampSource, 'ffmpeg-showinfo-presentation-timestamp')
+    assert.deepEqual(manifest.frames.map(frame => frame.timestampMs), [0, 500])
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
