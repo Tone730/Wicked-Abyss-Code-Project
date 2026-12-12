@@ -197,7 +197,7 @@ export function ConnectionTab() {
               <div key={model.id} className="rounded-xl border border-line p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="m-0 text-[13px] font-semibold text-fg">{model.name}</p>
-                  <Badge tone={model.style === 'Abliterated' ? 'warn' : 'info'}>{model.style}</Badge>
+                  <Badge tone={model.style === 'Abliterated' ? 'warn' : 'accent'}>{model.style}</Badge>
                   {installed && <Badge tone="ok">Installed</Badge>}
                   {selected && <Badge tone="ok">Selected</Badge>}
                 </div>
