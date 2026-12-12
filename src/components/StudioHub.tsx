@@ -616,10 +616,11 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
     try {
       await window.abyss.netcapture.start(selected, includeDnsNames)
       // Keep packets that arrived between process launch and IPC acknowledgement.
-      setPackets(pendingStartPackets.current.slice(-150))
+      const firstPackets = pendingStartPackets.current.slice(-150)
+      setPackets(firstPackets)
       pendingStartPackets.current = []
       captureStarting.current = false
-      setDnsDataAvailable(false)
+      setDnsDataAvailable(firstPackets.some(packet => Boolean(packet.dnsQueryName || packet.dnsAnswerIp)))
       setReviewedAlertIds([])
       setSelectedPacket(null)
       setSearchText('')
