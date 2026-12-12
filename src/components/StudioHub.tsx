@@ -139,8 +139,152 @@ function TrainingLesson({ onBack }: { onBack: () => void }) {
   )
 }
 
+
+const TRAFFIC_CASES = [
+  {
+    title: 'Identify the name lookup',
+    capture: [
+      { time: '10:14:02.000', source: '10.0.0.24:53120', destination: '192.0.2.53:53', protocol: 'DNS', detail: 'Query: docs.example.test A' },
+      { time: '10:14:02.018', source: '192.0.2.53:53', destination: '10.0.0.24:53120', protocol: 'DNS', detail: 'Answer: 198.51.100.20 (fictional)' },
+    ],
+    question: 'Which protocol is used to ask for the IP address associated with a domain name?',
+    choices: ['DNS', 'HTTPS', 'SSH'],
+    answer: 0,
+    hint: 'Look at destination port 53 and the query for an A record.',
+    explanation: 'DNS translates names into records such as IPv4 A records. Port 53 is commonly used by DNS over UDP or TCP. The .test domain and documentation-range addresses here are reserved examples, not real destinations.',
+    clue: 'A query followed by a matching answer is a typical name-resolution exchange.',
+  },
+  {
+    title: 'Recognize an encrypted web session',
+    capture: [
+      { time: '10:18:11.100', source: '10.0.0.24:54401', destination: '198.51.100.44:443', protocol: 'TCP', detail: 'SYN → SYN/ACK → ACK' },
+      { time: '10:18:11.142', source: '10.0.0.24:54401', destination: '198.51.100.44:443', protocol: 'TLS', detail: 'ClientHello; server name: portal.example.test' },
+      { time: '10:18:11.210', source: '198.51.100.44:443', destination: '10.0.0.24:54401', protocol: 'TLS', detail: 'Encrypted application data' },
+    ],
+    question: 'What is the best interpretation of this flow?',
+    choices: ['A typical encrypted web connection over TCP', 'A DNS zone transfer', 'Proof that the payload is malicious'],
+    answer: 0,
+    hint: 'Port 443 and a TLS handshake are common clues for secure web traffic.',
+    explanation: 'TCP establishes the connection and TLS negotiates encryption. Port 443 is commonly used for HTTPS. Encryption protects content in transit; it does not by itself indicate whether the activity is benign or malicious.',
+    clue: 'A TLS handshake on TCP/443 is consistent with HTTPS, but destination reputation and process context still matter.',
+  },
+  {
+    title: 'Spot the repeated outbound pattern',
+    capture: [
+      { time: '11:00:00', source: '10.0.0.24:51001', destination: '203.0.113.77:8443', protocol: 'TCP/TLS', detail: 'Outbound session; 420 bytes' },
+      { time: '11:00:30', source: '10.0.0.24:51002', destination: '203.0.113.77:8443', protocol: 'TCP/TLS', detail: 'Outbound session; 418 bytes' },
+      { time: '11:01:00', source: '10.0.0.24:51003', destination: '203.0.113.77:8443', protocol: 'TCP/TLS', detail: 'Outbound session; 421 bytes' },
+      { time: '11:01:30', source: '10.0.0.24:51004', destination: '203.0.113.77:8443', protocol: 'TCP/TLS', detail: 'Outbound session; 419 bytes' },
+    ],
+    question: 'What should an analyst investigate first?',
+    choices: ['Whether the regular beacon-like pattern is expected for this process', 'Assume data theft is confirmed', 'Ignore it because TLS is encrypted'],
+    answer: 0,
+    hint: 'Notice the same destination, similar byte counts, and a 30-second interval.',
+    explanation: 'Regular timing and similar sizes can resemble beaconing, but they are not proof of command-and-control. Correlate the flow with the owning process, destination allowlists, endpoint logs, and a known-good baseline. The TEST-NET destination is fictional.',
+    clue: 'Periodicity is a lead for investigation, not a verdict.',
+  },
+  {
+    title: 'Distinguish a scan-like pattern',
+    capture: [
+      { time: '13:42:00.001', source: '10.0.0.24:60001', destination: '10.0.0.1:22', protocol: 'TCP', detail: 'SYN; no completed handshake' },
+      { time: '13:42:00.006', source: '10.0.0.24:60002', destination: '10.0.0.1:80', protocol: 'TCP', detail: 'SYN; no completed handshake' },
+      { time: '13:42:00.011', source: '10.0.0.24:60003', destination: '10.0.0.1:443', protocol: 'TCP', detail: 'SYN; no completed handshake' },
+      { time: '13:42:00.016', source: '10.0.0.24:60004', destination: '10.0.0.1:445', protocol: 'TCP', detail: 'SYN; no completed handshake' },
+    ],
+    question: 'Which pattern best describes these packets?',
+    choices: ['A sequence of connection attempts to different ports', 'A completed HTTPS download', 'A DNS response'],
+    answer: 0,
+    hint: 'The destination host stays the same while the destination port changes quickly.',
+    explanation: 'Rapid SYN attempts to several ports on one host can be consistent with a port-scan pattern. It may also come from an authorized inventory or health-check tool. Verify the source device, owner, scope, and approved activity before escalating.',
+    clue: 'Changing destination ports on one host is a useful scan-like indicator; context decides whether it is authorized.',
+  },
+]
+
+function NetworkTrafficLesson({ onBack }: { onBack: () => void }) {
+  const [step, setStep] = useState(0)
+  const [selected, setSelected] = useState<number | null>(null)
+  const [submitted, setSubmitted] = useState(false)
+  const [hintShown, setHintShown] = useState(false)
+  const [score, setScore] = useState(0)
+  const [answers, setAnswers] = useState<boolean[]>([])
+  const complete = step >= TRAFFIC_CASES.length
+  const item = TRAFFIC_CASES[step] ?? TRAFFIC_CASES[0]
+  const correct = submitted && selected === item.answer
+
+  const reset = () => {
+    setStep(0); setSelected(null); setSubmitted(false); setHintShown(false); setScore(0); setAnswers([])
+  }
+  const submit = () => {
+    if (selected === null || submitted) return
+    const isCorrect = selected === item.answer
+    setAnswers(current => [...current, isCorrect])
+    if (isCorrect) setScore(current => current + 1)
+    setSubmitted(true)
+  }
+  const next = () => {
+    setStep(current => current + 1); setSelected(null); setSubmitted(false); setHintShown(false)
+  }
+
+  return (
+    <section className="mx-auto w-full max-w-[820px]">
+      <button type="button" onClick={onBack} className="mb-5 rounded-lg border border-line px-3 py-2 text-xs text-fg-2 hover:bg-hover">← Back to training</button>
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <div>
+          <p className="m-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-light">Wicked AI Training Center</p>
+          <h3 className="mb-0 mt-1 text-lg font-semibold text-fg">Network Traffic: Read the Capture</h3>
+          <p className="mb-0 mt-1 text-xs text-fg-3">Fictional packet records only · no live capture · no network access</p>
+        </div>
+        <div className="rounded-xl border border-line bg-primary px-3 py-2 text-right">
+          <p className="m-0 text-[10px] text-fg-3">Score</p>
+          <p className="m-0 text-lg font-semibold tabular-nums text-fg">{score}/{TRAFFIC_CASES.length}</p>
+        </div>
+      </div>
+      <div className="mb-5 h-1.5 overflow-hidden rounded-full bg-hover">
+        <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${(step / TRAFFIC_CASES.length) * 100}%` }} />
+      </div>
+      {complete ? (
+        <div className="rounded-2xl border border-line bg-primary p-6">
+          <p className="m-0 text-[10px] font-semibold uppercase tracking-widest text-accent-light">Capture review complete</p>
+          <h4 className="mb-2 mt-2 text-xl font-semibold text-fg">You scored {score} out of {TRAFFIC_CASES.length}</h4>
+          <p className="text-sm text-fg-2">{score === TRAFFIC_CASES.length ? 'Excellent packet reading. You identified each protocol and traffic clue.' : 'Good practice. Review each explanation and replay the capture to improve.'}</p>
+          <div className="my-5 grid gap-2">
+            {TRAFFIC_CASES.map((entry, index) => <div key={entry.title} className="flex items-center justify-between rounded-lg border border-line px-3 py-2 text-xs"><span className="text-fg-2">{index + 1}. {entry.title}</span><span className={answers[index] ? 'text-emerald-400' : 'text-amber-300'}>{answers[index] ? 'Correct' : 'Review'}</span></div>)}
+          </div>
+          <button type="button" onClick={reset} className="rounded-lg bg-accent px-4 py-2.5 text-xs font-semibold text-white hover:brightness-110">Replay capture</button>
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-line bg-primary p-5">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-fg-3">Flow {step + 1} of {TRAFFIC_CASES.length}</span>
+            <span className="text-[10px] text-fg-3">Inspect the packet records</span>
+          </div>
+          <h4 className="mb-3 mt-0 text-base font-semibold text-fg">{item.title}</h4>
+          <div className="overflow-x-auto rounded-xl border border-line">
+            <table className="w-full min-w-[680px] border-collapse text-left text-[11px]">
+              <thead className="bg-hover text-fg-3"><tr>{['Time', 'Source', 'Destination', 'Protocol', 'Packet / flow detail'].map(label => <th key={label} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
+              <tbody>{item.capture.map((packet, index) => <tr key={`${packet.time}-${index}`} className="border-t border-line"><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-3">{packet.time}</td><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-2">{packet.source}</td><td className="whitespace-nowrap px-3 py-2 font-mono text-fg-2">{packet.destination}</td><td className="px-3 py-2 font-semibold text-accent-light">{packet.protocol}</td><td className="px-3 py-2 text-fg-2">{packet.detail}</td></tr>)}</tbody>
+            </table>
+          </div>
+          <p className="mb-2 mt-4 text-xs font-semibold text-fg">{item.question}</p>
+          <div className="grid gap-2">
+            {item.choices.map((choice, index) => <button key={choice} type="button" disabled={submitted} aria-pressed={selected === index} onClick={() => setSelected(index)} className={`rounded-xl border px-4 py-3 text-left text-xs transition-colors ${selected === index ? 'border-accent bg-accent-soft text-fg' : 'border-line bg-panel text-fg-2 hover:border-line-strong'} ${submitted && index === item.answer ? 'border-emerald-500 bg-emerald-500/10' : ''} ${submitted && selected === index && !correct ? 'border-amber-500 bg-amber-500/10' : ''}`}><span className="mr-2 text-fg-3">{String.fromCharCode(65 + index)}.</span>{choice}</button>)}
+          </div>
+          {hintShown && <p className="mt-4 rounded-lg border border-line bg-hover/60 p-3 text-xs text-fg-2"><strong>Hint:</strong> {item.hint}</p>}
+          {submitted && <div className="mt-4 rounded-xl border border-line bg-panel p-4" role="status"><p className={`m-0 text-xs font-semibold ${correct ? 'text-emerald-400' : 'text-amber-300'}`}>{correct ? 'Correct — good packet reading.' : 'Not quite. Review the clue.'}</p><p className="mb-2 mt-2 text-xs leading-relaxed text-fg-2">{item.explanation}</p><p className="m-0 text-xs leading-relaxed text-fg-3"><strong>Analyst takeaway:</strong> {item.clue}</p></div>}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+            <button type="button" onClick={() => setHintShown(true)} disabled={hintShown || submitted} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 hover:bg-hover disabled:opacity-40">Show hint</button>
+            {!submitted ? <button type="button" onClick={submit} disabled={selected === null} className="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">Check answer</button> : <button type="button" onClick={next} className="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white">{step === TRAFFIC_CASES.length - 1 ? 'See results' : 'Next flow →'}</button>}
+          </div>
+        </div>
+      )}
+      <p className="mb-0 mt-4 text-[10px] leading-relaxed text-fg-3">All addresses and domains are fictional documentation examples. Periodic traffic and scan-like patterns are indicators to investigate, not proof of malicious activity.</p>
+    </section>
+  )
+}
+
 export function StudioHub({ onClose, onLaunch }: { onClose: () => void; onLaunch: (prompt: string) => void }) {
   const [trainingOpen, setTrainingOpen] = useState(false)
+  const [trainingModule, setTrainingModule] = useState<'menu' | 'malware' | 'network'>('menu')
   return (
     <div
       className="fixed inset-0 z-[300] flex items-center justify-center bg-black/65 p-6 backdrop-blur-sm"
@@ -154,7 +298,20 @@ export function StudioHub({ onClose, onLaunch }: { onClose: () => void; onLaunch
         className="max-h-[min(760px,90vh)] w-full max-w-[960px] overflow-y-auto rounded-2xl border border-line bg-panel p-6 shadow-2xl"
       >
         {trainingOpen ? (
-          <TrainingLesson onBack={() => setTrainingOpen(false)} />
+          trainingModule === 'malware' ? <TrainingLesson onBack={() => setTrainingModule('menu')} />
+            : trainingModule === 'network' ? <NetworkTrafficLesson onBack={() => setTrainingModule('menu')} />
+              : (
+                <section className="mx-auto w-full max-w-[720px]">
+                  <button type="button" onClick={() => setTrainingOpen(false)} className="mb-5 rounded-lg border border-line px-3 py-2 text-xs text-fg-2 hover:bg-hover">← Back to studios</button>
+                  <p className="m-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-light">Wicked AI Training Center</p>
+                  <h3 className="mb-2 mt-1 text-lg font-semibold text-fg">Choose a training module</h3>
+                  <p className="mb-5 mt-0 text-xs text-fg-3">Interactive, fictional exercises. No samples are executed and no live traffic is collected.</p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <button type="button" onClick={() => setTrainingModule('malware')} className="rounded-xl border border-line bg-primary p-4 text-left hover:border-accent"><span className="text-sm font-semibold text-fg">Malware Analysis</span><span className="mt-2 block text-xs text-fg-3">Recognize suspicious behavior, persistence clues, and process chains.</span><span className="mt-4 block text-xs font-semibold text-accent-light">Play lesson →</span></button>
+                    <button type="button" onClick={() => setTrainingModule('network')} className="rounded-xl border border-line bg-primary p-4 text-left hover:border-accent"><span className="text-sm font-semibold text-fg">Network Traffic Analysis</span><span className="mt-2 block text-xs text-fg-3">Read fictional packet records, identify protocols, and investigate suspicious patterns.</span><span className="mt-4 block text-xs font-semibold text-accent-light">Play lesson →</span></button>
+                  </div>
+                </section>
+              )
         ) : (
           <>
             <header className="mb-6 flex items-start justify-between gap-4">
@@ -184,10 +341,10 @@ export function StudioHub({ onClose, onLaunch }: { onClose: () => void; onLaunch
                   </ul>
                   <button
                     type="button"
-                    onClick={() => studio.id === 'training' ? setTrainingOpen(true) : onLaunch(studio.launchPrompt)}
+                    onClick={() => studio.id === 'training' ? (setTrainingModule('menu'), setTrainingOpen(true)) : onLaunch(studio.launchPrompt)}
                     className="mt-auto self-start rounded-lg border border-accent/40 bg-accent-soft px-3 py-2 text-xs font-semibold text-accent-light transition-colors hover:bg-accent hover:text-white"
                   >
-                    {studio.id === 'training' ? 'Play first lesson' : studio.status === 'foundation' ? 'Open workspace' : 'Start implementation plan'}
+                    {studio.id === 'training' ? 'Open training center' : studio.status === 'foundation' ? 'Open workspace' : 'Start implementation plan'}
                   </button>
                 </article>
               ))}
