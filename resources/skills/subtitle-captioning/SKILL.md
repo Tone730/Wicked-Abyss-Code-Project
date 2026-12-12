@@ -7,7 +7,7 @@ description: Create, synchronize, validate, and style captions and subtitles for
 
 ## Workflow
 
-- `subtitle_validate` checks SRT/WebVTT structure and cue timing.
+- Use `inspect_media_file` to check embedded subtitle streams and duration. `subtitle_validate` checks external SRT/WebVTT structure and cue timing.
 - `subtitle_convert` converts between editable SRT and WebVTT.
 - `subtitle_burn_in` permanently renders captions into a new H.264 video with font size, font family, alignment, margin, and outline controls. Check `media_capabilities` first for FFmpeg libass and libx264 support.
 Use `subtitle_validate` to inspect an existing SRT/VTT file and `subtitle_convert` to convert formats after validation. These tools preserve timing and text; they do not transcribe audio.
