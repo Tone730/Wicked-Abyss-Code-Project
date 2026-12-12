@@ -19,6 +19,15 @@ The current application is an Electron + React + TypeScript desktop application 
 
 Do not remove or silently change these working capabilities during the rebrand.
 
+
+### Game asset tooling (implemented)
+
+- Procedural Wavefront OBJ+MTL generation for box, cylinder, cone, sphere, torus, plane, stairs, and low-poly rock.
+- OBJ structural validation for vertex/UV/normal references and malformed faces.
+- Topology diagnostics for boundary edges, non-manifold edges, adjacent-face winding conflicts, and connected mesh islands.
+- Bounds-based box collision proxy generation to a separate OBJ+MTL pair; source mesh is preserved. This is a starter collider, not convex decomposition, mesh simplification/LOD generation, or native Roblox/GTA collision output.
+- Roblox/Rojo, FiveM, and RedM project manifest inspection/validation and starter scaffolding.
+
 ## Product principles
 
 1. **Local-first:** project files and analysis cases remain on the user's machine by default.
