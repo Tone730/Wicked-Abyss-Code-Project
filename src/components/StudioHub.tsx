@@ -344,6 +344,26 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
     return groups
   }, {})
   const scanLikePeers = Object.entries(tcpPortFanout).filter(([, ports]) => ports.size >= 6)
+  const investigationAlerts = [
+    ...scanLikePeers.map(([peer, ports]) => ({
+      id: 'port-fanout-' + peer, severity: 'Review', title: 'Multi-port TCP activity',
+      evidence: peer + ' appears as the destination for ' + ports.size + ' distinct TCP destination ports in the current sample.',
+      rationale: 'A broad port fan-out can occur during authorized inventory, monitoring, or troubleshooting; it is not proof of scanning or compromise.',
+      action: 'Confirm the source device, initiating application, authorization, and any scheduled maintenance.',
+    })),
+    ...(unknownCount > 0 ? [{
+      id: 'unknown-protocols', severity: 'Info', title: 'Unclassified protocol records',
+      evidence: unknownCount + ' records have an Unknown or empty protocol label.',
+      rationale: 'This can reflect capture truncation, unsupported dissectors, or incomplete decoding rather than suspicious traffic.',
+      action: 'Check capture completeness and available protocol dissectors before interpreting these records.',
+    }] : []),
+    ...dnsCorrelationRows.filter(item => item.observedPackets >= 5).map(item => ({
+      id: 'dns-endpoint-' + item.domain + '-' + item.address, severity: 'Context', title: 'DNS-resolved endpoint with repeated traffic',
+      evidence: item.domain + ' was observed resolving to ' + item.address + '; ' + item.observedPackets + ' packet records in the sample involve that address.',
+      rationale: 'Repeated traffic to a resolved address is normal for many applications. Shared hosting, CDNs, and changing DNS answers can complicate attribution.',
+      action: 'Compare the domain, address, timing, and application context with an expected baseline.',
+    })),
+  ];
   const unknownCount = packets.filter(packet => !packet.protocol || packet.protocol === 'Unknown').length
   const protocolPacketCount = (pattern: RegExp) => packets.filter(packet => pattern.test(packet.protocol || '')).length
   const dnsPacketCount = protocolPacketCount(/\bDNS\b/i)
@@ -621,6 +641,24 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
         <h4 className="mb-2 mt-0 text-xs font-semibold text-fg">Explainable traffic signals</h4>
         {scanLikePeers.length ? <div className="grid gap-2">{scanLikePeers.map(([peer, ports]) => <p key={peer} className="m-0 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2 text-[11px] leading-relaxed text-fg-2"><strong className="text-amber-300">Scan-like pattern to {peer}:</strong> {ports.size} distinct TCP destination ports appear in the recent sample. This can also be authorized inventory or health checking; verify device, process, and maintenance context.</p>)}</div> : <p className="m-0 text-[11px] leading-relaxed text-fg-3">No scan-like multi-port pattern detected in the current sample. {unknownCount ? `${unknownCount} packets have an unknown protocol label; verify capture decoding and application context.` : 'A quiet signal panel is not proof that a network is safe.'}</p>}
         <p className="mb-0 mt-2 text-[10px] text-fg-3">Signals use only the latest {packets.length} displayed packet records. They are investigation leads, not threat verdicts.</p>
+      </div>
+      <div className="mb-4 rounded-xl border border-line bg-primary p-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h4 className="m-0 text-xs font-semibold text-fg">Investigation alerts</h4>
+          <span className="text-[10px] text-fg-3">{investigationAlerts.length} evidence-based signals</span>
+        </div>
+        {investigationAlerts.length ? <div className="grid gap-2">
+          {investigationAlerts.map(alert => <article key={alert.id} className="rounded-lg border border-line bg-panel p-3">
+            <div className="mb-1 flex flex-wrap items-center gap-2">
+              <span className="rounded-md border border-line px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-fg-2">{alert.severity}</span>
+              <strong className="text-[11px] text-fg">{alert.title}</strong>
+            </div>
+            <p className="mb-1 text-[11px] leading-relaxed text-fg-2"><strong>Evidence:</strong> {alert.evidence}</p>
+            <p className="mb-1 text-[11px] leading-relaxed text-fg-3"><strong>Why it matters:</strong> {alert.rationale}</p>
+            <p className="m-0 text-[11px] leading-relaxed text-fg-3"><strong>Next check:</strong> {alert.action}</p>
+          </article>)}
+        </div> : <p className="m-0 text-[11px] leading-relaxed text-fg-3">No current rules fired. This does not mean the network is safe; these checks cover only the available sample and selected metadata.</p>}
+        <p className="mb-0 mt-2 text-[10px] text-fg-3">Alerts are local heuristics based on the latest in-memory sample. They are not threat-intelligence verdicts and do not transmit addresses to an external service.</p>
       </div>
       <div className="mb-4 rounded-xl border border-line bg-primary p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
