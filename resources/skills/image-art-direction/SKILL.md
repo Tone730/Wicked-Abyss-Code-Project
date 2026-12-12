@@ -7,6 +7,8 @@ description: Plan and produce cohesive image assets, prompts, variations, edits,
 
 Use for image generation, image editing, posters, covers, icons, textures, thumbnails, backgrounds, and visual asset pipelines.
 
+Before using optional local media software, call `media_capabilities` and verify that the required backend is available. A PATH detection is not proof that codecs, models, GPU support, or every feature is usable.
+
 ## Before creating
 1. Identify the asset's job, audience, platform, exact dimensions/aspect ratio, focal subject, brand, and where text must remain readable.
 2. Establish an art direction: visual reference language, composition, lens/lighting, material, palette, typography treatment, texture, and negative space. Avoid vague adjective piles.
