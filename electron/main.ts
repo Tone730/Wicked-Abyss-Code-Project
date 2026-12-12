@@ -341,6 +341,8 @@ function registerIpc(): void {
     if (!newName || newName === '.' || newName === '..' || newName.includes('/') || newName.includes(String.fromCharCode(92)) || newName.includes(String.fromCharCode(0)) || /^[a-zA-Z]:/.test(newName)) throw new Error('Enter a valid name without path separators.')
     const source = path.resolve(root, ...relative.split('/'))
     if (!source.startsWith(root + path.sep)) throw new Error('Project entry is outside the workspace.')
+    const sourceInfo = await fs.promises.lstat(source)
+    if (sourceInfo.isSymbolicLink()) throw new Error('Symbolic links cannot be renamed from the project explorer.')
     const actualSource = await fs.promises.realpath(source)
     if (!actualSource.startsWith(root + path.sep)) throw new Error('Symbolic links outside the project folder are not available.')
     const parent = path.dirname(actualSource)
