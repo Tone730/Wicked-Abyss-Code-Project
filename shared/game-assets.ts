@@ -284,12 +284,15 @@ export interface ObjTopologyReport {
   nonManifoldEdges: number
   inconsistentWindingEdges: number
   connectedComponents: number
+  isolatedVertices: number
+  invalidFaces: number
 }
 
 /** Inspect edge sharing and connected components; this is structural, not a full mesh-quality guarantee. */
 export function analyzeObjTopology(source: string): ObjTopologyReport {
   const vertices: Array<[number, number, number]> = []
   const faces: number[][] = []
+  let invalidFaces = 0
   for (const raw of source.replace(/\r\n?/g, '\n').split('\n')) {
     const parts = raw.trim().split(/\s+/)
     if (parts[0] === 'v' && parts.length >= 4) {
@@ -302,7 +305,10 @@ export function analyzeObjTopology(source: string): ObjTopologyReport {
         const index = Number(rawIndex)
         return index > 0 ? index - 1 : index < 0 ? vertices.length + index : -1
       })
-      if (indices.every(index => index >= 0 && index < vertices.length) && new Set(indices).size === indices.length) faces.push(indices)
+      if (indices.length >= 3 && indices.every(index => index >= 0 && index < vertices.length) && new Set(indices).size === indices.length) faces.push(indices)
+      else invalidFaces++
+    } else if (parts[0] === 'f') {
+      invalidFaces++
     }
   }
   const edges = new Map<string, { count: number; direction: number }>()
@@ -321,9 +327,11 @@ export function analyzeObjTopology(source: string): ObjTopologyReport {
     }
   }
   let connectedComponents = 0
+  let isolatedVertices = 0
   const visited = new Set<number>()
   for (let start = 0; start < vertices.length; start++) {
-    if (visited.has(start) || adjacency[start]!.size === 0) continue
+    if (visited.has(start)) continue
+    if (adjacency[start]!.size === 0) { isolatedVertices++; visited.add(start); continue }
     connectedComponents++
     const stack = [start]
     visited.add(start)
@@ -341,6 +349,8 @@ export function analyzeObjTopology(source: string): ObjTopologyReport {
     nonManifoldEdges: [...edges.values()].filter(edge => edge.count > 2).length,
     inconsistentWindingEdges: [...edges.values()].filter(edge => edge.count === 2 && edge.direction !== 0).length,
     connectedComponents,
+    isolatedVertices,
+    invalidFaces,
   }
 }
 
