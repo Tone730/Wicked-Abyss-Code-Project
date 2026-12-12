@@ -1621,8 +1621,8 @@ const validateGameProject: Tool = {
     },
   },
   paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
-  async run(input) {
-    const root = resolvePath(str(input, 'path'), process.cwd())
+  async run(input, ctx) {
+    const root = resolvePath(str(input, 'path'), ctx.workspace)
     const stat = await fs.promises.stat(root).catch(() => null)
     if (!stat?.isDirectory()) throw new ToolError(`Game project folder not found: ${root}`)
     const requested = str(input, 'engine', false) || 'auto'
@@ -1661,14 +1661,17 @@ const validateGameProject: Tool = {
           if (!manifest.tree || typeof manifest.tree !== 'object' || (manifest.tree as Record<string, unknown>).$className !== 'DataModel') {
             issues.push('Rojo project tree must define $className: DataModel.')
           }
+          const mappings: string[] = []
           const collect = (node: unknown) => {
             if (!node || typeof node !== 'object') return
             for (const [key, value] of Object.entries(node)) {
-              if (key === '$path' && typeof value === 'string') void exists(value)
+              if (key === '$path' && typeof value === 'string') mappings.push(value)
               else collect(value)
             }
           }
           collect(manifest.tree)
+          for (const mapping of mappings) await exists(mapping)
+          if (!mappings.length) issues.push('Rojo tree contains no $path source mappings.')
         } catch (error) { issues.push(`Invalid Rojo JSON: ${error instanceof Error ? error.message : String(error)}`) }
       }
     } else if (engine === 'fivem' || engine === 'redm') {
@@ -1918,7 +1921,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, scaffoldGameProject, generateGameMeshTool, validateGameMesh,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, validateGameMesh,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
