@@ -20,7 +20,7 @@ import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
 import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, parseFfmpegShowInfoTimestamp, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
-import { generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
+import { analyzeObjTopology, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 import { inspectGameProjectManifest } from '../shared/game-project'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
@@ -1839,6 +1839,31 @@ const validateGameMesh: Tool = {
   },
 }
 
+
+const analyzeGameMeshTopology: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'analyze_game_mesh_topology',
+    description: 'Analyze a Wavefront OBJ mesh for open boundary edges, non-manifold edges, inconsistent face winding, and disconnected mesh islands. Useful before Roblox, FiveM, RedM, collision, and Blender workflows; it does not prove engine compatibility.',
+    input_schema: { type: 'object', properties: { path: { type: 'string', description: 'OBJ file path.' } }, required: ['path'] },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const file = resolvePath(str(input, 'path'), ctx.workspace)
+    if (!/\\.obj$/i.test(file)) throw new ToolError('Topology analysis currently supports Wavefront .obj files.')
+    const source = await fs.promises.readFile(file, 'utf8').catch(() => null)
+    if (source === null) throw new ToolError(`Mesh file not found: ${file}`)
+    const report = analyzeObjTopology(source)
+    const notes = [
+      report.boundaryEdges ? `Open boundary edges: ${report.boundaryEdges}` : 'No open boundary edges detected.',
+      report.nonManifoldEdges ? `Non-manifold edges: ${report.nonManifoldEdges}` : 'No edges shared by more than two faces detected.',
+      report.inconsistentWindingEdges ? `Inconsistent adjacent-face winding edges: ${report.inconsistentWindingEdges}` : 'No adjacent-face winding conflicts detected.',
+      `Connected mesh islands: ${report.connectedComponents}`,
+    ]
+    return { text: `Topology report: ${file}\\nVertices: ${report.vertices} | Faces: ${report.faces}\\n- ${notes.join('\\n- ')}\\nInterpretation: open boundaries can be intentional for planes/sheets; closed collision or solid meshes generally need zero boundary and non-manifold edges. Multiple islands may be intentional. Review the target engine's scale, normals, collision and import rules separately.` }
+  },
+}
+
 const commandOutput: Tool = {
   kind: 'control',
   schema: {
@@ -1880,7 +1905,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, validateGameMesh,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, validateGameMesh, analyzeGameMeshTopology,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
