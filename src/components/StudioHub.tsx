@@ -1177,7 +1177,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     if (index < 0) { setMessage('No matches found in ' + openedFile + '.'); return }
     editor?.focus()
     editor?.setSelectionRange(index, index + findText.length)
-    setMessage('Match found at line ' + (fileContent.slice(0, index).split('\\n').length).toLocaleString() + '.')
+    setMessage('Match found at line ' + (fileContent.slice(0, index).split('\n').length).toLocaleString() + '.')
   }
 
   const replaceInProjectFile = () => {
