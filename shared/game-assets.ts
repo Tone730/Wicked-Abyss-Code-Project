@@ -68,7 +68,9 @@ export function generateGameMesh(options: GameMeshOptions): GameMeshFiles {
       const y = -halfD + depth * step / count
       const zTop = -halfH + height * (step + 1) / count
       const zBottom = -halfH + height * step / count
-      profile.push([y, zTop], [y, zBottom])
+      profile.push([y, zTop])
+      // The final bottom point is the profile's first vertex; do not duplicate it.
+      if (step > 0) profile.push([y, zBottom])
     }
     const left: number[] = []
     const right: number[] = []
