@@ -1678,7 +1678,7 @@ const validateGameProject: Tool = {
       const raw = await fs.promises.readFile(path.join(root, 'fxmanifest.lua'), 'utf8').catch(() => null)
       if (raw === null) issues.push('Missing fxmanifest.lua.')
       else {
-        if (!/fx_version\\s+['"]cerulean['"]/i.test(raw)) issues.push('Manifest is missing or does not use fx_version cerulean.')
+        if (!/fx_version\\s+['"][^'"]+['"]/i.test(raw)) issues.push('Manifest is missing an fx_version declaration.')
         const target = raw.match(/game\\s+['"]([^'"]+)['"]/i)?.[1]?.toLowerCase()
         const expected = engine === 'redm' ? 'rdr3' : 'gta5'
         if (target !== expected) issues.push(`Manifest game target is ${target || 'missing'}; expected ${expected}.`)
@@ -1687,6 +1687,7 @@ const validateGameProject: Tool = {
         const blocks = /(?:client_scripts|server_scripts|shared_scripts|files)\\s*\\{([^}]*)\\}/gi
         for (const match of raw.matchAll(singles)) refs.add(match[1]!)
         for (const match of raw.matchAll(blocks)) for (const item of match[1]!.matchAll(/['"]([^'"]+)['"]/g)) refs.add(item[1]!)
+        for (const match of raw.matchAll(/data_file\\s+['"][^'"]+['"]\\s+['"]([^'"]+)['"]/gi)) refs.add(match[1]!)
         for (const ref of refs) await exists(ref)
       }
     } else {
