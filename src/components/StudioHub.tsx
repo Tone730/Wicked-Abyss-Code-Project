@@ -78,6 +78,21 @@ function TrainingLesson({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
+      <details className="mb-5 rounded-xl border border-line bg-primary">
+        <summary className="cursor-pointer px-4 py-3 text-xs font-semibold text-fg">Protocol field guide · 9 common protocols</summary>
+        <div className="grid gap-2 border-t border-line p-3 sm:grid-cols-2">
+          {NETWORK_PROTOCOL_GUIDE.map(protocol => (
+            <article key={protocol.name} className="rounded-lg border border-line bg-panel p-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h4 className="m-0 text-xs font-semibold text-fg">{protocol.name}</h4>
+                <span className="text-[10px] text-fg-3">{protocol.ports}</span>
+              </div>
+              <p className="mb-0 mt-2 text-[11px] leading-relaxed text-fg-2">{protocol.purpose}</p>
+            </article>
+          ))}
+        </div>
+        <p className="m-0 px-3 pb-3 text-[10px] text-fg-3">Ports are common defaults, not proof of application identity. Validate using decoded protocol evidence and environment context.</p>
+      </details>
       <div className="mb-5 h-1.5 overflow-hidden rounded-full bg-hover">
         <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${(step / LESSON.length) * 100}%` }} />
       </div>
@@ -282,6 +297,17 @@ const TRAFFIC_CASES = [
   },
 ]
 
+const NETWORK_PROTOCOL_GUIDE = [
+  { name: 'DNS', ports: 'UDP/TCP 53', purpose: 'Resolves hostnames to IP addresses. Check query type, name, frequency, resolver, and the requesting process.' },
+  { name: 'DHCP', ports: 'UDP 67/68', purpose: 'Assigns network configuration. The common client exchange is Discover, Offer, Request, Acknowledge.' },
+  { name: 'ARP', ports: 'Local Ethernet', purpose: 'Maps local IPv4 addresses to link-layer MAC addresses. Unexpected conflicting replies need corroboration.' },
+  { name: 'ICMP', ports: 'No TCP/UDP port', purpose: 'Carries network control and diagnostic messages, including ping echo requests and replies.' },
+  { name: 'TCP', ports: 'Connection-oriented', purpose: 'Uses a handshake to establish a connection and provides ordered, reliable byte-stream delivery.' },
+  { name: 'UDP', ports: 'Connectionless', purpose: 'Sends datagrams without a TCP-style handshake; common for DNS, DHCP, voice, and streaming.' },
+  { name: 'HTTP', ports: 'Often TCP 80', purpose: 'Web application protocol without TLS protection by itself. A successful response is not a trust verdict.' },
+  { name: 'TLS / HTTPS', ports: 'HTTPS often TCP 443', purpose: 'Protects application traffic in transit. Encryption alone does not establish that a destination is safe.' },
+  { name: 'SSH', ports: 'Often TCP 22', purpose: 'Encrypted remote administration and file transfer. Validate account, source device, destination, and authorization.' },
+].join('\n');
 function NetworkTrafficLesson({ onBack }: { onBack: () => void }) {
   const [step, setStep] = useState(0)
   const [selected, setSelected] = useState<number | null>(null)
