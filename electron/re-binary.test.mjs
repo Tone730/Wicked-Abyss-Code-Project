@@ -306,6 +306,45 @@ test('extracts named imported PE functions alongside their DLLs', () => {
   assert.deepEqual(report.importedFunctions, [{ library: 'KERNEL32.dll', name: 'CreateFileW' }])
 })
 
+function makePeWithDelayImports({ is64 = false, rvaBased = true } = {}) {
+  const bytes = makePeWithImports({ is64 })
+  const pe = 0x80, optional = pe + 24
+  const directory = optional + (is64 ? 112 : 96) + 13 * 8
+  const raw = 0x200
+  bytes.writeUInt32LE(0x10c0, directory)
+  bytes.writeUInt32LE(64, directory + 4)
+  // RVA-based ImgDelayDescr; a zero descriptor terminates the table.
+  bytes.writeUInt32LE(rvaBased ? 1 : 0, raw + 0xc0)
+  bytes.writeUInt32LE(0x1080, raw + 0xc4)
+  bytes.writeUInt32LE(0x1140, raw + 0xcc)
+  bytes.writeUInt32LE(0x1120, raw + 0xd0)
+  if (is64) {
+    bytes.writeBigUInt64LE(0x1090n, raw + 0x120)
+    bytes.writeBigUInt64LE(0n, raw + 0x128)
+  } else {
+    bytes.writeUInt32LE(0x1090, raw + 0x120)
+    bytes.writeUInt32LE(0, raw + 0x124)
+  }
+  return bytes
+}
+
+test('extracts RVA-based PE delay-load DLL and function requirements', () => {
+  const report = inspectPeDirectories(makePeWithDelayImports())
+  assert.deepEqual(report.delayImports, ['KERNEL32.dll'])
+  assert.deepEqual(report.delayImportedFunctions, [{ library: 'KERNEL32.dll', name: 'CreateFileW' }])
+})
+
+test('extracts delay-load imports from PE32+ thunk tables', () => {
+  const report = inspectPeDirectories(makePeWithDelayImports({ is64: true }))
+  assert.deepEqual(report.delayImportedFunctions, [{ library: 'KERNEL32.dll', name: 'CreateFileW' }])
+})
+
+test('reports unsupported VA-based delay-import descriptors without guessing', () => {
+  const report = inspectPeDirectories(makePeWithDelayImports({ rvaBased: false }))
+  assert.deepEqual(report.delayImports, [])
+  assert.ok(report.issues.some(issue => issue.includes('VA-based delay-import descriptor')))
+})
+
 test('reports ordinal-only PE imports without inventing function names', () => {
   const report = inspectPeDirectories(makePeWithImports({ ordinal: true }))
   assert.deepEqual(report.importedFunctions, [{ library: 'KERNEL32.dll', name: 'ordinal #7', ordinal: 7 }])
