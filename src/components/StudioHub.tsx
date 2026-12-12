@@ -283,7 +283,7 @@ function NetworkTrafficLesson({ onBack }: { onBack: () => void }) {
 }
 
 
-type LivePacket = { time: string; source: string; destination: string; protocol: string; sourcePort: string; destinationPort: string; length: string }
+type LivePacket = { time: string; source: string; destination: string; protocol: string; sourcePort: string; destinationPort: string; length: string; dnsQueryName?: string }
 
 function explainLivePacket(packet: LivePacket): string {
   const protocol = packet.protocol.toUpperCase()
@@ -318,6 +318,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [caseNotes, setCaseNotes] = useState('')
   const [nextSteps, setNextSteps] = useState('')
   const [dataSource, setDataSource] = useState('No real capture loaded yet')
+  const [includeDnsNames, setIncludeDnsNames] = useState(false)
 
   // Derived dashboard metrics are calculated only from the bounded, in-memory
   // metadata list. No packet contents are collected or persisted.
@@ -354,7 +355,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
     const protocol = packet.protocol || 'Unknown'
     if (protocolFilter !== 'all' && protocol !== protocolFilter) return false
     if (!normalizedSearch) return true
-    return [packet.time, packet.source, packet.destination, packet.sourcePort, packet.destinationPort, protocol, packet.length]
+    return [packet.time, packet.source, packet.destination, packet.sourcePort, packet.destinationPort, protocol, packet.length, packet.dnsQueryName || '']
       .some(value => value.toLowerCase().includes(normalizedSearch))
   })
 
@@ -415,10 +416,11 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   }, [])
 
   const exportInvestigation = () => {
-    const header = ['Time', 'Source', 'Destination', 'Protocol', 'Source port', 'Destination port', 'Frame bytes']
+    const header = ['Time', 'Source', 'Destination', 'Protocol', 'Source port', 'Destination port', 'Frame bytes', ...(includeDnsNames ? ['DNS query name (opt-in)'] : [])]
     const rows = filteredPackets.map(packet => [
       packet.time, packet.source, packet.destination, packet.protocol,
       packet.sourcePort, packet.destinationPort, packet.length,
+      ...(includeDnsNames ? [packet.dnsQueryName || ''] : []),
     ])
     const csv = [header, ...rows].map(row => row.map(value => csvCell(String(value ?? ''))).join(',')).join('\\r\\n')
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
@@ -447,6 +449,8 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       'DNS-labeled packets: ' + dnsPacketCount,
       'TLS/SSL-labeled packets: ' + tlsPacketCount,
       'HTTP-labeled packets: ' + httpPacketCount,
+      'DNS query-name collection: ' + (includeDnsNames ? 'Enabled by analyst' : 'Disabled'),
+      ...(includeDnsNames ? ['DNS query names observed:', ...Array.from(new Set(packets.map(packet => packet.dnsQueryName).filter((name): name is string => Boolean(name)))).map(name => '- ' + name)] : []),
       '',
       'Top protocols:',
       ...(topProtocols.length ? topProtocols.map(([name, count]) => '- ' + name + ': ' + count) : ['- No records']),
@@ -487,7 +491,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const importCapture = async () => {
     setBusy(true); setError(''); setMessage('')
     try {
-      const result = await window.abyss.netcapture.importFile()
+      const result = await window.abyss.netcapture.importFile(includeDnsNames)
       if (!result) return
       setPackets(result.packets.slice(-150))
       setSelectedPacket(null)
@@ -504,7 +508,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const start = async () => {
     setBusy(true); setError(''); setMessage('')
     try {
-      await window.abyss.netcapture.start(selected)
+      await window.abyss.netcapture.start(selected, includeDnsNames)
       setPackets([])
       setSelectedPacket(null)
       setDataSource('Live local interface: ' + (interfaces.find(item => item.id === selected)?.name || selected))
@@ -526,7 +530,11 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       <p className="m-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-light">Wicked AI · Local lab</p>
       <h3 className="mb-1 mt-1 text-lg font-semibold text-fg">Live network traffic</h3>
       <p className="mb-3 rounded-lg border border-line bg-primary px-3 py-2 text-[10px] text-fg-2">Data source: <span className="font-semibold text-fg">{dataSource}</span></p>
-      <p className="mb-4 text-xs leading-relaxed text-fg-3">Reads packet headers and connection metadata from a network interface on this computer. Payload contents are not collected or shown. Only capture networks and devices you own or are authorized to monitor.</p>
+      <p className="mb-3 text-xs leading-relaxed text-fg-3">Reads actual packet metadata from a network interface or imported capture. Packet payloads are not collected. Only capture networks and devices you own or are authorized to monitor.</p>
+      <label className="mb-4 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-[11px] leading-relaxed text-fg-2">
+        <input type="checkbox" checked={includeDnsNames} disabled={running || busy} onChange={event => { setIncludeDnsNames(event.target.checked); if (!event.target.checked) setPackets(current => current.map(packet => { const { dnsQueryName: _dns, ...safePacket } = packet; return safePacket })) }} className="mt-0.5 accent-current" />
+        <span><strong className="text-fg">Allow DNS query-name collection (optional).</strong> DNS names can reveal browsing and app activity. Off by default. When enabled, TShark extracts decoded DNS query names only; it does not collect packet payloads. Turning this off clears names from the current on-screen sample.</span>
+      </label>
       <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-primary p-3">
         <select aria-label="Capture interface" value={selected} onChange={event => setSelected(event.target.value)} disabled={running || busy} className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 text-xs text-fg">
           {interfaces.map(item => <option key={item.id} value={item.id}>{item.id}. {item.name}</option>)}
@@ -551,6 +559,13 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
           {topPorts.length ? <div className="grid gap-2">{topPorts.map(([port, count]) => <div key={port} className="flex items-center justify-between text-[11px]"><span className="font-mono text-fg-2">{port}</span><span className="tabular-nums text-fg-3">{count} packets</span></div>)}</div> : <p className="m-0 text-xs text-fg-3">Port counts appear when TCP/UDP packets arrive.</p>}
         </div>
       </div>
+      {includeDnsNames && <div className="mb-4 rounded-xl border border-line bg-primary p-3">
+        <h4 className="mb-2 mt-0 text-xs font-semibold text-fg">DNS query names (opt-in)</h4>
+        {Array.from(new Set(packets.map(packet => packet.dnsQueryName).filter((name): name is string => Boolean(name)))).length
+          ? <ul className="m-0 grid gap-1 pl-4 text-[11px] text-fg-2">{Array.from(new Set(packets.map(packet => packet.dnsQueryName).filter((name): name is string => Boolean(name)))).map(name => <li key={name} className="break-all font-mono">{name}</li>)}</ul>
+          : <p className="m-0 text-[11px] text-fg-3">No DNS query names were decoded in the current sample. This can mean no DNS queries were captured or the traffic uses encrypted DNS.</p>}
+        <p className="mb-0 mt-2 text-[10px] text-fg-3">Names are retained only in the current in-memory sample and included in exports only while this option is enabled.</p>
+      </div>}
       <div className="mb-4 rounded-xl border border-line bg-primary p-3">
         <h4 className="mb-2 mt-0 text-xs font-semibold text-fg">Protocol evidence from this capture</h4>
         <div className="grid grid-cols-3 gap-2">
