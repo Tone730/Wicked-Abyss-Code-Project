@@ -90,7 +90,7 @@ import { inspectBinaryHeader } from '../shared/re-binary.ts'
 test('identifies PE architecture and bitness from a bounded header', () => {
   const b = Buffer.alloc(512)
   b.write('MZ', 0, 'ascii'); b.writeUInt32LE(0x80, 0x3c)
-  b.write('PE\\0\\0', 0x80, 'binary'); b.writeUInt16LE(0x8664, 0x84)
+  Buffer.from([0x50, 0x45, 0, 0]).copy(b, 0x80); b.writeUInt16LE(0x8664, 0x84)
   b.writeUInt16LE(3, 0x86); b.writeUInt16LE(0x00f0, 0x94); b.writeUInt16LE(0x20b, 0x98)
   const report = inspectBinaryHeader(b)
   assert.equal(report.format, 'PE')
