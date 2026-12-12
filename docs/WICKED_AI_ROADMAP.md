@@ -54,11 +54,23 @@ Do not remove or silently change these working capabilities during the rebrand.
 - Project templates and exportable build reports.
 
 ### 3. Reverse Engineering Studio
-- Ghidra project/import and analysis workflow integration.
-- REA integration through a documented adapter once its exact interface and license are verified.
-- Binary metadata, strings, imports/exports, hashes, and analysis notes.
-- Case folders and repeatable analysis reports.
-- No claim of integration until the tool is installed, invoked, and tested.
+
+**Implemented and CI-tested foundations:**
+- Read-only PE, ELF, and Mach-O header inspection, including architecture, bitness, byte order, file type, and format-specific metadata.
+- PE imports/exports, delay-load and bound imports, TLS metadata, CodeView/PDB records; ELF dependencies, SONAME, RPATH/RUNPATH and symbols; Mach-O load commands, dylibs, UUID, build version and symbols.
+- Bounded printable-string extraction for ASCII, UTF-16LE, and UTF-16BE.
+- SHA-256-backed case creation, source provenance, accumulated timestamped notes, source-integrity rechecks, safe case inventory, and non-overwriting Markdown reports.
+- Provenance-gated case analysis: the original source hash must match before the bounded reconstruction dossier is generated and saved as `.wicked/re-cases/<id>/analysis.md`.
+- Workspace containment and symlink checks; source binaries are read as data only and are never executed or modified by these tools.
+- Read-only Ghidra installation discovery and CI tests for launcher/headless detection. Discovery does not launch Ghidra or perform decompilation.
+
+**Not yet implemented / verified:**
+- Ghidra project creation, automated analysis, decompilation, and native integration.
+- REA integration; its exact interface and license still require verification.
+- Recovery of exact original source code, comments, or variable names from compiled binaries. Reconstruction reports are evidence-based analysis, not original-source recovery.
+- A dedicated visual case-management interface; current case workflows are exposed through the agent's registered tools.
+
+Keep capability labels aligned with shipped code and passing tests; do not describe discovery as an integration or static analysis as decompilation.
 
 ### 4. Defensive Security Studio
 - Static and dynamic malware analysis workflows in isolated environments.
