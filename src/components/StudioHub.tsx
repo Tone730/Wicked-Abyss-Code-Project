@@ -1187,11 +1187,16 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     try {
       const result = await window.abyss.workspace.renameProjectEntry(selectedProject.workspacePath, entry.path, cleanName)
       const nextPathFor = (value: string) => value === entry.path || value.startsWith(entry.path + '/') ? result.path + value.slice(entry.path.length) : value
+      const activeTab = openTabs.find(tab => tab.path === openedFile)
       const nextActive = openedFile ? nextPathFor(openedFile) : ''
       setOpenTabs(current => current.map(tab => ({ ...tab, path: nextPathFor(tab.path) })))
       setMessage('Renamed to ' + result.path + '.')
       await browseProject(selectedProject, folder)
-      if (nextActive && openTabs.some(tab => tab.path === openedFile)) await openProjectFile(nextActive)
+      if (activeTab && nextActive) {
+        setOpenedFile(nextActive)
+        setFileContent(activeTab.content)
+        setSavedContent(activeTab.savedContent)
+      }
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not rename project entry.') }
     finally { setFileBusy(false) }
   }
