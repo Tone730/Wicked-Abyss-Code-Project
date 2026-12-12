@@ -338,7 +338,7 @@ function registerIpc(): void {
     const relative = relativeInput.replace(/\\/g, '/')
     const newName = newNameInput.trim()
     if (!relative || relative.startsWith('/') || /^[a-zA-Z]:/.test(relative) || relative.split('/').some(part => !part || part === '.' || part === '..')) throw new Error('Choose an entry inside the project folder.')
-    if (!newName || newName === '.' || newName === '..' || newName.includes('/') || newName.includes('\\\\') || newName.includes('\\0') || /^[a-zA-Z]:/.test(newName)) throw new Error('Enter a valid name without path separators.')
+    if (!newName || newName === '.' || newName === '..' || newName.includes('/') || newName.includes(String.fromCharCode(92)) || newName.includes(String.fromCharCode(0)) || /^[a-zA-Z]:/.test(newName)) throw new Error('Enter a valid name without path separators.')
     const source = path.resolve(root, ...relative.split('/'))
     if (!source.startsWith(root + path.sep)) throw new Error('Project entry is outside the workspace.')
     const actualSource = await fs.promises.realpath(source)
