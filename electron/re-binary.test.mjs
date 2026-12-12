@@ -369,6 +369,46 @@ test('extracts named imported PE functions alongside their DLLs', () => {
   assert.deepEqual(report.importedFunctions, [{ library: 'KERNEL32.dll', name: 'CreateFileW' }])
 })
 
+function makePeWithCodeView({ format = 'RSDS', malformed = false } = {}) {
+  const bytes = makePeWithImports()
+  const pe = 0x80, optional = pe + 24, raw = 0x200
+  const directory = optional + 96 + 6 * 8
+  bytes.writeUInt32LE(0x1180, directory)
+  bytes.writeUInt32LE(28, directory + 4)
+  const entry = raw + 0x180, data = raw + 0x1c0
+  bytes.writeUInt32LE(0x12345678, entry + 4)
+  bytes.writeUInt32LE(2, entry + 12)
+  const record = format === 'RSDS'
+    ? Buffer.concat([Buffer.from('RSDS'), Buffer.from('00112233445566778899aabbccddeeff', 'hex'), Buffer.from([1, 0, 0, 0]), Buffer.from('C:\\build\\sample.pdb\\0')])
+    : Buffer.concat([Buffer.from('NB10'), Buffer.alloc(4), Buffer.from([0x78, 0x56, 0x34, 0x12]), Buffer.from([2, 0, 0, 0]), Buffer.from('legacy.pdb\\0')])
+  bytes.writeUInt32LE(malformed ? 8 : record.length, entry + 16)
+  bytes.writeUInt32LE(0x11c0, entry + 20)
+  bytes.writeUInt32LE(data, entry + 24)
+  record.copy(bytes, data)
+  return bytes
+}
+
+test('extracts RSDS CodeView GUID, age, PDB path, and timestamp', () => {
+  const report = inspectPeDirectories(makePeWithCodeView())
+  assert.deepEqual(report.codeView, [{
+    format: 'RSDS', guid: '00112233-4455-6677-8899-aabbccddeeff',
+    age: 1, pdbPath: 'C:\\build\\sample.pdb', timestamp: 0x12345678,
+  }])
+  assert.deepEqual(report.issues, [])
+})
+
+test('extracts legacy NB10 CodeView PDB records', () => {
+  const report = inspectPeDirectories(makePeWithCodeView({ format: 'NB10' }))
+  assert.deepEqual(report.codeView, [{
+    format: 'NB10', age: 2, pdbPath: 'legacy.pdb', timestamp: 0x12345678,
+  }])
+})
+
+test('reports truncated CodeView records safely', () => {
+  const report = inspectPeDirectories(makePeWithCodeView({ malformed: true }))
+  assert.ok(report.issues.some(issue => issue.includes('CodeView record is truncated')))
+})
+
 function makePeWithTls({ is64 = false, truncatedCallbacks = false } = {}) {
   const bytes = makePeWithImports({ is64 })
   const pe = 0x80, optional = pe + 24, raw = 0x200
