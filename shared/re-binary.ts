@@ -619,6 +619,8 @@ export interface MachOMetadataReport {
   commands: string[]
   dylibs: string[]
   rpaths: string[]
+  uuid: string | null
+  buildVersion: { platform: number; minOS: string; sdk: string; tools: Array<{ tool: number; version: string }> } | null
   symbols: Array<{ name: string; type: number; section: number; external: boolean }>
   issues: string[]
   limitations: string[]
@@ -629,7 +631,7 @@ export function inspectMachOMetadata(bytes: Uint8Array, maxItems = 256): MachOMe
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   maxItems = boundedItemLimit(maxItems)
   const report: MachOMetadataReport = {
-    isMachO: false, fileType: null, commands: [], dylibs: [], rpaths: [], symbols: [], issues: [],
+    isMachO: false, fileType: null, commands: [], dylibs: [], rpaths: [], uuid: null, buildVersion: null, symbols: [], issues: [],
     limitations: ['Static thin Mach-O load-command and symbol-table metadata only; fat slices, chained fixups, code signatures, Objective-C runtime data, and execution behavior are not analyzed.'],
   }
   const issue = (message: string) => { if (report.issues.length < 32) report.issues.push(message) }
@@ -696,6 +698,31 @@ export function inspectMachOMetadata(bytes: Uint8Array, maxItems = 256): MachOMe
           } else issue('A dylib load command has an invalid or unterminated name.')
         } else issue('A dylib load command name offset is outside its command.')
       } else issue('A dylib load command is too short.')
+    }
+    if (command === 0x1b) {
+      if (size < 24) issue('LC_UUID command is truncated.')
+      else {
+        const value = b.subarray(cursor + 8, cursor + 24).toString('hex')
+        report.uuid = [value.slice(0, 8), value.slice(8, 12), value.slice(12, 16), value.slice(16, 20), value.slice(20)].join('-')
+      }
+    }
+    if (command === 0x32) {
+      if (size < 24) issue('LC_BUILD_VERSION command is truncated.')
+      else {
+        const platform = u32(cursor + 8)
+        const min = u32(cursor + 12), sdk = u32(cursor + 16), toolCount = u32(cursor + 20)
+        const availableTools = Math.floor((size - 24) / 8)
+        const count = Math.min(toolCount, maxItems, availableTools)
+        const version = (value: number) => [value >>> 16, (value >>> 8) & 0xff, value & 0xff].join('.')
+        const tools: Array<{ tool: number; version: string }> = []
+        for (let j = 0; j < count; j++) {
+          const at = cursor + 24 + j * 8
+          tools.push({ tool: u32(at), version: version(u32(at + 4)) })
+        }
+        if (toolCount > availableTools) issue('LC_BUILD_VERSION tool list is truncated.')
+        else if (toolCount > count) issue('LC_BUILD_VERSION tool scan stopped at the configured item limit.')
+        report.buildVersion = { platform, minOS: version(min), sdk: version(sdk), tools }
+      }
     }
     if (rawCommand === 0x8000001c || command === 0x1c) {
       if (size < 12) issue('LC_RPATH command is truncated.')
