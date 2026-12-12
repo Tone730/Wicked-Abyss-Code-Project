@@ -25,22 +25,32 @@ export function ConnectionTab() {
   const connect = async () => {
     setChecking(true)
     setError(null)
-    const result = await window.abyss.key.set(key)
-    setChecking(false)
-    if (result.ok && result.settings) {
-      setSettingsView(result.settings)
-      setKey('')
-      setEditing(false)
-      void refreshModels()
-      toast('ok', t('connection.success'))
-    } else {
-      setError(result.error ?? 'Error')
+    try {
+      const result = await window.abyss.key.set(key)
+      if (result.ok && result.settings) {
+        setSettingsView(result.settings)
+        setKey('')
+        setEditing(false)
+        void refreshModels()
+        toast('ok', t('connection.success'))
+      } else {
+        setError(result.error ?? 'Could not validate the API key.')
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setChecking(false)
     }
   }
 
   const disconnect = async () => {
-    setSettingsView(await window.abyss.key.clear())
-    setEditing(false)
+    try {
+      setSettingsView(await window.abyss.key.clear())
+      setEditing(false)
+      setError(null)
+    } catch (cause) {
+      toast('error', cause instanceof Error ? cause.message : String(cause))
+    }
   }
 
   const showForm = editing
