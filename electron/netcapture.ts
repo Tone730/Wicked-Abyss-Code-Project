@@ -36,6 +36,40 @@ export async function listCaptureInterfaces(): Promise<CaptureInterface[]> {
   }
 }
 
+export async function readCaptureFile(filePath: string): Promise<CapturedPacket[]> {
+  const extension = filePath.toLowerCase().split('.').pop()
+  if (extension !== 'pcap' && extension !== 'pcapng') throw new Error('Choose a .pcap or .pcapng capture file.')
+  try {
+    const { stdout } = await execFileAsync('tshark', [
+      '-r', filePath, '-n', '-T', 'fields',
+      '-E', 'separator=|', '-E', 'quote=n', '-E', 'occurrence=f',
+      '-e', 'frame.time',
+      '-e', 'ip.src', '-e', 'ipv6.src', '-e', 'ip.dst', '-e', 'ipv6.dst',
+      '-e', 'tcp.srcport', '-e', 'udp.srcport', '-e', 'tcp.dstport', '-e', 'udp.dstport',
+      '-e', '_ws.col.Protocol', '-e', 'frame.len',
+      '-c', '500',
+    ], { timeout: 30_000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 })
+    return stdout.split(/\\r?\\n/).filter(Boolean).flatMap(line => {
+      if (line.length > MAX_LINE) return []
+      const fields = line.split('|')
+      if (fields.length < 11) return []
+      return [{
+        time: fields[0] || '',
+        source: fields[1] || fields[2] || '',
+        destination: fields[3] || fields[4] || '',
+        sourcePort: fields[5] || fields[6] || '',
+        destinationPort: fields[7] || fields[8] || '',
+        protocol: fields[9] || 'Unknown',
+        length: fields[10] || '',
+      }]
+    })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    if (/ENOENT|not found|cannot find/i.test(message)) throw new Error('TShark was not found. Install Wireshark with TShark, then restart Wicked AI.')
+    throw new Error(`Could not read capture file: ${message}`)
+  }
+}
+
 export function isCaptureRunning(): boolean {
   return child !== null
 }
