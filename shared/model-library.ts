@@ -78,6 +78,11 @@ export const LOCAL_MODEL_LIBRARY: LocalModelRecommendation[] = [
   },
 ]
 
+/** Reject obviously truncated GGUF transfers while allowing approximate upstream size metadata. */
+export function isPlausibleModelSize(model: LocalModelRecommendation, bytes: number): boolean {
+  return Number.isSafeInteger(bytes) && bytes >= model.approximateDownloadGb * 1024 ** 3 * 0.7
+}
+
 export function installedLibraryModels(installed: string[]): LocalModelRecommendation[] {
   const available = new Set(installed)
   return LOCAL_MODEL_LIBRARY.filter(model => available.has(model.id))
