@@ -36,11 +36,17 @@ export const STUDIOS: StudioDefinition[] = [
   },
   {
     id: 'game-research',
-    name: 'Game Modification & Security',
-    description: 'Create offline mods and study game and Windows internals in controlled labs.',
-    status: 'planned',
-    capabilities: ['Single-player modding', 'Memory analysis learning', 'Defensive compatibility research'],
-    launchPrompt: 'Start the Wicked AI Game Modification & Security Research Studio implementation. Inspect existing project structure and propose the first safe offline/single-player research workflow. Focus on authorized modding, Windows internals education, memory-analysis learning, and defensive compatibility testing. Do not implement multiplayer cheats, anti-cheat bypasses, or stealth/evasion functionality.',
+    name: 'Game Development & Modding',
+    description: 'Build and inspect Roblox, FiveM, and RedM projects, create editable 3D assets, and validate game-ready files offline.',
+    status: 'foundation',
+    capabilities: [
+      'Roblox Rojo and FiveM/RedM manifest inspection',
+      'OBJ mesh generation, validation, cleanup, and transforms',
+      'UV, material, LOD, bounds, and topology analysis',
+      'Collision proxy generation and texture-header inspection',
+      'Roblox Luau, FiveM NUI, Blender, and game-asset skill guides',
+    ],
+    launchPrompt: 'Open the Wicked AI Game Development & Modding workspace. Start by inspecting the selected local project and identifying whether it targets Roblox, FiveM, or RedM. Use the existing manifest validator and game-asset pipeline where applicable. For 3D assets, validate OBJ geometry, UVs, materials, topology, bounds, LODs, and collision proxies before export. Clearly distinguish generated/validated files from assets that still require Blender, Roblox Studio, or a game runtime for final verification. Do not claim Ghidra, game runtimes, or external tools are installed unless detected. Keep work offline and authorized; do not implement multiplayer cheats, anti-cheat bypasses, or stealth/evasion functionality.',
   },
   {
     id: 'osint',
