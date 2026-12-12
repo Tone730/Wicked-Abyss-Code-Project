@@ -583,7 +583,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       setSelectedPacket(null)
       setDataSource('Imported PCAP/PCAPNG: ' + result.fileName)
       setMessage(result.packets.length
-        ? `Imported ${result.fileName}: ${result.packets.length} real packet metadata records read (up to 500).`
+        ? `Imported ${result.fileName}: ${result.packets.length} real packet metadata records read (up to 500); the latest 150 are retained in this live sample.`
         : `No packet metadata records could be decoded from ${result.fileName}. Check that the capture contains supported traffic and TShark can read it.`)
       setRunning(false)
     } catch (e) {
