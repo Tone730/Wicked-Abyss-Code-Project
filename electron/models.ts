@@ -2,16 +2,16 @@ import type { ModelInfo } from '../shared/types'
 import { isLocal, LOCAL_PREFIX, localModels } from './local'
 
 /**
- * Known DeepSeek models. The interface only ever shows the AbyssCode label;
+ * Known DeepSeek models. The interface only ever shows the Wicked AI label;
  * the DeepSeek id is what goes over the wire.
  */
 const KNOWN: Record<string, Omit<ModelInfo, 'id'>> = {
-  'deepseek-flash': { label: 'AbyssCode V4.1 Flash', vision: true },
-  'deepseek-v4-pro': { label: 'AbyssCode V4 Pro', vision: false },
-  'deepseek-v4-flash': { label: 'AbyssCode V4 Flash', vision: false },
+  'deepseek-flash': { label: 'Wicked AI V4.1 Flash', vision: true },
+  'deepseek-v4-pro': { label: 'Wicked AI V4 Pro', vision: false },
+  'deepseek-v4-flash': { label: 'Wicked AI V4 Flash', vision: false },
 }
 
-/** Rebrand a DeepSeek model id: `deepseek-v41-flash` → `AbyssCode V4.1 Flash`. */
+/** Rebrand a DeepSeek model id: `deepseek-v41-flash` → `Wicked AI V4.1 Flash`. */
 export function labelFor(id: string): string {
   const known = KNOWN[id]
   if (known) return known.label
@@ -24,7 +24,7 @@ export function labelFor(id: string): string {
       if (version) return `V${version[1]}${version[2] ? `.${version[2]}` : ''}`
       return word.charAt(0).toUpperCase() + word.slice(1)
     })
-  return ['AbyssCode', ...words].join(' ')
+  return ['Wicked AI', ...words].join(' ')
 }
 
 export function modelInfo(id: string): ModelInfo {
@@ -32,9 +32,9 @@ export function modelInfo(id: string): ModelInfo {
   if (known) return { id, ...known }
   if (isLocal(id)) {
     const name = id.slice(LOCAL_PREFIX.length)
-    const label = name === 'AbyssCode-30B-Albitrated' || name === 'AbyssCoder-30B-A3B-IQ3XXS'
-      ? 'AbyssCode 30B Albitrated'
-      : `AbyssCode Local ${name}`
+    const label = name === 'Wicked AI-30B-Albitrated' || name === 'Wicked AIr-30B-A3B-IQ3XXS'
+      ? 'Wicked AI 30B Albitrated'
+      : `Wicked AI Local ${name}`
     return { id, label, vision: false }
   }
   return { id, label: labelFor(id), vision: /vision|vl/i.test(id) }
