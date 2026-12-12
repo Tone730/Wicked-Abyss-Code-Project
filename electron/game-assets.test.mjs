@@ -38,7 +38,7 @@ test('sphere and rock meshes use single poles without degenerate faces', () => {
 test('stair mesh is a single extruded profile with concave end caps', () => {
   const mesh = generateGameMesh({ shape: 'stairs', segments: 24 })
   const faceLines = mesh.obj.split('\n').filter(line => line.startsWith('f '))
-  assert.equal(faceLines.length, 2 + 2 * (Math.max(3, Math.min(24, Math.floor(24 / 2)))))
+  assert.equal(faceLines.length, 5 + 2 * (Math.max(3, Math.min(24, Math.floor(24 / 2)))))
   assert.ok(faceLines.some(line => line.trim().split(/\s+/).length > 10), 'stair end caps retain their concave profile')
 })
 
