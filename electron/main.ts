@@ -329,7 +329,8 @@ function registerIpc(): void {
   })
   handle('netcapture:stop', () => {
     stopMetadataCapture()
-    return { running: false }
+    // The capture remains active until TShark emits its close event.
+    return { running: isCaptureRunning() }
   })
 
   // misc
