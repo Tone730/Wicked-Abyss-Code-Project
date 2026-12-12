@@ -485,6 +485,13 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [openedFile, setOpenedFile] = useState('')
   const [fileContent, setFileContent] = useState('')
   const [fileBusy, setFileBusy] = useState(false)
+  const [savedContent, setSavedContent] = useState('')
+  const [selectedProject, setSelectedProject] = useState<StudioProject | null>(null)
+  const [entries, setEntries] = useState<{ name: string; path: string; directory: boolean; size: number }[]>([])
+  const [folder, setFolder] = useState('')
+  const [openedFile, setOpenedFile] = useState('')
+  const [fileContent, setFileContent] = useState('')
+  const [fileBusy, setFileBusy] = useState(false)
   const [error, setError] = useState('')
   const [searchText, setSearchText] = useState('')
   const [protocolFilter, setProtocolFilter] = useState('all')
@@ -1118,6 +1125,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       const result = await window.abyss.workspace.readProjectFile(selectedProject.workspacePath, relative)
       setOpenedFile(relative)
       setFileContent(result.content)
+      setSavedContent(result.content)
       setMessage('Opened ' + relative + '.')
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not open project file.') }
     finally { setFileBusy(false) }
@@ -1128,6 +1136,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     setFileBusy(true)
     try {
       await window.abyss.workspace.writeProjectFile(selectedProject.workspacePath, openedFile, fileContent)
+      setSavedContent(fileContent)
       setMessage('Saved ' + openedFile + '.')
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not save project file.') }
     finally { setFileBusy(false) }
@@ -1159,11 +1168,11 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       </div>
       <div className="mb-2 flex items-center justify-between"><h4 className="m-0 text-xs font-semibold text-fg">Your projects</h4><span className="text-[10px] text-fg-3">{projects.length} saved</span></div>
       {selectedProject && <section className="mb-5 rounded-xl border border-line bg-primary p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h4 className="m-0 text-xs font-semibold text-fg">Project Explorer · {selectedProject.name}</h4><p className="mb-0 mt-1 truncate text-[10px] text-fg-3">{selectedProject.workspacePath}</p></div><button type="button" onClick={() => { setSelectedProject(null); setEntries([]); setOpenedFile('') }} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2">Close explorer</button></div>
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-[10px]"><button type="button" disabled={!folder || fileBusy} onClick={() => void browseProject(selectedProject, folder.split('/').slice(0, -1).join('/'))} className="rounded-lg border border-line px-2 py-1 text-fg-2 disabled:opacity-40">↑ Up</button><span className="font-mono text-fg-3">/{folder}</span><button type="button" disabled={fileBusy} onClick={() => void browseProject(selectedProject, folder)} className="rounded-lg border border-line px-2 py-1 text-fg-2">Refresh</button></div>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h4 className="m-0 text-xs font-semibold text-fg">Project Explorer · {selectedProject.name}</h4><p className="mb-0 mt-1 truncate text-[10px] text-fg-3">{selectedProject.workspacePath}</p></div><button type="button" onClick={() => { if (fileContent !== savedContent && !window.confirm('Discard unsaved changes?')) return; setSelectedProject(null); setEntries([]); setOpenedFile('') }} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2">Close explorer</button></div>
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-[10px]"><button type="button" disabled={!folder || fileBusy} onClick={() => { if (fileContent !== savedContent && !window.confirm('Discard unsaved changes?')) return; void browseProject(selectedProject, folder.split('/').slice(0, -1).join('/')) }} className="rounded-lg border border-line px-2 py-1 text-fg-2 disabled:opacity-40">↑ Up</button><span className="font-mono text-fg-3">/{folder}</span><button type="button" disabled={fileBusy} onClick={() => void browseProject(selectedProject, folder)} className="rounded-lg border border-line px-2 py-1 text-fg-2">Refresh</button></div>
         <div className="grid gap-3 md:grid-cols-[minmax(180px,0.8fr)_minmax(0,1.2fr)]">
-          <div className="max-h-64 overflow-y-auto rounded-lg border border-line p-2">{fileBusy && <p className="text-[10px] text-fg-3">Loading…</p>}{entries.map(entry => <button key={entry.path} type="button" onClick={() => entry.directory ? void browseProject(selectedProject, entry.path) : void openProjectFile(entry.path)} className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[10px] text-fg-2 hover:bg-hover"><span className="truncate">{entry.directory ? '📁 ' : '📄 '}{entry.name}</span><span className="shrink-0 text-fg-3">{entry.directory ? '' : entry.size.toLocaleString() + ' B'}</span></button>)}{!entries.length && !fileBusy && <p className="text-[10px] text-fg-3">This folder is empty.</p>}</div>
-          <div className="min-w-0"><div className="mb-2 flex items-center justify-between gap-2"><span className="truncate font-mono text-[10px] text-fg-2">{openedFile || 'Select a text file to edit'}</span><button type="button" disabled={!openedFile || fileBusy} onClick={() => void saveProjectFile()} className="rounded-lg bg-accent px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40">Save file</button></div><textarea aria-label="Project file editor" value={fileContent} onChange={event => setFileContent(event.target.value)} disabled={!openedFile || fileBusy} spellCheck={false} className="min-h-48 w-full resize-y rounded-lg border border-line bg-panel p-3 font-mono text-[10px] leading-5 text-fg disabled:opacity-50" placeholder="Open a text file from the project tree to edit it." /></div>
+          <div className="max-h-64 overflow-y-auto rounded-lg border border-line p-2">{fileBusy && <p className="text-[10px] text-fg-3">Loading…</p>}{entries.map(entry => <button key={entry.path} type="button" onClick={() => { if (fileContent !== savedContent && !window.confirm('Discard unsaved changes?')) return; if (entry.directory) void browseProject(selectedProject, entry.path); else void openProjectFile(entry.path) }} className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-[10px] text-fg-2 hover:bg-hover"><span className="truncate">{entry.directory ? '📁 ' : '📄 '}{entry.name}</span><span className="shrink-0 text-fg-3">{entry.directory ? '' : entry.size.toLocaleString() + ' B'}</span></button>)}{!entries.length && !fileBusy && <p className="text-[10px] text-fg-3">This folder is empty.</p>}</div>
+          <div className="min-w-0"><div className="mb-2 flex items-center justify-between gap-2"><span className="truncate font-mono text-[10px] text-fg-2">{openedFile ? openedFile + (fileContent !== savedContent ? ' • Unsaved' : '') : 'Select a text file to edit'}</span><button type="button" disabled={!openedFile || fileBusy} onClick={() => void saveProjectFile()} className="rounded-lg bg-accent px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40">Save file</button></div><textarea aria-label="Project file editor" value={fileContent} onChange={event => setFileContent(event.target.value)} disabled={!openedFile || fileBusy} spellCheck={false} className="min-h-48 w-full resize-y rounded-lg border border-line bg-panel p-3 font-mono text-[10px] leading-5 text-fg disabled:opacity-50" placeholder="Open a text file from the project tree to edit it." /></div>
         </div>
       </section>}
       {projects.length ? <div className="grid gap-2">{projects.map(project => <article key={project.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-primary p-3">
