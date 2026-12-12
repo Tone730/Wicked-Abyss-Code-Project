@@ -31,18 +31,32 @@ export function SystemTab() {
   const [updateNote, setUpdateNote] = useState('')
   const [canInstall, setCanInstall] = useState(false)
 
-  const refresh = () => {
-    void window.abyss.pc.info().then(setInfo)
-    void window.abyss.library.info().then(next => setLibrary(next.path))
+  const refresh = async () => {
+    try {
+      const [nextInfo, nextLibrary] = await Promise.all([
+        window.abyss.pc.info(),
+        window.abyss.library.info(),
+      ])
+      setInfo(nextInfo)
+      setLibrary(nextLibrary.path)
+    } catch (error) {
+      toast('error', error instanceof Error ? error.message : String(error))
+    }
   }
-  useEffect(refresh, [])
+  useEffect(() => { void refresh() }, [])
 
   const optimize = async () => {
     setBusy('optimize')
-    const view = await window.abyss.pc.optimize()
-    setSettingsView(view)
-    setBusy(null)
-    toast('ok', t('system.optimized'))
+    try {
+      const view = await window.abyss.pc.optimize()
+      setSettingsView(view)
+      toast('ok', t('system.optimized'))
+      await refresh()
+    } catch (error) {
+      toast('error', error instanceof Error ? error.message : String(error))
+    } finally {
+      setBusy(null)
+    }
   }
 
   const checkUpdate = async () => {
@@ -72,10 +86,15 @@ export function SystemTab() {
 
   const clear = async () => {
     setBusy('cache')
-    const result = await window.abyss.pc.clearCache()
-    setBusy(null)
-    refresh()
-    toast('ok', t('system.cleared', { size: formatBytes(result.bytes) }))
+    try {
+      const result = await window.abyss.pc.clearCache()
+      toast('ok', t('system.cleared', { size: formatBytes(result.bytes) }))
+      await refresh()
+    } catch (error) {
+      toast('error', error instanceof Error ? error.message : String(error))
+    } finally {
+      setBusy(null)
+    }
   }
 
   return (
@@ -135,7 +154,7 @@ export function SystemTab() {
             <p className="m-0 mt-1 text-[12.5px] leading-relaxed text-fg-3">{t('system.library_desc')}</p>
             <p className="m-0 mt-2 truncate font-mono text-[11.5px] text-fg-4">{library}</p>
           </div>
-          <Button variant="secondary" onClick={async () => { setSettingsView(await window.abyss.library.pick()); refresh() }}>{t('connection.change')}</Button>
+          <Button variant="secondary" onClick={async () => { try { setSettingsView(await window.abyss.library.pick()); await refresh() } catch (error) { toast('error', error instanceof Error ? error.message : String(error)) } }}>{t('connection.change')}</Button>
         </div>
       </section>
     </div>
