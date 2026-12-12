@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import fs from 'node:fs'
 import type {
   AgentEvent,
   ApprovalDecision,
@@ -26,6 +25,7 @@ import { activePlugins, pick, type Plugin } from './plugins'
 import { subagentPrompt, systemPrompt, TITLE_SYSTEM } from './prompts'
 import { askedToRepeat, cutLoop, looping } from './repeat'
 import { parseReviewerVerdict } from './reviewer-verdict'
+import { reviewerReadRequiresApproval } from './reviewer-paths'
 import { getApiKey, getSettings, workspaceOf } from './settings'
 import { bump, recordChat } from './store'
 import { findTool, isInside, runTool, TOOLS, type Tool, type ToolKind } from './tools'
@@ -224,24 +224,9 @@ async function executeTool(
   const allowed = chatAllow.get(chat.id) ?? new Set<ToolKind>()
   // Subagents may inspect freely, but every shell/exec action requires a fresh user decision.
   // Do not let full-access mode or a prior chat-wide grant silently authorize reviewer execution.
-  let reviewerReadOutside = false
-  if (forceExecApproval && tool.kind === 'read') {
-    try {
-      const workspaceReal = fs.realpathSync.native(chat.workspace)
-      reviewerReadOutside = tool.paths(use.input, chat.workspace).some(p => {
-        try {
-          // Resolve symlinks before checking containment; lexical paths alone can
-          // disguise a link from inside the workspace to a file outside it.
-          return !isInside(fs.realpathSync.native(p), workspaceReal)
-        } catch {
-          // If a path cannot be canonicalized, fail closed and ask the user.
-          return true
-        }
-      })
-    } catch {
-      reviewerReadOutside = true
-    }
-  }
+  const reviewerReadOutside = forceExecApproval && tool.kind === 'read'
+    ? reviewerReadRequiresApproval(chat.workspace, tool.paths(use.input, chat.workspace))
+    : false
   const reason = forceExecApproval && tool.kind === 'exec'
     ? (use.input.visible === true ? 'exec-window' : 'exec')
     : reviewerReadOutside
