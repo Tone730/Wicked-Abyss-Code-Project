@@ -47,6 +47,8 @@ jobs:
         run: pnpm test:video-ascii
       - name: Run subtitle parser and conversion tests
         run: pnpm test:subtitles
+      - name: Run procedural game asset tests
+        run: pnpm test:game-assets
 
       - name: Build renderer and Electron bundles
         run: pnpm build
