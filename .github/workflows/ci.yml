@@ -61,6 +61,25 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Generate 256px+ Wicked AI Windows icon
+        shell: pwsh
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP 'wicked-icon-tools'
+          npm install --prefix $tools @resvg/resvg-js png-to-ico
+          @'
+          const fs = require('node:fs')
+          const path = require('node:path')
+          const root = path.join(process.env.RUNNER_TEMP, 'wicked-icon-tools', 'node_modules')
+          const { Resvg } = require(path.join(root, '@resvg', 'resvg-js'))
+          const pngToIco = require(path.join(root, 'png-to-ico'))
+          async function main() {
+            const svg = fs.readFileSync('resources/icons/wicked-ai.svg')
+            const png = new Resvg(svg, { fitTo: { mode: 'width', value: 1024 } }).render().asPng()
+            fs.writeFileSync('build/icon.ico', await pngToIco(png))
+          }
+          main().catch(error => { console.error(error); process.exit(1) })
+          '@ | node
+
       - name: Build Windows x64 installer
         run: pnpm dist
 
