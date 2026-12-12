@@ -2277,7 +2277,7 @@ const analyzeGameMeshTopology: Tool = {
 }
 
 import { discoverGhidra } from '../shared/re-tools'
-import { inspectBinaryHeader } from '../shared/re-binary'
+import { inspectBinaryHeader, inspectPeDirectories } from '../shared/re-binary'
 
 const inspectBinaryHeaderTool: Tool = {
   kind: 'read',
@@ -2302,6 +2302,7 @@ const inspectBinaryHeaderTool: Tool = {
       }
     } finally { await handle.close() }
     const report = inspectBinaryHeader(header)
+    const directories = report.format === 'PE' ? inspectPeDirectories(header) : null
     return { text: [
       `Binary header report: ${file}`,
       `Format: ${report.format}`,
@@ -2310,6 +2311,12 @@ const inspectBinaryHeaderTool: Tool = {
       `Byte order: ${report.endian ?? 'unknown'}`,
       `File type: ${report.fileType ?? 'unknown'}`,
       ...report.details.map(item => '- ' + item),
+      ...(directories ? [
+        `Imported DLLs (${directories.imports.length}): ${directories.imports.join(', ') || 'none found'}`,
+        `Exported names (${directories.exports.length}): ${directories.exports.join(', ') || 'none found'}`,
+        ...directories.issues.map(item => 'Directory note: ' + item),
+        ...directories.limitations.map(item => 'Directory limitation: ' + item),
+      ] : []),
       ...report.limitations.map(item => 'Note: ' + item),
       'The file was read as data only; it was not executed or modified.',
     ].join('\\n') }
