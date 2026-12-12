@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { inspectTextureImage, analyzeMtlMaterials, analyzeObjLod, analyzeObjBounds, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, parseMtlTexturePath, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj } from '../shared/game-assets.ts'
+import { inspectTextureImage, transformObjUvs, analyzeMtlMaterials, analyzeObjLod, analyzeObjBounds, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, parseMtlTexturePath, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj } from '../shared/game-assets.ts'
 
 test('generates valid box, cylinder, cone, and sphere OBJ meshes', () => {
   for (const shape of ['box', 'cylinder', 'cone', 'sphere', 'torus', 'plane', 'stairs', 'low_poly_rock']) {
@@ -310,4 +310,19 @@ test('texture headers report PNG, JPEG, DDS and BMP dimensions', () => {
 test('texture header inspection rejects truncated and unknown data', () => {
   assert.throws(() => inspectTextureImage(new Uint8Array([137,80,78,71])), /Unsupported, truncated, or malformed/)
   assert.throws(() => inspectTextureImage(new Uint8Array([1,2,3,4,5])), /Unsupported, truncated, or malformed/)
+})
+test('OBJ UV transform applies global scale and offset while preserving seams and vt suffixes', () => {
+  const source = ['# keep this comment', 'vt 0 0 0.5', 'vt 1 0 0.5', 'vt 0 1 0.5', 'v 0 0 0', 'v 1 0 0', 'v 0 1 0', 'f 1/1 2/2 3/3'].join('\n')
+  const result = transformObjUvs(source, { scaleU:2, scaleV:0.5, offsetU:-1, offsetV:0.25 })
+  assert.equal(result.coordinates, 3)
+  assert.deepEqual(result.boundsBefore, { min:[0,0], max:[1,1] })
+  assert.deepEqual(result.boundsAfter, { min:[-1,0.25], max:[1,0.75] })
+  assert.ok(result.obj.includes('vt -1 0.25 0.5'))
+  assert.ok(result.obj.includes('f 1/1 2/2 3/3'))
+  assert.ok(result.obj.includes('# keep this comment'))
+})
+test('OBJ UV transform rejects missing records and invalid scales', () => {
+  assert.throws(() => transformObjUvs('v 0 0 0', {}), /no texture-coordinate/)
+  assert.throws(() => transformObjUvs('vt 0 0', { scaleU:0 }), /finite and non-zero/)
+  assert.throws(() => transformObjUvs('vt 0 0', { offsetV:Number.NaN }), /finite and non-zero/)
 })

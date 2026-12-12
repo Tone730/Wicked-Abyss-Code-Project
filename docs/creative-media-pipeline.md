@@ -60,3 +60,8 @@ CI installs FFmpeg and a monospace font, then renders real two-frame GIF and MP4
 ## Inspect game texture images
 
 Use `inspect_texture_image` for a PNG, JPEG, DDS, BMP, or WebP texture. It reads image headers and reports dimensions plus available bit-depth, channel, and compression/pixel-format metadata. It does not decode pixels, inspect embedded color profiles or mipmap contents, repair images, or guarantee compatibility with a specific Roblox, FiveM, or RedM importer. Unsupported or malformed headers are reported instead of guessed.
+
+
+## Transform game-mesh UVs
+
+`transform_game_mesh_uvs` creates a new OBJ copy after applying global U/V scale and offset values to every `vt` record. This supports texture tiling, repositioning, and mirroring (negative scales) while preserving shared UV indices and seams. Coordinates are deliberately not clamped to 0..1 because tiled and atlas UVs may be intentional. The tool does not unwrap, repack, relax, or automatically fix UV islands; review the result in Blender or the target game workflow. The source file is never overwritten.

@@ -20,7 +20,7 @@ import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
 import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, parseFfmpegShowInfoTimestamp, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
-import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjLod, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, parseMtlTexturePath, inspectTextureImage, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
+import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjLod, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, parseMtlTexturePath, inspectTextureImage, transformObjUvs, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 import { inspectGameProjectManifest } from '../shared/game-project'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
@@ -2202,6 +2202,33 @@ const inspectTextureImageTool: Tool = {
   },
 }
 
+const transformGameMeshUvs: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'transform_game_mesh_uvs',
+    description: 'Create a separate Wavefront OBJ copy with a global UV scale and offset. Preserves UV seams and allows coordinates outside 0..1 for intentional tiling; does not unwrap, pack, clamp, or overwrite the source.',
+    input_schema: { type:'object', properties: { input:{type:'string',description:'Source OBJ path.'}, output:{type:'string',description:'New destination OBJ path.'}, scale_u:{type:'number',description:'U scale; finite and non-zero. Default 1.'}, scale_v:{type:'number',description:'V scale; finite and non-zero. Default 1.'}, offset_u:{type:'number',description:'U offset. Default 0.'}, offset_v:{type:'number',description:'V offset. Default 0.'} }, required:['input','output'] },
+  },
+  paths: (input, ws) => [resolvePath(str(input,'input'),ws), resolvePath(str(input,'output'),ws)],
+  async run(input, ctx) {
+    const sourcePath = resolvePath(str(input,'input'),ctx.workspace), outputPath = resolvePath(str(input,'output'),ctx.workspace)
+    if (!/\.obj$/i.test(sourcePath) || !/\.obj$/i.test(outputPath)) throw new ToolError('UV transform currently supports Wavefront .obj files only.')
+    if (path.resolve(sourcePath) === path.resolve(outputPath)) throw new ToolError('Choose a different output path; the source mesh is never overwritten.')
+    const source = await fs.promises.readFile(sourcePath,'utf8').catch(() => null)
+    if (source === null) throw new ToolError('Source mesh not found: ' + sourcePath)
+    let result
+    try { result = transformObjUvs(source, { scaleU: typeof input.scale_u === 'number' ? input.scale_u : undefined, scaleV: typeof input.scale_v === 'number' ? input.scale_v : undefined, offsetU: typeof input.offset_u === 'number' ? input.offset_u : undefined, offsetV: typeof input.offset_v === 'number' ? input.offset_v : undefined }) }
+    catch (error) { throw new ToolError(error instanceof Error ? error.message : String(error)) }
+    await fs.promises.mkdir(path.dirname(outputPath),{recursive:true})
+    const temporary = outputPath + '.' + process.pid + '.' + Date.now() + '.tmp'
+    try { await fs.promises.writeFile(temporary,result.obj,{flag:'wx'}); await fs.promises.link(temporary,outputPath); await fs.promises.rm(temporary,{force:true}) }
+    catch (error) { await fs.promises.rm(temporary,{force:true}).catch(() => {}); if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new ToolError('Output already exists; choose a new destination.'); throw error }
+    const before = result.boundsBefore ? 'U '+result.boundsBefore.min[0]+'..'+result.boundsBefore.max[0]+', V '+result.boundsBefore.min[1]+'..'+result.boundsBefore.max[1] : 'none'
+    const after = result.boundsAfter ? 'U '+result.boundsAfter.min[0]+'..'+result.boundsAfter.max[0]+', V '+result.boundsAfter.min[1]+'..'+result.boundsAfter.max[1] : 'none'
+    return { text:'Transformed UV OBJ copy: '+outputPath+'\nTexture coordinates changed: '+result.coordinates+'\nBounds before: '+before+'\nBounds after: '+after+'\nSource preserved. UVs were transformed uniformly per coordinate record; inspect seams and texture appearance in the target application.' }
+  },
+}
+
 const inspectGameMeshUvs: Tool = {
   kind: 'read',
   schema: {
@@ -2290,7 +2317,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,

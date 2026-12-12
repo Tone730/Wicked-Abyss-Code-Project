@@ -173,3 +173,15 @@ test('texture image inspector is registered and documents header-only validation
   assert.ok(implementation.includes('Header metadata only'))
   assert.ok(tools.includes('inspectTextureImageTool'))
 })
+
+test('UV transform tool is registered and writes a separate output without unwrapping claims', () => {
+  const start = tools.indexOf('const transformGameMeshUvs: Tool = {')
+  const end = tools.indexOf('const inspectGameMeshUvs: Tool = {', start)
+  assert.ok(start >= 0 && end > start, 'UV transform tool not found')
+  const implementation = tools.slice(start,end)
+  assert.ok(implementation.includes("name:'transform_game_mesh_uvs'"))
+  assert.ok(implementation.includes('transformObjUvs(source'))
+  assert.ok(implementation.includes('fs.promises.link(temporary,outputPath)'))
+  assert.ok(implementation.includes('Source preserved'))
+  assert.ok(tools.includes('transformGameMeshUvs, inspectGameMeshUvs'))
+})

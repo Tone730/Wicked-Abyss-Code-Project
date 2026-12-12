@@ -806,3 +806,25 @@ export function inspectTextureImage(data: Uint8Array): TextureImageMetadata {
   }
   return fail()
 }
+export interface ObjUvTransformOptions { scaleU?: number; scaleV?: number; offsetU?: number; offsetV?: number }
+export interface ObjUvTransformReport { obj: string; coordinates: number; boundsBefore: { min: [number, number]; max: [number, number] } | null; boundsAfter: { min: [number, number]; max: [number, number] } | null }
+/** Apply a global affine scale/offset to every OBJ vt record, preserving seams and allowing intentional tiling outside 0..1. */
+export function transformObjUvs(source: string, options: ObjUvTransformOptions = {}): ObjUvTransformReport {
+  const scaleU = options.scaleU ?? 1, scaleV = options.scaleV ?? 1, offsetU = options.offsetU ?? 0, offsetV = options.offsetV ?? 0
+  if (![scaleU, scaleV, offsetU, offsetV].every(Number.isFinite) || scaleU === 0 || scaleV === 0) throw new Error('UV scales must be finite and non-zero; offsets must be finite.')
+  const before: Array<[number, number]> = [], after: Array<[number, number]> = []
+  let coordinates = 0
+  const lines = source.replace(/\r\n?/g, '\n').split('\n').map(raw => {
+    const match = /^(\s*vt\s+)(\S+)\s+(\S+)(.*)$/.exec(raw)
+    if (!match) return raw
+    const u = Number(match[2]), v = Number(match[3])
+    if (!Number.isFinite(u) || !Number.isFinite(v)) throw new Error('Cannot transform invalid OBJ texture-coordinate values.')
+    const nextU = u * scaleU + offsetU, nextV = v * scaleV + offsetV
+    if (!Number.isFinite(nextU) || !Number.isFinite(nextV)) throw new Error('UV transform produced a non-finite coordinate.')
+    before.push([u, v]); after.push([nextU, nextV]); coordinates++
+    return match[1] + Number(nextU.toFixed(9)).toString() + ' ' + Number(nextV.toFixed(9)).toString() + match[4]
+  })
+  if (!coordinates) throw new Error('OBJ contains no texture-coordinate (vt) records.')
+  const bounds = (values: Array<[number, number]>) => values.length ? { min:[Math.min(...values.map(p => p[0])),Math.min(...values.map(p => p[1]))] as [number,number], max:[Math.max(...values.map(p => p[0])),Math.max(...values.map(p => p[1]))] as [number,number] } : null
+  return { obj: lines.join('\n'), coordinates, boundsBefore: bounds(before), boundsAfter: bounds(after) }
+}
