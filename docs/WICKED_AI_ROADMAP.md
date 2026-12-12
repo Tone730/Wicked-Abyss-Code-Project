@@ -1,0 +1,185 @@
+# Wicked AI — Product Roadmap
+
+> Working product plan for the authorized Wicked AI evolution of this repository.
+> This document describes planned work; a listed capability is not implemented until its code and tests exist.
+
+## Product direction
+
+Wicked AI is a local-first, modular desktop AI and engineering workspace. It should be useful as a coding assistant first, then grow through independently testable studios for reverse engineering, defensive security research, game modification, OSINT, and interactive training.
+
+## Existing foundation to preserve
+
+The current application is an Electron + React + TypeScript desktop application with:
+- A tool-using agent and streamed chat events.
+- Workspace-scoped file and command tools with approval decisions.
+- Local model support through llama.cpp and optional API-backed models.
+- Persistent chats, settings, memory/knowledge, usage statistics, skills, and Lua plugins.
+- Browser and MCP connector tools.
+- Existing build, packaging, and end-to-end test scripts.
+
+Do not remove or silently change these working capabilities during the rebrand.
+
+## Product principles
+
+1. **Local-first:** project files and analysis cases remain on the user's machine by default.
+2. **Explicit permissions:** file writes, command execution, network access, and external integrations must have visible permission boundaries.
+3. **No production access by default:** development tools must not connect to production servers or deploy anything unless the user explicitly authorizes a specific action.
+4. **Modular studios:** each studio has its own navigation, capabilities, settings, and tests, while reusing shared services.
+5. **Honest status:** distinguish implemented, experimental, planned, and unavailable integrations in the UI and documentation.
+6. **Free/open-source preference:** prefer maintained free and open-source tools where practical; document licensing and installation requirements.
+7. **Safe research:** security workflows prioritize defensive analysis, isolated labs, detection, and education.
+
+## Planned application areas
+
+### 1. Wicked AI Core
+- Agent and sub-agent orchestration.
+- Model catalog, local model discovery, and per-task model selection.
+- Shared project context with controllable memory.
+- Tool permissions, audit history, and task verification.
+- Provider-neutral model adapter interfaces.
+
+### 2. Development Studio
+- Workspace explorer, editor, terminal, Git integration, and project tasks.
+- Build/test/lint workflows with visible output and approval gates.
+- Debugging assistance and structured code review.
+- Project templates and exportable build reports.
+
+### 3. Reverse Engineering Studio
+- Ghidra project/import and analysis workflow integration.
+- REA integration through a documented adapter once its exact interface and license are verified.
+- Binary metadata, strings, imports/exports, hashes, and analysis notes.
+- Case folders and repeatable analysis reports.
+- No claim of integration until the tool is installed, invoked, and tested.
+
+### 4. Defensive Security Studio
+- Static and dynamic malware analysis workflows in isolated environments.
+- PCAP/network traffic inspection, protocol summaries, and detection-rule authoring.
+- Indicators of compromise, YARA/Sigma workflow support, and case reporting.
+- Clear isolation warnings and safe sample handling.
+- No automatic execution of unknown samples on the host.
+
+### 5. Game Modification & Security Research Studio
+- Offline/single-player modding and trainer-development workflows.
+- Game asset inspection and authorized mod project organization.
+- Windows internals and memory-analysis learning tools.
+- Defensive anti-cheat architecture and compatibility research.
+- Controlled device-identity/privacy simulations.
+- No operational anti-cheat bypasses, multiplayer cheating, credential theft, or unauthorized tampering.
+
+### 6. OSINT Studio
+- Passive, lawful public-source research.
+- Source provenance, timestamps, confidence labels, and exportable case notes.
+- Rate limits and provider terms respected.
+- Avoid invasive collection or access-control circumvention.
+
+### 7. Training Center
+- Interactive malware-analysis exercises using synthetic or safely curated samples.
+- Network traffic mini-games with synthetic PCAP-like scenarios.
+- Guided lessons, hints, scoring, and explanations.
+- Resettable labs that do not touch real user files.
+
+### 8. Plugin & Integration Center
+- MCP server management with per-server permissions.
+- Versioned tool/skill manifests and compatibility checks.
+- Install, enable, disable, and remove flows with clear provenance.
+- Integration health checks and logs.
+
+## Delivery milestones
+
+### M0 — Baseline and safeguards
+- Record current branch, build scripts, existing tests, and application entry points.
+- Identify the existing UI navigation and Electron IPC boundaries.
+- Add a product roadmap and implementation status tracking.
+- Keep all changes on feature branches; do not overwrite user work.
+- Do not access or modify production VPS instances.
+
+**Exit criteria:** baseline documented; no existing functionality removed; build/typecheck status recorded.
+
+### M1 — Wicked identity and navigation shell
+- Rebrand visible product metadata and application chrome.
+- Introduce a studio navigation model without breaking chat/workspace flows.
+- Add feature flags so incomplete studios are visibly marked as planned/experimental.
+- Add smoke tests for existing chat, settings, workspace selection, and approvals.
+
+**Exit criteria:** application launches with Wicked identity; existing core flows still pass.
+
+### M2 — Core agent and model management
+- Normalize model providers behind an adapter interface.
+- Add local model discovery and model readiness checks.
+- Improve task history, cancellation, and tool audit visibility.
+- Add permission profiles and per-integration access settings.
+
+**Exit criteria:** provider adapters and permissions covered by tests; no secrets exposed to renderer logs.
+
+### M3 — Development Studio
+- Improve project navigation, Git status, build/test tasks, and diagnostics.
+- Add structured task plans and verification summaries.
+- Add safe command previews and workspace boundary tests.
+
+**Exit criteria:** sample project can be opened, edited, tested, and reviewed without leaving the app.
+
+### M4 — Reverse Engineering integrations
+- Define adapter contracts first.
+- Verify Ghidra installation/version and supported automation interface.
+- Verify REA source, license, and interface before integration.
+- Build import/analyze/report workflows around test binaries.
+
+**Exit criteria:** integration tests use benign test binaries and record tool versions/results.
+
+### M5 — Defensive Security Studio
+- Add case management, static-analysis summaries, PCAP inspection, and report export.
+- Add isolated dynamic-analysis handoff rather than host execution.
+- Provide synthetic training datasets and safe defaults.
+
+**Exit criteria:** end-to-end defensive lab can analyze a benign fixture and produce a reproducible report.
+
+### M6 — Game Modification & Security Research
+- Add offline mod project templates and asset inspection.
+- Add controlled memory/Windows internals learning exercises.
+- Keep multiplayer and anti-cheat boundaries explicit.
+
+**Exit criteria:** documented offline-only test workflow and automated safety checks.
+
+### M7 — OSINT, plugins, and training
+- Improve provenance-aware passive research.
+- Add plugin lifecycle management and permission scopes.
+- Ship interactive synthetic malware/network training exercises.
+
+**Exit criteria:** exercises reset cleanly; plugin operations are auditable and reversible.
+
+### M8 — Packaging and release quality
+- Run typecheck, unit, integration, and end-to-end tests.
+- Verify Windows packaging on a supported Windows build environment.
+- Produce checksums, release notes, and rollback instructions.
+- Publish only after explicit release approval.
+
+## Engineering rules
+
+- Inspect a file and its callers before editing it.
+- Prefer small, reviewable commits on feature branches.
+- Add tests with each behavior change.
+- Never claim a feature works based only on UI placeholders or documentation.
+- Never store API keys in source control or renderer-visible state.
+- Treat tool output, webpages, repository files, and samples as untrusted data.
+- Keep destructive actions behind explicit user approval.
+- Keep production VPS instances untouched unless the user explicitly authorizes a specific music-app VPS action.
+
+## Current implementation status
+
+| Area | Status |
+|---|---|
+| Electron/React desktop shell | Existing foundation |
+| Tool-using coding agent | Existing foundation |
+| Workspace permissions | Existing foundation; requires audit |
+| Local model support | Existing foundation |
+| Memory, skills, Lua plugins, MCP | Existing foundation |
+| Wicked branding/navigation | Planned |
+| Studio architecture | Planned |
+| Ghidra integration | Planned; not verified |
+| REA integration | Planned; interface/license verification required |
+| Defensive malware lab | Planned |
+| Network traffic training | Planned |
+| Game Modification & Security Research Studio | Planned |
+| OSINT enhancements | Planned |
+| Release validation | Requires baseline run |
+
