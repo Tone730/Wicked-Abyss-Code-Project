@@ -231,6 +231,11 @@ export function ConnectionTab() {
             {localChecking ? <><Spinner size={13} /> Checking</> : 'Refresh'}
           </Button>
         </div>
+        {localInfo?.serverAvailable && (
+          <p className="m-0 mt-2 text-[11px] text-fg-3">
+            Installed runtime: <span className="font-medium text-fg-2">{localInfo.runtimeBackend === 'vulkan' ? 'Vulkan' : localInfo.runtimeBackend === 'cuda124' ? 'NVIDIA CUDA 12.4' : localInfo.runtimeBackend === 'cuda135' ? 'NVIDIA CUDA 13.5' : localInfo.runtimeBackend === 'cpu' ? 'CPU' : 'Existing runtime (backend unknown)'}</span>
+          </p>
+        )}
         {runtimeProgress && (
           <div className="mt-3">
             <div className="flex items-center justify-between gap-2 text-[11px] text-fg-3">
