@@ -633,6 +633,63 @@ const runCommand: Tool = {
   },
 }
 
+const registerMediaAsset: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'register_media_asset',
+    description: 'Register a source or generated file in a Wicked AI media project's project.json manifest. Keeps a searchable record of extracted frames, ASCII sequences/players, subtitle tracks, media assets, and final exports. Updates only the manifest.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        project: { type: 'string', description: 'Media project root containing project.json.' },
+        file: { type: 'string', description: 'Existing file path inside the project folder.' },
+        stage: { type: 'string', enum: ['source', 'frame', 'ascii', 'subtitle', 'asset', 'export'], description: 'Pipeline stage for this file.' },
+        kind: { type: 'string', description: 'File kind, e.g. video, image, html-player, ascii-sequence, srt, vtt, audio, model.' },
+        description: { type: 'string', description: 'Optional note describing this asset or its role.' },
+      },
+      required: ['project', 'file', 'stage', 'kind'],
+    },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'project'), ws), resolvePath(str(input, 'file'), ws)],
+  async run(input, ctx) {
+    const root = resolvePath(str(input, 'project'), ctx.workspace)
+    const file = resolvePath(str(input, 'file'), ctx.workspace)
+    const stage = str(input, 'stage')
+    const kind = str(input, 'kind').trim()
+    const description = str(input, 'description', false).trim()
+    if (!['source', 'frame', 'ascii', 'subtitle', 'asset', 'export'].includes(stage)) throw new ToolError('Unsupported media project stage.')
+    if (!/^[a-z0-9][a-z0-9._-]{0,47}$/i.test(kind)) throw new ToolError('Asset kind must be a short identifier (letters, numbers, dot, underscore, hyphen).')
+    if (description.length > 500) throw new ToolError('Asset description must be 500 characters or fewer.')
+    const relative = path.relative(root, file)
+    if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) throw new ToolError('Registered asset must be inside the media project folder.')
+    const manifestPath = path.join(root, 'project.json')
+    const [manifestSource, stat] = await Promise.all([
+      fs.promises.readFile(manifestPath, 'utf8').catch(() => null),
+      fs.promises.stat(file).catch(() => null),
+    ])
+    if (manifestSource === null) throw new ToolError('Wicked AI project.json not found. Create a media project first.')
+    if (!stat?.isFile()) throw new ToolError(`Asset file not found: ${file}`)
+    let manifest: { schemaVersion?: number; application?: string; assets?: Array<Record<string, unknown>> }
+    try { manifest = JSON.parse(manifestSource) } catch { throw new ToolError('Project manifest contains invalid JSON; refusing to replace it.') }
+    if (manifest.schemaVersion !== 1 || manifest.application !== 'Wicked AI' || !Array.isArray(manifest.assets)) {
+      throw new ToolError('Project manifest format is not recognized; refusing to modify it.')
+    }
+    const record = {
+      path: relative.split(path.sep).join('/'),
+      stage,
+      kind,
+      description,
+      sizeBytes: stat.size,
+      registeredAt: new Date().toISOString(),
+    }
+    const index = manifest.assets.findIndex(asset => asset.path === record.path)
+    if (index >= 0) manifest.assets[index] = record
+    else manifest.assets.push(record)
+    await writeTextAtomically(manifestPath, JSON.stringify(manifest, null, 2) + '\n', true)
+    return { text: `Registered media project asset: ${record.path}\nStage: ${stage} | Kind: ${kind} | Size: ${stat.size} bytes\nManifest now tracks ${manifest.assets.length} asset(s).` }
+  },
+}
+
 const createMediaProject: Tool = {
   kind: 'write',
   schema: {
@@ -1584,7 +1641,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, inspectMediaFile, videoToAscii, asciiPlayerExport, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, scaffoldGameProject, generateGameMeshTool, validateGameMesh,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, scaffoldGameProject, generateGameMeshTool, validateGameMesh,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
