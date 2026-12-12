@@ -166,3 +166,59 @@ test('rejects malformed Mach-O LC_RPATH offsets', () => {
   assert.deepEqual(report.rpaths, [])
   assert.ok(report.issues.some(issue => issue.includes('LC_RPATH path offset')))
 })
+
+function makePeWithImports({ ordinal = false, is64 = false } = {}) {
+  const pe = 0x80
+  const optionalSize = is64 ? 240 : 224
+  const sectionTable = pe + 24 + optionalSize
+  const raw = 0x200
+  const bytes = Buffer.alloc(0x600)
+  bytes.write('MZ', 0, 'ascii')
+  bytes.writeUInt32LE(pe, 0x3c)
+  bytes.write('PE\\0\\0', pe, 'binary')
+  bytes.writeUInt16LE(is64 ? 0x8664 : 0x014c, pe + 4)
+  bytes.writeUInt16LE(1, pe + 6)
+  bytes.writeUInt16LE(optionalSize, pe + 20)
+  const optional = pe + 24
+  bytes.writeUInt16LE(is64 ? 0x20b : 0x10b, optional)
+  bytes.writeUInt32LE(16, optional + (is64 ? 108 : 92))
+  const directory = optional + (is64 ? 112 : 96) + 8
+  bytes.writeUInt32LE(0x1000, directory)
+  bytes.writeUInt32LE(40, directory + 4)
+  bytes.write('.rdata', sectionTable, 'ascii')
+  bytes.writeUInt32LE(0x400, sectionTable + 8)
+  bytes.writeUInt32LE(0x1000, sectionTable + 12)
+  bytes.writeUInt32LE(0x400, sectionTable + 16)
+  bytes.writeUInt32LE(raw, sectionTable + 20)
+  // Import descriptor: OriginalFirstThunk, DLL name RVA, and FirstThunk.
+  bytes.writeUInt32LE(0x1040, raw)
+  bytes.writeUInt32LE(0x1080, raw + 12)
+  bytes.writeUInt32LE(0x1060, raw + 16)
+  bytes.writeUInt32LE(0, raw + 20)
+  const width = is64 ? 8 : 4
+  const writeThunk = (offset, value) => is64 ? bytes.writeBigUInt64LE(BigInt(value), offset) : bytes.writeUInt32LE(Number(value), offset)
+  writeThunk(raw + 0x40, ordinal ? (is64 ? 0x8000000000000007n : 0x80000007n) : 0x1090)
+  writeThunk(raw + 0x40 + width, 0)
+  writeThunk(raw + 0x60, ordinal ? (is64 ? 0x8000000000000007n : 0x80000007n) : 0x1090)
+  writeThunk(raw + 0x60 + width, 0)
+  bytes.write('KERNEL32.dll\\0', raw + 0x80, 'binary')
+  bytes.writeUInt16LE(0, raw + 0x90)
+  bytes.write(ordinal ? '' : 'CreateFileW\\0', raw + 0x92, 'binary')
+  return bytes
+}
+
+test('extracts named imported PE functions alongside their DLLs', () => {
+  const report = inspectPeDirectories(makePeWithImports())
+  assert.deepEqual(report.imports, ['KERNEL32.dll'])
+  assert.deepEqual(report.importedFunctions, [{ library: 'KERNEL32.dll', name: 'CreateFileW' }])
+})
+
+test('reports ordinal-only PE imports without inventing function names', () => {
+  const report = inspectPeDirectories(makePeWithImports({ ordinal: true }))
+  assert.deepEqual(report.importedFunctions, [{ library: 'KERNEL32.dll', name: 'ordinal #7', ordinal: 7 }])
+})
+
+test('extracts imported function names from PE32+ thunk tables', () => {
+  const report = inspectPeDirectories(makePeWithImports({ is64: true }))
+  assert.deepEqual(report.importedFunctions, [{ library: 'KERNEL32.dll', name: 'CreateFileW' }])
+})
