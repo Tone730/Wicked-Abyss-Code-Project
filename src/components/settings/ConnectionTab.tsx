@@ -226,6 +226,7 @@ export function ConnectionTab() {
           {LOCAL_MODEL_LIBRARY.map(model => {
             const installed = Boolean(localInfo?.models.includes(model.id))
             const selected = settings.model === model.id
+            const progress = downloadProgress[model.id]
             return (
               <div key={model.id} className="rounded-xl border border-line p-3">
                 <div className="flex flex-wrap items-center gap-2">
@@ -254,11 +255,11 @@ export function ConnectionTab() {
                     <Button variant="primary" onClick={() => void downloadModel(model.id)}>Download model</Button>
                   )}
                 </div>
-                {downloadProgress[model.id] && (
+                {progress && (
                   <div className="mt-3">
                     <div className="flex items-center justify-between gap-2 text-[11px] text-fg-3">
-                      <span>{downloadProgress[model.id].phase === 'connecting' ? 'Connecting to model host…' : downloadProgress[model.id].phase === 'verifying' ? 'Verifying GGUF file…' : 'Downloading model…'}</span>
-                      <span className="tabular-nums">{downloadProgress[model.id].percent === null ? formatBytes(downloadProgress[model.id].receivedBytes) : `${downloadProgress[model.id].percent}% · ${formatBytes(downloadProgress[model.id].receivedBytes)}`}{downloadProgress[model.id].totalBytes ? ` / ${formatBytes(downloadProgress[model.id].totalBytes!)}` : ''}</span>
+                      <span>{progress.phase === 'connecting' ? 'Connecting to model host…' : downloadProgress[model.id].phase === 'verifying' ? 'Verifying GGUF file…' : 'Downloading model…'}</span>
+                      <span className="tabular-nums">{progress.percent === null ? formatBytes(progress.receivedBytes) : `${downloadProgress[model.id].percent}% · ${formatBytes(downloadProgress[model.id].receivedBytes)}`}{progress.totalBytes ? ` / ${formatBytes(downloadProgress[model.id].totalBytes!)}` : ''}</span>
                     </div>
                     <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-canvas">
                       <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${downloadProgress[model.id].percent ?? 3}%` }} />
