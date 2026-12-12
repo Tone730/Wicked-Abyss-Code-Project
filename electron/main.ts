@@ -305,6 +305,20 @@ function registerIpc(): void {
     return { saved: true, size: Buffer.byteLength(content, 'utf8') }
   })
 
+  handle('workspace:project-files:create', async (rootInput: string, relativeInput: string) => {
+    if (typeof rootInput !== 'string' || !rootInput.trim() || typeof relativeInput !== 'string') throw new Error('Choose a project folder and file name.')
+    const root = await fs.promises.realpath(path.resolve(rootInput))
+    const relative = relativeInput.replace(/\\/g, '/')
+    if (!relative || relative.startsWith('/') || /^[a-zA-Z]:/.test(relative) || relative.split('/').some(part => !part || part === '.' || part === '..')) throw new Error('Choose a new file path inside the project folder.')
+    const target = path.resolve(root, ...relative.split('/'))
+    if (!target.startsWith(root + path.sep)) throw new Error('Project file path is outside the workspace.')
+    const parent = await fs.promises.realpath(path.dirname(target))
+    if (parent !== root && !parent.startsWith(root + path.sep)) throw new Error('The new file must stay inside the project folder.')
+    const handle = await fs.promises.open(target, 'wx')
+    await handle.close()
+    return { created: true, path: relative }
+  })
+
   handle('workspace:open', (dir?: string) => {
     const target = typeof dir === 'string' && dir ? dir : workspaceOf(getSettings())
     fs.mkdirSync(target, { recursive: true })
