@@ -32,6 +32,7 @@ test('escapes markup in embedded frame data and validates player settings', asyn
   assert.ok(!html.includes('</script><script>alert(1)</script>'))
   assert.throws(() => buildAsciiPlayerHtml({ frames: [], fps: 6 }))
   assert.throws(() => buildAsciiPlayerHtml({ frames: ['x'], fps: 0 }))
+  assert.doesNotThrow(() => buildAsciiPlayerHtml({ frames: ['x'], fps: 0.5 }))
 })
 
 test('parses numbered text animation frames and sample rate', async () => {
