@@ -18,7 +18,7 @@ import { mcpAdd, mcpList, mcpRemove, mcpTest, mcpTools, mcpCall } from './mcp'
 import { osintLookup, osintCatalog } from './osint'
 import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
-import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, videoFrameToAscii } from '../shared/video-ascii'
+import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, parseFfmpegShowInfoTimestamp, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
 import { generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 
@@ -982,8 +982,8 @@ const extractVideoFrames: Tool = {
       const lines = showInfoBuffer.split('\n')
       showInfoBuffer = lines.pop() ?? ''
       for (const line of lines) {
-        const match = line.match(/pts_time:([+-]?(?:\d+(?:\.\d*)?|\.\d+))/)
-        if (match) sampledTimestamps.push(Number(match[1]))
+        const timestamp = parseFfmpegShowInfoTimestamp(line)
+        if (timestamp !== null) sampledTimestamps.push(timestamp)
       }
     })
     let exitCode = -1
@@ -1011,8 +1011,8 @@ const extractVideoFrames: Tool = {
       await fs.promises.rm(temporary, { recursive: true, force: true })
       throw new ToolError('FFmpeg completed but produced no image frames.')
     }
-    const finalTimestampMatch = showInfoBuffer.match(/pts_time:([+-]?(?:\d+(?:\.\d*)?|\.\d+))/)
-    if (finalTimestampMatch) sampledTimestamps.push(Number(finalTimestampMatch[1]))
+    const finalTimestamp = parseFfmpegShowInfoTimestamp(showInfoBuffer)
+    if (finalTimestamp !== null) sampledTimestamps.push(finalTimestamp)
     const manifest = {
       source: path.basename(source), format, samplingFps: fps, timestampSource: sampledTimestamps.length >= names.length ? 'ffmpeg-showinfo-presentation-timestamp' : 'nominal-fallback',
       frames: names.map((name, index) => ({ file: name, index: index + 1, timestampMs: sampledTimestamps[index] !== undefined ? Math.round(sampledTimestamps[index] * 1000) : Math.round(index * 1000 / fps) })),
