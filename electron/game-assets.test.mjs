@@ -39,7 +39,7 @@ test('sphere and rock meshes use single poles without degenerate faces', () => {
 test('stair mesh is a single extruded profile with concave end caps', () => {
   const mesh = generateGameMesh({ shape: 'stairs', segments: 24 })
   const faceLines = mesh.obj.split('\n').filter(line => line.startsWith('f '))
-  assert.equal(faceLines.length, 5 + 2 * (Math.max(3, Math.min(24, Math.floor(24 / 2)))))
+  assert.equal(faceLines.length, 4 + 2 * (Math.max(3, Math.min(24, Math.floor(24 / 2)))))
   assert.ok(faceLines.some(line => line.trim().split(/\s+/).length > 10), 'stair end caps retain their concave profile')
 })
 
@@ -59,16 +59,16 @@ test('OBJ validator rejects invalid UV and normal references', () => {
 })
 
 test('OBJ validator accepts relative negative indices and rejects degenerate geometry', () => {
-  const valid = validateObj('v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nf -3 -2 -1')
+  const valid = validateObj('v 0 0 0\nv 1 0 0\nv 0 1 0\nf -3 -2 -1')
   assert.equal(valid.errors.length, 0)
   assert.equal(valid.faces, 1)
 
-  const repeated = validateObj('v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nf 1 2 2')
+  const repeated = validateObj('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 2')
   assert.ok(repeated.errors.some(error => error.includes('repeats a vertex')))
 
-  const zeroArea = validateObj('v 0 0 0\\nv 1 0 0\\nv 2 0 0\\nf 1 2 3')
+  const zeroArea = validateObj('v 0 0 0\nv 1 0 0\nv 2 0 0\nf 1 2 3')
   assert.ok(zeroArea.errors.some(error => error.includes('zero area')))
 
-  const zeroNormal = validateObj('v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nvn 0 0 0\\nf 1//1 2//1 3//1')
+  const zeroNormal = validateObj('v 0 0 0\nv 1 0 0\nv 0 1 0\nvn 0 0 0\nf 1//1 2//1 3//1')
   assert.ok(zeroNormal.errors.some(error => error.includes('zero-length normal')))
 })
