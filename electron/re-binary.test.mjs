@@ -104,3 +104,35 @@ test('normalizes invalid caller-supplied metadata scan limits', () => {
   assert.doesNotThrow(() => inspectElfMetadata(makeElf64(), Number.NaN))
   assert.doesNotThrow(() => inspectPeDirectories(Buffer.alloc(128), Number.MAX_SAFE_INTEGER))
 })
+
+function makeMachOWithDylib(name = '/usr/lib/libSystem.B.dylib') {
+  const encoded = Buffer.from(name + '\\0', 'utf8')
+  const commandSize = Math.ceil((24 + encoded.length) / 8) * 8
+  const bytes = Buffer.alloc(32 + commandSize)
+  bytes.writeUInt32BE(0xfeedfacf, 0)
+  bytes.writeInt32BE(0x01000007, 4)
+  bytes.writeUInt32BE(2, 12)
+  bytes.writeUInt32BE(1, 16)
+  bytes.writeUInt32BE(commandSize, 20)
+  bytes.writeUInt32BE(0x0c, 32)
+  bytes.writeUInt32BE(commandSize, 36)
+  bytes.writeUInt32BE(24, 40)
+  encoded.copy(bytes, 56)
+  return bytes
+}
+
+test('extracts linked dylib names from bounded Mach-O load commands', () => {
+  const report = inspectMachOMetadata(makeMachOWithDylib())
+  assert.equal(report.isMachO, true)
+  assert.deepEqual(report.dylibs, ['/usr/lib/libSystem.B.dylib'])
+  assert.ok(report.commands.includes('LC_LOAD_DYLIB'))
+})
+
+test('rejects malformed Mach-O dylib command name offsets without throwing', () => {
+  const bytes = makeMachOWithDylib()
+  bytes.writeUInt32BE(0xffffffff, 40)
+  const report = inspectMachOMetadata(bytes)
+  assert.equal(report.isMachO, true)
+  assert.deepEqual(report.dylibs, [])
+  assert.ok(report.issues.some(issue => issue.includes('name offset')))
+})
