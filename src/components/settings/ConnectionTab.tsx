@@ -260,6 +260,7 @@ export function ConnectionTab() {
           {LOCAL_MODEL_LIBRARY.map(model => {
             const installed = Boolean(localInfo?.models.includes(model.id))
             const selected = settings.model === model.id
+            const runtimeReady = Boolean(localInfo?.serverAvailable)
             const progress = downloadProgress[model.id]
             return (
               <div key={model.id} className="rounded-xl border border-line p-3">
@@ -274,15 +275,17 @@ export function ConnectionTab() {
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button variant="secondary" onClick={() => void window.abyss.app.openExternal(model.repository)}>Model files & license</Button>
                   {installed ? (
-                    !selected && <Button variant="primary" onClick={async () => {
-                      try {
-                        setSettingsView(await window.abyss.settings.update({ model: model.id }))
-                        await refreshModels()
-                        toast('ok', 'Local model selected.')
-                      } catch (cause) {
-                        toast('error', cause instanceof Error ? cause.message : String(cause))
-                      }
-                    }}>Use this model</Button>
+                    !selected && (runtimeReady
+                      ? <Button variant="primary" onClick={async () => {
+                          try {
+                            setSettingsView(await window.abyss.settings.update({ model: model.id }))
+                            await refreshModels()
+                            toast('ok', 'Local model selected.')
+                          } catch (cause) {
+                            toast('error', cause instanceof Error ? cause.message : String(cause))
+                          }
+                        }}>Use this model</Button>
+                      : <span className="self-center text-[11px] text-fg-4">Install llama.cpp to use this model</span>)
                   ) : downloadProgress[model.id] ? (
                     <Button variant="danger" onClick={() => void cancelModelDownload(model.id)}>Cancel download</Button>
                   ) : (
