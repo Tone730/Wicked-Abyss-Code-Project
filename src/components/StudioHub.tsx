@@ -320,6 +320,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [dataSource, setDataSource] = useState('No real capture loaded yet')
   const [includeDnsNames, setIncludeDnsNames] = useState(false)
   const [alertFilter, setAlertFilter] = useState<'all' | 'Review' | 'Info' | 'Context'>('all')
+  const [reviewedAlertIds, setReviewedAlertIds] = useState<string[]>([])
 
   // Derived dashboard metrics are calculated only from the bounded, in-memory
   // metadata list. No packet contents are collected or persisted.
@@ -378,6 +379,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       action: 'Compare the domain, address, timing, and application context with an expected baseline.',
     })),
   ]
+  const reviewedAlertCount = investigationAlerts.filter(alert => reviewedAlertIds.includes(alert.id)).length
   const visibleInvestigationAlerts = alertFilter === 'all'
     ? investigationAlerts
     : investigationAlerts.filter(alert => alert.severity === alertFilter)
@@ -510,11 +512,13 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       'TLS/SSL-labeled packets: ' + tlsPacketCount,
       'HTTP-labeled packets: ' + httpPacketCount,
       'Investigation alerts generated: ' + investigationAlerts.length,
+      'Alerts marked reviewed: ' + reviewedAlertCount,
       ...(investigationAlerts.length ? [
         'Investigation alerts (all severities; independent of the on-screen filter):',
         ...investigationAlerts.flatMap(alert => [
           '- [' + alert.severity + '] ' + alert.title,
           '  Evidence: ' + alert.evidence,
+          '  Analyst review: ' + (reviewedAlertIds.includes(alert.id) ? 'Marked reviewed' : 'Not yet reviewed'),
           '  Why it matters: ' + alert.rationale,
           '  Next check: ' + alert.action,
         ]),
@@ -566,6 +570,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       const result = await window.abyss.netcapture.importFile(includeDnsNames)
       if (!result) return
       setPackets(result.packets.slice(-150))
+      setReviewedAlertIds([])
       setSelectedPacket(null)
       setDataSource('Imported PCAP/PCAPNG: ' + result.fileName)
       setMessage(result.packets.length
@@ -582,6 +587,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
     try {
       await window.abyss.netcapture.start(selected, includeDnsNames)
       setPackets([])
+      setReviewedAlertIds([])
       setSelectedPacket(null)
       setDataSource('Live local interface: ' + (interfaces.find(item => item.id === selected)?.name || selected))
       setRunning(true)
@@ -659,7 +665,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       <div className="mb-4 rounded-xl border border-line bg-primary p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h4 className="m-0 text-xs font-semibold text-fg">Investigation alerts</h4>
-          <span className="text-[10px] text-fg-3">{investigationAlerts.length} total evidence-based signals</span>
+          <span className="text-[10px] text-fg-3">{investigationAlerts.length} signals · {reviewedAlertCount} reviewed</span>
         </div>
         <div className="mb-3 flex flex-wrap gap-2" aria-label="Filter investigation alerts">
           {(['all', 'Review', 'Info', 'Context'] as const).map(filter => <button key={filter} type="button" aria-pressed={alertFilter === filter} onClick={() => setAlertFilter(filter)} className={`rounded-lg border px-3 py-1.5 text-[10px] ${alertFilter === filter ? 'border-accent bg-accent-soft text-accent-light' : 'border-line text-fg-3 hover:bg-hover'}`}>{filter === 'all' ? 'All' : filter}</button>)}
@@ -673,8 +679,11 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
             <p className="mb-1 text-[11px] leading-relaxed text-fg-2"><strong>Evidence:</strong> {alert.evidence}</p>
             <p className="mb-1 text-[11px] leading-relaxed text-fg-3"><strong>Why it matters:</strong> {alert.rationale}</p>
             <p className="m-0 text-[11px] leading-relaxed text-fg-3"><strong>Next check:</strong> {alert.action}</p>
+            <div className="mt-2 flex justify-end">
+              <button type="button" aria-pressed={reviewedAlertIds.includes(alert.id)} onClick={() => setReviewedAlertIds(current => current.includes(alert.id) ? current.filter(id => id !== alert.id) : [...current, alert.id])} className="rounded-lg border border-line px-3 py-1.5 text-[10px] text-fg-2 hover:bg-hover">{reviewedAlertIds.includes(alert.id) ? 'Reviewed · Undo' : 'Mark reviewed'}</button>
+            </div>
           </article>)}
-        </div> : <p className="m-0 text-[11px] leading-relaxed text-fg-3">No alerts match this filter. Choose another severity or All. A quiet alert panel does not mean the network is safe and selected metadata.</p>}
+        </div> : <p className="m-0 text-[11px] leading-relaxed text-fg-3">No alerts match this filter. Choose another severity or All. A quiet alert panel does not mean the network is safe.</p>}
         <p className="mb-0 mt-2 text-[10px] text-fg-3">Alerts are local heuristics based on the latest in-memory sample. They are not threat-intelligence verdicts and do not transmit addresses to an external service.</p>
       </div>
       <div className="mb-4 rounded-xl border border-line bg-primary p-3">
