@@ -339,6 +339,7 @@ export interface MachOMetadataReport {
   fileType: string | null
   commands: string[]
   dylibs: string[]
+  rpaths: string[]
   symbols: Array<{ name: string; type: number; section: number; external: boolean }>
   issues: string[]
   limitations: string[]
@@ -349,7 +350,7 @@ export function inspectMachOMetadata(bytes: Uint8Array, maxItems = 256): MachOMe
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   maxItems = boundedItemLimit(maxItems)
   const report: MachOMetadataReport = {
-    isMachO: false, fileType: null, commands: [], dylibs: [], symbols: [], issues: [],
+    isMachO: false, fileType: null, commands: [], dylibs: [], rpaths: [], symbols: [], issues: [],
     limitations: ['Static thin Mach-O load-command and symbol-table metadata only; fat slices, chained fixups, code signatures, Objective-C runtime data, and execution behavior are not analyzed.'],
   }
   const issue = (message: string) => { if (report.issues.length < 32) report.issues.push(message) }
@@ -384,13 +385,14 @@ export function inspectMachOMetadata(bytes: Uint8Array, maxItems = 256): MachOMe
     0x7: 'LC_IDFVMLIB', 0x8: 'LC_IDENT', 0x9: 'LC_FVMFILE', 0xb: 'LC_DYSYMTAB',
     0xc: 'LC_LOAD_DYLIB', 0xd: 'LC_ID_DYLIB', 0xe: 'LC_LOAD_DYLINKER',
     0xf: 'LC_ID_DYLINKER', 0x10: 'LC_PREBOUND_DYLIB', 0x18: 'LC_LOAD_WEAK_DYLIB',
-    0x1b: 'LC_UUID', 0x1f: 'LC_REEXPORT_DYLIB', 0x20: 'LC_LAZY_LOAD_DYLIB',
+    0x1b: 'LC_UUID', 0x1c: 'LC_RPATH', 0x1f: 'LC_REEXPORT_DYLIB', 0x20: 'LC_LAZY_LOAD_DYLIB',
     0x22: 'LC_DYLD_INFO', 0x23: 'LC_LOAD_UPWARD_DYLIB', 0x24: 'LC_VERSION_MIN_MACOSX',
     0x25: 'LC_VERSION_MIN_IPHONEOS', 0x26: 'LC_FUNCTION_STARTS', 0x29: 'LC_DATA_IN_CODE',
     0x2a: 'LC_SOURCE_VERSION', 0x2b: 'LC_DYLIB_CODE_SIGN_DRS', 0x2c: 'LC_ENCRYPTION_INFO',
     0x2d: 'LC_DYLD_INFO_ONLY', 0x32: 'LC_BUILD_VERSION', 0x80000028: 'LC_MAIN',
     0x8000001f: 'LC_REEXPORT_DYLIB', 0x80000018: 'LC_LOAD_WEAK_DYLIB',
     0x80000023: 'LC_LOAD_UPWARD_DYLIB', 0x80000022: 'LC_DYLD_INFO_ONLY',
+    0x8000001c: 'LC_RPATH',
   }
   for (let i = 0; i < commandCount; i++) {
     if (cursor + 8 > headerSize + commandBytes || cursor + 8 > b.length) { issue('Load-command header is truncated.'); break }
@@ -415,6 +417,22 @@ export function inspectMachOMetadata(bytes: Uint8Array, maxItems = 256): MachOMe
           } else issue('A dylib load command has an invalid or unterminated name.')
         } else issue('A dylib load command name offset is outside its command.')
       } else issue('A dylib load command is too short.')
+    }
+    if (rawCommand === 0x8000001c || command === 0x1c) {
+      if (size < 12) issue('LC_RPATH command is truncated.')
+      else {
+        const pathOffset = u32(cursor + 8)
+        if (pathOffset < 12 || pathOffset >= size) issue('An LC_RPATH path offset is outside its command.')
+        else {
+          const start = cursor + pathOffset
+          const end = b.indexOf(0, start)
+          if (end < start || end >= cursor + size || end - start > 1024) issue('An LC_RPATH path is invalid or unterminated.')
+          else {
+            const value = b.toString('utf8', start, end)
+            if (value && report.rpaths.length < maxItems) report.rpaths.push(value)
+          }
+        }
+      }
     }
     if (command === 2) {
       if (size < 24) issue('LC_SYMTAB command is truncated.')
