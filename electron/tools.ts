@@ -2610,6 +2610,100 @@ const inspectBinaryStringsTool: Tool = {
     ].join('\n') }
   },
 }
+
+const buildReconstructionDossier: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'build_reconstruction_dossier',
+    description: 'Build a consolidated, read-only reverse-engineering dossier for a local binary: SHA-256 provenance, executable format, architecture, imports/exports, sections, symbols, linked libraries, and printable strings. It does not decompile into original source or execute the file.',
+    input_schema: { type: 'object', properties: {
+      path: { type: 'string', description: 'Path to a local file inside the workspace.' },
+      max_strings: { type: 'integer', minimum: 0, maximum: 300, description: 'Maximum printable strings to include; defaults to 100.' },
+    }, required: ['path'], additionalProperties: false },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const file = resolvePath(str(input, 'path'), ctx.workspace)
+    if (!isInside(file, ctx.workspace)) throw new ToolError('Reconstruction analysis requires a file inside the workspace.')
+    const workspaceReal = await fs.promises.realpath(ctx.workspace)
+    const fileReal = await fs.promises.realpath(file).catch(() => null)
+    if (!fileReal || !isInside(fileReal, workspaceReal)) throw new ToolError('Reconstruction analysis rejects external symlink targets.')
+    const handle = await fs.promises.open(fileReal, 'r').catch(() => null)
+    if (!handle) throw new ToolError('File not found or unreadable.')
+    let bytes: Buffer
+    let size = 0
+    try {
+      const stat = await handle.stat()
+      if (!stat.isFile()) throw new ToolError('Reconstruction analysis requires a regular file.')
+      size = stat.size
+      if (size > 32 * 1024 * 1024) throw new ToolError('File exceeds the 32 MiB static-analysis limit. Analyze a smaller copy or use specialized tooling for larger files.')
+      bytes = Buffer.alloc(size)
+      if (size) {
+        const read = await handle.read(bytes, 0, size, 0)
+        bytes = bytes.subarray(0, read.bytesRead)
+      }
+    } finally { await handle.close() }
+    const hash = createHash('sha256').update(bytes).digest('hex')
+    const header = inspectBinaryHeader(bytes)
+    const pe = header.format === 'PE' ? inspectPeDirectories(bytes) : null
+    const elf = header.format === 'ELF' ? inspectElfMetadata(bytes) : null
+    const mach = header.format === 'Mach-O' ? inspectMachOMetadata(bytes) : null
+    const strings = extractBinaryStrings(bytes, { minLength: 4, maxResults: input.max_strings === undefined ? 100 : Number(input.max_strings) })
+    const lines = [
+      '# Reverse-engineering reconstruction dossier',
+      '',
+      '- File: `' + path.relative(ctx.workspace, fileReal).replaceAll('\\\\', '/') + '`',
+      '- Size: ' + size + ' bytes',
+      '- SHA-256: `' + hash + '`',
+      '- Format: ' + header.format,
+      '- Architecture: ' + (header.architecture ?? 'unknown'),
+      '- Bitness: ' + (header.bitness ? header.bitness + '-bit' : 'unknown'),
+      '- Byte order: ' + (header.endian ?? 'unknown'),
+      '- File type: ' + (header.fileType ?? 'unknown'),
+      '',
+      '## Header observations',
+      ...(header.details.length ? header.details.map(item => '- ' + item) : ['- No additional header details.']),
+      '',
+      '## Dependencies and exported interfaces',
+      ...(pe ? [
+        '- Imported DLLs: ' + (pe.imports.join(', ') || 'none found'),
+        '- Exported names: ' + (pe.exports.join(', ') || 'none found'),
+        ...pe.issues.map(item => '- PE parser note: ' + item),
+      ] : []),
+      ...(elf ? [
+        '- ELF sections: ' + (elf.sections.join(', ') || 'none found'),
+        '- ELF symbols: ' + (elf.symbols.map(item => item.name + ' [' + item.binding + ' ' + item.type + (item.defined ? '' : ', undefined') + ']').join(', ') || 'none found'),
+        ...elf.issues.map(item => '- ELF parser note: ' + item),
+      ] : []),
+      ...(mach ? [
+        '- Mach-O load commands: ' + (mach.commands.join(', ') || 'none found'),
+        '- Linked dylibs: ' + (mach.dylibs.join(', ') || 'none found'),
+        '- Mach-O symbols: ' + (mach.symbols.map(item => item.name).join(', ') || 'none found'),
+        ...mach.issues.map(item => '- Mach-O parser note: ' + item),
+      ] : []),
+      '',
+      '## Printable strings',
+      ...strings.strings.map(item => '- 0x' + item.offset.toString(16) + ' [' + item.encoding + '] ' + item.value),
+      ...(strings.truncated ? ['- String list truncated at the configured result limit.'] : []),
+      '',
+      '## Reconstruction guidance',
+      '- Preserve this original file and its SHA-256 as immutable evidence.',
+      '- Use imports, exports, symbols, strings, resources, and observed inputs/outputs to build a dependency and behavior map.',
+      '- Reimplement behavior in clean source with independent tests; do not assume recovered names or strings describe complete behavior.',
+      '- Original comments, local variable names, build configuration, and stripped symbols may not exist in the binary and cannot be reliably recreated from static metadata alone.',
+      '- This report is static analysis only. It does not execute, patch, unpack, decompile, or modify the input file.',
+      '',
+      '## Parser limitations',
+      ...header.limitations.map(item => '- ' + item),
+      ...(pe?.limitations ?? []).map(item => '- ' + item),
+      ...(elf?.limitations ?? []).map(item => '- ' + item),
+      ...(mach?.limitations ?? []).map(item => '- ' + item),
+      ...strings.limitations.map(item => '- ' + item),
+    ]
+    return { text: lines.join('\\n') }
+  },
+}
+
 const discoverGhidraTool: Tool = {
   kind: 'read',
   schema: {
@@ -2693,7 +2787,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, discoverGhidraTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
