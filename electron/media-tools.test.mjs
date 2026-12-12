@@ -56,6 +56,12 @@ test('creative player exports use rollback-safe atomic file replacement', () => 
   ]) assert.ok(tools.includes(snippet), `missing atomic export behavior: ${snippet}`)
 })
 
+test('subtitle renderer publishes with a no-overwrite atomic link', () => {
+  assert.ok(tools.includes('await fs.promises.link(outputTemp, output)'))
+  assert.ok(tools.includes('await fs.promises.unlink(outputTemp)'))
+  assert.ok(tools.includes('without replacing an existing file'))
+})
+
 test('native ASCII renderer is registered for actual GIF and MP4 output', () => {
   assert.match(tools, /name: 'ascii_sequence_render'/)
   assert.match(tools, /let preserveStagingForRecovery = false/)
