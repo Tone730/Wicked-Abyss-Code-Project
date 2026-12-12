@@ -20,7 +20,7 @@ import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
 import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, parseFfmpegShowInfoTimestamp, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
-import { analyzeObjTopology, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
+import { analyzeObjBounds, analyzeObjTopology, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 import { inspectGameProjectManifest } from '../shared/game-project'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
@@ -1888,6 +1888,29 @@ const validateGameMesh: Tool = {
 }
 
 
+const inspectGameMeshBounds: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'inspect_game_mesh_bounds',
+    description: 'Inspect a valid Wavefront OBJ mesh bounding box, dimensions, center, and topology summary. Reports source units without guessing whether they are meters, centimeters, or game units.',
+    input_schema: { type: 'object', properties: { path: { type: 'string', description: 'OBJ file path.' } }, required: ['path'] },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const file = resolvePath(str(input, 'path'), ctx.workspace)
+    if (!/\\.obj$/i.test(file)) throw new ToolError('Bounds inspection currently supports Wavefront .obj files.')
+    const source = await fs.promises.readFile(file, 'utf8').catch(() => null)
+    if (source === null) throw new ToolError(`Mesh file not found: ${file}`)
+    let bounds
+    try { bounds = analyzeObjBounds(source) }
+    catch (error) { throw new ToolError(error instanceof Error ? error.message : String(error)) }
+    const topology = analyzeObjTopology(source)
+    const fmt = (values: number[]) => values.map(value => Number(value.toFixed(4))).join(', ')
+    return { text: `OBJ bounds: ${file}\\nVertices: ${bounds.vertices} | Faces: ${topology.faces}\\nMinimum: (${fmt(bounds.min)})\\nMaximum: (${fmt(bounds.max)})\\nDimensions: (${fmt(bounds.dimensions)})\\nCenter: (${fmt(bounds.center)})\\nTopology: ${topology.connectedComponents} connected island(s), ${topology.boundaryEdges} boundary edge(s), ${topology.nonManifoldEdges} non-manifold edge(s), ${topology.isolatedVertices} unreferenced vertex/vertices.\\nDimensions use the coordinate units stored in the OBJ; this tool does not infer target-game scale or engine compatibility.` }
+  },
+}
+
+
 const analyzeGameMeshTopology: Tool = {
   kind: 'read',
   schema: {
@@ -1955,7 +1978,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, analyzeGameMeshTopology,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, inspectGameMeshBounds, analyzeGameMeshTopology,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
