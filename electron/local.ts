@@ -122,7 +122,7 @@ export async function installLocalRuntime(
   }
   const root = localRoot()
   await fs.promises.mkdir(root, { recursive: true })
-  const archive = path.join(root, 'llama-runtime.zip.part')
+  const archive = path.join(root, 'llama-runtime-download.zip')
   const staging = path.join(root, 'llama-runtime-staging')
   onProgress({ modelId: '__runtime__', receivedBytes: 0, totalBytes: null, percent: null, phase: 'connecting' })
   try {
