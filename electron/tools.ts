@@ -2544,6 +2544,7 @@ const inspectBinaryHeaderTool: Tool = {
       ...report.details.map(item => '- ' + item),
       ...(elf ? [
         `ELF sections (${elf.sections.length}): ${elf.sections.join(', ') || 'none found'}`,
+        `ELF shared-library dependencies (${elf.dependencies.length}): ${elf.dependencies.join(', ') || 'none found'}`,
         `ELF symbols (${elf.symbols.length}): ${elf.symbols.map(symbol => `${symbol.name} [${symbol.binding} ${symbol.type}${symbol.defined ? '' : ', undefined'}]`).join(', ') || 'none found'}`,
         ...elf.issues.map(item => 'ELF note: ' + item),
         ...elf.limitations.map(item => 'ELF limitation: ' + item),
@@ -2676,6 +2677,7 @@ const buildReconstructionDossier: Tool = {
       ] : []),
       ...(elf ? [
         '- ELF sections: ' + (elf.sections.join(', ') || 'none found'),
+        '- ELF shared-library dependencies: ' + (elf.dependencies.join(', ') || 'none found'),
         '- ELF symbols: ' + (elf.symbols.map(item => item.name + ' [' + item.binding + ' ' + item.type + (item.defined ? '' : ', undefined') + ']').join(', ') || 'none found'),
         ...elf.issues.map(item => '- ELF parser note: ' + item),
       ] : []),
