@@ -315,6 +315,52 @@ export function transformObjMesh(source: string, options: ObjTransformOptions = 
 }
 
 
+export interface ObjMaterialReport {
+  materialLibraries: string[]
+  materialNames: string[]
+  materialUsage: Array<{ name: string; faces: number }>
+  facesWithoutMaterial: number
+  objects: string[]
+  groups: string[]
+}
+
+/** Summarize OBJ material-library references, material assignments, objects and groups. */
+export function analyzeObjMaterials(source: string): ObjMaterialReport {
+  const materialLibraries = new Set<string>()
+  const materialNames = new Set<string>()
+  const usage = new Map<string, number>()
+  const objects = new Set<string>()
+  const groups = new Set<string>()
+  let activeMaterial: string | null = null
+  let facesWithoutMaterial = 0
+  for (const raw of source.replace(/\r\n?/g, '\n').split('\n')) {
+    const line = raw.trim()
+    if (!line || line.startsWith('#')) continue
+    const split = line.search(/\s/)
+    const directive = split < 0 ? line : line.slice(0, split)
+    const value = split < 0 ? '' : line.slice(split).trim()
+    if (directive === 'mtllib' && value) for (const name of value.split(/\s+/)) materialLibraries.add(name)
+    else if (directive === 'usemtl') activeMaterial = value || null
+    else if (directive === 'o' && value) objects.add(value)
+    else if (directive === 'g' && value) for (const name of value.split(/\s+/)) groups.add(name)
+    else if (directive === 'f') {
+      if (activeMaterial) {
+        materialNames.add(activeMaterial)
+        usage.set(activeMaterial, (usage.get(activeMaterial) ?? 0) + 1)
+      } else facesWithoutMaterial++
+    }
+  }
+  return {
+    materialLibraries: [...materialLibraries],
+    materialNames: [...materialNames],
+    materialUsage: [...usage].map(([name, faces]) => ({ name, faces })),
+    facesWithoutMaterial,
+    objects: [...objects],
+    groups: [...groups],
+  }
+}
+
+
 export interface ObjCleanupReport {
   obj: string
   mergedVertices: number
