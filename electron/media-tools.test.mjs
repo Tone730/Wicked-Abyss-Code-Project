@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import test from 'node:test'
+
+const root = process.cwd()
+const tools = fs.readFileSync(path.join(root, 'electron', 'tools.ts'), 'utf8')
+const skills = fs.readFileSync(path.join(root, 'electron', 'skills.ts'), 'utf8')
+const prompts = fs.readFileSync(path.join(root, 'electron', 'prompts.ts'), 'utf8')
+const pipeline = fs.readFileSync(path.join(root, 'resources', 'skills', 'media-production-pipeline', 'SKILL.md'), 'utf8')
+
+test('creative media tools are registered and discoverable', () => {
+  for (const [constant, name] of [
+    ['inspectMediaFile', 'inspect_media_file'],
+    ['videoToAscii', 'video_to_ascii'],
+    ['asciiPlayerExport', 'ascii_player_export'],
+    ['extractVideoFrames', 'extract_video_frames'],
+    ['subtitleValidate', 'subtitle_validate'],
+    ['subtitleConvert', 'subtitle_convert'],
+    ['subtitleBurnIn', 'subtitle_burn_in'],
+    ['mediaCapabilities', 'media_capabilities'],
+  ]) {
+    assert.match(tools, new RegExp(`const ${constant}: Tool = \\{`), `missing implementation: ${constant}`)
+    assert.match(tools, new RegExp(`name: ['"]${name}['"]`), `missing schema name: ${name}`)
+    assert.match(tools, new RegExp(`\\b${constant}\\b`), `missing registry reference: ${constant}`)
+  }
+  const registry = tools.slice(tools.lastIndexOf('export const TOOLS'), tools.indexOf('export function findTool'))
+  for (const name of ['inspectMediaFile', 'videoToAscii', 'asciiPlayerExport', 'extractVideoFrames', 'subtitleValidate', 'subtitleConvert', 'subtitleBurnIn', 'mediaCapabilities']) {
+    assert.match(registry, new RegExp(`\\b${name}\\b`), `not registered: ${name}`)
+  }
+})
+
+test('video, ASCII, subtitle, and media inspection workflows are routed to the model', () => {
+  for (const term of ['inspect_media_file', 'extract_video_frames', 'video_to_ascii', 'ascii_player_export', 'subtitle_burn_in', 'media-production-pipeline']) {
+    assert.ok(skills.includes(term) || prompts.includes(term) || pipeline.includes(term), `missing workflow routing: ${term}`)
+  }
+})
+
+test('pipeline skill documents the actual executable stages and their limitations', () => {
+  for (const term of ['inspect_media_file', 'extract_video_frames', 'video_to_ascii', 'ascii_player_export', 'subtitle_validate', 'subtitle_convert', 'subtitle_burn_in', 'libass']) {
+    assert.ok(pipeline.includes(term), `pipeline documentation missing: ${term}`)
+  }
+})
