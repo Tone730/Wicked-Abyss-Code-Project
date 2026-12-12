@@ -3,6 +3,8 @@ import { promisify } from 'node:util'
 
 const execFileAsync = promisify(execFile)
 const MAX_LINE = 16_384
+const MAX_CAPTURE_PACKETS = 500
+const MAX_CAPTURE_OUTPUT = 16 * 1024 * 1024
 
 export interface CaptureInterface { id: string; name: string }
 export interface CapturedPacket {
@@ -21,10 +23,48 @@ let child: ChildProcessWithoutNullStreams | null = null
 let buffer = ''
 
 function parseInterfaces(output: string): CaptureInterface[] {
-  return output.split(/\r?\n/).flatMap(line => {
-    const match = line.match(/^\s*(\d+)\.\s+(.+?)\s*$/)
+  return output.split(/\\r?\\n/).flatMap(line => {
+    const match = line.match(/^\\s*(\\d+)\\.\\s+(.+?)\\s*$/)
     return match ? [{ id: match[1]!, name: match[2]! }] : []
   })
+}
+
+// TShark's /t separator avoids ambiguity with the pipe character in decoded
+// text fields. Packet payload is never requested by this field-only parser.
+function parsePacketLine(line: string, includeDnsNames: boolean): CapturedPacket | null {
+  if (!line || line.length > MAX_LINE) return null
+  const fields = line.split('\\t')
+  if (fields.length < 11) return null
+  const source = fields[1] || fields[2] || ''
+  const destination = fields[3] || fields[4] || ''
+  const sourcePort = fields[5] || fields[6] || ''
+  const destinationPort = fields[7] || fields[8] || ''
+  const rawLength = fields[10] || ''
+  // Reject malformed numeric frame lengths instead of polluting byte totals.
+  const length = /^\\d{1,8}$/.test(rawLength) ? rawLength : ''
+  return {
+    time: fields[0] || '',
+    source,
+    destination,
+    sourcePort,
+    destinationPort,
+    protocol: fields[9] || 'Unknown',
+    length,
+    ...(includeDnsNames && fields[11] ? { dnsQueryName: fields[11] } : {}),
+    ...(includeDnsNames && (fields[12] || fields[13]) ? { dnsAnswerIp: fields[12] || fields[13] } : {}),
+  }
+}
+
+function packetFieldArgs(includeDnsNames: boolean): string[] {
+  return [
+    '-T', 'fields',
+    '-E', 'separator=/t', '-E', 'quote=n', '-E', 'occurrence=f',
+    '-e', 'frame.time',
+    '-e', 'ip.src', '-e', 'ipv6.src', '-e', 'ip.dst', '-e', 'ipv6.dst',
+    '-e', 'tcp.srcport', '-e', 'udp.srcport', '-e', 'tcp.dstport', '-e', 'udp.dstport',
+    '-e', '_ws.col.Protocol', '-e', 'frame.len',
+    ...(includeDnsNames ? ['-e', 'dns.qry.name', '-e', 'dns.a', '-e', 'dns.aaaa'] : []),
+  ]
 }
 
 export async function listCaptureInterfaces(): Promise<CaptureInterface[]> {
@@ -43,34 +83,18 @@ export async function readCaptureFile(filePath: string, includeDnsNames = false)
   if (extension !== 'pcap' && extension !== 'pcapng') throw new Error('Choose a .pcap or .pcapng capture file.')
   try {
     const { stdout } = await execFileAsync('tshark', [
-      '-r', filePath, '-n', '-T', 'fields',
-      '-E', 'separator=|', '-E', 'quote=n', '-E', 'occurrence=f',
-      '-e', 'frame.time',
-      '-e', 'ip.src', '-e', 'ipv6.src', '-e', 'ip.dst', '-e', 'ipv6.dst',
-      '-e', 'tcp.srcport', '-e', 'udp.srcport', '-e', 'tcp.dstport', '-e', 'udp.dstport',
-      '-e', '_ws.col.Protocol', '-e', 'frame.len',
-      ...(includeDnsNames ? ['-e', 'dns.qry.name', '-e', 'dns.a', '-e', 'dns.aaaa'] : []),
-      '-c', '500',
-    ], { timeout: 30_000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 })
-    return stdout.split(/\r?\n/).filter(Boolean).flatMap(line => {
-      if (line.length > MAX_LINE) return []
-      const fields = line.split('|')
-      if (fields.length < 11) return []
-      return [{
-        time: fields[0] || '',
-        source: fields[1] || fields[2] || '',
-        destination: fields[3] || fields[4] || '',
-        sourcePort: fields[5] || fields[6] || '',
-        destinationPort: fields[7] || fields[8] || '',
-        protocol: fields[9] || 'Unknown',
-        length: fields[10] || '',
-        ...(includeDnsNames && fields[11] ? { dnsQueryName: fields[11] } : {}),
-        ...(includeDnsNames && (fields[12] || fields[13]) ? { dnsAnswerIp: fields[12] || fields[13] } : {}),
-      }]
+      '-r', filePath, '-n', ...packetFieldArgs(includeDnsNames),
+      '-c', String(MAX_CAPTURE_PACKETS),
+    ], { timeout: 30_000, windowsHide: true, maxBuffer: MAX_CAPTURE_OUTPUT, encoding: 'utf8' })
+    return stdout.split(/\\r?\\n/).flatMap(line => {
+      const packet = parsePacketLine(line, includeDnsNames)
+      return packet ? [packet] : []
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     if (/ENOENT|not found|cannot find/i.test(message)) throw new Error('TShark was not found. Install Wireshark with TShark, then restart Wicked AI.')
+    if (/maxBuffer/i.test(message)) throw new Error('The decoded capture exceeded the safe output limit. Try a smaller PCAP/PCAPNG file.')
+    if (/timed out|ETIMEDOUT/i.test(message)) throw new Error('Reading this capture took too long. Try a smaller PCAP/PCAPNG file.')
     throw new Error(`Could not read capture file: ${message}`)
   }
 }
@@ -83,13 +107,7 @@ export function startMetadataCapture(interfaceId: string, onPacket: (packet: Cap
   if (child) throw new Error('A packet capture is already running.')
   if (!/^\d+$/.test(interfaceId)) throw new Error('Choose a valid interface from the detected list.')
   const args = [
-    '-i', interfaceId, '-l', '-n', '-T', 'fields',
-    '-E', 'separator=|', '-E', 'quote=n', '-E', 'occurrence=f',
-    '-e', 'frame.time',
-    '-e', 'ip.src', '-e', 'ipv6.src', '-e', 'ip.dst', '-e', 'ipv6.dst',
-    '-e', 'tcp.srcport', '-e', 'udp.srcport', '-e', 'tcp.dstport', '-e', 'udp.dstport',
-    '-e', '_ws.col.Protocol', '-e', 'frame.len',
-    ...(includeDnsNames ? ['-e', 'dns.qry.name', '-e', 'dns.a', '-e', 'dns.aaaa'] : []),
+    '-i', interfaceId, '-l', '-n', ...packetFieldArgs(includeDnsNames),
   ]
   const proc = spawn('tshark', args, { windowsHide: true, stdio: 'pipe' })
   child = proc
@@ -102,25 +120,8 @@ export function startMetadataCapture(interfaceId: string, onPacket: (packet: Cap
     while (newline >= 0) {
       const line = buffer.slice(0, newline).replace(/\r$/, '')
       buffer = buffer.slice(newline + 1)
-      if (line.length <= MAX_LINE) {
-        const fields = line.split('|')
-        if (fields.length >= 11) {
-          const source = fields[1] || fields[2] || ''
-          const destination = fields[3] || fields[4] || ''
-          const packet: CapturedPacket = {
-            time: fields[0] || '',
-            source,
-            destination,
-            sourcePort: fields[5] || fields[6] || '',
-            destinationPort: fields[7] || fields[8] || '',
-            protocol: fields[9] || 'Unknown',
-            length: fields[10] || '',
-            ...(includeDnsNames && fields[11] ? { dnsQueryName: fields[11] } : {}),
-            ...(includeDnsNames && (fields[12] || fields[13]) ? { dnsAnswerIp: fields[12] || fields[13] } : {}),
-          }
-          onPacket(packet)
-        }
-      }
+      const packet = parsePacketLine(line, includeDnsNames)
+      if (packet) onPacket(packet)
       newline = buffer.indexOf('\n')
     }
     if (buffer.length > MAX_LINE) buffer = ''
@@ -141,7 +142,8 @@ export function startMetadataCapture(interfaceId: string, onPacket: (packet: Cap
 
 export function stopMetadataCapture(): void {
   const current = child
-  child = null
   if (!current || current.killed) return
+  // Keep the process marked active until its close event arrives. This prevents
+  // a second capture from starting while TShark is still shutting down.
   current.kill()
 }
