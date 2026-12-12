@@ -77,7 +77,9 @@ function iconPath(): string {
 }
 
 function send(channel: string, payload: unknown): void {
-  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload)
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed()) {
+    mainWindow.webContents.send(channel, payload)
+  }
 }
 
 const emit = (event: AgentEvent) => send('agent:event', event)
