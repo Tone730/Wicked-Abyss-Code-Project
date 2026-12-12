@@ -82,7 +82,7 @@ Do not remove or silently change these working capabilities during the rebrand.
 - Generated OBJ files now include planar per-face UV coordinates and flat face normals; sphere/rock poles avoid duplicate degenerate rings, and stairs use one extruded concave profile rather than overlapping boxes.
 - OBJ validation checks vertex, UV, normal, and face-index references.
 
-**Next asset-pipeline milestones:** UV seam/layout quality, smoothing groups and material slots, mesh topology diagnostics, LOD/collision generation, rigged character exports, and tested conversion paths for Roblox imports and GTA/FiveM/RedM native asset formats. Native YDR/YDD/YTD/YFT output is not implemented by the OBJ generator.
+**Implemented OBJ asset inspection and preparation:** topology diagnostics, bounding-box inspection, exact-position cleanup, uniform centering/scaling, material assignment and MTL property inspection, collision proxy generation, and LOD triangle-budget analysis. LOD budget analysis is planning only; it does not decimate or generate LOD geometry.\n\n**Next asset-pipeline milestones:** UV seam/layout quality, smoothing groups and material slots, actual decimated LOD generation, rigged character exports, and tested conversion paths for Roblox imports and GTA/FiveM/RedM native asset formats. Native YDR/YDD/YTD/YFT output is not implemented by the OBJ generator.
 
 
 ### 6. OSINT Studio
