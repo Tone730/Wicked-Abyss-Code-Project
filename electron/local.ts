@@ -34,8 +34,12 @@ function launchTune(): { ctx: number; batch: number; cache: string } {
 }
 
 export function localRoot(): string {
-  if (process.env.ABYSS_LOCAL_DIR) return process.env.ABYSS_LOCAL_DIR
-  return path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'AbyssCode', 'local')
+  const override = process.env.WICKED_AI_LOCAL_DIR || process.env.ABYSS_LOCAL_DIR
+  if (override) return override
+  const base = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local')
+  const current = path.join(base, 'Wicked AI', 'local')
+  const legacy = path.join(base, 'AbyssCode', 'local')
+  return fs.existsSync(current) || !fs.existsSync(legacy) ? current : legacy
 }
 
 const serverExe = () => path.join(localRoot(), 'llama', 'llama-server.exe')
