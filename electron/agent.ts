@@ -366,9 +366,20 @@ async function runSubagent(plugin: Plugin, chat: Chat, run: Run, emit: Emit, api
 }
 
 function parseVerdict(text: string, steps: VerifierStep[]): SubagentOutcome {
-  const match = /VEREDICTO:\s*(APROBADO|CORREGIR)/i.exec(text)
-  const report = text.replace(/^.*VEREDICTO:.*$/im, '').trim()
-  if (!match) return { verdict: 'error', report: report || tr('El subagente no dio un veredicto.', 'The subagent gave no verdict.'), steps }
+  // Accept only one exact, standalone verdict on the final non-empty line.
+  // A quoted or incidental "VEREDICTO: APROBADO" must never approve a review.
+  const lines = text.trim().split(/\r?\n/)
+  const finalLine = lines.at(-1)?.trim() ?? ''
+  const verdictLines = lines.filter(line => /^VEREDICTO:\s*(APROBADO|CORREGIR)$/i.test(line.trim()))
+  const match = verdictLines.length === 1 ? /^VEREDICTO:\s*(APROBADO|CORREGIR)$/i.exec(finalLine) : null
+  const report = (match ? lines.slice(0, -1) : lines).join('\n').trim()
+  if (!match) {
+    return {
+      verdict: 'error',
+      report: report || tr('El subagente no dio un veredicto válido al final del informe.', 'The subagent did not provide a valid verdict at the end of its report.'),
+      steps,
+    }
+  }
   return { verdict: match[1]!.toUpperCase() === 'APROBADO' ? 'ok' : 'fix', report, steps }
 }
 
@@ -563,7 +574,23 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
       let needsFix = false
       for (const plugin of subagents) {
         if (plugin.subagent!.trigger !== 'always' && !changed) continue
-        const outcome = await runSubagent(plugin, chat, run, emit, apiKey, turnStart)
+        let outcome: SubagentOutcome
+        try {
+          outcome = await runSubagent(plugin, chat, run, emit, apiKey, turnStart)
+        } catch (error) {
+          // A reviewer outage is a failed review, not a failed user task or an
+          // implicit approval. Preserve cancellation semantics for Stop.
+          if (run.controller.signal.aborted) throw error
+          const detail = error instanceof Error ? error.message : String(error)
+          outcome = {
+            verdict: 'error',
+            report: tr(
+              \`La revisión no pudo completarse: \${detail}\`,
+              \`The review could not be completed: \${detail}\`,
+            ),
+            steps: [],
+          }
+        }
         addNotice(chat, emit, {
           type: 'verifier',
           afterIndex: chat.messages.length - 1,
