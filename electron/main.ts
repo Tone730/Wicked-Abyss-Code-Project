@@ -287,6 +287,43 @@ function registerIpc(): void {
         return { name: entry.name, path: relative ? relative + '/' + entry.name : entry.name, directory: entry.isDirectory(), size }
       }).sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name)).slice(0, 500)
   })
+  handle('workspace:project-files:search', async (rootInput: string, queryInput: string) => {
+    if (typeof rootInput !== 'string' || !rootInput.trim()) throw new Error('No project folder is linked.')
+    const query = typeof queryInput === 'string' ? queryInput.trim().slice(0, 200) : ''
+    if (query.length < 2) throw new Error('Enter at least 2 characters to search the project.')
+    const root = await fs.promises.realpath(path.resolve(rootInput))
+    const ignored = new Set(['.git', 'node_modules', 'dist', 'build', 'coverage', '.next', '.cache', 'vendor'])
+    const results: { path: string; line: number; preview: string }[] = []
+    const queue = ['']
+    let visited = 0
+    while (queue.length && visited < 2000 && results.length < 300) {
+      const relativeDir = queue.shift()!
+      const absoluteDir = relativeDir ? path.join(root, ...relativeDir.split('/')) : root
+      let entries: fs.Dirent[]
+      try { entries = await fs.promises.readdir(absoluteDir, { withFileTypes: true }) } catch { continue }
+      for (const entry of entries) {
+        if (entry.isSymbolicLink() || ignored.has(entry.name)) continue
+        const relative = relativeDir ? relativeDir + '/' + entry.name : entry.name
+        const absolute = path.join(root, ...relative.split('/'))
+        if (entry.isDirectory()) { queue.push(relative); continue }
+        if (!entry.isFile() || visited >= 2000 || results.length >= 300) continue
+        visited += 1
+        try {
+          const stat = await fs.promises.stat(absolute)
+          if (stat.size > 1024 * 1024) continue
+          const buffer = await fs.promises.readFile(absolute)
+          if (buffer.includes(0)) continue
+          const lines = buffer.toString('utf8').split(/\\r?\\n/)
+          for (let index = 0; index < lines.length && results.length < 300; index += 1) {
+            if (lines[index]!.toLowerCase().includes(query.toLowerCase())) {
+              results.push({ path: relative, line: index + 1, preview: lines[index]!.trim().slice(0, 240) })
+            }
+          }
+        } catch { /* Skip unreadable or changing files. */ }
+      }
+    }
+    return results
+  })
   handle('workspace:project-files:read', async (rootInput: string, relativeInput: string) => {
     const { target } = await resolveProjectFile(rootInput, relativeInput)
     const stat = await fs.promises.stat(target)
