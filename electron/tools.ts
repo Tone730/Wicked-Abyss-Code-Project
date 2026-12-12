@@ -2277,7 +2277,7 @@ const analyzeGameMeshTopology: Tool = {
 }
 
 import { discoverGhidra } from '../shared/re-tools'
-import { inspectBinaryHeader, inspectPeDirectories } from '../shared/re-binary'
+import { inspectBinaryHeader, inspectPeDirectories, inspectElfMetadata } from '../shared/re-binary'
 
 const inspectBinaryHeaderTool: Tool = {
   kind: 'read',
@@ -2303,6 +2303,7 @@ const inspectBinaryHeaderTool: Tool = {
     } finally { await handle.close() }
     const report = inspectBinaryHeader(header)
     const directories = report.format === 'PE' ? inspectPeDirectories(header) : null
+    const elf = report.format === 'ELF' ? inspectElfMetadata(header) : null
     return { text: [
       `Binary header report: ${file}`,
       `Format: ${report.format}`,
@@ -2311,6 +2312,12 @@ const inspectBinaryHeaderTool: Tool = {
       `Byte order: ${report.endian ?? 'unknown'}`,
       `File type: ${report.fileType ?? 'unknown'}`,
       ...report.details.map(item => '- ' + item),
+      ...(elf ? [
+        `ELF sections (${elf.sections.length}): ${elf.sections.join(', ') || 'none found'}`,
+        `ELF symbols (${elf.symbols.length}): ${elf.symbols.map(symbol => `${symbol.name} [${symbol.binding} ${symbol.type}${symbol.defined ? '' : ', undefined'}]`).join(', ') || 'none found'}`,
+        ...elf.issues.map(item => 'ELF note: ' + item),
+        ...elf.limitations.map(item => 'ELF limitation: ' + item),
+      ] : []),
       ...(directories ? [
         `Imported DLLs (${directories.imports.length}): ${directories.imports.join(', ') || 'none found'}`,
         `Exported names (${directories.exports.length}): ${directories.exports.join(', ') || 'none found'}`,
