@@ -59,6 +59,7 @@ async function writeTextAtomically(destination: string, content: string, overwri
   const staged = path.join(staging, 'output')
   const backup = path.join(staging, 'previous')
   let movedOriginal = false
+  let preserveStaging = false
   try {
     await fs.promises.writeFile(staged, content, { encoding: 'utf8', flag: 'wx' })
     const existing = await fs.promises.stat(destination).catch(() => null)
@@ -71,14 +72,19 @@ async function writeTextAtomically(destination: string, content: string, overwri
       await fs.promises.rename(staged, destination)
     } catch (error) {
       if (movedOriginal) {
-        await fs.promises.rename(backup, destination).catch(() => {})
-        movedOriginal = false
+        try {
+          await fs.promises.rename(backup, destination)
+          movedOriginal = false
+        } catch (restoreError) {
+          preserveStaging = true
+          throw new ToolError(`New export failed and the previous file could not be restored automatically. Your previous file is preserved at ${backup}. Rename it back to ${destination}. Restore error: ${restoreError instanceof Error ? restoreError.message : String(restoreError)}`)
+        }
       }
       throw error
     }
     if (movedOriginal) await fs.promises.rm(backup, { force: true }).catch(() => {})
   } finally {
-    await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => {})
+    if (!preserveStaging) await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => {})
   }
 }
 
