@@ -39,7 +39,8 @@
     "test:re-strings": "node --experimental-strip-types --experimental-loader ./scripts/ts-extension-loader.mjs --test electron/re-strings.test.mjs",
     "test:re-reconstruction": "node --experimental-strip-types --experimental-loader ./scripts/ts-extension-loader.mjs --test electron/re-reconstruction.test.mjs",
     "test:reviewer-paths": "node --experimental-strip-types --test electron/reviewer-paths.test.mjs",
-    "test:re-binary": "node --experimental-strip-types --experimental-loader ./scripts/ts-extension-loader.mjs --test electron/re-binary.test.mjs"
+    "test:re-binary": "node --experimental-strip-types --experimental-loader ./scripts/ts-extension-loader.mjs --test electron/re-binary.test.mjs",
+    "test:studio-catalog": "node --experimental-strip-types --test electron/studio-catalog.test.mjs"
   },
   "dependencies": {
     "eventsource-parser": "4.1.2",
