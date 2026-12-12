@@ -6,6 +6,10 @@ description: Create, synchronize, validate, and style captions and subtitles for
 # Subtitle and Caption Production
 
 ## Workflow
+
+- `subtitle_validate` checks SRT/WebVTT structure and cue timing.
+- `subtitle_convert` converts between editable SRT and WebVTT.
+- `subtitle_burn_in` permanently renders captions into a new H.264 video with font size, font family, alignment, margin, and outline controls. Check `media_capabilities` first for FFmpeg libass and libx264 support.
 Use `subtitle_validate` to inspect an existing SRT/VTT file and `subtitle_convert` to convert formats after validation. These tools preserve timing and text; they do not transcribe audio.
 1. Inspect the media duration, frame rate, audio streams, language, and intended delivery platform before choosing subtitle format.
 2. Prefer an existing transcript or a real local speech-to-text backend such as Whisper when available. Check whether the model and runtime are installed before promising transcription.
