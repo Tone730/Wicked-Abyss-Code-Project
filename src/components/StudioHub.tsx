@@ -350,6 +350,32 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       .some(value => value.toLowerCase().includes(normalizedSearch))
   })
 
+  // Group the bounded in-memory sample into directional conversations. This is
+  // a metadata timeline, not TCP stream reassembly or payload inspection.
+  const connectionTimeline = Object.values(packets.reduce<Record<string, {
+    key: string; source: string; destination: string; protocol: string;
+    sourcePort: string; destinationPort: string; firstSeen: string;
+    lastSeen: string; packets: number; bytes: number;
+  }>>((groups, packet) => {
+    const protocol = packet.protocol || 'Unknown'
+    const key = [packet.source, packet.sourcePort, packet.destination, packet.destinationPort, protocol].join('|')
+    const existing = groups[key]
+    if (existing) {
+      existing.packets += 1
+      existing.bytes += Number(packet.length) || 0
+      if (packet.time && (!existing.firstSeen || packet.time < existing.firstSeen)) existing.firstSeen = packet.time
+      if (packet.time && packet.time > existing.lastSeen) existing.lastSeen = packet.time
+    } else {
+      groups[key] = {
+        key, source: packet.source, destination: packet.destination, protocol,
+        sourcePort: packet.sourcePort, destinationPort: packet.destinationPort,
+        firstSeen: packet.time, lastSeen: packet.time, packets: 1,
+        bytes: Number(packet.length) || 0,
+      }
+    }
+    return groups
+  }, {})).sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)).slice(0, 12)
+
   const refresh = async () => {
     setError('')
     try {
@@ -463,6 +489,28 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
         <h4 className="mb-2 mt-0 text-xs font-semibold text-fg">Explainable traffic signals</h4>
         {scanLikePeers.length ? <div className="grid gap-2">{scanLikePeers.map(([peer, ports]) => <p key={peer} className="m-0 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2 text-[11px] leading-relaxed text-fg-2"><strong className="text-amber-300">Scan-like pattern to {peer}:</strong> {ports.size} distinct TCP destination ports appear in the recent sample. This can also be authorized inventory or health checking; verify device, process, and maintenance context.</p>)}</div> : <p className="m-0 text-[11px] leading-relaxed text-fg-3">No scan-like multi-port pattern detected in the current sample. {unknownCount ? `${unknownCount} packets have an unknown protocol label; verify capture decoding and application context.` : 'A quiet signal panel is not proof that a network is safe.'}</p>}
         <p className="mb-0 mt-2 text-[10px] text-fg-3">Signals use only the latest {packets.length} displayed packet records. They are investigation leads, not threat verdicts.</p>
+      </div>
+      <div className="mb-4 rounded-xl border border-line bg-primary p-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h4 className="m-0 text-xs font-semibold text-fg">Connection timeline</h4>
+          <span className="text-[10px] text-fg-3">Top 12 recent conversations · metadata only</span>
+        </div>
+        {connectionTimeline.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[700px] border-collapse text-left text-[10px]">
+              <thead className="text-fg-3"><tr>{['Last seen', 'Source', 'Destination', 'Protocol', 'Packets', 'Bytes'].map(label => <th key={label} className="px-2 py-2 font-semibold">{label}</th>)}</tr></thead>
+              <tbody>{connectionTimeline.map(flow => <tr key={flow.key} className="border-t border-line">
+                <td className="whitespace-nowrap px-2 py-2 font-mono text-fg-3">{flow.lastSeen || '—'}</td>
+                <td className="whitespace-nowrap px-2 py-2 font-mono text-fg-2">{flow.source || '—'}{flow.sourcePort ? ':' + flow.sourcePort : ''}</td>
+                <td className="whitespace-nowrap px-2 py-2 font-mono text-fg-2">{flow.destination || '—'}{flow.destinationPort ? ':' + flow.destinationPort : ''}</td>
+                <td className="px-2 py-2 font-semibold text-accent-light">{flow.protocol}</td>
+                <td className="px-2 py-2 tabular-nums text-fg-2">{flow.packets}</td>
+                <td className="px-2 py-2 tabular-nums text-fg-2">{flow.bytes.toLocaleString()}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+        ) : <p className="m-0 text-[11px] text-fg-3">Conversation summaries appear as packet metadata arrives or a capture is imported.</p>}
+        <p className="mb-0 mt-2 text-[10px] leading-relaxed text-fg-3">Conversations are grouped by direction, endpoints, ports, and protocol from the latest in-memory sample. This does not reconstruct sessions or inspect payloads.</p>
       </div>
       <div className="mb-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_190px]">
         <input aria-label="Search packet records" value={searchText} onChange={event => setSearchText(event.target.value)} placeholder="Search IP, port, protocol, or timestamp…" className="min-w-0 rounded-lg border border-line bg-primary px-3 py-2 text-xs text-fg placeholder:text-fg-3" />
