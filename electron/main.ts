@@ -71,7 +71,7 @@ function serveInterface(): void {
   })
 }
 
-function iconPath(logo: number): string {
+function iconPath(): string {
   return path.join(RESOURCES, 'icons', 'wicked-ai.svg')
 }
 
@@ -85,7 +85,7 @@ function createWindow(): void {
   const settings = getSettings()
   mainWindow = new BrowserWindow({
     title: 'Wicked AI',
-    icon: nativeImage.createFromPath(iconPath(settings.logo)),
+    icon: nativeImage.createFromPath(iconPath()),
     width: 1320,
     height: 840,
     minWidth: 980,
@@ -180,7 +180,7 @@ function registerIpc(): void {
     const before = getSettings()
     updateSettings(clean)
     const after = getSettings()
-    if (after.logo !== before.logo) mainWindow?.setIcon(nativeImage.createFromPath(iconPath(after.logo)))
+    if (after.logo !== before.logo) mainWindow?.setIcon(nativeImage.createFromPath(iconPath()))
     // Plugin load errors are written in the language active when they were read.
     if (after.language !== before.language) await reloadPlugins()
     return settingsView()
