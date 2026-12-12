@@ -44,3 +44,14 @@ test('keeps only the requested number of most recent events', () => {
     '2026-12-12T10:00:03.000Z',
   ])
 })
+
+test('normalizes unsafe timeline limits and never returns more than 500 events', () => {
+  const packets = Array.from({ length: 520 }, (_, index) => packet({
+    time: new Date(Date.UTC(2026, 11, 12, 10, 0, index)).toISOString(),
+  }))
+  assert.equal(buildNetworkEvidenceTimeline(packets, false, Number.NaN).length, 30)
+  assert.equal(buildNetworkEvidenceTimeline(packets, false, Number.POSITIVE_INFINITY).length, 30)
+  assert.equal(buildNetworkEvidenceTimeline(packets, false, -5).length, 0)
+  assert.equal(buildNetworkEvidenceTimeline(packets, false, 2.9).length, 2)
+  assert.equal(buildNetworkEvidenceTimeline(packets, false, 900).length, 500)
+})
