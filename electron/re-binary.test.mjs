@@ -231,6 +231,29 @@ test('extracts Mach-O UUID and build-version deployment metadata', () => {
   assert.deepEqual(report.issues, [])
 })
 
+test('extracts legacy Mach-O minimum deployment target when build-version metadata is absent', () => {
+  const bytes = Buffer.alloc(32 + 16)
+  bytes.writeUInt32BE(0xfeedfacf, 0)
+  bytes.writeInt32BE(0x01000007, 4)
+  bytes.writeUInt32BE(1, 16)
+  bytes.writeUInt32BE(16, 20)
+  bytes.writeUInt32BE(0x24, 32) // LC_VERSION_MIN_MACOSX
+  bytes.writeUInt32BE(16, 36)
+  bytes.writeUInt32BE((10 << 16) | (15 << 8) | 7, 40)
+  bytes.writeUInt32BE((11 << 16), 44)
+  const report = inspectMachOMetadata(bytes)
+  assert.deepEqual(report.buildVersion, {
+    platform: 1, minOS: '10.15.7', sdk: 'not recorded', tools: [],
+  })
+  assert.deepEqual(report.issues, [])
+})
+
+test('does not let a legacy Mach-O minimum target overwrite LC_BUILD_VERSION', () => {
+  const bytes = makeMachOWithBuildMetadata()
+  const report = inspectMachOMetadata(bytes)
+  assert.equal(report.buildVersion.minOS, '13.2.0')
+})
+
 test('reports truncated Mach-O build-version tool arrays', () => {
   const bytes = makeMachOWithBuildMetadata()
   bytes.writeUInt32BE(2, 76)
