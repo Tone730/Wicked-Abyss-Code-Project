@@ -932,7 +932,7 @@ const extractVideoFrames: Tool = {
   kind: 'write',
   schema: {
     name: 'extract_video_frames',
-    description: 'Extract PNG or JPEG still frames from a video with FFmpeg. Captures each sampled frame's actual post-filter presentation timestamp from FFmpeg showinfo in frames.json, with a nominal fallback only if a timestamp is unavailable. Creates a new folder and never overwrites an existing folder.',
+    description: "Extract PNG or JPEG still frames from a video with FFmpeg. Captures each sampled frame's actual post-filter presentation timestamp from FFmpeg showinfo in frames.json, with a nominal fallback only if a timestamp is unavailable. Creates a new folder and never overwrites an existing folder.",
     input_schema: {
       type: 'object',
       properties: {
