@@ -7,7 +7,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { tr } from './i18n'
-import { LOCAL_MODEL_LIBRARY } from '../shared/model-library'
+import { isPlausibleModelSize, LOCAL_MODEL_LIBRARY } from '../shared/model-library'
 import { isCandidateModelFile, isUsableModelFile, localLaunchTune, localModelFileName, localStartupFailureKind } from './local-model-utils'
 import { logLine, userPath } from './paths'
 
@@ -471,7 +471,9 @@ export async function downloadLocalModel(
       fs.createWriteStream(temporary, { flags: 'wx' }),
       { signal },
     )
-    if (receivedBytes < 4) throw new Error('The downloaded file is empty or incomplete.')
+    if (!isPlausibleModelSize(model, receivedBytes)) {
+      throw new Error('The downloaded file is much smaller than the catalogue estimate and appears incomplete. The partial file will be removed; try again.')
+    }
     onProgress({ modelId, receivedBytes, totalBytes, percent: null, phase: 'verifying' })
     const handle = await fs.promises.open(temporary, 'r')
     try {
