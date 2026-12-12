@@ -2514,8 +2514,12 @@ const inspectBinaryHeaderTool: Tool = {
   paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
   async run(input, ctx) {
     const file = resolvePath(str(input, 'path'), ctx.workspace)
-    const handle = await fs.promises.open(file, 'r').catch(() => null)
-    if (!handle) throw new ToolError(`Binary file not found or unreadable: ${file}`)
+    if (!isInside(file, ctx.workspace)) throw new ToolError('Binary inspection requires a file inside the workspace.')
+    const workspaceReal = await fs.promises.realpath(ctx.workspace)
+    const fileReal = await fs.promises.realpath(file).catch(() => null)
+    if (!fileReal || !isInside(fileReal, workspaceReal)) throw new ToolError('Binary inspection rejects external symlink targets.')
+    const handle = await fs.promises.open(fileReal, 'r').catch(() => null)
+    if (!handle) throw new ToolError(`Binary file not found or unreadable: ${fileReal}`)
     let header: Buffer
     try {
       const stat = await handle.stat()
@@ -2531,7 +2535,7 @@ const inspectBinaryHeaderTool: Tool = {
     const elf = report.format === 'ELF' ? inspectElfMetadata(header) : null
     const machO = report.format === 'Mach-O' ? inspectMachOMetadata(header) : null
     return { text: [
-      `Binary header report: ${file}`,
+      `Binary header report: ${fileReal}`,
       `Format: ${report.format}`,
       `Architecture: ${report.architecture ?? 'unknown'}`,
       `Bitness: ${report.bitness ? report.bitness + '-bit' : 'unknown'}`,
