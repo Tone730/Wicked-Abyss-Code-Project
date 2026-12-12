@@ -39,7 +39,7 @@ export function inspectGameProjectManifest(
         collect(manifest.tree)
         if (!references.size) issues.push('Rojo tree contains no $path source mappings.')
       } catch (error) {
-        issues.push(\`Invalid Rojo JSON: \${error instanceof Error ? error.message : String(error)}\`)
+        issues.push(`Invalid Rojo JSON: ${error instanceof Error ? error.message : String(error)}`)
       }
     }
   } else if (engine === 'fivem' || engine === 'redm') {
@@ -49,7 +49,7 @@ export function inspectGameProjectManifest(
       if (!/fx_version\s+['"][^'"]+['"]/i.test(manifests.cfx)) issues.push('Manifest is missing an fx_version declaration.')
       const target = manifests.cfx.match(/game\s+['"]([^'"]+)['"]/i)?.[1]?.toLowerCase()
       const expected = engine === 'redm' ? 'rdr3' : 'gta5'
-      if (target !== expected) issues.push(\`Manifest game target is \${target || 'missing'}; expected \${expected}.\`)
+      if (target !== expected) issues.push(`Manifest game target is ${target || 'missing'}; expected ${expected}.`)
       const singles = /(?:client_script|server_script|shared_script|ui_page)\s+['"]([^'"]+)['"]/gi
       const blocks = /(?:client_scripts|server_scripts|shared_scripts|files)\s*\{([^}]*)\}/gi
       for (const match of manifests.cfx.matchAll(singles)) references.add(match[1]!)
