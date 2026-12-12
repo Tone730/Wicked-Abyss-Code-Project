@@ -946,6 +946,98 @@ const subtitleConvert: Tool = {
   },
 }
 
+function escapeFfmpegFilterPath(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/:/g, '\\:').replace(/'/g, "\\'").replace(/,/g, '\\,').replace(/\[/g, '\\[').replace(/\]/g, '\\]')
+}
+
+const subtitleBurnIn: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'subtitle_burn_in',
+    description: 'Render SRT or WebVTT captions permanently into a video using FFmpeg/libass. Validates cues first, supports readable typography/placement controls, preserves the original file, and writes a new H.264 video.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        video: { type: 'string', description: 'Source video path.' },
+        subtitles: { type: 'string', description: 'SRT or WebVTT subtitle file.' },
+        output: { type: 'string', description: 'New output video path (.mp4, .mkv, or .mov).' },
+        font_name: { type: 'string', description: 'Installed font family name (default Arial).' },
+        font_size: { type: 'number', description: 'Caption font size (12–64, default 28).' },
+        margin_v: { type: 'number', description: 'Vertical bottom margin in pixels (0–200, default 36).' },
+        alignment: { type: 'number', description: 'ASS alignment: 2 bottom-center, 5 middle-center, 8 top-center (default 2).' },
+        outline: { type: 'number', description: 'Text outline thickness (0–6, default 2).' },
+      },
+      required: ['video', 'subtitles', 'output'],
+    },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'video'), ws), resolvePath(str(input, 'subtitles'), ws), resolvePath(str(input, 'output'), ws)],
+  async run(input, ctx) {
+    const video = resolvePath(str(input, 'video'), ctx.workspace)
+    const subtitlePath = resolvePath(str(input, 'subtitles'), ctx.workspace)
+    const output = resolvePath(str(input, 'output'), ctx.workspace)
+    if (!/\.(mp4|mov|mkv|webm|avi|m4v)$/i.test(video)) throw new ToolError('Source must be a supported video file.')
+    if (!/\.(srt|vtt)$/i.test(subtitlePath)) throw new ToolError('Subtitle input must be .srt or .vtt.')
+    if (!/\.(mp4|mkv|mov)$/i.test(output)) throw new ToolError('Output must use .mp4, .mkv, or .mov.')
+    const [videoStat, subtitleSource] = await Promise.all([
+      fs.promises.stat(video).catch(() => null),
+      fs.promises.readFile(subtitlePath, 'utf8').catch(() => null),
+    ])
+    if (!videoStat?.isFile()) throw new ToolError(`Video file not found: ${video}`)
+    if (subtitleSource === null) throw new ToolError(`Subtitle file not found: ${subtitlePath}`)
+    const parsed = parseSubtitles(subtitleSource)
+    if (parsed.errors.length) throw new ToolError(`Subtitle file must be corrected before rendering:\n- ${parsed.errors.join('\n- ')}`)
+    const fontSize = Math.round(num(input, 'font_size') ?? 28)
+    const marginV = Math.round(num(input, 'margin_v') ?? 36)
+    const alignment = Math.round(num(input, 'alignment') ?? 2)
+    const outline = num(input, 'outline') ?? 2
+    const fontName = str(input, 'font_name', false) || 'Arial'
+    if (fontSize < 12 || fontSize > 64) throw new ToolError('Font size must be 12–64.')
+    if (marginV < 0 || marginV > 200) throw new ToolError('Vertical margin must be 0–200.')
+    if (![2, 5, 8].includes(alignment)) throw new ToolError('Alignment must be 2 (bottom), 5 (middle), or 8 (top).')
+    if (outline < 0 || outline > 6) throw new ToolError('Outline thickness must be 0–6.')
+    if (!/^[\p{L}\p{N} _-]{1,48}$/u.test(fontName)) throw new ToolError('Font name contains unsupported characters.')
+    if (await fs.promises.stat(output).catch(() => null)) throw new ToolError(`Output already exists; choose a new filename: ${output}`)
+    if (!fs.existsSync(path.dirname(output))) throw new ToolError('Output folder does not exist.')
+    const tempRoot = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'wicked-subtitles-'))
+    const srtFile = path.join(tempRoot, 'captions.srt')
+    const outputTemp = path.join(path.dirname(output), `.${path.basename(output, path.extname(output))}.wicked-tmp${path.extname(output)}`)
+    await fs.promises.writeFile(srtFile, formatSubtitles(parsed.cues, 'srt'), 'utf8')
+    const style = `FontName=${fontName},FontSize=${fontSize},PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=${outline},Shadow=1,Alignment=${alignment},MarginV=${marginV}`
+    const filter = `subtitles=filename='${escapeFfmpegFilterPath(srtFile)}':force_style='${style}'`
+    const args = ['-nostdin', '-hide_banner', '-loglevel', 'error', '-i', video, '-vf', filter, '-map', '0:v:0', '-map', '0:a?', '-map_metadata', '0', '-c:v', 'libx264', '-preset', 'medium', '-crf', '19', '-c:a', 'aac', '-b:a', '192k', '-y', outputTemp]
+    const child = spawn('ffmpeg', args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
+    const abort = () => killTree(child)
+    ctx.signal.addEventListener('abort', abort, { once: true })
+    let stderr = ''
+    child.stderr?.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString('utf8')).slice(-8000) })
+    let exitCode = -1
+    try {
+      exitCode = await new Promise<number>((resolve, reject) => {
+        child.once('error', reject)
+        child.once('close', code => resolve(code ?? -1))
+      })
+    } finally {
+      ctx.signal.removeEventListener('abort', abort)
+      await fs.promises.rm(tempRoot, { recursive: true, force: true })
+    }
+    if (ctx.signal.aborted) {
+      await fs.promises.rm(outputTemp, { force: true })
+      throw new ToolError('Subtitle rendering was cancelled; temporary output was removed.')
+    }
+    if (exitCode !== 0) {
+      await fs.promises.rm(outputTemp, { force: true })
+      throw new ToolError(`FFmpeg subtitle rendering failed (exit ${exitCode}). This requires FFmpeg with the subtitles/libass filter and an H.264 encoder. ${stderr.trim()}`)
+    }
+    const rendered = await fs.promises.stat(outputTemp).catch(() => null)
+    if (!rendered?.isFile() || rendered.size < 1024) {
+      await fs.promises.rm(outputTemp, { force: true })
+      throw new ToolError('FFmpeg reported success but did not produce a valid-sized video output.')
+    }
+    await fs.promises.rename(outputTemp, output)
+    return { text: `Rendered ${parsed.cues.length} subtitle cues into a new video: ${output}\nStyle: ${fontName}, ${fontSize}px, alignment ${alignment}. Original video and subtitle files were preserved. Review the rendered result before delivery.` }
+  },
+}
+
 const mediaCapabilities: Tool = {
   kind: 'read',
   schema: {
@@ -1205,7 +1297,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, videoToAscii, imageToAscii, subtitleValidate, subtitleConvert, mediaCapabilities, inspectGameProject, scaffoldGameProject, generateGameMeshTool, validateGameMesh,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, videoToAscii, asciiPlayerExport, extractVideoFrames, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, scaffoldGameProject, generateGameMeshTool, validateGameMesh,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
