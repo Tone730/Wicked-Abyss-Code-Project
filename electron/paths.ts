@@ -45,10 +45,10 @@ export function writeFileAtomic(file: string, data: string | Buffer): void {
   fs.renameSync(tmp, file)
 }
 
-/** Diagnostics in <userData>/abyss.log, kept under 1 MB. Never log keys or chat content. */
+/** Diagnostics in <userData>/wicked-ai.log, kept under 1 MB. Never log keys or chat content. */
 export function logLine(message: string): void {
   try {
-    const file = userPath('abyss.log')
+    const file = userPath('wicked-ai.log')
     const size = fs.existsSync(file) ? fs.statSync(file).size : 0
     if (size > 1024 * 1024) fs.writeFileSync(file, '')
     fs.appendFileSync(file, `${new Date().toISOString()}  ${message}\n`)
