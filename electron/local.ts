@@ -200,7 +200,8 @@ export async function installLocalRuntime(
       `$backup = ${quote(path.join(staging, 'previous-runtime'))}`,
       'New-Item -ItemType Directory -Path $install -Force | Out-Null',
       'Copy-Item -Path (Join-Path $exe.Directory.FullName "*") -Destination $install -Recurse -Force',
-      'try { if (Test-Path -LiteralPath $dest) { Move-Item -LiteralPath $dest -Destination $backup }; Move-Item -LiteralPath $install -Destination $dest; if (-not (Test-Path -LiteralPath ' + quote(executable) + ')) { throw "Runtime installation did not produce llama-server.exe" }; if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Recurse -Force } } catch { if (Test-Path -LiteralPath $backup) { if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }; Move-Item -LiteralPath $backup -Destination $dest }; throw }',
+      `[System.IO.File]::WriteAllText((Join-Path $install "runtime.json"), ${quote(JSON.stringify({ backend, version: "RELEASE_TAG", installedAt: "INSTALL_TIME" }))}.Replace("RELEASE_TAG", ${quote(release.tag_name)}).Replace("INSTALL_TIME", ${quote(new Date().toISOString())}), [System.Text.UTF8Encoding]::new($false))`,
+      'try { if (Test-Path -LiteralPath $dest) { Move-Item -LiteralPath $dest -Destination $backup }; Move-Item -LiteralPath $install -Destination $dest; if (-not (Test-Path -LiteralPath ' + quote(executable) + ')) { throw "Runtime installation did not produce llama-server.exe" }; if (-not (Test-Path -LiteralPath ' + quote(runtimeMetadataPath()) + ')) { throw "Runtime metadata was not installed" }; if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Recurse -Force } } catch { if (Test-Path -LiteralPath $backup) { if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }; Move-Item -LiteralPath $backup -Destination $dest }; throw }',
     ].join('; ')
     signal.throwIfAborted()
     await new Promise<void>((resolve, reject) => {
@@ -215,10 +216,10 @@ export async function installLocalRuntime(
     })
     const installed = await fs.promises.stat(executable)
     if (!installed.isFile() || installed.size === 0) throw new Error('The llama.cpp runtime did not pass its installation check.')
-    const metadataPath = runtimeMetadataPath()
-    const metadataTemp = `${metadataPath}.tmp`
-    await fs.promises.writeFile(metadataTemp, JSON.stringify({ backend, version: release.tag_name, installedAt: new Date().toISOString() }, null, 2), 'utf8')
-    await fs.promises.rename(metadataTemp, metadataPath)
+    const metadata = JSON.parse(await fs.promises.readFile(runtimeMetadataPath(), 'utf8')) as { backend?: string; version?: string }
+    if (metadata.backend !== backend || metadata.version !== release.tag_name) {
+      throw new Error('The installed llama.cpp runtime metadata did not pass verification.')
+    }
     onProgress({ modelId: '__runtime__', receivedBytes, totalBytes, percent: 100, phase: 'complete' })
     logLine(`Installed llama.cpp ${release.tag_name} Windows x64 ${backend} runtime`)
     return { version: release.tag_name, size: receivedBytes, backend }
