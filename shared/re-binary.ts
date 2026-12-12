@@ -246,16 +246,18 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
     issue('Section-name string table is missing or outside available file data.')
   } else {
     for (let i = 0; i < sections.length && report.sections.length < maxItems; i++) {
-      const name = boundedString(sectionNames, sections[i].nameOffset)
+      const section = sections[i]
+      if (!section) continue
+      const name = boundedString(sectionNames, section.nameOffset)
       if (name) report.sections.push(name)
-      else if (sections[i].nameOffset !== 0) issue(`Section ${i} has an invalid name offset.`)
+      else if (section.nameOffset !== 0) issue(`Section ${i} has an invalid name offset.`)
     }
   }
   const bindings: Record<number, string> = { 0: 'local', 1: 'global', 2: 'weak', 10: 'GNU-unique' }
   const types: Record<number, string> = { 0: 'notype', 1: 'object', 2: 'function', 3: 'section', 4: 'file', 5: 'common', 6: 'TLS', 10: 'IFUNC' }
   for (let index = 0; index < sections.length && report.symbols.length < maxItems; index++) {
     const table = sections[index]
-    if (table.type !== 2 && table.type !== 11) continue
+    if (!table || (table.type !== 2 && table.type !== 11)) continue
     const minimumSymbol = is64 ? 24 : 16
     const stride = table.entrySize || minimumSymbol
     if (stride < minimumSymbol || table.offset < 0 || table.offset + table.size > b.length || table.link >= sections.length) {
@@ -263,7 +265,7 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
       continue
     }
     const strings = sections[table.link]
-    if (strings.type !== 3 || strings.offset < 0 || strings.offset + strings.size > b.length) {
+    if (!strings || strings.type !== 3 || strings.offset < 0 || strings.offset + strings.size > b.length) {
       issue(`Symbol table section ${index} links to an invalid string table.`)
       continue
     }
@@ -271,7 +273,7 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
     for (let i = 0; i < count; i++) {
       const at = table.offset + i * stride
       const nameOffset = u32(at)
-      const info = b[at + (is64 ? 4 : 12)]
+      const info = b[at + (is64 ? 4 : 12)] ?? 0
       const sectionIndex = u16(at + (is64 ? 6 : 14))
       const name = boundedString(strings, nameOffset)
       if (!name) continue
