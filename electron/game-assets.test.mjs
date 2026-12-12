@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { analyzeMtlMaterials, analyzeObjLod, analyzeObjBounds, analyzeObjMaterials, analyzeObjTopology, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj } from '../shared/game-assets.ts'
+import { analyzeMtlMaterials, analyzeObjLod, analyzeObjBounds, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, parseMtlTexturePath, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj } from '../shared/game-assets.ts'
 
 test('generates valid box, cylinder, cone, and sphere OBJ meshes', () => {
   for (const shape of ['box', 'cylinder', 'cone', 'sphere', 'torus', 'plane', 'stairs', 'low_poly_rock']) {
@@ -254,4 +254,39 @@ test('LOD analysis estimates triangle budgets without changing source geometry',
   assert.match(source, /f 1 2 3 4/)
   assert.throws(() => analyzeObjLod(source, [1]), /greater than 0 and less than 1/)
   assert.throws(() => analyzeObjLod('not an OBJ'), /invalid OBJ/i)
+})
+
+
+test('OBJ UV analysis detects missing corners, out-of-range coordinates and zero-area triangles', () => {
+  const obj = [
+    'v 0 0 0', 'v 1 0 0', 'v 0 1 0',
+    'vt 0 0', 'vt 1 0', 'vt 2 0', 'vt 1.5 1',
+    'f 1/1 2/2 3/3',
+    'f 1 2/2 3/4',
+    'f 1 2 3',
+  ].join('\n')
+  const report = analyzeObjUvs(obj)
+  assert.equal(report.textureCoordinates, 4)
+  assert.equal(report.faces, 3)
+  assert.equal(report.corners, 9)
+  assert.equal(report.cornersWithoutUv, 4)
+  assert.equal(report.facesWithoutUv, 1)
+  assert.equal(report.outOfRangeReferences, 2)
+  assert.equal(report.degenerateUvTriangles, 1)
+  assert.deepEqual(report.uvBounds, { min: [0, 0], max: [2, 1] })
+})
+
+test('OBJ UV analysis supports negative texture-coordinate indices', () => {
+  const obj = ['v 0 0 0', 'v 1 0 0', 'v 0 1 0', 'vt 0 0', 'vt 1 0', 'vt 0 1', 'f 1/-3 2/-2 3/-1'].join('\n')
+  const report = analyzeObjUvs(obj)
+  assert.equal(report.cornersWithoutUv, 0)
+  assert.equal(report.degenerateUvTriangles, 0)
+  assert.deepEqual(report.uvBounds, { min: [0, 0], max: [1, 1] })
+})
+
+test('MTL texture path parser handles map options and filenames with spaces', () => {
+  const parsed = parseMtlTexturePath('map_Kd', '-s 1 1 1 -o 0 0 0 "textures/diffuse map.png"')
+  assert.equal(parsed.path, 'textures/diffuse map.png')
+  assert.equal(parsed.authoredValue, '-s 1 1 1 -o 0 0 0 "textures/diffuse map.png"')
+  assert.equal(parseMtlTexturePath('map_Bump', '-bm 0.25 -clamp on textures/normal.png').path, 'textures/normal.png')
 })
