@@ -14,6 +14,7 @@ export interface CapturedPacket {
   destinationPort: string
   length: string
   dnsQueryName?: string
+  dnsAnswerIp?: string
 }
 
 let child: ChildProcessWithoutNullStreams | null = null
@@ -48,7 +49,7 @@ export async function readCaptureFile(filePath: string, includeDnsNames = false)
       '-e', 'ip.src', '-e', 'ipv6.src', '-e', 'ip.dst', '-e', 'ipv6.dst',
       '-e', 'tcp.srcport', '-e', 'udp.srcport', '-e', 'tcp.dstport', '-e', 'udp.dstport',
       '-e', '_ws.col.Protocol', '-e', 'frame.len',
-      ...(includeDnsNames ? ['-e', 'dns.qry.name'] : []),
+      ...(includeDnsNames ? ['-e', 'dns.qry.name', '-e', 'dns.a', '-e', 'dns.aaaa'] : []),
       '-c', '500',
     ], { timeout: 30_000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 })
     return stdout.split(/\r?\n/).filter(Boolean).flatMap(line => {
@@ -64,6 +65,8 @@ export async function readCaptureFile(filePath: string, includeDnsNames = false)
         protocol: fields[9] || 'Unknown',
         length: fields[10] || '',
         ...(includeDnsNames && fields[11] ? { dnsQueryName: fields[11] } : {}),
+            ...(includeDnsNames && (fields[12] || fields[13]) ? { dnsAnswerIp: fields[12] || fields[13] } : {}),
+        ...(includeDnsNames && (fields[12] || fields[13]) ? { dnsAnswerIp: fields[12] || fields[13] } : {}),
       }]
     })
   } catch (error) {
