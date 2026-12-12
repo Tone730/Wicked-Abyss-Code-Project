@@ -253,7 +253,7 @@ export function ConnectionTab() {
             <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
               <div><p className="m-0 text-[10.5px] text-fg-4">System memory</p><p className="m-0 mt-0.5 text-[12px] text-fg">{hardware.ramGb} GB RAM</p></div>
               <div><p className="m-0 text-[10.5px] text-fg-4">Processor</p><p className="m-0 mt-0.5 text-[12px] text-fg">{hardware.cpu}</p></div>
-              <div><p className="m-0 text-[10.5px] text-fg-4">Graphics</p><p className="m-0 mt-0.5 text-[12px] text-fg">{hardware.gpu ? `${hardware.gpu}${hardware.vramGb ? ` · ${hardware.vramGb} GB VRAM` : ''}` : 'NVIDIA GPU not detected by nvidia-smi'}</p></div>
+              <div><p className="m-0 text-[10.5px] text-fg-4">Graphics</p><p className="m-0 mt-0.5 text-[12px] text-fg">{hardware.gpu ? `${hardware.gpu}${hardware.vramGb ? ` · ${hardware.vramGb} GB VRAM` : ''}` : 'No graphics adapter detected'}</p></div>
             </div>
             <p className="m-0 mt-2 text-[10.5px] text-fg-4">Model memory guidance is approximate; actual performance depends on available RAM, VRAM, context size, and other running apps.</p>
           </div>
