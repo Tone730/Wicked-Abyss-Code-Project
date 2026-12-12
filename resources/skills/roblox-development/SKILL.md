@@ -6,7 +6,7 @@ description: Design, build, debug, and optimize complete Roblox experiences usin
 # Roblox Experience Development
 
 ## Workflow
-1. Inspect the place/project, Rojo mapping, Studio version, existing services, package conventions, and team workflow before changing anything.
+1. Inspect the place/project, Rojo mapping, Studio version, existing services, package conventions, and team workflow before changing anything. Run `validate_game_project` to parse `default.project.json` and verify every local `$path` mapping before syncing.
 2. Separate server-authoritative systems from client presentation. Server owns rewards, inventory, currency, permissions, purchases, progression, and validation.
 3. Use Luau strict typing where practical, typed module APIs, clear service boundaries, and lifecycle-aware connections.
 4. Use RemoteEvents and RemoteFunctions with explicit schemas, rate limits, ownership checks, and server-side validation. Never trust client-supplied prices, damage, positions, or permissions.
