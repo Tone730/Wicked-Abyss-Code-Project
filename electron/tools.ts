@@ -968,12 +968,12 @@ const generateGameMeshTool: Tool = {
   kind: 'write',
   schema: {
     name: 'generate_game_mesh',
-    description: 'Generate a real editable low-poly 3D mesh as Wavefront OBJ plus MTL material file. Shapes: box, cylinder, cone, sphere. Suitable as a starter mesh for Blender, Roblox Studio import, and further FiveM/RedM asset work; does not produce native YDR/YDD/FBX.',
+    description: 'Generate a real editable low-poly 3D mesh as Wavefront OBJ plus MTL material file. Shapes: box, cylinder, cone, sphere, torus, plane, stairs, low-poly rock. Suitable as a starter mesh for Blender, Roblox Studio import, and further FiveM/RedM asset work; does not produce native YDR/YDD/FBX.',
     input_schema: {
       type: 'object',
       properties: {
         output: { type: 'string', description: 'Destination .obj path; matching .mtl is created beside it.' },
-        shape: { type: 'string', enum: ['box', 'cylinder', 'cone', 'sphere'], description: 'Procedural base mesh shape.' },
+        shape: { type: 'string', enum: ['box', 'cylinder', 'cone', 'sphere', 'torus', 'plane', 'stairs', 'low_poly_rock'], description: 'Procedural base mesh shape.' },
         width: { type: 'number', description: 'X dimension (default 1).' },
         depth: { type: 'number', description: 'Y dimension (default width).' },
         height: { type: 'number', description: 'Z dimension (default width).' },
