@@ -18,7 +18,7 @@ import { mcpAdd, mcpList, mcpRemove, mcpTest, mcpTools, mcpCall } from './mcp'
 import { osintLookup, osintCatalog } from './osint'
 import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
-import { videoFrameToAscii } from '../shared/video-ascii'
+import { buildAsciiPlayerHtml, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
 import { generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 
@@ -602,18 +602,20 @@ const videoToAscii: Tool = {
   kind: 'write',
   schema: {
     name: 'video_to_ascii',
-    description: 'Convert a video into an animated ASCII text sequence using FFmpeg. Samples frames at a chosen FPS, preserves aspect ratio inside a fixed character grid, and writes an editable .txt output file. Requires ffmpeg available on PATH.',
+    description: 'Convert video into animated ASCII frames using FFmpeg. Export editable frame text (.txt) or a self-contained offline HTML player (.html) with play/pause, seek, speed controls, and dark/light/green themes.',
     input_schema: {
       type: 'object',
       properties: {
-        input: { type: 'string', description: 'Source video path, absolute or relative to the workspace.' },
-        output: { type: 'string', description: 'Destination .txt path, absolute or relative to the workspace.' },
-        width: { type: 'number', description: 'Character columns (default 100, range 20–240).' },
-        height: { type: 'number', description: 'Character rows (default 40, range 8–120).' },
-        fps: { type: 'number', description: 'Frames sampled per second (default 6, range 1–15).' },
-        max_frames: { type: 'number', description: 'Maximum frames to export (default 180, range 1–600).' },
-        ramp: { type: 'string', description: 'Dark-to-light character ramp (default @%#*+=-:. ).' },
-        overwrite: { type: 'boolean', description: 'Allow replacing an existing output file. Default false.' },
+        input: { type: 'string', description: 'Source video path.' },
+        output: { type: 'string', description: 'Destination .txt or .html file.' },
+        width: { type: 'number', description: 'Character columns (20–240, default 100).' },
+        height: { type: 'number', description: 'Character rows (8–120, default 40).' },
+        fps: { type: 'number', description: 'Frames sampled per second (1–15, default 6).' },
+        max_frames: { type: 'number', description: 'Maximum frames (1–600, default 180).' },
+        ramp: { type: 'string', description: 'Dark-to-light character ramp.' },
+        theme: { type: 'string', enum: ['dark', 'light', 'green'], description: 'HTML player theme; applies only to .html output.' },
+        title: { type: 'string', description: 'Optional HTML player title.' },
+        overwrite: { type: 'boolean', description: 'Allow replacing existing output. Default false.' },
       },
       required: ['input', 'output'],
     },
@@ -623,7 +625,8 @@ const videoToAscii: Tool = {
     const source = resolvePath(str(input, 'input'), ctx.workspace)
     const destination = resolvePath(str(input, 'output'), ctx.workspace)
     if (!/\.(mp4|mov|mkv|webm|avi|m4v|mpeg|mpg)$/i.test(source)) throw new ToolError('Input must be a supported video file (MP4, MOV, MKV, WebM, AVI, M4V, MPEG).')
-    if (!/\.txt$/i.test(destination)) throw new ToolError('Output must use the .txt extension.')
+    const extension = path.extname(destination).toLowerCase()
+    if (!['.txt', '.html'].includes(extension)) throw new ToolError('Output must use .txt or .html.')
     const stat = await fs.promises.stat(source).catch(() => null)
     if (!stat?.isFile()) throw new ToolError(`Video file not found: ${source}`)
     const width = Math.round(num(input, 'width') ?? 100)
@@ -637,8 +640,7 @@ const videoToAscii: Tool = {
     if (ramp.length < 2 || ramp.length > 128) throw new ToolError('Character ramp must contain 2–128 characters.')
     const existing = await fs.promises.stat(destination).catch(() => null)
     if (existing && input.overwrite !== true) throw new ToolError(`Output already exists; set overwrite=true to replace it: ${destination}`)
-    const parent = path.dirname(destination)
-    if (!fs.existsSync(parent)) throw new ToolError(`Output folder does not exist: ${parent}`)
+    if (!fs.existsSync(path.dirname(destination))) throw new ToolError(`Output folder does not exist: ${path.dirname(destination)}`)
     const frameBytes = width * height
     const frames: string[] = []
     let pending: Uint8Array = new Uint8Array(0)
@@ -653,14 +655,11 @@ const videoToAscii: Tool = {
     ctx.signal.addEventListener('abort', abort, { once: true })
     child.stdout?.on('data', (chunk: Buffer) => {
       totalBytes += chunk.length
-      if (totalBytes > frameBytes * maxFrames + frameBytes) {
-        killTree(child)
-        return
-      }
+      if (totalBytes > frameBytes * maxFrames + frameBytes) { killTree(child); return }
       pending = pending.length ? Buffer.concat([pending, chunk]) : chunk
       while (pending.length >= frameBytes && frames.length < maxFrames) {
         const frame = pending.subarray(0, frameBytes)
-        frames.push(`FRAME ${String(frames.length + 1).padStart(4, '0')}\n${videoFrameToAscii(frame, width, height, ramp)}`)
+        frames.push(videoFrameToAscii(frame, width, height, ramp))
         pending = pending.subarray(frameBytes)
         if (frames.length % 30 === 0) ctx.onOutput(`Converted ${frames.length}/${maxFrames} frames…\n`)
       }
@@ -673,7 +672,9 @@ const videoToAscii: Tool = {
     if (ctx.signal.aborted) throw new ToolError('Video-to-ASCII conversion was cancelled.')
     if (exitCode !== 0) throw new ToolError(`FFmpeg failed (exit ${exitCode}). Is FFmpeg installed and on PATH? ${stderr.trim()}`)
     if (!frames.length) throw new ToolError('FFmpeg produced no video frames.')
-    const output = `WICKED AI — VIDEO TO ASCII\nSource: ${path.basename(source)}\nGrid: ${width}x${height} characters | Sample rate: ${fps} fps | Frames: ${frames.length}\nRamp: ${ramp}\n\n${frames.join('\n\n')}\n`
+    const output = extension === '.html'
+      ? buildAsciiPlayerHtml({ frames, fps, title: str(input, 'title', false) || path.basename(source), theme: (str(input, 'theme', false) || 'dark') as 'dark' | 'light' | 'green' })
+      : `WICKED AI — VIDEO TO ASCII\nSource: ${path.basename(source)}\nGrid: ${width}x${height} characters | Sample rate: ${fps} fps | Frames: ${frames.length}\nRamp: ${ramp}\n\n${frames.map((frame, index) => `FRAME ${String(index + 1).padStart(4, '0')}\n${frame}`).join('\n\n')}\n`
     const temporary = `${destination}.wicked-tmp`
     try {
       await fs.promises.writeFile(temporary, output, { flag: 'wx' })
@@ -683,7 +684,80 @@ const videoToAscii: Tool = {
       await fs.promises.rm(temporary, { force: true }).catch(() => {})
       throw error
     }
-    return { text: `Created animated ASCII sequence: ${destination}\nFrames: ${frames.length} | Grid: ${width}x${height} | Sample rate: ${fps} fps\nThe .txt file contains every frame and can be imported into a terminal player or converted into a styled video overlay.` }
+    return { text: `Created animated ASCII ${extension === '.html' ? 'player' : 'frame sequence'}: ${destination}\nFrames: ${frames.length} | Grid: ${width}x${height} | Sample rate: ${fps} fps\n${extension === '.html' ? 'The standalone HTML includes playback, seeking, speed, and theme controls and works offline.' : 'The text file is editable and can be exported to a playback page by selecting .html output.'}` }
+  },
+}
+
+const extractVideoFrames: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'extract_video_frames',
+    description: 'Extract a timestamped sequence of PNG or JPEG still frames from a video with FFmpeg. Creates a new output folder containing numbered frames and a JSON manifest with nominal sample timestamps. Never overwrites an existing folder.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        input: { type: 'string', description: 'Source video path.' },
+        output_dir: { type: 'string', description: 'New destination folder; must not already exist.' },
+        fps: { type: 'number', description: 'Sampling rate from 0.1 to 10 frames per second (default 1).' },
+        width: { type: 'number', description: 'Optional output width in pixels (160–3840); aspect ratio is preserved.' },
+        max_frames: { type: 'number', description: 'Maximum extracted frames (1–2000, default 300).' },
+        format: { type: 'string', enum: ['png', 'jpg'], description: 'Frame image format (default png).' },
+      },
+      required: ['input', 'output_dir'],
+    },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'input'), ws), resolvePath(str(input, 'output_dir'), ws)],
+  async run(input, ctx) {
+    const source = resolvePath(str(input, 'input'), ctx.workspace)
+    const destination = resolvePath(str(input, 'output_dir'), ctx.workspace)
+    if (!/\.(mp4|mov|mkv|webm|avi|m4v|mpeg|mpg)$/i.test(source)) throw new ToolError('Input must be a supported video file.')
+    const stat = await fs.promises.stat(source).catch(() => null)
+    if (!stat?.isFile()) throw new ToolError(`Video file not found: ${source}`)
+    if (await fs.promises.stat(destination).catch(() => null)) throw new ToolError(`Output folder already exists; choose a new folder: ${destination}`)
+    const fps = num(input, 'fps') ?? 1
+    const maxFrames = Math.round(num(input, 'max_frames') ?? 300)
+    const width = num(input, 'width')
+    const format = str(input, 'format', false) || 'png'
+    if (fps < 0.1 || fps > 10) throw new ToolError('Extraction FPS must be between 0.1 and 10.')
+    if (maxFrames < 1 || maxFrames > 2000) throw new ToolError('Maximum frames must be between 1 and 2000.')
+    if (width !== undefined && (!Number.isInteger(width) || width < 160 || width > 3840)) throw new ToolError('Width must be an integer from 160 to 3840.')
+    if (!['png', 'jpg'].includes(format)) throw new ToolError('Frame format must be png or jpg.')
+    const temporary = `${destination}.wicked-tmp-${process.pid}`
+    await fs.promises.mkdir(temporary, { recursive: false })
+    const pattern = path.join(temporary, `frame-%05d.${format}`)
+    const filters = [`fps=${fps}`, ...(width ? [`scale=${Math.round(width)}:-2`] : [])]
+    const args = ['-nostdin', '-hide_banner', '-loglevel', 'error', '-i', source, '-vf', filters.join(','), '-frames:v', String(maxFrames)]
+    if (format === 'jpg') args.push('-q:v', '2')
+    args.push(pattern)
+    const child = spawn('ffmpeg', args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
+    const abort = () => killTree(child)
+    ctx.signal.addEventListener('abort', abort, { once: true })
+    let stderr = ''
+    child.stderr?.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString('utf8')).slice(-6000) })
+    const exitCode = await new Promise<number>((resolve, reject) => {
+      child.once('error', reject)
+      child.once('close', code => resolve(code ?? -1))
+    }).finally(() => ctx.signal.removeEventListener('abort', abort))
+    if (ctx.signal.aborted) {
+      await fs.promises.rm(temporary, { recursive: true, force: true })
+      throw new ToolError('Video frame extraction was cancelled; temporary files were removed.')
+    }
+    if (exitCode !== 0) {
+      await fs.promises.rm(temporary, { recursive: true, force: true })
+      throw new ToolError(`FFmpeg frame extraction failed (exit ${exitCode}). Check FFmpeg installation and codec support. ${stderr.trim()}`)
+    }
+    const names = (await fs.promises.readdir(temporary)).filter(name => new RegExp(`^frame-\\d{5}\\.${format}$`).test(name)).sort()
+    if (!names.length) {
+      await fs.promises.rm(temporary, { recursive: true, force: true })
+      throw new ToolError('FFmpeg completed but produced no image frames.')
+    }
+    const manifest = {
+      source: path.basename(source), format, samplingFps: fps, frames: names.map((name, index) => ({ file: name, index: index + 1, nominalTimestampMs: Math.round(index * 1000 / fps) })),
+      note: 'Timestamps are nominal sampling positions from the requested FPS, not exact source presentation timestamps.',
+    }
+    await fs.promises.writeFile(path.join(temporary, 'frames.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8')
+    await fs.promises.rename(temporary, destination)
+    return { text: `Extracted ${names.length} frames to ${destination}\nFormat: ${format.toUpperCase()} | Sampling: ${fps} fps\nCreated frames.json with filenames and nominal timestamps. The folder can be used by image-to-ASCII, asset-production, motion-design, and editing workflows.` }
   },
 }
 
