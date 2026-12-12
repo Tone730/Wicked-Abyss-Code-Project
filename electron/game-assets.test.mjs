@@ -115,7 +115,8 @@ test('collision proxy encloses source bounds and rejects invalid input', () => {
     const primitivePoints = primitive.obj.split('\n').filter(line => line.startsWith('v ')).map(line => line.trim().split(/\s+/).slice(1).map(Number))
     const primitiveBounds = [0, 1, 2].map(axis => [Math.min(...primitivePoints.map(point => point[axis])), Math.max(...primitivePoints.map(point => point[axis]))])
     const scale = shape === 'sphere' ? Math.sqrt(3) : Math.SQRT2
-    assert.deepEqual(primitiveBounds, [[-2 * scale, 2 * scale], [-1 * scale, 1 * scale], shape === 'sphere' ? [-3 * scale, 3 * scale] : [-3, 3]])
+    const expectedBounds = [[-2 * scale, 2 * scale], [-1 * scale, 1 * scale], shape === 'sphere' ? [-3 * scale, 3 * scale] : [-3, 3]]
+    for (let axis = 0; axis < 3; axis++) for (let side = 0; side < 2; side++) assert.ok(Math.abs(primitiveBounds[axis]![side]! - expectedBounds[axis]![side]!) < 1e-5)
     const sourcePoints = source.split('\n').filter(line => line.startsWith('v ')).map(line => line.trim().split(/\s+/).slice(1).map(Number))
     for (const point of sourcePoints) {
       const x = (point[0] ?? 0) / 2, y = (point[1] ?? 0) / 1, z = (point[2] ?? 0) / 3
@@ -137,8 +138,8 @@ test('collision proxy encloses source bounds and rejects invalid input', () => {
 
 
 test('OBJ bounds report exact minimum, maximum, dimensions, and center', () => {
-  const source = generateGameMesh({ shape: 'box', width: 2, depth: 4, height: 6 }).obj.replace(/^v ([^\\n]+)$/gm, line => {
-    const point = line.slice(2).trim().split(/\\s+/).map(Number)
+  const source = generateGameMesh({ shape: 'box', width: 2, depth: 4, height: 6 }).obj.replace(/^v ([^\n]+)$/gm, line => {
+    const point = line.slice(2).trim().split(/\s+/).map(Number)
     return `v ${point[0] + 10} ${point[1] - 5} ${point[2] + 2}`
   })
   const bounds = analyzeObjBounds(source)
