@@ -57,6 +57,7 @@ const api = {
   },
   workspace: {
     pick: () => invoke<SettingsView>('workspace:pick'),
+    pickProjectFolder: () => invoke<string | null>('workspace:pick-project-folder'),
     open: (dir?: string) => invoke<string>('workspace:open', dir),
   },
   library: {
