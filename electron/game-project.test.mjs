@@ -142,13 +142,13 @@ test('reads PE import DLL and export names from bounded section data', () => {
   b.writeUInt32LE(0x1090, exp + 28)
   b.writeUInt32LE(0x10a0, exp + 32)
   b.writeUInt32LE(0x10b0, exp + 36)
-  b.writeUInt32LE(0x10d0, 0x290) // function RVA
+  b.writeUInt32LE(0x1200, 0x290) // function RVA outside export-directory range
   b.writeUInt32LE(0x10c0, 0x2a0) // name pointer
   b.writeUInt16LE(0, 0x2b0) // name ordinal index
   b.write('ExportedFn', 0x2c0, 'ascii')
 
   // Import descriptor and a valid empty PE32+ thunk table.
-  b.writeUInt32LE(0x10e0, 0x240)
+  b.writeUInt32LE(0x1100, 0x240)
   b.writeUInt32LE(0x10d8, 0x24c)
   b.writeUInt32LE(0x1100, 0x250)
   b.write('KERNEL32.dll', 0x2d8, 'ascii')
