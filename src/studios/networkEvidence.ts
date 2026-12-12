@@ -44,6 +44,10 @@ export function buildNetworkEvidenceTimeline(
     }
   }
 
+  // Keep this exported helper bounded even when callers pass NaN, Infinity,
+  // fractions, or an unexpectedly large limit.
+  const safeLimit = Number.isFinite(limit) ? Math.max(0, Math.min(500, Math.floor(limit))) : 30
+
   const ordered = packets.map((packet, index) => ({ packet, index }))
     .sort((left, right) => {
       const leftTime = Date.parse(left.packet.time)
@@ -51,7 +55,7 @@ export function buildNetworkEvidenceTimeline(
       if (Number.isFinite(leftTime) && Number.isFinite(rightTime) && leftTime !== rightTime) return leftTime - rightTime
       return left.packet.time.localeCompare(right.packet.time) || left.index - right.index
     })
-    .slice(-Math.max(0, limit))
+    .slice(-safeLimit)
 
   return ordered.map(({ packet }) => {
     const matchedAddress = [packet.destination, packet.source]
