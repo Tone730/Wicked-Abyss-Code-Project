@@ -86,3 +86,40 @@ test('FFmpeg frame extraction captures actual sampled presentation timestamps', 
     fs.rmSync(root, { recursive: true, force: true })
   }
 })
+
+
+const filterList = spawnSync('ffmpeg', ['-hide_banner', '-filters'], { encoding: 'utf8' })
+const encoderList = spawnSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8' })
+const canBurnSubtitles = available && / subtitles\s/.test(filterList.stdout ?? '') && / libx264\s/.test(encoderList.stdout ?? '')
+
+test('FFmpeg burns SRT subtitles into a verified H.264 video', { skip: !canBurnSubtitles && 'FFmpeg subtitles filter and libx264 are required for this integration test' }, () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wicked-subtitle-render-'))
+  try {
+    const source = path.join(root, 'source.mp4')
+    const subtitle = path.join(root, 'captions.srt')
+    const output = path.join(root, 'captioned.mp4')
+    execFileSync('ffmpeg', [
+      '-y', '-nostdin', '-hide_banner', '-loglevel', 'error',
+      '-f', 'lavfi', '-i', 'testsrc=size=320x180:rate=10:duration=2',
+      '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', source,
+    ], { stdio: 'pipe' })
+    fs.writeFileSync(subtitle, '1\\n00:00:00,200 --> 00:00:01,500\\nWICKED AI SUBTITLE TEST\\n')
+    execFileSync('ffmpeg', [
+      '-y', '-nostdin', '-hide_banner', '-loglevel', 'error',
+      '-i', source, '-vf', \`subtitles=filename=\${subtitle.replace(/:/g, '\\\\:')}\`,
+      '-an', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', output,
+    ], { stdio: 'pipe' })
+    assert.ok(fs.statSync(output).size > 512)
+    const probe = JSON.parse(execFileSync('ffprobe', [
+      '-v', 'error', '-select_streams', 'v:0',
+      '-show_entries', 'stream=codec_name,width,height', '-of', 'json', output,
+    ], { encoding: 'utf8' }))
+    assert.deepEqual(probe.streams?.[0] && {
+      codec: probe.streams[0].codec_name,
+      width: probe.streams[0].width,
+      height: probe.streams[0].height,
+    }, { codec: 'h264', width: 320, height: 180 })
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
