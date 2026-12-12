@@ -2333,6 +2333,7 @@ const createReCase: Tool = {
     if (!sourceReal || !isInside(sourceReal, workspaceReal)) throw new ToolError('Source file must resolve to a regular file inside the workspace; external symlink targets are not allowed.')
     const stat = await fs.promises.stat(sourceReal).catch(() => null)
     if (!stat?.isFile()) throw new ToolError('Source path must identify an existing regular file inside the workspace.')
+    const sha256 = await hashReCaseSource(sourceReal)
     const paths = reCasePaths(id, ctx.workspace)
     await fs.promises.mkdir(path.dirname(paths.directory), { recursive: true })
     const caseRootReal = await fs.promises.realpath(path.dirname(paths.directory))
