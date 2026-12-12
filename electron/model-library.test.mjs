@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isPlausibleModelSize, LOCAL_MODEL_LIBRARY, installedLibraryModels, modelMemoryFit } from '../shared/model-library.ts'
+import { isPlausibleModelSize, LOCAL_MODEL_LIBRARY, installedLibraryModels, modelMemoryFit, estimatedInferenceMemoryGb } from '../shared/model-library.ts'
 
 test('local model library entries have unique safe GGUF identities', () => {
   const ids = LOCAL_MODEL_LIBRARY.map(model => model.id)
@@ -28,11 +28,15 @@ test('download size validation rejects truncated files and accepts plausible mod
 })
 
 
-test('hardware fit uses system RAM plus conservative usable GPU memory', () => {
+test('hardware fit reserves memory for Windows and the graphics driver', () => {
   const model = LOCAL_MODEL_LIBRARY[1]
-  assert.equal(modelMemoryFit(model, 8, null), 'comfortable')
-  assert.equal(modelMemoryFit(model, 4, 8), 'comfortable')
-  assert.equal(modelMemoryFit(model, 4, null), 'tight')
+  assert.equal(estimatedInferenceMemoryGb(8, null), 4)
+  assert.equal(estimatedInferenceMemoryGb(16, null), 12)
+  assert.equal(estimatedInferenceMemoryGb(4, 8), 4.5)
+  assert.equal(estimatedInferenceMemoryGb(0, null), 0)
+  assert.equal(modelMemoryFit(model, 8, null), 'tight')
+  assert.equal(modelMemoryFit(model, 16, null), 'comfortable')
+  assert.equal(modelMemoryFit(model, 8, 8), 'comfortable')
   assert.equal(modelMemoryFit(model, 0, null), 'tight')
 })
 
