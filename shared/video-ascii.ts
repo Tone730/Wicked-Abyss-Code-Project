@@ -98,3 +98,11 @@ export function parseAsciiSequence(source: string): { frames: string[]; fps: num
   if (!Number.isFinite(fps) || fps < 0.1 || fps > 30) throw new Error('ASCII sequence sample rate must be between 0.1 and 30 FPS.')
   return { frames, fps }
 }
+
+
+export function parseFfmpegShowInfoTimestamp(line: string): number | null {
+  const match = line.match(/pts_time:([+-]?(?:\d+(?:\.\d*)?|\.\d+))/)
+  if (!match) return null
+  const timestamp = Number(match[1])
+  return Number.isFinite(timestamp) ? timestamp : null
+}
