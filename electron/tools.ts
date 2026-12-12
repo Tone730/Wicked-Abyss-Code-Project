@@ -18,7 +18,7 @@ import { mcpAdd, mcpList, mcpRemove, mcpTest, mcpTools, mcpCall } from './mcp'
 import { osintLookup, osintCatalog } from './osint'
 import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
-import { buildAsciiPlayerHtml, videoFrameToAscii } from '../shared/video-ascii'
+import { buildAsciiPlayerHtml, parseAsciiSequence, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
 import { generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 
@@ -758,6 +758,55 @@ const extractVideoFrames: Tool = {
     await fs.promises.writeFile(path.join(temporary, 'frames.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8')
     await fs.promises.rename(temporary, destination)
     return { text: `Extracted ${names.length} frames to ${destination}\nFormat: ${format.toUpperCase()} | Sampling: ${fps} fps\nCreated frames.json with filenames and nominal timestamps. The folder can be used by image-to-ASCII, asset-production, motion-design, and editing workflows.` }
+  },
+}
+
+const asciiPlayerExport: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'ascii_player_export',
+    description: 'Turn an existing editable animated ASCII .txt sequence into a standalone offline HTML player with play/pause, frame seeking, speed controls, and selectable themes.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        input: { type: 'string', description: 'Animated ASCII sequence .txt file.' },
+        output: { type: 'string', description: 'Destination .html file.' },
+        fps: { type: 'number', description: 'Optional playback FPS override (1–30); defaults to the sequence sample rate.' },
+        theme: { type: 'string', enum: ['dark', 'light', 'green'], description: 'Player color theme.' },
+        title: { type: 'string', description: 'Optional player title.' },
+        overwrite: { type: 'boolean', description: 'Allow replacing an existing HTML file. Default false.' },
+      },
+      required: ['input', 'output'],
+    },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'input'), ws), resolvePath(str(input, 'output'), ws)],
+  async run(input, ctx) {
+    const sourcePath = resolvePath(str(input, 'input'), ctx.workspace)
+    const outputPath = resolvePath(str(input, 'output'), ctx.workspace)
+    if (!/\.txt$/i.test(sourcePath) || !/\.html?$/i.test(outputPath)) throw new ToolError('Input must be .txt and output must be .html.')
+    const source = await fs.promises.readFile(sourcePath, 'utf8').catch(() => null)
+    if (source === null) throw new ToolError(`ASCII sequence not found: ${sourcePath}`)
+    let parsed
+    try { parsed = parseAsciiSequence(source) } catch (error) { throw new ToolError(error instanceof Error ? error.message : String(error)) }
+    const fps = num(input, 'fps') ?? parsed.fps
+    if (fps < 1 || fps > 30) throw new ToolError('Playback FPS must be between 1 and 30.')
+    if (!fs.existsSync(path.dirname(outputPath))) throw new ToolError('Output folder does not exist.')
+    const existing = await fs.promises.stat(outputPath).catch(() => null)
+    if (existing && input.overwrite !== true) throw new ToolError(`Output already exists: ${outputPath}`)
+    let html: string
+    try {
+      html = buildAsciiPlayerHtml({ frames: parsed.frames, fps, title: str(input, 'title', false) || path.basename(sourcePath), theme: (str(input, 'theme', false) || 'dark') as 'dark' | 'light' | 'green' })
+    } catch (error) { throw new ToolError(error instanceof Error ? error.message : String(error)) }
+    const temporary = `${outputPath}.wicked-tmp`
+    try {
+      await fs.promises.writeFile(temporary, html, { flag: 'wx' })
+      if (input.overwrite === true) await fs.promises.rm(outputPath, { force: true })
+      await fs.promises.rename(temporary, outputPath)
+    } catch (error) {
+      await fs.promises.rm(temporary, { force: true }).catch(() => {})
+      throw error
+    }
+    return { text: `Exported ${parsed.frames.length} ASCII frames as an offline HTML player: ${outputPath} (${fps} FPS).` }
   },
 }
 
