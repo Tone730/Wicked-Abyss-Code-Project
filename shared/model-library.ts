@@ -32,7 +32,7 @@ export const LOCAL_MODEL_LIBRARY: LocalModelRecommendation[] = [
     vision: false,
   },
   {
-    id: 'local/Ornith-1.5-9B-uncensored.Q4_K_M',
+    id: 'local/Ornith-1.5-9B-Uncensored-Q4_K_M',
     name: 'Ornith 1.5 9B Uncensored',
     family: 'Ornith',
     style: 'Uncensored',
@@ -41,9 +41,9 @@ export const LOCAL_MODEL_LIBRARY: LocalModelRecommendation[] = [
     approximateDownloadGb: 5.7,
     minimumMemoryGb: 8,
     description: 'A larger general-purpose uncensored model; recommended Q4 quant.',
-    repository: 'https://huggingface.co/mradermacher/Ornith-1.5-9B-uncensored-GGUF',
-    fileName: 'Ornith-1.5-9B-uncensored.Q4_K_M.gguf',
-    license: 'Check upstream model card',
+    repository: 'https://huggingface.co/zaakirio/Ornith-1.5-9B-Uncensored-GGUF',
+    fileName: 'Ornith-1.5-9B-Uncensored-Q4_K_M.gguf',
+    license: 'MIT',
     vision: false,
   },
 ]
