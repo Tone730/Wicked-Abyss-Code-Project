@@ -662,9 +662,9 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       </div>
       {error && <p role="alert" className="mb-3 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">{error}</p>}
       {message && <p role="status" className="mb-3 rounded-lg border border-line bg-primary p-3 text-xs text-fg-2">{message}</p>}
-      <div className="mb-3 flex items-center justify-between text-xs text-fg-3"><span>{running ? 'Capture active' : 'Capture stopped'}</span><span>{packets.length} recent packets · max 150 shown</span></div>
+      <div className="mb-3 flex items-center justify-between text-xs text-fg-3"><span>{dataSource.startsWith('Imported PCAP/PCAPNG:') ? 'Offline capture imported' : running ? 'Live capture active' : dataSource === 'No real capture loaded yet' ? 'No capture loaded' : 'Live capture stopped'}</span><span>{packets.length} recent packets · max 150 shown</span></div>
       <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-4">
-        {[{ label: 'Packets observed', value: packets.length.toLocaleString() }, { label: 'Metadata volume', value: totalBytes.toLocaleString() + ' B' }, { label: 'Unique endpoints', value: peerCount.toLocaleString() }, { label: 'Protocols seen', value: Object.keys(protocolCounts).length.toLocaleString() }].map(metric => <div key={metric.label} className="rounded-xl border border-line bg-primary p-3"><p className="m-0 text-[10px] text-fg-3">{metric.label}</p><p className="mb-0 mt-1 text-lg font-semibold tabular-nums text-fg">{metric.value}</p></div>)}
+        {[{ label: 'Packets in sample', value: packets.length.toLocaleString() }, { label: 'Metadata volume', value: totalBytes.toLocaleString() + ' B' }, { label: 'Unique endpoints', value: peerCount.toLocaleString() }, { label: 'Protocols seen', value: Object.keys(protocolCounts).length.toLocaleString() }].map(metric => <div key={metric.label} className="rounded-xl border border-line bg-primary p-3"><p className="m-0 text-[10px] text-fg-3">{metric.label}</p><p className="mb-0 mt-1 text-lg font-semibold tabular-nums text-fg">{metric.value}</p></div>)}
       </div>
       <div className="mb-4 grid gap-3 md:grid-cols-2">
         <div className="rounded-xl border border-line bg-primary p-3">
