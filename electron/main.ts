@@ -287,6 +287,53 @@ function registerIpc(): void {
         return { name: entry.name, path: relative ? relative + '/' + entry.name : entry.name, directory: entry.isDirectory(), size }
       }).sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name)).slice(0, 500)
   })
+  handle('workspace:project:diagnostics', async (rootInput: string) => {
+    if (typeof rootInput !== 'string' || !rootInput.trim()) throw new Error('No project folder is linked.')
+    const root = await fs.promises.realpath(path.resolve(rootInput))
+    const rootInfo = await fs.promises.stat(root)
+    if (!rootInfo.isDirectory()) throw new Error('Choose a project folder.')
+    const ignored = new Set(['.git', 'node_modules', 'dist', 'build', 'coverage', '.next', '.cache', 'vendor'])
+    const largeFiles: { path: string; size: number }[] = []
+    const queue = [{ absolute: root, relative: '' }]
+    let files = 0
+    let directories = 0
+    let totalBytes = 0
+    let unreadable = 0
+    let skippedLinks = 0
+    let truncated = false
+    while (queue.length) {
+      const current = queue.shift()!
+      let entries: fs.Dirent[]
+      try { entries = await fs.promises.readdir(current.absolute, { withFileTypes: true }) }
+      catch { unreadable += 1; continue }
+      for (const entry of entries) {
+        if (entry.isSymbolicLink()) { skippedLinks += 1; continue }
+        if (ignored.has(entry.name)) continue
+        const relative = current.relative ? current.relative + '/' + entry.name : entry.name
+        const absolute = path.join(current.absolute, entry.name)
+        if (entry.isDirectory()) {
+          directories += 1
+          if (directories + files >= 5000) { truncated = true; break }
+          queue.push({ absolute, relative })
+        } else if (entry.isFile()) {
+          files += 1
+          if (directories + files >= 5000) truncated = true
+          try {
+            const stat = await fs.promises.stat(absolute)
+            totalBytes += stat.size
+            if (stat.size > 1024 * 1024) largeFiles.push({ path: relative, size: stat.size })
+          } catch { unreadable += 1 }
+          if (truncated) break
+        }
+      }
+      if (truncated) break
+    }
+    return {
+      root, files, directories, totalBytes, unreadable, skippedLinks, truncated,
+      largeFiles: largeFiles.sort((a, b) => b.size - a.size).slice(0, 20),
+      ignoredFolders: Array.from(ignored),
+    }
+  })
   handle('workspace:project-files:search', async (rootInput: string, queryInput: string) => {
     if (typeof rootInput !== 'string' || !rootInput.trim()) throw new Error('No project folder is linked.')
     const query = typeof queryInput === 'string' ? queryInput.trim().slice(0, 200) : ''
