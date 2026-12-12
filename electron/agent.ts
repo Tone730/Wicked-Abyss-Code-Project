@@ -227,9 +227,19 @@ async function executeTool(
   let reviewerReadOutside = false
   if (forceExecApproval && tool.kind === 'read') {
     try {
-      reviewerReadOutside = tool.paths(use.input, chat.workspace).some(p => !isInside(p, chat.workspace))
+      const workspaceReal = fs.realpathSync.native(chat.workspace)
+      reviewerReadOutside = tool.paths(use.input, chat.workspace).some(p => {
+        try {
+          // Resolve symlinks before checking containment; lexical paths alone can
+          // disguise a link from inside the workspace to a file outside it.
+          return !isInside(fs.realpathSync.native(p), workspaceReal)
+        } catch {
+          // If a path cannot be canonicalized, fail closed and ask the user.
+          return true
+        }
+      })
     } catch {
-      reviewerReadOutside = false
+      reviewerReadOutside = true
     }
   }
   const reason = forceExecApproval && tool.kind === 'exec'
