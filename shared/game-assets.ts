@@ -1,4 +1,4 @@
-export type GameMeshShape = 'box' | 'cylinder' | 'cone' | 'sphere'
+export type GameMeshShape = 'box' | 'cylinder' | 'cone' | 'sphere' | 'torus' | 'plane' | 'stairs' | 'low_poly_rock'
 
 export interface GameMeshOptions {
   shape: GameMeshShape
@@ -57,7 +57,43 @@ export function generateGameMesh(options: GameMeshOptions): GameMeshFiles {
     }
     faces.push([...bottom].reverse())
     if (options.shape === 'cylinder') faces.push(top)
-  } else if (options.shape === 'sphere') {
+  } else if (options.shape === 'plane') {
+    addVertex(-halfW, -halfD, 0); addVertex(halfW, -halfD, 0); addVertex(halfW, halfD, 0); addVertex(-halfW, halfD, 0)
+    faces.push([1, 2, 3, 4])
+  } else if (options.shape === 'stairs') {
+    const count = Math.max(3, Math.min(24, Math.floor(segments / 2)))
+    for (let step = 0; step < count; step++) {
+      const z0 = -halfH + (height * step / count)
+      const z1 = -halfH + (height * (step + 1) / count)
+      const y0 = -halfD + (depth * step / count)
+      const y1 = -halfD + (depth * (step + 1) / count)
+      const base = vertices.length
+      ;[[-halfW,y0,z0],[halfW,y0,z0],[halfW,y1,z0],[-halfW,y1,z0],[-halfW,y0,z1],[halfW,y0,z1],[halfW,y1,z1],[-halfW,y1,z1]].forEach(point => addVertex(...point as [number,number,number]))
+      const o = base
+      faces.push([o+1,o+4,o+3,o+2],[o+5,o+6,o+7,o+8],[o+1,o+2,o+6,o+5],[o+2,o+3,o+7,o+6],[o+3,o+4,o+8,o+7],[o+4,o+1,o+5,o+8])
+    }
+  } else if (options.shape === 'torus') {
+    const majorSegments = segments
+    const minorSegments = Math.max(6, Math.floor(segments / 2))
+    const radius = Math.min(halfW, halfD) * 0.62
+    const tube = Math.min(halfW, halfD, halfH) * 0.22
+    const rings: number[][] = []
+    for (let major = 0; major < majorSegments; major++) {
+      const u = 2 * Math.PI * major / majorSegments
+      const ring: number[] = []
+      for (let minor = 0; minor < minorSegments; minor++) {
+        const v = 2 * Math.PI * minor / minorSegments
+        const radial = radius + tube * Math.cos(v)
+        ring.push(addVertex(radial * Math.cos(u), radial * Math.sin(u), tube * Math.sin(v)))
+      }
+      rings.push(ring)
+    }
+    for (let major = 0; major < majorSegments; major++) for (let minor = 0; minor < minorSegments; minor++) {
+      const nextMajor = (major + 1) % majorSegments
+      const nextMinor = (minor + 1) % minorSegments
+      faces.push([rings[major]![minor]!, rings[nextMajor]![minor]!, rings[nextMajor]![nextMinor]!, rings[major]![nextMinor]!])
+    }
+  } else if (options.shape === 'sphere' || options.shape === 'low_poly_rock') {
     const latitude = Math.max(6, Math.floor(segments / 2))
     const rings: number[][] = []
     for (let lat = 0; lat <= latitude; lat++) {
@@ -65,7 +101,7 @@ export function generateGameMesh(options: GameMeshOptions): GameMeshFiles {
       const ring: number[] = []
       for (let lon = 0; lon < segments; lon++) {
         const theta = 2 * Math.PI * lon / segments
-        ring.push(addVertex(halfW * Math.sin(phi) * Math.cos(theta), halfD * Math.sin(phi) * Math.sin(theta), halfH * Math.cos(phi)))
+        const rough = options.shape === 'low_poly_rock' ? 0.82 + 0.18 * Math.sin((lat + 1) * 12.9898 + (lon + 1) * 78.233) : 1\n        ring.push(addVertex(halfW * rough * Math.sin(phi) * Math.cos(theta), halfD * rough * Math.sin(phi) * Math.sin(theta), halfH * rough * Math.cos(phi)))
       }
       rings.push(ring)
     }
