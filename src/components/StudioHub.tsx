@@ -1139,7 +1139,12 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
 
   const browseProject = async (project: StudioProject, relative = '') => {
     if (!project.workspacePath) return
-    if (selectedProject?.id !== project.id) setOpenTabs([])
+    if (selectedProject?.id !== project.id) {
+      const dirtyCount = openTabs.filter(tab => tab.content !== tab.savedContent).length
+      if (dirtyCount > 0 && !window.confirm('Switch projects and close ' + openTabs.length + ' open tab(s), including ' + dirtyCount + ' with unsaved changes? Save or cancel first if you need those edits.')) return
+      setOpenTabs([])
+      setRecentlyClosedTabs([])
+    }
     setSelectedProject(project)
     setFolder(relative)
     setOpenedFile('')
@@ -1251,7 +1256,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     try {
       await window.abyss.workspace.writeProjectFile(selectedProject.workspacePath, openedFile, fileContent)
       setSavedContent(fileContent)
-      setOpenTabs(current => current.map(tab => tab.path === openedFile ? { ...tab, content: fileContent, savedContent: fileContent } : tab))
+      setOpenTabs(current => current.map(tab => tab.path === openedFile ? { ...tab, savedContent: fileContent } : tab))
       setMessage('Saved ' + openedFile + '.')
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not save project file.') }
     finally { setFileBusy(false) }
