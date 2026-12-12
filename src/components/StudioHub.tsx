@@ -283,7 +283,7 @@ function NetworkTrafficLesson({ onBack }: { onBack: () => void }) {
 }
 
 
-type LivePacket = { time: string; source: string; destination: string; protocol: string; sourcePort: string; destinationPort: string; length: string; dnsQueryName?: string }
+type LivePacket = { time: string; source: string; destination: string; protocol: string; sourcePort: string; destinationPort: string; length: string; dnsQueryName?: string; dnsAnswerIp?: string }
 
 function explainLivePacket(packet: LivePacket): string {
   const protocol = packet.protocol.toUpperCase()
@@ -349,13 +349,21 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const dnsPacketCount = protocolPacketCount(/\bDNS\b/i)
   const tlsPacketCount = protocolPacketCount(/\bTLS\b|SSL/i)
   const httpPacketCount = protocolPacketCount(/\bHTTP\b/i)
+  const dnsCorrelations = includeDnsNames
+    ? Array.from(new Map(packets.filter(packet => packet.dnsQueryName && packet.dnsAnswerIp)
+      .map(packet => [packet.dnsQueryName + '|' + packet.dnsAnswerIp, { domain: packet.dnsQueryName!, address: packet.dnsAnswerIp! }])).values())
+    : []
+  const dnsCorrelationRows = dnsCorrelations.map(item => ({
+    ...item,
+    observedPackets: packets.filter(packet => packet.source === item.address || packet.destination === item.address).length,
+  }))
   const availableProtocols = Array.from(new Set(packets.map(packet => packet.protocol || 'Unknown'))).sort()
   const normalizedSearch = searchText.trim().toLowerCase()
   const filteredPackets = packets.filter(packet => {
     const protocol = packet.protocol || 'Unknown'
     if (protocolFilter !== 'all' && protocol !== protocolFilter) return false
     if (!normalizedSearch) return true
-    return [packet.time, packet.source, packet.destination, packet.sourcePort, packet.destinationPort, protocol, packet.length, packet.dnsQueryName || '']
+    return [packet.time, packet.source, packet.destination, packet.sourcePort, packet.destinationPort, protocol, packet.length, packet.dnsQueryName || '', packet.dnsAnswerIp || '']
       .some(value => value.toLowerCase().includes(normalizedSearch))
   })
 
@@ -416,11 +424,11 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   }, [])
 
   const exportInvestigation = () => {
-    const header = ['Time', 'Source', 'Destination', 'Protocol', 'Source port', 'Destination port', 'Frame bytes', ...(includeDnsNames ? ['DNS query name (opt-in)'] : [])]
+    const header = ['Time', 'Source', 'Destination', 'Protocol', 'Source port', 'Destination port', 'Frame bytes', ...(includeDnsNames ? ['DNS query name (opt-in)', 'DNS answer IP (opt-in)'] : [])]
     const rows = filteredPackets.map(packet => [
       packet.time, packet.source, packet.destination, packet.protocol,
       packet.sourcePort, packet.destinationPort, packet.length,
-      ...(includeDnsNames ? [packet.dnsQueryName || ''] : []),
+      ...(includeDnsNames ? [packet.dnsQueryName || '', packet.dnsAnswerIp || ''] : []),
     ])
     const csv = [header, ...rows].map(row => row.map(value => csvCell(String(value ?? ''))).join(',')).join('\\r\\n')
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
@@ -449,6 +457,8 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       'DNS-labeled packets: ' + dnsPacketCount,
       'TLS/SSL-labeled packets: ' + tlsPacketCount,
       'HTTP-labeled packets: ' + httpPacketCount,
+      'DNS domain-to-answer correlations: ' + dnsCorrelationRows.length,
+      ...(includeDnsNames ? ['DNS correlations:', ...dnsCorrelationRows.map(item => '- ' + item.domain + ' -> ' + item.address + ' (matching endpoint packets in sample: ' + item.observedPackets + ')')] : []),
       'DNS query-name collection: ' + (includeDnsNames ? 'Enabled by analyst' : 'Disabled'),
       ...(includeDnsNames ? ['DNS query names observed:', ...Array.from(new Set(packets.map(packet => packet.dnsQueryName).filter((name): name is string => Boolean(name)))).map(name => '- ' + name)] : []),
       '',
@@ -565,6 +575,12 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
           ? <ul className="m-0 grid gap-1 pl-4 text-[11px] text-fg-2">{Array.from(new Set(packets.map(packet => packet.dnsQueryName).filter((name): name is string => Boolean(name)))).map(name => <li key={name} className="break-all font-mono">{name}</li>)}</ul>
           : <p className="m-0 text-[11px] text-fg-3">No DNS query names were decoded in the current sample. This can mean no DNS queries were captured or the traffic uses encrypted DNS.</p>}
         <p className="mb-0 mt-2 text-[10px] text-fg-3">Names are retained only in the current in-memory sample and included in exports only while this option is enabled.</p>
+      </div>}
+      {includeDnsNames && <div className="mb-4 rounded-xl border border-line bg-primary p-3">
+        <h4 className="mb-2 mt-0 text-xs font-semibold text-fg">DNS domain-to-IP evidence</h4>
+        {dnsCorrelationRows.length ? <div className="grid gap-2">{dnsCorrelationRows.map(item => <div key={item.domain + '|' + item.address} className="rounded-lg border border-line bg-panel p-2"><p className="m-0 break-all font-mono text-[11px] text-fg">{item.domain}</p><p className="mb-0 mt-1 break-all font-mono text-[11px] text-fg-2">→ {item.address}</p><p className="mb-0 mt-1 text-[10px] text-fg-3">{item.observedPackets} packet(s) in this sample used this IP as a source or destination</p></div>)}</div>
+          : <p className="m-0 text-[11px] text-fg-3">No DNS response containing both a query name and A/AAAA answer was decoded in this sample. The capture may contain queries only, encrypted DNS, or responses outside the current sample.</p>}
+        <p className="mb-0 mt-2 text-[10px] text-fg-3">Correlation is a direct match against decoded DNS answer addresses and observed packet endpoints. It does not prove that a process contacted a domain or that the destination is malicious.</p>
       </div>}
       <div className="mb-4 rounded-xl border border-line bg-primary p-3">
         <h4 className="mb-2 mt-0 text-xs font-semibold text-fg">Protocol evidence from this capture</h4>
