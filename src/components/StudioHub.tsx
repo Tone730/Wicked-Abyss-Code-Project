@@ -1189,10 +1189,12 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   const browseProject = async (project: StudioProject, relative = '') => {
     if (!project.workspacePath) return
     const switchingProject = selectedProject?.id !== project.id
+    let targetFolder = relative
     if (switchingProject) {
       const dirtyCount = openTabs.filter(tab => tab.content !== tab.savedContent).length
       if (dirtyCount > 0 && !window.confirm('Switch projects and close ' + openTabs.length + ' open tab(s), including ' + dirtyCount + ' with unsaved changes? Save or cancel first if you need those edits.')) return
       const recovery = readProjectEditorRecovery(project.id)
+      if (!targetFolder && recovery?.folder) targetFolder = recovery.folder
       const restoredTabs = recovery?.tabs ?? []
       setOpenTabs(restoredTabs)
       setRecentlyClosedTabs([])
@@ -1217,12 +1219,21 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       }
     }
     setSelectedProject(project)
-    setFolder(relative);
+    setFolder(targetFolder)
     setFileFilter('')
     setFileBusy(true)
-    try { setEntries(await window.abyss.workspace.listProjectFiles(project.workspacePath, relative)) }
-    catch (error) { setMessage(error instanceof Error ? error.message : 'Could not list project files.') }
-    finally { setFileBusy(false) }
+    try {
+      setEntries(await window.abyss.workspace.listProjectFiles(project.workspacePath, targetFolder))
+    } catch (error) {
+      if (switchingProject && targetFolder) {
+        targetFolder = ''
+        setFolder('')
+        try {
+          setEntries(await window.abyss.workspace.listProjectFiles(project.workspacePath, ''))
+          setMessage('The previous project folder could not be restored, so the explorer opened at the project root.')
+        } catch (fallbackError) { setMessage(fallbackError instanceof Error ? fallbackError.message : 'Could not list project files.') }
+      } else setMessage(error instanceof Error ? error.message : 'Could not list project files.')
+    } finally { setFileBusy(false) }
   }
 
   const diagnoseProjectWorkspace = async () => {
