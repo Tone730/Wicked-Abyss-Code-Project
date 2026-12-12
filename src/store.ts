@@ -221,7 +221,7 @@ export const useApp = create<AppState>((set, get) => {
 
     async sendQuickPrompt() {
       const text = await window.abyss.prompts.quick()
-      await get().send({ text, attachments: [], kind: 'quick', label: 'Abyss' })
+      await get().send({ text, attachments: [], kind: 'quick', label: 'Wicked AI' })
     },
 
     async startBuildPlugin() {
