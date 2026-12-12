@@ -63,9 +63,9 @@ function friendly(status: number, raw: string): ApiError {
     detail = raw.slice(0, 200)
   }
   if (status === 401 || status === 403) {
-    return new ApiError(tr('La clave de AbyssCode API no es válida. Revísala en Ajustes → Conexión.', 'The AbyssCode API key is not valid. Check it in Settings → Connection.'), 'AUTH', status)
+    return new ApiError(tr('La clave de DeepSeek API no es válida. Revísala en Ajustes → Conexión.', 'The DeepSeek API key is not valid. Check it in Settings → Connection.'), 'AUTH', status)
   }
-  if (status === 402) return new ApiError(tr('Tu cuenta de AbyssCode API no tiene saldo suficiente.', 'Your AbyssCode API account does not have enough balance.'), 'QUOTA', status)
+  if (status === 402) return new ApiError(tr('Tu cuenta de DeepSeek API no tiene saldo suficiente.', 'Your DeepSeek API account does not have enough balance.'), 'QUOTA', status)
   if (status === 429) {
     return new ApiError(tr('Demasiadas peticiones seguidas. Espera un momento y vuelve a intentarlo.', 'Too many requests in a row. Wait a moment and try again.'), 'RATE_LIMIT', status)
   }
