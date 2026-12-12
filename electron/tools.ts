@@ -20,7 +20,7 @@ import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
 import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, parseFfmpegShowInfoTimestamp, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
-import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjLod, analyzeObjMaterials, analyzeObjTopology, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
+import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjLod, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 import { inspectGameProjectManifest } from '../shared/game-project'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
@@ -2169,6 +2169,27 @@ const inspectGameMeshMaterials: Tool = {
 }
 
 
+const inspectGameMeshUvs: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'inspect_game_mesh_uvs',
+    description: 'Inspect Wavefront OBJ UV assignments, missing per-corner coordinates, out-of-range UVs and zero-area UV triangles. Diagnostic only; does not unwrap or repair UVs.',
+    input_schema: { type: 'object', properties: { path: { type: 'string', description: 'Wavefront OBJ path.' } }, required: ['path'] },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const file = resolvePath(str(input, 'path'), ctx.workspace)
+    if (!/\.obj$/i.test(file)) throw new ToolError('UV inspection supports Wavefront .obj files only.')
+    const source = await fs.promises.readFile(file, 'utf8').catch(() => null)
+    if (source === null) throw new ToolError('Mesh file not found: ' + file)
+    let report
+    try { report = analyzeObjUvs(source) } catch (error) { throw new ToolError('Could not inspect OBJ UVs: ' + (error instanceof Error ? error.message : String(error))) }
+    const bounds = report.uvBounds ? 'U ' + report.uvBounds.min[0] + '..' + report.uvBounds.max[0] + ', V ' + report.uvBounds.min[1] + '..' + report.uvBounds.max[1] : 'none'
+    return { text: 'OBJ UV report: ' + file + '\nTexture coordinates: ' + report.textureCoordinates + '\nFaces: ' + report.faces + ' | Face corners: ' + report.corners + '\nCorners without UV: ' + report.cornersWithoutUv + ' | Faces with no UVs: ' + report.facesWithoutUv + '\nReferenced UVs outside 0..1: ' + report.outOfRangeReferences + '\nZero-area UV triangles: ' + report.degenerateUvTriangles + '\nReferenced UV bounds: ' + bounds + '\nNotes:\n- ' + report.notes.join('\n- ') + '\nUVs outside 0..1 can be intentional for tiling or atlases. This report does not unwrap, repair, or prove engine compatibility.' }
+  },
+}
+
+
 const analyzeGameMeshTopology: Tool = {
   kind: 'read',
   schema: {
@@ -2236,7 +2257,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
