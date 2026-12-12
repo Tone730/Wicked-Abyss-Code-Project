@@ -1188,7 +1188,8 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
 
   const browseProject = async (project: StudioProject, relative = '') => {
     if (!project.workspacePath) return
-    if (selectedProject?.id !== project.id) {
+    const switchingProject = selectedProject?.id !== project.id
+    if (switchingProject) {
       const dirtyCount = openTabs.filter(tab => tab.content !== tab.savedContent).length
       if (dirtyCount > 0 && !window.confirm('Switch projects and close ' + openTabs.length + ' open tab(s), including ' + dirtyCount + ' with unsaved changes? Save or cancel first if you need those edits.')) return
       const recovery = readProjectEditorRecovery(project.id)
@@ -1218,8 +1219,11 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     setSelectedProject(project)
     setFolder(relative);
     setFileFilter('')
-    setOpenedFile('')
-    setFileContent('')
+    if (!switchingProject) {
+      setOpenedFile('')
+      setFileContent('')
+      setSavedContent('')
+    }
     setFileBusy(true)
     try { setEntries(await window.abyss.workspace.listProjectFiles(project.workspacePath, relative)) }
     catch (error) { setMessage(error instanceof Error ? error.message : 'Could not list project files.') }
