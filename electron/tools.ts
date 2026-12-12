@@ -1125,15 +1125,7 @@ const framesToAscii: Tool = {
     const output = extension === '.html'
       ? buildAsciiPlayerHtml({ frames, fps, title: path.basename(inputDir), theme: (str(input, 'theme', false) || 'dark') as 'dark' | 'light' | 'green' })
       : `WICKED AI — EXTRACTED FRAMES TO ASCII\nSource folder: ${path.basename(inputDir)}\nGrid: ${width}x${height} | FPS: ${fps} | Frames: ${frames.length}\nRamp: ${ramp}\n\n${frames.map((frame, index) => `FRAME ${String(index + 1).padStart(4, '0')}\n${frame}`).join('\n\n')}\n`
-    const temporary = `${destination}.wicked-tmp`
-    try {
-      await fs.promises.writeFile(temporary, output, { flag: 'wx' })
-      if (input.overwrite === true) await fs.promises.rm(destination, { force: true })
-      await fs.promises.rename(temporary, destination)
-    } catch (error) {
-      await fs.promises.rm(temporary, { force: true }).catch(() => {})
-      throw error
-    }
+    await writeTextAtomically(destination, output, input.overwrite === true)
     return { text: `Converted ${frames.length} previously extracted images to animated ASCII: ${destination}\n${extension === '.html' ? 'Standalone offline HTML player created.' : 'Editable ASCII frame sequence created.'}` }
   },
 }
