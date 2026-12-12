@@ -76,6 +76,17 @@ test('compact Gemma 4 uncensored GGUF has a verified direct download identity', 
   assert.equal(model.vision, false)
 })
 
+test('larger Gemma 4 MoE model has exact GGUF download metadata', () => {
+  const model = LOCAL_MODEL_LIBRARY.find(entry => entry.id === 'local/gemma-4-26B-A4B-it-uncensored-Q4_K_M')
+  assert.ok(model)
+  assert.equal(model.fileName, 'gemma-4-26B-A4B-it-uncensored-Q4_K_M.gguf')
+  assert.equal(model.id, `local/${model.fileName.slice(0, -5)}`)
+  assert.equal(model.repository, 'https://huggingface.co/TrevorJS/gemma-4-26B-A4B-it-uncensored-GGUF')
+  assert.equal(model.license, 'Apache-2.0')
+  assert.equal(model.approximateDownloadGb, 16.8)
+  assert.equal(model.minimumMemoryGb, 21)
+})
+
 test('installed library filter returns only models present on disk', () => {
   const first = LOCAL_MODEL_LIBRARY[0]
   assert.deepEqual(installedLibraryModels([first.id]), [first])
