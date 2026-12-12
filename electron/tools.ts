@@ -2567,6 +2567,8 @@ const inspectBinaryHeaderTool: Tool = {
       ...(directories ? [
         `Imported DLLs (${directories.imports.length}): ${directories.imports.join(', ') || 'none found'}`,
         `Imported functions (${directories.importedFunctions.length}): ${directories.importedFunctions.map(item => item.library + '!' + item.name).join(', ') || 'none found'}`,
+        `Delay-load DLLs (${directories.delayImports.length}): ${directories.delayImports.join(', ') || 'none found'}`,
+        `Delay-load functions (${directories.delayImportedFunctions.length}): ${directories.delayImportedFunctions.map(item => item.library + '!' + item.name).join(', ') || 'none found'}`,
         `Exported names (${directories.exports.length}): ${directories.exports.join(', ') || 'none found'}`,
         `Exported functions (${directories.exportedFunctions.length}): ${directories.exportedFunctions.map(item => `${item.name ?? '[ordinal-only]'} #${item.ordinal} RVA 0x${item.rva.toString(16)}${item.forwardedTo ? ' -> ' + item.forwardedTo : ''}`).join(', ') || 'none found'}`,
         ...directories.issues.map(item => 'Directory note: ' + item),
@@ -2683,6 +2685,8 @@ const buildReconstructionDossier: Tool = {
       ...(pe ? [
         '- Imported DLLs: ' + (pe.imports.join(', ') || 'none found'),
         '- Imported functions: ' + (pe.importedFunctions.map(item => item.library + '!' + item.name).join(', ') || 'none found'),
+        '- Delay-load DLLs: ' + (pe.delayImports.join(', ') || 'none found'),
+        '- Delay-load functions: ' + (pe.delayImportedFunctions.map(item => item.library + '!' + item.name).join(', ') || 'none found'),
         '- Exported names: ' + (pe.exports.join(', ') || 'none found'),
         '- Exported functions: ' + (pe.exportedFunctions.map(item => (item.name ?? '[ordinal-only]') + ' #' + item.ordinal + ' RVA 0x' + item.rva.toString(16) + (item.forwardedTo ? ' -> ' + item.forwardedTo : '')).join(', ') || 'none found'),
         ...pe.issues.map(item => '- PE parser note: ' + item),
@@ -2711,10 +2715,12 @@ const buildReconstructionDossier: Tool = {
       '## Normalized dependency summary',
       ...Array.from(new Set([
         ...(pe?.imports ?? []),
+        ...(pe?.delayImports ?? []),
         ...(elf?.dependencies ?? []),
         ...(mach?.dylibs ?? []),
       ])).sort((a, b) => a.localeCompare(b)).map(item => '- Linked dependency: ' + item),
       ...((pe?.importedFunctions ?? []).map(item => '- PE symbol requirement: ' + item.library + '!' + item.name)),
+      ...((pe?.delayImportedFunctions ?? []).map(item => '- PE delay-load symbol requirement: ' + item.library + '!' + item.name)),
       ...((elf?.symbols ?? []).filter(item => !item.defined).map(item => '- ELF unresolved symbol: ' + item.name)),
       ...((mach?.symbols ?? []).filter(item => item.external && (item.type & 0x0e) === 0).map(item => '- Mach-O unresolved external symbol: ' + item.name)),
       ...((pe?.imports.length ?? 0) + (elf?.dependencies.length ?? 0) + (mach?.dylibs.length ?? 0) === 0
