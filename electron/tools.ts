@@ -2349,13 +2349,13 @@ const createReCase: Tool = {
       safety: 'Source file was inspected for metadata only; this case manager does not execute or modify source files.',
     }
     try {
-      await fs.promises.writeFile(paths.metadata, JSON.stringify(record, null, 2) + '\\n', { encoding: 'utf8', flag: 'wx' })
-      await fs.promises.writeFile(paths.notes, `# ${title}\\n\\nCase created: ${record.createdAt}\\n\\n## Notes\\n\\n`, { encoding: 'utf8', flag: 'wx' })
+      await fs.promises.writeFile(paths.metadata, JSON.stringify(record, null, 2) + '\n', { encoding: 'utf8', flag: 'wx' })
+      await fs.promises.writeFile(paths.notes, `# ${title}\n\nCase created: ${record.createdAt}\n\n## Notes\n\n`, { encoding: 'utf8', flag: 'wx' })
     } catch (error) {
       await fs.promises.rm(paths.directory, { recursive: true, force: true }).catch(() => {})
       throw error
     }
-    return { text: `Created reverse-engineering case "${id}".\\nMetadata: ${paths.metadata}\\nNotes: ${paths.notes}\\nSource recorded: ${record.source.path} (${stat.size} bytes). The source file was not modified.` }
+    return { text: `Created reverse-engineering case "${id}".\nMetadata: ${paths.metadata}\nNotes: ${paths.notes}\nSource recorded: ${record.source.path} (${stat.size} bytes). The source file was not modified.` }
   },
 }
 
@@ -2381,7 +2381,7 @@ const addReCaseNote: Tool = {
     const metadata = await fs.promises.readFile(paths.metadata, 'utf8').catch(() => '')
     if (!metadata) throw new ToolError('Reverse-engineering case not found.')
     const stamp = new Date().toISOString()
-    await fs.promises.appendFile(paths.notes, `\\n### ${kind.toUpperCase()} — ${stamp}\\n\\n${note.replace(/\\r\\n/g, '\\n')}\\n`, { encoding: 'utf8', flag: 'a' })
+    await fs.promises.appendFile(paths.notes, `\n### ${kind.toUpperCase()} — ${stamp}\n\n${note.replace(/\\r\n/g, '\n')}\n`, { encoding: 'utf8', flag: 'a' })
     return { text: `Appended ${kind} to case "${str(input, 'id')}". Existing notes were preserved.` }
   },
 }
@@ -2402,7 +2402,7 @@ const readReCase: Tool = {
       fs.promises.readFile(paths.notes, 'utf8').catch(() => null),
     ])
     if (!metadata || notes === null) throw new ToolError('Reverse-engineering case not found or incomplete.')
-    return { text: `Case metadata:\\n${metadata}\\n\\nCase notes:\\n${truncate(notes)}` }
+    return { text: `Case metadata:\n${metadata}\n\nCase notes:\n${truncate(notes)}` }
   },
 }
 
@@ -2449,13 +2449,13 @@ const exportReCaseReport: Tool = {
       '',
       '## Notes',
       '',
-      notes.replace(/^# .*?\\n(?:\\nCase created: .*?\\n)?\\n## Notes\\n*/s, '').trim() || 'No notes recorded.',
+      notes.replace(/^# .*?\n(?:\nCase created: .*?\n)?\n## Notes\n*/s, '').trim() || 'No notes recorded.',
       '',
       '## Handling',
       '',
       String(record.safety ?? 'Source handling details were not recorded.'),
       '',
-    ].join('\\n')
+    ].join('\n')
     const handle = await fs.promises.open(output, 'wx').catch(error => {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new ToolError('Report output already exists; no file was overwritten.')
       throw error
@@ -2497,7 +2497,7 @@ const verifyReCaseSource: Tool = {
       'Current SHA-256:  ' + actual,
       'Current size: ' + stat.size + ' bytes',
       matches ? 'The source content matches the case provenance hash.' : 'The source content has changed since this case was created.',
-    ].join('\\n') }
+    ].join('\n') }
   },
 }
 import { discoverGhidra } from '../shared/re-tools'
@@ -2559,7 +2559,7 @@ const inspectBinaryHeaderTool: Tool = {
       ] : []),
       ...report.limitations.map(item => 'Note: ' + item),
       'The file was read as data only; it was not executed or modified.',
-    ].join('\\n') }
+    ].join('\n') }
   },
 }
 
@@ -2604,7 +2604,7 @@ const inspectBinaryStringsTool: Tool = {
       ...(lines.length ? lines : ['No printable strings met the minimum length.']),
       ...report.limitations.map(item => 'Limitation: ' + item),
       'The file was read as data only; it was not executed or modified.',
-    ].join('\\n') }
+    ].join('\n') }
   },
 }
 const discoverGhidraTool: Tool = {
