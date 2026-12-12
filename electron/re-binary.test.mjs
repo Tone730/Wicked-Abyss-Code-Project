@@ -138,7 +138,7 @@ test('rejects malformed Mach-O dylib command name offsets without throwing', () 
 })
 
 function makeMachOWithRpath(value = '@executable_path/Frameworks') {
-  const encoded = Buffer.from(value + '\\0', 'utf8')
+  const encoded = Buffer.concat([Buffer.from(value, 'utf8'), Buffer.from([0])])
   const commandSize = Math.ceil((12 + encoded.length) / 8) * 8
   const bytes = Buffer.alloc(32 + commandSize)
   bytes.writeUInt32BE(0xfeedfacf, 0)
