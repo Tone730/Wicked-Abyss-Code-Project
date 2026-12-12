@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { generateGameMesh, validateObj } from '../shared/game-assets.ts'
+import { analyzeObjTopology, generateGameMesh, validateObj } from '../shared/game-assets.ts'
 
 test('generates valid box, cylinder, cone, and sphere OBJ meshes', () => {
   for (const shape of ['box', 'cylinder', 'cone', 'sphere', 'torus', 'plane', 'stairs', 'low_poly_rock']) {
@@ -82,13 +82,13 @@ test('topology analyzer distinguishes closed, open, disconnected and non-manifol
   assert.equal(closedReport.inconsistentWindingEdges, 0)
   assert.equal(closedReport.connectedComponents, 1)
 
-  const open = analyzeObjTopology('v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nf 1 2 3')
+  const open = analyzeObjTopology('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3')
   assert.equal(open.boundaryEdges, 3)
   assert.equal(open.connectedComponents, 1)
 
-  const disconnected = analyzeObjTopology('v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nv 3 0 0\\nv 4 0 0\\nv 3 1 0\\nf 1 2 3\\nf 4 5 6')
+  const disconnected = analyzeObjTopology('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 3 0 0\nv 4 0 0\nv 3 1 0\nf 1 2 3\nf 4 5 6')
   assert.equal(disconnected.connectedComponents, 2)
 
-  const nonManifold = analyzeObjTopology('v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nv 0 -1 0\\nv 0 0 1\\nf 1 2 3\\nf 2 1 4\\nf 1 2 5')
+  const nonManifold = analyzeObjTopology('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 -1 0\nv 0 0 1\nf 1 2 3\nf 2 1 4\nf 1 2 5')
   assert.ok(nonManifold.nonManifoldEdges > 0)
 })
