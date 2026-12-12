@@ -25,6 +25,7 @@ import { supportsVision } from './models'
 import { activePlugins, pick, type Plugin } from './plugins'
 import { subagentPrompt, systemPrompt, TITLE_SYSTEM } from './prompts'
 import { askedToRepeat, cutLoop, looping } from './repeat'
+import { parseReviewerVerdict } from './reviewer-verdict'
 import { getApiKey, getSettings, workspaceOf } from './settings'
 import { bump, recordChat } from './store'
 import { findTool, isInside, runTool, TOOLS, type Tool, type ToolKind } from './tools'
@@ -347,7 +348,7 @@ async function runSubagent(plugin: Plugin, chat: Chat, run: Run, emit: Emit, api
     scratch.messages.push({ role: 'assistant', content: result.content, meta: { model: settings.model } })
     const uses = result.content.filter((b): b is ToolUseBlock => b.type === 'tool_use')
     if (uses.length === 0 || result.stopReason !== 'tool_use') {
-      return parseVerdict(lastText(scratch.messages.at(-1)), steps)
+      return parseReviewerVerdict(lastText(scratch.messages.at(-1)), steps, tr('El subagente no dio un veredicto válido al final del informe.', 'The subagent did not provide a valid verdict at the end of its report.'))
     }
     const results: ToolResultBlock[] = []
     for (const use of uses) {
@@ -363,24 +364,6 @@ async function runSubagent(plugin: Plugin, chat: Chat, run: Run, emit: Emit, api
     report: tr('El subagente no terminó la revisión en el número de pasos permitido.', 'The subagent did not finish the review within the allowed number of steps.'),
     steps,
   }
-}
-
-function parseVerdict(text: string, steps: VerifierStep[]): SubagentOutcome {
-  // Accept only one exact, standalone verdict on the final non-empty line.
-  // A quoted or incidental "VEREDICTO: APROBADO" must never approve a review.
-  const lines = text.trim().split(/\r?\n/)
-  const finalLine = lines.at(-1)?.trim() ?? ''
-  const verdictLines = lines.filter(line => /^VEREDICTO:\s*(APROBADO|CORREGIR)$/i.test(line.trim()))
-  const match = verdictLines.length === 1 ? /^VEREDICTO:\s*(APROBADO|CORREGIR)$/i.exec(finalLine) : null
-  const report = (match ? lines.slice(0, -1) : lines).join('\n').trim()
-  if (!match) {
-    return {
-      verdict: 'error',
-      report: report || tr('El subagente no dio un veredicto válido al final del informe.', 'The subagent did not provide a valid verdict at the end of its report.'),
-      steps,
-    }
-  }
-  return { verdict: match[1]!.toUpperCase() === 'APROBADO' ? 'ok' : 'fix', report, steps }
 }
 
 /** What the subagent needs to know: the request and everything the agent did for it. */
