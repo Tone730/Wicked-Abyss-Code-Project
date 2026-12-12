@@ -761,7 +761,7 @@ export function inspectTextureImage(data: Uint8Array): TextureImageMetadata {
     if (dib < 40 || !has(14,40) || !width || !height || ![1,4,8,16,24,32].includes(bitDepth)) return fail()
     return { format:'BMP', width, height, bitDepth, compression:code === 0 ? 'BI_RGB' : code === 3 ? 'BI_BITFIELDS' : 'BMP compression ' + code }
   }
-  if (has(0,30) && String.fromCharCode(...data.slice(0,4)) === 'RIFF' && String.fromCharCode(...data.slice(8,12)) === 'WEBP') {
+  if (has(0,20) && String.fromCharCode(...data.slice(0,4)) === 'RIFF' && String.fromCharCode(...data.slice(8,12)) === 'WEBP') {
     const riffSize = u32le(4)
     if (riffSize < 4 || riffSize + 8 > data.byteLength) return fail()
     const chunk = String.fromCharCode(...data.slice(12,16))
