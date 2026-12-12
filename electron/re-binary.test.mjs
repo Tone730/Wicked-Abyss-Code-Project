@@ -222,3 +222,57 @@ test('extracts imported function names from PE32+ thunk tables', () => {
   const report = inspectPeDirectories(makePeWithImports({ is64: true }))
   assert.deepEqual(report.importedFunctions, [{ library: 'KERNEL32.dll', name: 'CreateFileW' }])
 })
+
+function makePeWithExports() {
+  const pe = 0x80, optionalSize = 240
+  const sectionTable = pe + 24 + optionalSize, raw = 0x200
+  const bytes = Buffer.alloc(0x600)
+  bytes.write('MZ', 0, 'ascii')
+  bytes.writeUInt32LE(pe, 0x3c)
+  bytes.set([0x50, 0x45, 0, 0], pe)
+  bytes.writeUInt16LE(0x8664, pe + 4)
+  bytes.writeUInt16LE(1, pe + 6)
+  bytes.writeUInt16LE(optionalSize, pe + 20)
+  const optional = pe + 24
+  bytes.writeUInt16LE(0x20b, optional)
+  bytes.writeUInt32LE(16, optional + 108)
+  const directory = optional + 112
+  bytes.writeUInt32LE(0x1000, directory)
+  bytes.writeUInt32LE(0x100, directory + 4)
+  bytes.write('.rdata', sectionTable, 'ascii')
+  bytes.writeUInt32LE(0x400, sectionTable + 8)
+  bytes.writeUInt32LE(0x1000, sectionTable + 12)
+  bytes.writeUInt32LE(0x400, sectionTable + 16)
+  bytes.writeUInt32LE(raw, sectionTable + 20)
+  bytes.writeUInt32LE(5, raw + 16)
+  bytes.writeUInt32LE(2, raw + 20)
+  bytes.writeUInt32LE(1, raw + 24)
+  bytes.writeUInt32LE(0x1040, raw + 28)
+  bytes.writeUInt32LE(0x1050, raw + 32)
+  bytes.writeUInt32LE(0x1060, raw + 36)
+  bytes.writeUInt32LE(0x2000, raw + 0x40)
+  bytes.writeUInt32LE(0x1080, raw + 0x44)
+  bytes.writeUInt32LE(0x1070, raw + 0x50)
+  bytes.writeUInt16LE(1, raw + 0x60)
+  bytes.write('ForwardedFn', raw + 0x70, 'ascii')
+  bytes.write('OTHERDLL.TargetFn', raw + 0x80, 'ascii')
+  return bytes
+}
+
+test('maps PE exports to ordinals and RVAs and detects forwarded exports', () => {
+  const report = inspectPeDirectories(makePeWithExports())
+  assert.deepEqual(report.exports, ['ForwardedFn'])
+  assert.deepEqual(report.exportedFunctions, [
+    { name: null, ordinal: 5, rva: 0x2000 },
+    { name: 'ForwardedFn', ordinal: 6, rva: 0x1080, forwardedTo: 'OTHERDLL.TargetFn' },
+  ])
+  assert.deepEqual(report.issues, [])
+})
+
+test('rejects malformed PE export ordinal indexes without throwing', () => {
+  const bytes = makePeWithExports()
+  bytes.writeUInt16LE(0xffff, 0x260)
+  const report = inspectPeDirectories(bytes)
+  assert.equal(report.exportedFunctions.length, 2)
+  assert.ok(report.issues.some(issue => issue.includes('invalid name or function index')))
+})
