@@ -5,7 +5,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { tr } from './i18n'
-import { isCandidateModelFile, isUsableModelFile, localModelFileName, localStartupFailureKind } from './local-model-utils'
+import { isCandidateModelFile, isUsableModelFile, localLaunchTune, localModelFileName, localStartupFailureKind } from './local-model-utils'
 import { logLine, userPath } from './paths'
 
 /**
@@ -22,13 +22,7 @@ function launchTune(): { ctx: number; batch: number; cache: string } {
   const fallback = { ctx: 32_768, batch: 2048, cache: 'q8_0' }
   try {
     const raw = JSON.parse(fs.readFileSync(userPath('settings.json'), 'utf8')) as { localTune?: { ctx?: number; batch?: number; cacheType?: string } }
-    const tune = raw.localTune
-    if (!tune) return fallback
-    const ctx = Number(tune.ctx)
-    const batch = Number(tune.batch)
-    const cache = tune.cacheType === 'q4_0' || tune.cacheType === 'q8_0' ? tune.cacheType : fallback.cache
-    if (!Number.isInteger(ctx) || ctx < 4096 || !Number.isInteger(batch) || batch < 256) return fallback
-    return { ctx, batch, cache }
+    return localLaunchTune(raw.localTune) ?? fallback
   } catch {
     return fallback
   }
