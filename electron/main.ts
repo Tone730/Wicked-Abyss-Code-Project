@@ -269,7 +269,16 @@ function registerIpc(): void {
   // chats
   handle('chats:list', () => chats.listChats())
   handle('chats:get', (id: string) => chats.load(id))
-  handle('chats:create', (mode: ChatMode) => chats.create(mode === 'build-plugin' ? 'build-plugin' : 'chat', workspaceOf(getSettings())))
+  handle('chats:create', (mode: ChatMode, requestedWorkspace?: string) => {
+    let workspace = workspaceOf(getSettings())
+    if (typeof requestedWorkspace === 'string' && requestedWorkspace.trim()) {
+      const candidate = path.resolve(requestedWorkspace.trim())
+      const stat = fs.statSync(candidate)
+      if (!stat.isDirectory()) throw new Error('The selected project workspace is not a directory.')
+      workspace = candidate
+    }
+    return chats.create(mode === 'build-plugin' ? 'build-plugin' : 'chat', workspace)
+  })
   handle('chats:delete', (id: string) => {
     agent.stop(id)
     chats.remove(id)
