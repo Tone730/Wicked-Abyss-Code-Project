@@ -52,3 +52,35 @@ test('reports missing manifests and unknown project types', () => {
   assert.ok(inspectGameProjectManifest('fivem', {}).issues.includes('Missing fxmanifest.lua.'))
   assert.equal(inspectGameProjectManifest('auto', {}).engine, 'unknown')
 })
+
+import { discoverGhidra } from '../shared/re-tools.ts'
+
+test('Ghidra discovery identifies launcher and headless analyzer without executing them', () => {
+  const files = new Set(['/tools/ghidra/ghidraRun', '/tools/ghidra/analyzeHeadless'])
+  const report = discoverGhidra({
+    platform: 'linux',
+    home: '/tools/ghidra',
+    exists: file => files.has(file),
+  })
+  assert.equal(report.installed, true)
+  assert.equal(report.home, '/tools/ghidra')
+  assert.equal(report.launcher, '/tools/ghidra/ghidraRun')
+  assert.equal(report.headlessAnalyzer, '/tools/ghidra/analyzeHeadless')
+  assert.ok(report.limitations.some(note => note.includes('does not launch Ghidra')))
+})
+
+test('Ghidra discovery supports Windows launcher names and reports absence honestly', () => {
+  const windows = discoverGhidra({
+    platform: 'win32',
+    pathEntries: ['C:/Tools/Ghidra'],
+    exists: file => file === 'C:/Tools/Ghidra/ghidraRun.bat',
+  })
+  assert.equal(windows.installed, true)
+  assert.equal(windows.launcher, 'C:/Tools/Ghidra/ghidraRun.bat')
+  assert.equal(windows.headlessAnalyzer, null)
+
+  const missing = discoverGhidra({ platform: 'linux', exists: () => false })
+  assert.equal(missing.installed, false)
+  assert.equal(missing.home, null)
+  assert.ok(missing.limitations.some(note => note.includes('not found')))
+})
