@@ -114,7 +114,14 @@ test('collision proxy encloses source bounds and rejects invalid input', () => {
     assert.ok(primitiveCheck.faces > 10)
     const primitivePoints = primitive.obj.split('\n').filter(line => line.startsWith('v ')).map(line => line.trim().split(/\s+/).slice(1).map(Number))
     const primitiveBounds = [0, 1, 2].map(axis => [Math.min(...primitivePoints.map(point => point[axis])), Math.max(...primitivePoints.map(point => point[axis]))])
-    assert.deepEqual(primitiveBounds, [[-2, 2], [-1, 1], [-3, 3]])
+    const scale = shape === 'sphere' ? Math.sqrt(3) : Math.SQRT2
+    assert.deepEqual(primitiveBounds, [[-2 * scale, 2 * scale], [-1 * scale, 1 * scale], shape === 'sphere' ? [-3 * scale, 3 * scale] : [-3, 3]])
+    const sourcePoints = source.split('\\n').filter(line => line.startsWith('v ')).map(line => line.trim().split(/\\s+/).slice(1).map(Number))
+    for (const point of sourcePoints) {
+      const x = (point[0] ?? 0) / 2, y = (point[1] ?? 0) / 1, z = (point[2] ?? 0) / 3
+      const inside = shape === 'sphere' ? (x * x + y * y + z * z) / 3 <= 1 + 1e-8 : (x * x + y * y) / 2 <= 1 + 1e-8 && Math.abs(z) <= 1 + 1e-8
+      assert.ok(inside, `source vertex is contained by ${shape} proxy`)
+    }
   }
 
   const offsetSource = generateGameMesh({ shape: 'box', width: 2, depth: 4, height: 6 }).obj.replace(/^v ([^\n]+)$/gm, line => {
