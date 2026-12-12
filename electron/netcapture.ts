@@ -150,7 +150,7 @@ export function startMetadataCapture(interfaceId: string, onPacket: (packet: Cap
     // earlier spawn error may already have allowed another capture to start.
     if (child === proc) {
       if (buffer.length > 0 && buffer.length <= MAX_LINE) {
-        const packet = parsePacketLine(buffer.replace(/\\r$/, ''), includeDnsNames)
+        const packet = parsePacketLine(buffer.replace(/\r$/, ''), includeDnsNames)
         if (packet) onPacket(packet)
       }
       buffer = ''
