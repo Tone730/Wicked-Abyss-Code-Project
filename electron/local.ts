@@ -1,10 +1,13 @@
 import { spawn, type ChildProcess } from 'node:child_process'
+import { Readable, Transform } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { tr } from './i18n'
+import { LOCAL_MODEL_LIBRARY } from '../shared/model-library'
 import { isCandidateModelFile, isUsableModelFile, localLaunchTune, localModelFileName, localStartupFailureKind } from './local-model-utils'
 import { logLine, userPath } from './paths'
 
@@ -276,5 +279,103 @@ export function stopLocal(): void {
     } catch (error) {
       logLine(`No se pudo detener llama-server: ${error instanceof Error ? error.message : String(error)}`)
     }
+  }
+}
+
+
+export interface LocalModelDownloadProgress {
+  modelId: string
+  receivedBytes: number
+  totalBytes: number | null
+  percent: number | null
+  phase: 'connecting' | 'downloading' | 'verifying' | 'complete'
+}
+
+/** Download one allow-listed GGUF to a temporary file, verify it, then atomically install it. */
+export async function downloadLocalModel(
+  modelId: string,
+  signal: AbortSignal,
+  onProgress: (progress: LocalModelDownloadProgress) => void,
+): Promise<{ modelId: string; size: number }> {
+  const model = LOCAL_MODEL_LIBRARY.find(entry => entry.id === modelId)
+  if (!model || !model.fileName.toLowerCase().endsWith('.gguf') || model.id !== LOCAL_PREFIX + model.fileName.slice(0, -5)) {
+    throw new Error('This model is not in the approved local model catalogue.')
+  }
+  const directory = modelsDir()
+  await fs.promises.mkdir(directory, { recursive: true })
+  const destination = path.join(directory, model.fileName)
+  const temporary = destination + '.part'
+  try {
+    const existing = await fs.promises.stat(destination)
+    if (existing.isFile() && existing.size > 0) throw new Error('This model is already installed.')
+    throw new Error('A file already exists at this model path. Remove or rename it before downloading.')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
+  await fs.promises.rm(temporary, { force: true })
+  signal.throwIfAborted()
+  onProgress({ modelId, receivedBytes: 0, totalBytes: null, percent: null, phase: 'connecting' })
+
+  const repositoryPath = model.repository.replace(/^https:\/\/huggingface\.co\//, '')
+  if (!repositoryPath || repositoryPath.includes('..') || !/^[-A-Za-z0-9_.]+\/[-A-Za-z0-9_.]+$/.test(repositoryPath)) {
+    throw new Error('The model repository address is invalid.')
+  }
+  const url = `https://huggingface.co/${repositoryPath}/resolve/main/${encodeURIComponent(model.fileName)}?download=true`
+  try {
+    const response = await fetch(url, { signal, redirect: 'follow', headers: { 'user-agent': 'Wicked-AI-Desktop/1.0' } })
+    if (!response.ok || !response.body) {
+      throw new Error(response.status === 404
+        ? 'The selected model file was not found at its upstream repository.'
+        : `The model host returned HTTP ${response.status}.`)
+    }
+    const totalHeader = Number(response.headers.get('content-length') || 0)
+    const totalBytes = Number.isSafeInteger(totalHeader) && totalHeader > 0 ? totalHeader : null
+    if (totalBytes && totalBytes > 100 * 1024 ** 3) throw new Error('The model file exceeds the 100 GB download limit.')
+    try {
+      const disk = await fs.promises.statfs(directory)
+      if (totalBytes && disk.bavail * disk.bsize < totalBytes + 512 * 1024 ** 2) {
+        throw new Error('There is not enough free disk space. Keep at least 512 MB free after the model download.')
+      }
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('not enough free disk space')) throw error
+    }
+
+    let receivedBytes = 0
+    const progress = new Transform({
+      transform(chunk: Buffer, _encoding, callback) {
+        receivedBytes += chunk.length
+        if (receivedBytes > 100 * 1024 ** 3) return callback(new Error('The model download exceeded the 100 GB limit.'))
+        onProgress({
+          modelId, receivedBytes, totalBytes,
+          percent: totalBytes ? Math.min(99, Math.floor(receivedBytes / totalBytes * 100)) : null,
+          phase: 'downloading',
+        })
+        callback(null, chunk)
+      },
+    })
+    await pipeline(
+      Readable.fromWeb(response.body as import('node:stream/web').ReadableStream),
+      progress,
+      fs.createWriteStream(temporary, { flags: 'wx' }),
+      { signal },
+    )
+    if (receivedBytes < 4) throw new Error('The downloaded file is empty or incomplete.')
+    onProgress({ modelId, receivedBytes, totalBytes, percent: null, phase: 'verifying' })
+    const handle = await fs.promises.open(temporary, 'r')
+    try {
+      const header = Buffer.alloc(4)
+      await handle.read(header, 0, 4, 0)
+      if (header.toString('ascii') !== 'GGUF') throw new Error('The downloaded file is not a valid GGUF model.')
+    } finally {
+      await handle.close()
+    }
+    signal.throwIfAborted()
+    await fs.promises.rename(temporary, destination)
+    onProgress({ modelId, receivedBytes, totalBytes, percent: 100, phase: 'complete' })
+    logLine(`Local model installed: ${model.fileName} (${receivedBytes} bytes)`)
+    return { modelId, size: receivedBytes }
+  } catch (error) {
+    await fs.promises.rm(temporary, { force: true }).catch(() => undefined)
+    throw error
   }
 }
