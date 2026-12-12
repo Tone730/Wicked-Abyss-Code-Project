@@ -209,10 +209,22 @@ export async function installLocalRuntime(
         windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'],
       })
       let stderr = ''
+      let abortRequested = false
+      const onAbort = () => {
+        abortRequested = true
+        child.kill()
+      }
+      const cleanup = () => signal.removeEventListener('abort', onAbort)
       child.stderr?.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString()).slice(-4000) })
-      child.once('error', reject)
-      child.once('exit', code => code === 0 ? resolve() : reject(new Error(stderr.trim() || `Runtime extraction failed (exit ${code}).`)))
-      signal.addEventListener('abort', () => { child.kill(); reject(new Error('Runtime installation cancelled.')) }, { once: true })
+      child.once('error', error => { cleanup(); reject(error) })
+      child.once('exit', code => {
+        cleanup()
+        if (abortRequested) reject(new Error('Runtime installation cancelled.'))
+        else if (code === 0) resolve()
+        else reject(new Error(stderr.trim() || `Runtime extraction failed (exit ${code}).`))
+      })
+      signal.addEventListener('abort', onAbort, { once: true })
+      if (signal.aborted) onAbort()
     })
     const installed = await fs.promises.stat(executable)
     if (!installed.isFile() || installed.size === 0) throw new Error('The llama.cpp runtime did not pass its installation check.')
