@@ -154,3 +154,37 @@ test('exports a Markdown case report without overwriting existing files', async 
     assert.match(duplicate.text, /already exists/)
   })
 })
+
+
+test('lists reverse-engineering cases with provenance and stable ordering', async () => {
+  await withWorkspace(async workspace => {
+    const first = { id: 'sample-analysis', title: 'Sample analysis', source_path: 'sample.bin', summary: 'Initial static review.' }
+    await invoke('create_re_case', first, workspace)
+    await invoke('create_re_case', {
+      id: 'second-analysis', title: 'Second analysis', source_path: 'sample.bin', summary: 'Follow-up review.',
+    }, workspace)
+    const result = await invoke('list_re_cases', {}, workspace)
+    assert.match(result.text, /Reverse-engineering cases: 2/)
+    assert.match(result.text, /Sample analysis \\[sample-analysis\\]/)
+    assert.match(result.text, /Second analysis \\[second-analysis\\]/)
+    assert.match(result.text, /SHA-256:/)
+    assert.match(result.text, /Use read_re_case, verify_re_case_source/)
+  })
+})
+
+test('returns an empty inventory and rejects a case root symlink escaping the workspace', async () => {
+  await withWorkspace(async workspace => {
+    const empty = await invoke('list_re_cases', {}, workspace)
+    assert.match(empty.text, /No reverse-engineering cases/)
+    const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-re-cases-outside-'))
+    try {
+      await fs.mkdir(path.join(workspace, '.wicked'))
+      await fs.symlink(outside, path.join(workspace, '.wicked/re-cases'), 'dir')
+      const unsafe = await invoke('list_re_cases', {}, workspace)
+      assert.equal(unsafe.isError, true)
+      assert.match(unsafe.text, /real directory inside the workspace/)
+    } finally {
+      await fs.rm(outside, { recursive: true, force: true })
+    }
+  })
+})
