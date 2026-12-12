@@ -1106,7 +1106,7 @@ const asciiSequenceRender: Tool = {
     const filterProbe = spawnSync('ffmpeg', ['-hide_banner', '-filters'], { encoding: 'utf8', timeout: 4000, windowsHide: true })
     const filterText = filterProbe.stdout || ''
     if (filterProbe.error || filterProbe.status !== 0 || !/\\bdrawtext\\b/.test(filterText)) throw new ToolError('FFmpeg drawtext filter is unavailable in this installation.')
-    if (extension === '.gif' && !/\\bpalettegen\\b/.test(filterText)) throw new ToolError('FFmpeg palettegen filter is required for GIF export.')
+    if (extension === '.gif' && (!/\\bpalettegen\\b/.test(filterText) || !/\\bpaletteuse\\b/.test(filterText))) throw new ToolError('FFmpeg palettegen filter is required for GIF export.')
     if (extension === '.mp4') {
       const encoders = spawnSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8', timeout: 4000, windowsHide: true })
       if (encoders.error || encoders.status !== 0 || !/\\blibx264\\b/.test(encoders.stdout || '')) throw new ToolError('FFmpeg libx264 encoder is required for MP4 export.')
@@ -1122,7 +1122,7 @@ const asciiSequenceRender: Tool = {
         const textFrame = Array.from({ length: rows }, (_, row) => (splitFrames[index]![row] ?? '').padEnd(cols, ' ')).join('\\n')
         await fs.promises.writeFile(path.join(stagingRoot, `frame-${String(index + 1).padStart(4, '0')}.txt`), textFrame, { encoding: 'utf8', flag: 'wx' })
       }
-      const drawFilters = buildAsciiRenderFilters(parsed.frames.length, fps, fontFile, fontSize)
+      const drawFilters = buildAsciiRenderFilters(parsed.frames.length, fps, fontFile, fontSize, foreground)
       const duration = (parsed.frames.length / fps).toFixed(6)
       const colorInput = `color=c=0x${background.slice(1)}:s=${width}x${height}:r=${fps}:d=${duration}`
       const args = ['-y', '-nostdin', '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', colorInput]
