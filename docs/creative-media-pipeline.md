@@ -29,7 +29,7 @@ Call `video_to_ascii` with an input video and output path:
 - Character grid defaults to 100×40; width 20–240, height 8–120.
 - Sampling defaults to 6 FPS; supported range 1–15 and up to 600 frames.
 
-Use `frames_to_ascii` to turn the extracted folder directly into an ASCII `.txt` sequence or HTML player without re-reading the source video. Use `ascii_player_export` to convert a previously saved ASCII `.txt` sequence into an HTML player. This preserves an editable text master and separates creation from presentation.
+Use `frames_to_ascii` to turn the extracted folder directly into an ASCII `.txt` sequence or HTML player without re-reading the source video. Use `ascii_player_export` to convert a previously saved ASCII `.txt` sequence into an HTML player. This preserves an editable text master and separates creation from presentation. These workflows currently export editable text and offline HTML; native animated GIF/MP4 rendering is not yet implemented, so do not label an HTML player as a video export.
 
 ## Validate, convert, and render subtitles
 
