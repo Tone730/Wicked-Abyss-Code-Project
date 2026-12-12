@@ -53,7 +53,7 @@ const api = {
     list: () => invoke<ModelInfo[]>('models:list'),
   },
   local: {
-    diagnostics: () => invoke<{ root: string; serverPath: string; serverAvailable: boolean; modelsPath: string; modelsDirectoryAvailable: boolean; modelCount: number; models: string[]; emptyModels: string[] }>('local:diagnostics'),
+    diagnostics: () => invoke<{ root: string; serverPath: string; serverAvailable: boolean; runtimeBackend: 'cpu' | 'vulkan' | 'cuda124' | 'cuda135' | null; modelsPath: string; modelsDirectoryAvailable: boolean; modelCount: number; models: string[]; emptyModels: string[] }>('local:diagnostics'),
     download: (modelId: string) => invoke<{ ok: boolean; modelId: string; size: number; diagnostics: { root: string; serverPath: string; serverAvailable: boolean; modelsPath: string; modelsDirectoryAvailable: boolean; modelCount: number; models: string[]; emptyModels: string[] } }>('local:download', modelId),
     installRuntime: (backend: 'cpu' | 'vulkan' | 'cuda124' | 'cuda135' = 'cpu') => invoke<{ ok: boolean; version: string; size: number; backend: 'cpu' | 'vulkan' | 'cuda124' | 'cuda135'; diagnostics: { root: string; serverPath: string; serverAvailable: boolean; modelsPath: string; modelsDirectoryAvailable: boolean; modelCount: number; models: string[]; emptyModels: string[] } }>('local:runtime-install', backend),
     cancelDownload: (modelId: string) => invoke<boolean>('local:download-cancel', modelId),
