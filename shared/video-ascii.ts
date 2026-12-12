@@ -30,7 +30,7 @@ export function buildAsciiRenderFilters(frameCount: number, fps: number, fontFil
   if (!Number.isFinite(fps) || fps < 0.1 || fps > 30) throw new Error('ASCII render FPS must be between 0.1 and 30.')
   if (!Number.isInteger(fontSize) || fontSize < 8 || fontSize > 64) throw new Error('ASCII render font size must be 8–64.')
   if (!/^(white|#[0-9a-f]{6})$/i.test(fontColor)) throw new Error('ASCII render font color must be white or a six-digit RGB hex value.')
-  const escapedFont = fontFile.replace(/\\/g, '/').replace(/:/g, '\\\\:').replace(/'/g, "\\\\'").replace(/,/g, '\\\\,').replace(/\\[/g, '\\\\[').replace(/\\]/g, '\\\\]')
+  const escapedFont = fontFile.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'").replace(/,/g, '\\,').replace(/\[/g, '\\[').replace(/\]/g, '\\]')
   return Array.from({ length: frameCount }, (_, index) => {
     const start = (index / fps).toFixed(6)
     const end = ((index + 1) / fps).toFixed(6)
