@@ -10,7 +10,7 @@ The application is built with Electron, React, TypeScript, Vite, Tailwind CSS, a
 
 - **Development Studio** — project workspaces, AI coding, debugging, build and test workflows.
 - **Reverse Engineering Studio** — planned Ghidra and REA adapters, binary metadata, analysis cases, and reports.
-- **Defensive Security Studio** — guided fictional network exercises plus an optional local live-traffic viewer that reads packet headers and connection metadata through Wireshark/TShark. Static malware analysis, richer PCAP workflows, detection engineering, and isolated labs remain planned.
+- **Defensive Security Studio** — guided fictional network exercises plus a local metadata-only traffic viewer with live TShark capture, PCAP/PCAPNG import, packet search and protocol filters, endpoint/connection summaries, evidence-based triage alerts, analyst review tracking, and CSV/text report export. Static malware-analysis tooling, deeper PCAP dissection, detection engineering, and isolated dynamic-analysis labs remain planned.
 - **Game Modification & Security Research** — offline/single-player modding, authorized asset inspection, Windows internals learning, and defensive compatibility research.
 - **OSINT Studio** — passive public-source research with source provenance and case notes.
 - **Training Center** — guided, resettable malware-analysis and network-traffic exercises using safe or synthetic material.
@@ -53,7 +53,7 @@ The installer is written to `release`.
 
 ## Live network training
 
-The Training Center includes fictional packet exercises and an optional live metadata capture screen. Live capture requires Wireshark/TShark to be installed separately. The capture process reads timestamps, endpoint addresses, ports, protocol labels, and packet lengths only; it does not request packet payloads, export captures, or send traffic data to a remote service. Capture starts only after the user selects an interface and presses Start, and stops when the user presses Stop or leaves the live lab. Use only on networks and devices you own or are authorized to monitor. A protocol or traffic pattern is an investigation clue, not a maliciousness verdict.
+The Training Center includes fictional packet exercises and an optional local traffic-analysis screen. Live capture and saved-capture import require Wireshark/TShark to be installed separately. The reader supports `.pcap` and `.pcapng` files and processes at most 500 packets per import; the dashboard retains the latest 150 packet-metadata records in memory. The capture process reads timestamps, endpoint addresses, ports, protocol labels, and frame lengths only; it does not request packet payloads or send traffic data to a remote service. Optional DNS query names and answer IPs are off by default and require explicit opt-in; turning the option off clears those fields from the current sample. The live lab can export filtered metadata as CSV and investigation summaries as text, but never exports packet payloads or rewrites the original capture file. Capture starts only after the user selects an interface and presses Start, and stops when the user presses Stop or leaves the live lab. Use only on networks and devices you own or are authorized to monitor. Automated alerts are local investigation leads, not threat-intelligence verdicts.
 
 ## Local model compatibility
 
