@@ -73,6 +73,7 @@ export function inspectBinaryHeader(bytes: Uint8Array): BinaryHeaderReport {
 
 export interface PeDirectoryReport {
   boundImports: Array<{ library: string; timestamp: number; forwarders: Array<{ library: string; timestamp: number }> }>
+  tls: { rawDataSize: number; zeroFillSize: number; characteristics: number; callbackRvas: number[] } | null
   isPe: boolean
   imports: string[]
   importedFunctions: Array<{ library: string; name: string; ordinal?: number }>
@@ -89,7 +90,7 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   maxNames = boundedItemLimit(maxNames)
   const result: PeDirectoryReport = {
-    isPe: false, imports: [], importedFunctions: [], boundImports: [], delayImports: [], delayImportedFunctions: [], exports: [], exportedFunctions: [], issues: [],
+    isPe: false, imports: [], importedFunctions: [], boundImports: [], tls: null, delayImports: [], delayImportedFunctions: [], exports: [], exportedFunctions: [], issues: [],
     limitations: ['Static PE directory parsing only; delay-load imports are parsed for RVA-based descriptors; VA-based delay descriptors and runtime resolution are not covered; bound-import timestamps are observations, not proof that a dependency is present or current. Forwarded exports are identified from the export-directory RVA range. Ordinal imports are reported as ordinal references, not resolved names.'],
   }
   const issue = (message: string) => { if (result.issues.length < 32) result.issues.push(message) }
@@ -108,6 +109,7 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
   const numberOffset = optional + (is64 ? 108 : 92)
   if (numberOffset + 4 > optional + optionalSize) { issue('Data-directory count is unavailable.'); return result }
   const directoryCount = b.readUInt32LE(numberOffset)
+  const imageBase = is64 ? Number(b.readBigUInt64LE(optional + 24)) : b.readUInt32LE(optional + 28)
   const sectionTable = optional + optionalSize
   if (sectionTable + sectionCount * 40 > b.length) { issue('Section table is truncated.'); return result }
   const sections = Array.from({ length: sectionCount }, (_, i) => {
@@ -312,6 +314,51 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
       }
       if (!terminated && descriptors >= maxNames) issue('Bound-import descriptor scan stopped at the configured item limit.')
       else if (!terminated && cursor + 8 > end) issue('Bound-import descriptor terminator was not found within the directory bounds.')
+    }
+  }
+  // IMAGE_TLS_DIRECTORY contains VAs, so translate through ImageBase before mapping callback arrays.
+  const tlsDir = dir(9)
+  if (tlsDir.rva) {
+    const at = rvaToOffset(tlsDir.rva)
+    const requiredSize = is64 ? 40 : 24
+    if (at === null || at + requiredSize > b.length) issue('TLS directory is outside available file data or truncated.')
+    else {
+      const readVa = (offset: number): bigint => is64 ? b.readBigUInt64LE(at + offset) : BigInt(b.readUInt32LE(at + offset))
+      const startVa = readVa(0), endVa = readVa(is64 ? 8 : 4)
+      const indexVa = readVa(is64 ? 16 : 8)
+      const callbacksVa = readVa(is64 ? 24 : 12)
+      const zeroFillSize = b.readUInt32LE(at + (is64 ? 32 : 16))
+      const characteristics = b.readUInt32LE(at + (is64 ? 36 : 20))
+      const rawLength = endVa >= startVa && endVa - startVa <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(endVa - startVa) : 0
+      if (endVa < startVa) issue('TLS raw-data end VA precedes its start VA.')
+      const toRva = (va: bigint): number | null => {
+        if (va === 0n) return null
+        const delta = va - BigInt(imageBase)
+        return delta < 0n || delta > BigInt(Number.MAX_SAFE_INTEGER) ? null : Number(delta)
+      }
+      const callbackRvas: number[] = []
+      if (callbacksVa !== 0n) {
+        const callbackRva = toRva(callbacksVa)
+        const callbackAt = callbackRva === null ? null : rvaToOffset(callbackRva)
+        if (callbackAt === null) issue('TLS callback array VA cannot be mapped into file data.')
+        else {
+          const width = is64 ? 8 : 4
+          let terminated = false
+          for (let i = 0; i < maxNames; i++) {
+            const slot = callbackAt + i * width
+            if (slot + width > b.length) { issue('TLS callback array is truncated.'); break }
+            const value = is64 ? b.readBigUInt64LE(slot) : BigInt(b.readUInt32LE(slot))
+            if (value === 0n) { terminated = true; break }
+            const callback = toRva(value)
+            if (callback === null) issue('TLS callback VA is outside the image address range.')
+            else callbackRvas.push(callback)
+          }
+          if (!terminated && callbackRvas.length < maxNames) issue('TLS callback array terminator was not found within the bounded scan.')
+          else if (!terminated) issue('TLS callback scan stopped at the configured item limit.')
+        }
+      }
+      if (indexVa !== 0n && toRva(indexVa) === null) issue('TLS index VA is outside the image address range.')
+      result.tls = { rawDataSize: rawLength, zeroFillSize, characteristics, callbackRvas }
     }
   }
   const delayDir = dir(13)
