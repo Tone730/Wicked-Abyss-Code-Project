@@ -61,6 +61,21 @@ export const LOCAL_MODEL_LIBRARY: LocalModelRecommendation[] = [
     license: 'Apache-2.0',
     vision: false,
   },
+  {
+    id: 'local/big-Qwen2.5-7B-Instruct-Q4_K_M',
+    name: 'Qwen 2.5 7B Abliterated v2',
+    family: 'Qwen 2.5',
+    style: 'Abliterated',
+    parameters: '7B',
+    quantization: 'Q4_K_M',
+    approximateDownloadGb: 4.7,
+    minimumMemoryGb: 7,
+    description: 'Older Qwen architecture for broader llama.cpp compatibility.',
+    repository: 'https://huggingface.co/NuevaTechLLC/Qwen2.5-7B-Instruct-abliterated-v2-GGUF',
+    fileName: 'big-Qwen2.5-7B-Instruct-Q4_K_M.gguf',
+    license: 'Apache-2.0',
+    vision: false,
+  },
 ]
 
 export function installedLibraryModels(installed: string[]): LocalModelRecommendation[] {
