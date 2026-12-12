@@ -973,7 +973,19 @@ const extractVideoFrames: Tool = {
     const abort = () => killTree(child)
     ctx.signal.addEventListener('abort', abort, { once: true })
     let stderr = ''
-    child.stderr?.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString('utf8')).slice(-6000) })
+    let showInfoBuffer = ''
+    const sampledTimestamps: number[] = []
+    child.stderr?.on('data', (chunk: Buffer) => {
+      const text = chunk.toString('utf8')
+      stderr = (stderr + text).slice(-6000)
+      showInfoBuffer += text
+      const lines = showInfoBuffer.split('\n')
+      showInfoBuffer = lines.pop() ?? ''
+      for (const line of lines) {
+        const match = line.match(/pts_time:([+-]?(?:\d+(?:\.\d*)?|\.\d+))/)
+        if (match) sampledTimestamps.push(Number(match[1]))
+      }
+    })
     let exitCode = -1
     try {
       exitCode = await new Promise<number>((resolve, reject) => {
@@ -999,7 +1011,8 @@ const extractVideoFrames: Tool = {
       await fs.promises.rm(temporary, { recursive: true, force: true })
       throw new ToolError('FFmpeg completed but produced no image frames.')
     }
-    const sampledTimestamps = [...stderr.matchAll(/pts_time:([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))/g)].map(match => Number(match[1])).filter(Number.isFinite)
+    const finalTimestampMatch = showInfoBuffer.match(/pts_time:([+-]?(?:\d+(?:\.\d*)?|\.\d+))/)
+    if (finalTimestampMatch) sampledTimestamps.push(Number(finalTimestampMatch[1]))
     const manifest = {
       source: path.basename(source), format, samplingFps: fps, timestampSource: sampledTimestamps.length >= names.length ? 'ffmpeg-showinfo-presentation-timestamp' : 'nominal-fallback',
       frames: names.map((name, index) => ({ file: name, index: index + 1, timestampMs: sampledTimestamps[index] !== undefined ? Math.round(sampledTimestamps[index] * 1000) : Math.round(index * 1000 / fps) })),
