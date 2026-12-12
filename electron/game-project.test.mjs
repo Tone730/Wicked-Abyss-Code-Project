@@ -137,8 +137,12 @@ test('reads PE import DLL and export names from bounded section data', () => {
   b.writeUInt32LE(1, exp + 24); b.writeUInt32LE(0x1080, exp + 32)
   b.writeUInt32LE(0x1090, 0x280)
   b.write('ExportedFn', 0x290, 'ascii')
+  b.writeUInt32LE(0x10c0, 0x240)
   b.writeUInt32LE(0x10b0, 0x24c)
+  b.writeUInt32LE(0x10c0, 0x250)
   b.write('KERNEL32.dll', 0x2b0, 'ascii')
+  // A valid empty PE32+ thunk table terminator.
+  b.writeBigUInt64LE(0n, 0x2c0)
   const report = inspectPeDirectories(b)
   assert.equal(report.isPe, true)
   assert.deepEqual(report.exports, ['ExportedFn'])
