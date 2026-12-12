@@ -52,6 +52,9 @@ const api = {
   models: {
     list: () => invoke<ModelInfo[]>('models:list'),
   },
+  local: {
+    diagnostics: () => invoke<{ root: string; serverPath: string; serverAvailable: boolean; modelsPath: string; modelsDirectoryAvailable: boolean; modelCount: number; models: string[] }>('local:diagnostics'),
+  },
   workspace: {
     pick: () => invoke<SettingsView>('workspace:pick'),
     open: (dir?: string) => invoke<string>('workspace:open', dir),
