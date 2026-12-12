@@ -28,3 +28,13 @@ export function localModelFileName(model: string): string | null {
   if (!name || name === '.' || name === '..' || /[\\/\0]/.test(name) || name.includes('..')) return null
   return name.toLowerCase().endsWith('.gguf') ? null : `${name}.gguf`
 }
+
+/** Accept only bounded, typed tuning values before passing persisted settings to llama-server. */
+export function localLaunchTune(value: unknown): { ctx: number; batch: number; cache: 'q4_0' | 'q8_0' } | null {
+  if (!value || typeof value !== 'object') return null
+  const tune = value as { ctx?: unknown; batch?: unknown; cacheType?: unknown }
+  if (!Number.isInteger(tune.ctx) || (tune.ctx as number) < 4096 || (tune.ctx as number) > 131_072) return null
+  if (!Number.isInteger(tune.batch) || (tune.batch as number) < 256 || (tune.batch as number) > 8192) return null
+  if (tune.cacheType !== 'q4_0' && tune.cacheType !== 'q8_0') return null
+  return { ctx: tune.ctx as number, batch: tune.batch as number, cache: tune.cacheType }
+}
