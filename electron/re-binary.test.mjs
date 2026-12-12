@@ -379,8 +379,8 @@ function makePeWithCodeView({ format = 'RSDS', malformed = false } = {}) {
   bytes.writeUInt32LE(0x12345678, entry + 4)
   bytes.writeUInt32LE(2, entry + 12)
   const record = format === 'RSDS'
-    ? Buffer.concat([Buffer.from('RSDS'), Buffer.from('00112233445566778899aabbccddeeff', 'hex'), Buffer.from([1, 0, 0, 0]), Buffer.from('C:\\build\\sample.pdb\\0')])
-    : Buffer.concat([Buffer.from('NB10'), Buffer.alloc(4), Buffer.from([0x78, 0x56, 0x34, 0x12]), Buffer.from([2, 0, 0, 0]), Buffer.from('legacy.pdb\\0')])
+    ? Buffer.concat([Buffer.from('RSDS'), Buffer.from('00112233445566778899aabbccddeeff', 'hex'), Buffer.from([1, 0, 0, 0]), Buffer.from('C:\\build\\sample.pdb\0')])
+    : Buffer.concat([Buffer.from('NB10'), Buffer.alloc(4), Buffer.from([0x78, 0x56, 0x34, 0x12]), Buffer.from([2, 0, 0, 0]), Buffer.from('legacy.pdb\0')])
   bytes.writeUInt32LE(malformed ? 8 : record.length, entry + 16)
   bytes.writeUInt32LE(0x11c0, entry + 20)
   bytes.writeUInt32LE(data, entry + 24)
