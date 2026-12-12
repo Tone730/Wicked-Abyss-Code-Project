@@ -217,6 +217,9 @@ export async function localEndpoint(model: string, signal: AbortSignal): Promise
       ))
     }
     const port = await freePort()
+    // Cancellation may arrive while the ephemeral port is being reserved.
+    // Check again before spawning llama-server, which can load several GB of model data.
+    signal.throwIfAborted()
     const key = randomBytes(24).toString('hex')
     const tune = launchTune()
     const proc = spawn(serverExe(), [
