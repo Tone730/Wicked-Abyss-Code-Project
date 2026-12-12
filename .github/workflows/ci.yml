@@ -58,6 +58,8 @@ jobs:
         run: pnpm test:media-tools
       - name: Run procedural game asset tests
         run: pnpm test:game-assets
+      - name: Run game project scaffold and manifest validation tests
+        run: pnpm test:game-project
 
       - name: Build renderer and Electron bundles
         run: pnpm build
