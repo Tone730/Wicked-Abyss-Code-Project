@@ -178,7 +178,7 @@ Do not remove or silently change these working capabilities during the rebrand.
 | Ghidra integration | Planned; not verified |
 | REA integration | Planned; interface/license verification required |
 | Malware-analysis training | Implemented synthetic/offline lessons; expanded analysis tooling remains planned |
-| Network traffic training | Implemented synthetic exercises covering DNS, TLS/HTTPS, repeated outbound patterns, scan-like activity, unusual DNS, DHCP, ARP, ICMP, SSH, and HTTP; local metadata capture, PCAP/PCAPNG import, filtering, dashboards, alerts, and report/CSV export; desktop runtime verification outstanding |
+| Network traffic training | Implemented synthetic exercises covering DNS, TLS/HTTPS, repeated outbound patterns, scan-like activity, unusual DNS, DHCP, ARP, ICMP, SSH, and HTTP; collapsible protocol field guide; local metadata capture, PCAP/PCAPNG import, filtering, dashboards, alerts, and report/CSV export; desktop runtime verification outstanding |
 | Game Modification & Security Research Studio | Navigation/prompt foundation; deeper workflows planned |
 | OSINT enhancements | Navigation/prompt foundation; deeper workflows planned |
 | Release validation | CI typecheck/build passing on recent commits; packaged desktop runtime and Windows hardware testing still required |
