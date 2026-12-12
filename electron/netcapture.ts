@@ -87,7 +87,7 @@ export async function readCaptureFile(filePath: string, includeDnsNames = false)
       '-r', filePath, '-n', ...packetFieldArgs(includeDnsNames),
       '-c', String(MAX_CAPTURE_PACKETS),
     ], { timeout: 30_000, windowsHide: true, maxBuffer: MAX_CAPTURE_OUTPUT, encoding: 'utf8' })
-    return stdout.split(/\\r?\\n/).flatMap(line => {
+    return stdout.split(/\r?\n/).flatMap(line => {
       const packet = parsePacketLine(line, includeDnsNames)
       return packet ? [packet] : []
     })
