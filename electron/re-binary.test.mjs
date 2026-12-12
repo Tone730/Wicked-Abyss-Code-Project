@@ -175,7 +175,7 @@ function makePeWithImports({ ordinal = false, is64 = false } = {}) {
   const bytes = Buffer.alloc(0x600)
   bytes.write('MZ', 0, 'ascii')
   bytes.writeUInt32LE(pe, 0x3c)
-  bytes.write('PE\\0\\0', pe, 'binary')
+  bytes.set([0x50, 0x45, 0, 0], pe)
   bytes.writeUInt16LE(is64 ? 0x8664 : 0x014c, pe + 4)
   bytes.writeUInt16LE(1, pe + 6)
   bytes.writeUInt16LE(optionalSize, pe + 20)
@@ -201,9 +201,9 @@ function makePeWithImports({ ordinal = false, is64 = false } = {}) {
   writeThunk(raw + 0x40 + width, 0)
   writeThunk(raw + 0x60, ordinal ? (is64 ? 0x8000000000000007n : 0x80000007n) : 0x1090)
   writeThunk(raw + 0x60 + width, 0)
-  bytes.write('KERNEL32.dll\\0', raw + 0x80, 'binary')
+  bytes.write('KERNEL32.dll', raw + 0x80, 'ascii')
   bytes.writeUInt16LE(0, raw + 0x90)
-  bytes.write(ordinal ? '' : 'CreateFileW\\0', raw + 0x92, 'binary')
+  if (!ordinal) bytes.write('CreateFileW', raw + 0x92, 'ascii')
   return bytes
 }
 
