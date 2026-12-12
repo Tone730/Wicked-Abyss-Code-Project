@@ -2405,6 +2405,7 @@ const readReCase: Tool = {
 
 import { discoverGhidra } from '../shared/re-tools'
 import { inspectBinaryHeader, inspectPeDirectories, inspectElfMetadata, inspectMachOMetadata } from '../shared/re-binary'
+import { extractBinaryStrings } from '../shared/re-strings'
 
 const inspectBinaryHeaderTool: Tool = {
   kind: 'read',
@@ -2465,6 +2466,50 @@ const inspectBinaryHeaderTool: Tool = {
   },
 }
 
+const inspectBinaryStringsTool: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'inspect_binary_strings',
+    description: 'Extract printable ASCII, UTF-16LE, and UTF-16BE strings from a local file without executing or modifying it. Reads at most 32 MiB and caps returned entries.',
+    input_schema: { type: 'object', properties: {
+      path: { type: 'string', description: 'Path to a local file in the workspace.' },
+      min_length: { type: 'integer', minimum: 2, maximum: 64, description: 'Minimum string length; defaults to 4.' },
+      max_results: { type: 'integer', minimum: 1, maximum: 2000, description: 'Maximum returned strings; defaults to 500.' },
+    }, required: ['path'], additionalProperties: false },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const file = resolvePath(str(input, 'path'), ctx.workspace)
+    if (!isInside(file, ctx.workspace)) throw new ToolError('String extraction requires a file inside the workspace.')
+    const handle = await fs.promises.open(file, 'r').catch(() => null)
+    if (!handle) throw new ToolError('File not found or unreadable.')
+    let bytes: Buffer
+    let fileSize = 0
+    try {
+      const stat = await handle.stat()
+      if (!stat.isFile()) throw new ToolError('String extraction requires a regular file.')
+      fileSize = stat.size
+      bytes = Buffer.alloc(Math.min(32 * 1024 * 1024, stat.size))
+      if (bytes.length) {
+        const read = await handle.read(bytes, 0, bytes.length, 0)
+        bytes = bytes.subarray(0, read.bytesRead)
+      }
+    } finally { await handle.close() }
+    const report = extractBinaryStrings(bytes, {
+      minLength: input.min_length === undefined ? undefined : Number(input.min_length),
+      maxResults: input.max_results === undefined ? undefined : Number(input.max_results),
+    })
+    const lines = report.strings.map(item => '0x' + item.offset.toString(16).padStart(8, '0') + ' [' + item.encoding + '] ' + item.value)
+    return { text: [
+      'Static strings: ' + file,
+      'Bytes scanned: ' + report.bytesScanned + ' of ' + fileSize + (fileSize > report.bytesScanned ? ' (32 MiB scan limit reached)' : ''),
+      'Strings returned: ' + report.strings.length + (report.truncated ? ' (result cap reached)' : ''),
+      ...(lines.length ? lines : ['No printable strings met the minimum length.']),
+      ...report.limitations.map(item => 'Limitation: ' + item),
+      'The file was read as data only; it was not executed or modified.',
+    ].join('\\n') }
+  },
+}
 const discoverGhidraTool: Tool = {
   kind: 'read',
   schema: {
@@ -2548,7 +2593,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, discoverGhidraTool, createReCase, addReCaseNote, readReCase,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, discoverGhidraTool, createReCase, addReCaseNote, readReCase,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
