@@ -72,3 +72,23 @@ test('OBJ validator accepts relative negative indices and rejects degenerate geo
   const zeroNormal = validateObj('v 0 0 0\nv 1 0 0\nv 0 1 0\nvn 0 0 0\nf 1//1 2//1 3//1')
   assert.ok(zeroNormal.errors.some(error => error.includes('zero-length normal')))
 })
+
+
+test('topology analyzer distinguishes closed, open, disconnected and non-manifold meshes', () => {
+  const closed = generateGameMesh({ shape: 'box' })
+  const closedReport = analyzeObjTopology(closed.obj)
+  assert.equal(closedReport.boundaryEdges, 0)
+  assert.equal(closedReport.nonManifoldEdges, 0)
+  assert.equal(closedReport.inconsistentWindingEdges, 0)
+  assert.equal(closedReport.connectedComponents, 1)
+
+  const open = analyzeObjTopology('v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nf 1 2 3')
+  assert.equal(open.boundaryEdges, 3)
+  assert.equal(open.connectedComponents, 1)
+
+  const disconnected = analyzeObjTopology('v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nv 3 0 0\\nv 4 0 0\\nv 3 1 0\\nf 1 2 3\\nf 4 5 6')
+  assert.equal(disconnected.connectedComponents, 2)
+
+  const nonManifold = analyzeObjTopology('v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nv 0 -1 0\\nv 0 0 1\\nf 1 2 3\\nf 2 1 4\\nf 1 2 5')
+  assert.ok(nonManifold.nonManifoldEdges > 0)
+})
