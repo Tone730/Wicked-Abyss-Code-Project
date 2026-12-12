@@ -20,3 +20,8 @@ Do not claim Blender rendered or exported an asset unless the application actual
 ## OBJ UV diagnostics
 
 Use `inspect_game_mesh_uvs` on Wavefront OBJ files before texture painting, material assignment, or Blender LOD generation. It reports per-face-corner UV coverage, faces without any UVs, referenced coordinates outside the 0..1 tile, zero-area UV triangles, and the bounds of referenced UVs. Out-of-range UVs can be intentional for tiling or texture atlases. The tool is diagnostic only: it does not unwrap, repack, or repair UVs, and it does not establish engine compatibility.
+
+
+## MTL texture-reference checks
+
+`inspect_game_mesh_materials` now checks texture-map files referenced by each MTL library relative to that MTL file. It understands common map options such as `-o`, `-s`, `-t`, and `-mm`, preserves filenames containing spaces, reports missing files, and skips paths outside the workspace. File presence is not image validation: use an image editor or target-engine import check for dimensions, format, color space, and compression requirements.
