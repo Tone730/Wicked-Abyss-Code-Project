@@ -18,13 +18,18 @@ const DEFAULT_MAX_RESULTS = 500
 const MAX_MIN_LENGTH = 64
 const MAX_RESULTS = 2000
 
+function boundedOption(value: number | undefined, fallback: number, min: number, max: number): number {
+  if (value === undefined || !Number.isFinite(value)) return fallback
+  return Math.max(min, Math.min(max, Math.floor(value)))
+}
+
 /** Extract printable text from a bounded byte buffer. This is heuristic, read-only, and never executes input. */
 export function extractBinaryStrings(
   bytes: Uint8Array,
   options: { minLength?: number; maxResults?: number } = {},
 ): BinaryStringsReport {
-  const minLength = Math.max(2, Math.min(MAX_MIN_LENGTH, Math.floor(options.minLength ?? DEFAULT_MIN_LENGTH)))
-  const maxResults = Math.max(1, Math.min(MAX_RESULTS, Math.floor(options.maxResults ?? DEFAULT_MAX_RESULTS)))
+  const minLength = boundedOption(options.minLength, DEFAULT_MIN_LENGTH, 2, MAX_MIN_LENGTH)
+  const maxResults = boundedOption(options.maxResults, DEFAULT_MAX_RESULTS, 1, MAX_RESULTS)
   const strings: BinaryStringEntry[] = []
   let truncated = false
 
