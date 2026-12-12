@@ -736,3 +736,52 @@ export function generateCollisionProxy(source: string, name = 'WickedCollision',
   })
   return { ...proxy, obj }
 }
+
+export interface TextureImageMetadata { format: 'PNG' | 'JPEG' | 'DDS' | 'BMP'; width: number; height: number; bitDepth?: number; colorType?: number; compression?: string; channels?: number }
+/** Read common game-texture dimensions from headers without decoding pixel data. */
+export function inspectTextureImage(data: Uint8Array): TextureImageMetadata {
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength)
+  const has = (o: number, n: number) => o >= 0 && n >= 0 && o + n <= data.byteLength
+  const u32le = (o: number) => view.getUint32(o, true)
+  const fail = (): never => { throw new Error('Unsupported, truncated, or malformed texture image header.') }
+  if (has(0,26) && [137,80,78,71,13,10,26,10].every((v,i) => data[i] === v)) {
+    if (view.getUint32(8,false) !== 13 || String.fromCharCode(...data.slice(12,16)) !== 'IHDR') return fail()
+    const width = view.getUint32(16,false), height = view.getUint32(20,false), bitDepth = data[24]!, colorType = data[25]!
+    if (!width || !height || ![0,2,3,4,6].includes(colorType) || ![1,2,4,8,16].includes(bitDepth)) return fail()
+    return { format:'PNG', width, height, bitDepth, colorType, compression:'PNG' }
+  }
+  if (has(0,128) && String.fromCharCode(...data.slice(0,4)) === 'DDS ') {
+    if (u32le(4) !== 124 || u32le(76) !== 32) return fail()
+    const height = u32le(12), width = u32le(16), flags = u32le(80), fourCC = String.fromCharCode(...data.slice(84,88))
+    if (!width || !height) return fail()
+    return { format:'DDS', width, height, bitDepth:(flags & 4) ? undefined : u32le(88), compression:(flags & 4) ? (fourCC === 'DX10' ? 'DX10' : fourCC.replace(/\0/g,'').trim() || 'FourCC') : 'uncompressed' }
+  }
+  if (has(0,54) && data[0] === 66 && data[1] === 77) {
+    const dib = u32le(14), width = Math.abs(view.getInt32(18,true)), height = Math.abs(view.getInt32(22,true)), bitDepth = view.getUint16(28,true), code = u32le(30)
+    if (dib < 40 || !has(14,40) || !width || !height || ![1,4,8,16,24,32].includes(bitDepth)) return fail()
+    return { format:'BMP', width, height, bitDepth, compression:code === 0 ? 'BI_RGB' : code === 3 ? 'BI_BITFIELDS' : 'BMP compression ' + code }
+  }
+  if (has(0,4) && data[0] === 255 && data[1] === 216) {
+    let o = 2
+    while (o + 4 <= data.length) {
+      if (data[o] !== 255) { o++; continue }
+      while (o < data.length && data[o] === 255) o++
+      if (o >= data.length) break
+      const marker = data[o++]!
+      if (marker === 217 || marker === 218) break
+      if (marker === 1 || (marker >= 208 && marker <= 215)) continue
+      if (!has(o,2)) return fail()
+      const length = view.getUint16(o,false)
+      if (length < 2 || !has(o,length)) return fail()
+      if ([192,193,194,195,197,198,199,201,202,203,205,206,207].includes(marker)) {
+        if (length < 8) return fail()
+        const bitDepth = data[o+2]!, height = view.getUint16(o+3,false), width = view.getUint16(o+5,false), channels = data[o+7]!
+        if (!width || !height || !channels) return fail()
+        return { format:'JPEG', width, height, bitDepth, channels, compression:marker === 194 ? 'progressive' : 'baseline/extended' }
+      }
+      o += length
+    }
+    return fail()
+  }
+  return fail()
+}

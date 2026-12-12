@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { analyzeMtlMaterials, analyzeObjLod, analyzeObjBounds, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, parseMtlTexturePath, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj } from '../shared/game-assets.ts'
+import { inspectTextureImage, analyzeMtlMaterials, analyzeObjLod, analyzeObjBounds, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, parseMtlTexturePath, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj } from '../shared/game-assets.ts'
 
 test('generates valid box, cylinder, cone, and sphere OBJ meshes', () => {
   for (const shape of ['box', 'cylinder', 'cone', 'sphere', 'torus', 'plane', 'stairs', 'low_poly_rock']) {
@@ -291,4 +291,21 @@ test('MTL texture path parser handles map options and filenames with spaces', ()
   assert.equal(parseMtlTexturePath('map_Bump', '-bm 0.25 -clamp on textures/normal.png').path, 'textures/normal.png')
   assert.equal(parseMtlTexturePath('map_Kd', '-o 0 textures/offset.png').path, 'textures/offset.png')
   assert.equal(parseMtlTexturePath('map_Kd', '-s 1 1 textures/scaled.png').path, 'textures/scaled.png')
+})
+
+test('texture headers report PNG, JPEG, DDS and BMP dimensions', () => {
+  const png = new Uint8Array(33); png.set([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,2,0,0,0,1,0,8,6,0,0,0])
+  assert.deepEqual(inspectTextureImage(png), { format:'PNG', width:512, height:256, bitDepth:8, colorType:6, compression:'PNG' })
+  const jpg = new Uint8Array([255,216,255,192,0,8,8,0,64,0,96,3,255,217])
+  assert.deepEqual(inspectTextureImage(jpg), { format:'JPEG', width:96, height:64, bitDepth:8, channels:3, compression:'baseline/extended' })
+  const dds = new Uint8Array(128); dds.set([68,68,83,32]); const dv = new DataView(dds.buffer)
+  dv.setUint32(4,124,true); dv.setUint32(12,128,true); dv.setUint32(16,256,true); dv.setUint32(76,32,true); dv.setUint32(80,4,true); dds.set([68,88,84,49],84)
+  assert.deepEqual(inspectTextureImage(dds), { format:'DDS', width:256, height:128, bitDepth:undefined, compression:'DXT1' })
+  const bmp = new Uint8Array(54); bmp.set([66,77]); const bv = new DataView(bmp.buffer)
+  bv.setUint32(14,40,true); bv.setInt32(18,320,true); bv.setInt32(22,-200,true); bv.setUint16(28,24,true); bv.setUint32(30,0,true)
+  assert.deepEqual(inspectTextureImage(bmp), { format:'BMP', width:320, height:200, bitDepth:24, compression:'BI_RGB' })
+})
+test('texture header inspection rejects truncated and unknown data', () => {
+  assert.throws(() => inspectTextureImage(new Uint8Array([137,80,78,71])), /Unsupported, truncated, or malformed/)
+  assert.throws(() => inspectTextureImage(new Uint8Array([1,2,3,4,5])), /Unsupported, truncated, or malformed/)
 })
