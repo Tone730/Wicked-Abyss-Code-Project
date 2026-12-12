@@ -75,6 +75,8 @@ export interface PeDirectoryReport {
   isPe: boolean
   imports: string[]
   importedFunctions: Array<{ library: string; name: string; ordinal?: number }>
+  delayImports: string[]
+  delayImportedFunctions: Array<{ library: string; name: string; ordinal?: number }>
   exports: string[]
   exportedFunctions: Array<{ name: string | null; ordinal: number; rva: number; forwardedTo?: string }>
   issues: string[]
@@ -86,8 +88,8 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   maxNames = boundedItemLimit(maxNames)
   const result: PeDirectoryReport = {
-    isPe: false, imports: [], importedFunctions: [], exports: [], exportedFunctions: [], issues: [],
-    limitations: ['Static PE directory parsing only; delay-load imports, bound imports, and runtime resolution are not covered. Forwarded exports are identified from the export-directory RVA range. Ordinal imports are reported as ordinal references, not resolved names.'],
+    isPe: false, imports: [], importedFunctions: [], delayImports: [], delayImportedFunctions: [], exports: [], exportedFunctions: [], issues: [],
+    limitations: ['Static PE directory parsing only; delay-load imports are parsed for RVA-based descriptors; VA-based descriptors, bound imports, and runtime resolution are not covered. Forwarded exports are identified from the export-directory RVA range. Ordinal imports are reported as ordinal references, not resolved names.'],
   }
   const issue = (message: string) => { if (result.issues.length < 32) result.issues.push(message) }
   if (b.length < 64 || b[0] !== 0x4d || b[1] !== 0x5a) return result
@@ -243,6 +245,52 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
         } else issue('An import descriptor contains an invalid DLL name.')
       }
       if (!terminated) issue('Import descriptor terminator was not found within the bounded scan.')
+    }
+  }
+  const delayDir = dir(13)
+  if (delayDir.rva) {
+    const start = rvaToOffset(delayDir.rva)
+    if (start === null) issue('Delay-import directory is outside available file data.')
+    else {
+      const limit = Math.min(Math.floor(delayDir.size / 32) || 1, maxNames)
+      let terminated = false
+      for (let i = 0; i < limit; i++) {
+        const at = start + i * 32
+        if (at + 32 > b.length) { issue('Delay-import descriptor table is truncated.'); break }
+        const attrs = b.readUInt32LE(at), nameRva = b.readUInt32LE(at + 4)
+        const iatRva = b.readUInt32LE(at + 12), intRva = b.readUInt32LE(at + 16)
+        if (!(attrs || nameRva || iatRva || intRva)) { terminated = true; break }
+        if ((attrs & 1) === 0) { issue('VA-based delay-import descriptor was not resolved; only RVA-based descriptors are supported.'); continue }
+        const nameAt = rvaToOffset(nameRva)
+        const library = nameAt === null ? null : readName(nameAt)
+        if (!library) { issue('Delay-import descriptor contains an invalid DLL name.'); continue }
+        if (!result.delayImports.includes(library) && result.delayImports.length < maxNames) result.delayImports.push(library)
+        const thunkAt = rvaToOffset(intRva || iatRva)
+        if (thunkAt === null) { issue(`Delay-import thunk table for ${library} is outside available file data.`); continue }
+        const width = is64 ? 8 : 4
+        const ordinalFlag = is64 ? 0x8000000000000000n : 0x80000000n
+        let thunkEnd = false
+        for (let j = 0; j < maxNames && result.delayImportedFunctions.length < maxNames; j++) {
+          const slot = thunkAt + j * width
+          if (slot + width > b.length) { issue(`Delay-import thunk table for ${library} is truncated.`); break }
+          const value = is64 ? b.readBigUInt64LE(slot) : BigInt(b.readUInt32LE(slot))
+          if (value === 0n) { thunkEnd = true; break }
+          if ((value & ordinalFlag) !== 0n) {
+            const ordinal = Number(value & 0xffffn)
+            result.delayImportedFunctions.push({ library, name: `ordinal #${ordinal}`, ordinal })
+          } else if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
+            issue(`Delay-import thunk for ${library} contains an unsafe name RVA.`)
+          } else {
+            const importAt = rvaToOffset(Number(value))
+            const functionName = importAt === null || importAt + 2 > b.length ? null : readName(importAt + 2)
+            if (functionName) result.delayImportedFunctions.push({ library, name: functionName })
+            else issue(`Delay-import thunk for ${library} points to an invalid function name.`)
+          }
+        }
+        if (!thunkEnd && result.delayImportedFunctions.length < maxNames) issue(`Delay-import thunk terminator for ${library} was not found within the bounded scan.`)
+      }
+      if (!terminated) issue('Delay-import descriptor terminator was not found within the bounded scan.')
+      if (delayDir.size % 32 !== 0) issue('Delay-import directory size is not a multiple of 32 bytes.')
     }
   }
   return result
