@@ -277,6 +277,44 @@ export function validateObj(source: string): { vertices: number; faces: number; 
 }
 
 
+export interface ObjTransformOptions {
+  centerAtOrigin?: boolean
+  targetSize?: number
+}
+
+export interface ObjTransformReport {
+  obj: string
+  scale: number
+  offset: [number, number, number]
+}
+
+/** Center an OBJ on its bounds and/or uniformly scale its largest dimension. */
+export function transformObjMesh(source: string, options: ObjTransformOptions = {}): ObjTransformReport {
+  const validation = validateObj(source)
+  if (validation.errors.length) throw new Error('Cannot transform invalid OBJ: ' + validation.errors.slice(0, 5).join('; '))
+  const bounds = analyzeObjBounds(source)
+  const targetSize = options.targetSize
+  if (targetSize !== undefined && (!Number.isFinite(targetSize) || targetSize <= 0)) throw new Error('Target size must be a positive finite number.')
+  const largest = Math.max(...bounds.dimensions)
+  if (targetSize !== undefined && largest <= 0) throw new Error('Cannot scale a mesh with zero dimensions.')
+  const scale = targetSize === undefined ? 1 : targetSize / largest
+  const offset: [number, number, number] = options.centerAtOrigin ? bounds.center.map(value => -value) as [number, number, number] : [0, 0, 0]
+  const obj = source.replace(/\r\n?/g, '\n').split('\n').map(raw => {
+    const trimmed = raw.trim()
+    if (!trimmed || trimmed.startsWith('#')) return raw
+    const parts = trimmed.split(/\s+/)
+    if (parts[0] !== 'v') return raw
+    const point = parts.slice(1, 4).map(Number)
+    if (point.length !== 3 || !point.every(Number.isFinite)) throw new Error('Cannot transform OBJ with an invalid vertex.')
+    const transformed = point.map((value, axis) => (value + offset[axis]!) * scale)
+    return 'v ' + transformed.map(value => Number(value.toFixed(9))).join(' ') + (parts.length > 4 ? ' ' + parts.slice(4).join(' ') : '')
+  }).join('\n')
+  const result = validateObj(obj)
+  if (result.errors.length) throw new Error('Transformed OBJ failed validation: ' + result.errors.slice(0, 5).join('; '))
+  return { obj, scale, offset }
+}
+
+
 export interface ObjCleanupReport {
   obj: string
   mergedVertices: number
