@@ -20,7 +20,7 @@ import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
 import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, parseFfmpegShowInfoTimestamp, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
-import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjMaterials, analyzeObjTopology, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
+import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjLod, analyzeObjMaterials, analyzeObjTopology, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 import { inspectGameProjectManifest } from '../shared/game-project'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
@@ -1982,6 +1982,32 @@ const inspectGameMeshBounds: Tool = {
 }
 
 
+const analyzeGameMeshLod: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'analyze_game_mesh_lod',
+    description: 'Estimate triangle budgets for a game-mesh LOD chain from an OBJ without modifying it. Reports current triangulated complexity and configurable target ratios; does not generate decimated geometry.',
+    input_schema: { type: 'object', properties: { path: { type: 'string', description: 'Wavefront OBJ path.' }, ratios: { type: 'array', items: { type: 'number' }, description: 'Optional reduction ratios between 0 and 1, such as [0.75, 0.5, 0.25, 0.1].' } }, required: ['path'] },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const file = resolvePath(str(input, 'path'), ctx.workspace)
+    if (!/\.obj$/i.test(file)) throw new ToolError('LOD analysis currently supports Wavefront .obj files.')
+    const source = await fs.promises.readFile(file, 'utf8').catch(() => null)
+    if (source === null) throw new ToolError('Mesh file not found: ' + file)
+    const ratios = Array.isArray(input.ratios) ? input.ratios.map(value => {
+      if (typeof value !== 'number' || !Number.isFinite(value)) throw new ToolError('Every LOD ratio must be a finite number.')
+      return value
+    }) : undefined
+    let report
+    try { report = analyzeObjLod(source, ratios) }
+    catch (error) { throw new ToolError(error instanceof Error ? error.message : String(error)) }
+    const levels = report.levels.map((level, index) => 'LOD' + (index + 1) + ': ' + level.targetTriangles.toLocaleString() + ' triangles (' + Math.round(level.ratio * 100) + '% target, ' + level.reductionPercent + '% reduction)').join('\n')
+    return { text: 'LOD budget analysis: ' + file + '\nVertices: ' + report.vertices.toLocaleString() + ' | OBJ faces: ' + report.faces.toLocaleString() + ' | triangulated triangles: ' + report.triangles.toLocaleString() + '\nSuggested budgets:\n' + levels + '\nNotes:\n- ' + report.notes.join('\n- ') + '\nThe source mesh is unchanged. This tool estimates budgets only; it does not create decimated LOD meshes.' }
+  },
+}
+
+
 const inspectGameMeshMaterials: Tool = {
   kind: 'read',
   schema: {
@@ -2088,7 +2114,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, analyzeGameMeshTopology,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, analyzeGameMeshLod, analyzeGameMeshTopology,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
