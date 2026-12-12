@@ -317,7 +317,7 @@ function makePeWithBoundImports({ malformedName = false } = {}) {
   bytes.writeUInt16LE(malformedName ? 0xffff : 24, raw + 0x184)
   bytes.writeUInt16LE(1, raw + 0x186)
   bytes.writeUInt32LE(0x87654321, raw + 0x188)
-  bytes.writeUInt16LE(36, raw + 0x18c)
+  bytes.writeUInt16LE(40, raw + 0x18c)
   bytes.writeUInt16LE(0, raw + 0x18e)
   bytes.writeUInt32LE(0, raw + 0x190)
   bytes.writeUInt16LE(0, raw + 0x194)
