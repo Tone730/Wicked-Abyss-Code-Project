@@ -53,6 +53,35 @@ const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|ico)$/i
 
 class ToolError extends Error {}
 
+async function writeTextAtomically(destination: string, content: string, overwrite: boolean): Promise<void> {
+  const parent = path.dirname(destination)
+  const staging = await fs.promises.mkdtemp(path.join(parent, '.wicked-write-'))
+  const staged = path.join(staging, 'output')
+  const backup = path.join(staging, 'previous')
+  let movedOriginal = false
+  try {
+    await fs.promises.writeFile(staged, content, { encoding: 'utf8', flag: 'wx' })
+    const existing = await fs.promises.stat(destination).catch(() => null)
+    if (existing && !overwrite) throw new ToolError(`Output already exists: ${destination}`)
+    if (existing) {
+      await fs.promises.rename(destination, backup)
+      movedOriginal = true
+    }
+    try {
+      await fs.promises.rename(staged, destination)
+    } catch (error) {
+      if (movedOriginal) {
+        await fs.promises.rename(backup, destination).catch(() => {})
+        movedOriginal = false
+      }
+      throw error
+    }
+    if (movedOriginal) await fs.promises.rm(backup, { force: true }).catch(() => {})
+  } finally {
+    await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => {})
+  }
+}
+
 function str(input: Record<string, unknown>, key: string, required = true): string {
   const value = input[key]
   if (typeof value === 'string' && (value.length > 0 || !required)) return value
@@ -742,15 +771,7 @@ const videoToAscii: Tool = {
     const output = extension === '.html'
       ? buildAsciiPlayerHtml({ frames, fps, title: str(input, 'title', false) || path.basename(source), theme: (str(input, 'theme', false) || 'dark') as 'dark' | 'light' | 'green' })
       : `WICKED AI — VIDEO TO ASCII\nSource: ${path.basename(source)}\nGrid: ${width}x${height} characters | Sample rate: ${fps} fps | Frames: ${frames.length}\nRamp: ${ramp}\n\n${frames.map((frame, index) => `FRAME ${String(index + 1).padStart(4, '0')}\n${frame}`).join('\n\n')}\n`
-    const temporary = `${destination}.wicked-tmp`
-    try {
-      await fs.promises.writeFile(temporary, output, { flag: 'wx' })
-      if (input.overwrite === true) await fs.promises.rm(destination, { force: true })
-      await fs.promises.rename(temporary, destination)
-    } catch (error) {
-      await fs.promises.rm(temporary, { force: true }).catch(() => {})
-      throw error
-    }
+    await writeTextAtomically(destination, output, input.overwrite === true)
     return { text: `Created animated ASCII ${extension === '.html' ? 'player' : 'frame sequence'}: ${destination}\nFrames: ${frames.length} | Grid: ${width}x${height} | Sample rate: ${fps} fps\n${extension === '.html' ? 'The standalone HTML includes playback, seeking, speed, and theme controls and works offline.' : 'The text file is editable and can be exported to a playback page by selecting .html output.'}` }
   },
 }
@@ -872,15 +893,7 @@ const asciiPlayerExport: Tool = {
     try {
       html = buildAsciiPlayerHtml({ frames: parsed.frames, fps, title: str(input, 'title', false) || path.basename(sourcePath), theme: (str(input, 'theme', false) || 'dark') as 'dark' | 'light' | 'green' })
     } catch (error) { throw new ToolError(error instanceof Error ? error.message : String(error)) }
-    const temporary = `${outputPath}.wicked-tmp`
-    try {
-      await fs.promises.writeFile(temporary, html, { flag: 'wx' })
-      if (input.overwrite === true) await fs.promises.rm(outputPath, { force: true })
-      await fs.promises.rename(temporary, outputPath)
-    } catch (error) {
-      await fs.promises.rm(temporary, { force: true }).catch(() => {})
-      throw error
-    }
+    await writeTextAtomically(outputPath, html, input.overwrite === true)
     return { text: `Exported ${parsed.frames.length} ASCII frames as an offline HTML player: ${outputPath} (${fps} FPS).` }
   },
 }
