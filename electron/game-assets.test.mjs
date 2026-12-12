@@ -54,5 +54,5 @@ test('OBJ validator catches malformed vertices and face references', () => {
 
 test('OBJ validator rejects invalid UV and normal references', () => {
   const result = validateObj('v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0 0\nvn 0 0 1\nf 1/2/1 2/1/1 3/1/1')
-  assert.ok(result.errors.some(error => error.includes('UV or normal index')))
+  assert.ok(result.errors.some(error => error.includes('UV index')))
 })
