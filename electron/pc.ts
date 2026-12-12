@@ -29,19 +29,20 @@ function gpu(): { name: string; vramGb: number | null } | null {
     ], { encoding: 'utf8', windowsHide: true, timeout: 8_000, maxBuffer: 1024 * 1024 })
     if (probe.status === 0 && probe.stdout.trim()) {
       try {
-        const parsed = JSON.parse(probe.stdout) as { Name?: string; AdapterRAM?: number } | { Name?: string; AdapterRAM?: number }[]
-        const adapters = (Array.isArray(parsed) ? parsed : [parsed])
-          .filter(adapter => typeof adapter.Name === 'string' && adapter.Name.trim())
-          .sort((a, b) => Number(b.AdapterRAM || 0) - Number(a.AdapterRAM || 0))
-        const adapter = adapters[0]
-        if (adapter?.Name) {
+        const parsed: unknown = JSON.parse(probe.stdout)
+        const adapters = (Array.isArray(parsed) ? parsed : [parsed]) as Array<{ Name?: unknown; AdapterRAM?: unknown }>
+        const adapter = adapters
+          .filter(item => typeof item?.Name === 'string' && item.Name.trim())
+          .sort((left, right) => Number(right.AdapterRAM || 0) - Number(left.AdapterRAM || 0))[0]
+        const name = typeof adapter?.Name === 'string' ? adapter.Name.trim() : ''
+        if (name) {
           // Win32_VideoController.AdapterRAM is a 32-bit field; do not pretend
           // values at its ceiling are an accurate VRAM reading.
-          const bytes = Number(adapter.AdapterRAM || 0)
+          const bytes = typeof adapter.AdapterRAM === 'number' ? adapter.AdapterRAM : 0
           const vramGb = bytes >= 256 * 1024 ** 2 && bytes < 4 * 1024 ** 3
             ? Math.max(1, Math.round(bytes / 1024 ** 3))
             : null
-          return { name: adapter.Name.trim(), vramGb }
+          return { name, vramGb }
         }
       } catch {
         // Some graphics drivers return malformed WMI JSON; keep detection non-fatal.
