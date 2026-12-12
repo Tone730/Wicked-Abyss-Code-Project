@@ -1648,7 +1648,7 @@ const validateGameProject: Tool = {
       if (await fs.promises.stat(path.join(root, 'default.project.json')).catch(() => null)) engine = 'roblox'
       else {
         const manifest = await fs.promises.readFile(path.join(root, 'fxmanifest.lua'), 'utf8').catch(() => '')
-        engine = /game\\s*['"]rdr3['"]/i.test(manifest) ? 'redm' : /fxmanifest\\.lua/.test(manifest) ? 'fivem' : 'unknown'
+        engine = /game\\s*['"]rdr3['"]/i.test(manifest) ? 'redm' : manifest ? 'fivem' : 'unknown'
       }
     }
     if (engine === 'roblox') {
