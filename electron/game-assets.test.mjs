@@ -212,3 +212,28 @@ test('OBJ material inspection counts faces and records libraries, objects and gr
   assert.deepEqual(report.objects, ['Character'])
   assert.deepEqual(report.groups, ['Body', 'Hands'])
 })
+
+
+test('MTL parser reports common material properties and texture directives', () => {
+  const materials = analyzeMtlMaterials([
+    '# sample material',
+    'newmtl Skin',
+    'Ka 0.1 0.1 0.1',
+    'Kd 0.8 0.5 0.4',
+    'Ks 0.2 0.2 0.2',
+    'Ns 32',
+    'd 0.9',
+    'map_Kd -s 1 1 1 textures/skin_diffuse.png',
+    'newmtl Metal Trim',
+    'illum 2',
+    'map_Bump -bm 0.5 textures/metal_normal.png',
+  ].join('\n'))
+  assert.equal(materials.length, 2)
+  assert.equal(materials[0].name, 'Skin')
+  assert.deepEqual(materials[0].properties.Kd, ['0.8 0.5 0.4'])
+  assert.equal(materials[0].textureMaps[0].directive, 'map_Kd')
+  assert.match(materials[0].textureMaps[0].value, /textures\/skin_diffuse\.png/)
+  assert.equal(materials[1].name, 'Metal Trim')
+  assert.deepEqual(materials[1].properties.illum, ['2'])
+  assert.equal(materials[1].textureMaps[0].directive, 'map_Bump')
+})
