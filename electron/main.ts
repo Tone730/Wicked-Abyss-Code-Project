@@ -307,7 +307,7 @@ function registerIpc(): void {
   // Local packet training: metadata only, explicit start/stop, no payload capture.
   handle('netcapture:list', () => listCaptureInterfaces())
   handle('netcapture:status', () => ({ running: isCaptureRunning() }))
-  handle('netcapture:import', async () => {
+  handle('netcapture:import', async (includeDnsNames: boolean) => {
     if (!mainWindow) throw new Error('The application window is unavailable.')
     if (isCaptureRunning()) throw new Error('Stop live capture before importing a saved capture.')
     const result = await dialog.showOpenDialog(mainWindow, {
@@ -316,15 +316,15 @@ function registerIpc(): void {
       properties: ['openFile'],
     })
     if (result.canceled || !result.filePaths[0]) return null
-    return { fileName: path.basename(result.filePaths[0]), packets: await readCaptureFile(result.filePaths[0]) }
+    return { fileName: path.basename(result.filePaths[0]), packets: await readCaptureFile(result.filePaths[0], includeDnsNames === true) }
   })
-  handle('netcapture:start', (interfaceId: string) => {
+  handle('netcapture:start', (interfaceId: string, includeDnsNames: boolean) => {
     if (!mainWindow) throw new Error('The application window is unavailable.')
     startMetadataCapture(String(interfaceId ?? ''), packet => {
       mainWindow?.webContents.send('netcapture:packet', packet)
     }, message => {
       mainWindow?.webContents.send('netcapture:stopped', message)
-    })
+    }, includeDnsNames === true)
     return { running: true }
   })
   handle('netcapture:stop', () => {
