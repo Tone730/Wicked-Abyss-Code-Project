@@ -63,6 +63,23 @@ export function ConnectionTab() {
     }
   }
 
+  const installRuntime = async () => {
+    try {
+      const result = await window.abyss.local.installRuntime()
+      setLocalInfo(result.diagnostics)
+      await refreshModels()
+      toast('ok', `Installed llama.cpp ${result.version} (CPU runtime).`)
+    } catch (cause) {
+      toast('error', cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setDownloadProgress(current => {
+        const next = { ...current }
+        delete next.__runtime__
+        return next
+      })
+    }
+  }
+
   const formatBytes = (bytes: number) => bytes >= 1024 ** 3
     ? `${(bytes / 1024 ** 3).toFixed(2)} GB`
     : `${(bytes / 1024 ** 2).toFixed(1)} MB`
@@ -190,10 +207,26 @@ export function ConnectionTab() {
             <p className="m-0 text-[13.5px] font-medium text-fg">Local model diagnostics</p>
             <p className="m-0 mt-1 text-[12px] text-fg-3">Read-only checks. Nothing is installed, started, moved or deleted.</p>
           </div>
+          {localInfo && !localInfo.serverAvailable && (
+            downloadProgress.__runtime__
+              ? <Button variant="danger" onClick={() => void cancelModelDownload('__runtime__')}>Cancel setup</Button>
+              : <Button variant="primary" onClick={() => void installRuntime()}>Install llama.cpp</Button>
+          )}
           <Button variant="secondary" disabled={localChecking} onClick={() => void checkLocal()}>
             {localChecking ? <><Spinner size={13} /> Checking</> : 'Refresh'}
           </Button>
         </div>
+        {downloadProgress.__runtime__ && (
+          <div className="mt-3">
+            <div className="flex items-center justify-between gap-2 text-[11px] text-fg-3">
+              <span>{downloadProgress.__runtime__.phase === 'connecting' ? 'Checking official llama.cpp release…' : downloadProgress.__runtime__.phase === 'verifying' ? 'Installing runtime…' : 'Downloading Windows CPU runtime…'}</span>
+              <span className="tabular-nums">{downloadProgress.__runtime__.percent === null ? formatBytes(downloadProgress.__runtime__.receivedBytes) : `${downloadProgress.__runtime__.percent}% · ${formatBytes(downloadProgress.__runtime__.receivedBytes)}`}{downloadProgress.__runtime__.totalBytes ? ` / ${formatBytes(downloadProgress.__runtime__.totalBytes!)}` : ''}</span>
+            </div>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-canvas">
+              <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${downloadProgress.__runtime__.percent ?? 3}%` }} />
+            </div>
+          </div>
+        )}
         {localInfo && (
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-line p-3">
