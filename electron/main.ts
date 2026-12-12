@@ -9,7 +9,7 @@ import * as chats from './chats'
 import { ApiError, listModels } from './deepseek'
 import { tr } from './i18n'
 import { libraryRoot } from './library'
-import { localDiagnostics, stopLocal } from './local'
+import { downloadLocalModel, localDiagnostics, stopLocal } from './local'
 import { cacheInfo, clearCache, detectPc, optimizeForThisPc } from './pc'
 import { addSkillsFrom, ensureBundledSkills, removeSkill, setSkillEnabled } from './skills'
 import { buildCatalog } from './models'
@@ -39,6 +39,7 @@ const HIDDEN_WINDOW = isDev && process.env.ABYSS_HIDE_WINDOW === '1'
 const APP_ID = 'com.wickedai.desktop'
 let mainWindow: BrowserWindow | null = null
 let discoveredModels: string[] = []
+const localModelDownloads = new Map<string, AbortController>()
 
 // The interface is served from wickedai://app/ instead of file://, so the
 // file-protocol fuse can stay off and the CSP's 'self' means only the app.
@@ -240,6 +241,23 @@ function registerIpc(): void {
   })
   handle('models:list', () => refreshModels())
   handle('local:diagnostics', () => localDiagnostics())
+  handle('local:download', async (modelId: string) => {
+    if (typeof modelId !== 'string' || localModelDownloads.has(modelId)) throw new Error('This model is already downloading.')
+    const controller = new AbortController()
+    localModelDownloads.set(modelId, controller)
+    try {
+      const result = await downloadLocalModel(modelId, controller.signal, progress => send('local:download-progress', progress))
+      return { ok: true, ...result, diagnostics: localDiagnostics() }
+    } finally {
+      if (localModelDownloads.get(modelId) === controller) localModelDownloads.delete(modelId)
+    }
+  })
+  handle('local:download-cancel', (modelId: string) => {
+    const controller = localModelDownloads.get(String(modelId))
+    if (!controller) return false
+    controller.abort(new Error('Download cancelled.'))
+    return true
+  })
 
   // workspace
   handle('workspace:pick', async () => {
