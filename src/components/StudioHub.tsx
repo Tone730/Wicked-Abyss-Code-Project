@@ -522,6 +522,10 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       'HTTP-labeled packets: ' + httpPacketCount,
       'Investigation alerts generated: ' + investigationAlerts.length,
       'Alerts marked reviewed: ' + reviewedAlertCount,
+      'Alerts not yet reviewed: ' + unreviewedAlertCount,
+      'Alert severity counts: Review=' + (alertSeverityCounts.Review ?? 0) +
+        ', Info=' + (alertSeverityCounts.Info ?? 0) +
+        ', Context=' + (alertSeverityCounts.Context ?? 0),
       ...(investigationAlerts.length ? [
         'Investigation alerts (all severities; independent of the on-screen filter):',
         ...investigationAlerts.flatMap(alert => [
