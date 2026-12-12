@@ -275,3 +275,71 @@ export function validateObj(source: string): { vertices: number; faces: number; 
   if (!faces) errors.push('No valid faces found.')
   return { vertices: positions.length, faces, textureCoordinates, normals, errors }
 }
+
+
+export interface ObjTopologyReport {
+  vertices: number
+  faces: number
+  boundaryEdges: number
+  nonManifoldEdges: number
+  inconsistentWindingEdges: number
+  connectedComponents: number
+}
+
+/** Inspect edge sharing and connected components; this is structural, not a full mesh-quality guarantee. */
+export function analyzeObjTopology(source: string): ObjTopologyReport {
+  const vertices: Array<[number, number, number]> = []
+  const faces: number[][] = []
+  for (const raw of source.replace(/\\r\\n?/g, '\\n').split('\\n')) {
+    const parts = raw.trim().split(/\\s+/)
+    if (parts[0] === 'v' && parts.length >= 4) {
+      const point = parts.slice(1, 4).map(Number)
+      if (point.every(Number.isFinite)) vertices.push([point[0]!, point[1]!, point[2]!])
+    } else if (parts[0] === 'f' && parts.length >= 4) {
+      const refs = parts.slice(1).map(token => token.split('/')[0]!)
+      const indices = refs.map(rawIndex => {
+        if (!/^-?\\d+$/.test(rawIndex)) return -1
+        const index = Number(rawIndex)
+        return index > 0 ? index - 1 : index < 0 ? vertices.length + index : -1
+      })
+      if (indices.every(index => index >= 0 && index < vertices.length) && new Set(indices).size === indices.length) faces.push(indices)
+    }
+  }
+  const edges = new Map<string, { count: number; direction: number }>()
+  const adjacency = vertices.map(() => new Set<number>())
+  for (const face of faces) {
+    for (let i = 0; i < face.length; i++) {
+      const from = face[i]!, to = face[(i + 1) % face.length]!
+      const low = Math.min(from, to), high = Math.max(from, to)
+      const key = `${low}:${high}`
+      const edge = edges.get(key) ?? { count: 0, direction: 0 }
+      edge.count++
+      edge.direction += from === low ? 1 : -1
+      edges.set(key, edge)
+      adjacency[from]!.add(to)
+      adjacency[to]!.add(from)
+    }
+  }
+  let connectedComponents = 0
+  const visited = new Set<number>()
+  for (let start = 0; start < vertices.length; start++) {
+    if (visited.has(start) || adjacency[start]!.size === 0) continue
+    connectedComponents++
+    const stack = [start]
+    visited.add(start)
+    while (stack.length) {
+      const current = stack.pop()!
+      for (const next of adjacency[current]!) {
+        if (!visited.has(next)) { visited.add(next); stack.push(next) }
+      }
+    }
+  }
+  return {
+    vertices: vertices.length,
+    faces: faces.length,
+    boundaryEdges: [...edges.values()].filter(edge => edge.count === 1).length,
+    nonManifoldEdges: [...edges.values()].filter(edge => edge.count > 2).length,
+    inconsistentWindingEdges: [...edges.values()].filter(edge => edge.count === 2 && edge.direction !== 0).length,
+    connectedComponents,
+  }
+}
