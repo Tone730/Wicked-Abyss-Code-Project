@@ -169,3 +169,121 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
   }
   return result
 }
+
+
+export interface ElfMetadataReport {
+  isElf: boolean
+  sections: string[]
+  symbols: Array<{ name: string; binding: string; type: string; defined: boolean }>
+  issues: string[]
+  limitations: string[]
+}
+
+/** Parse bounded ELF section names and symbol tables from an already-read file prefix. */
+export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetadataReport {
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const report: ElfMetadataReport = {
+    isElf: false, sections: [], symbols: [], issues: [],
+    limitations: ['Static ELF section/symbol metadata only; relocations, dynamic linking, DWARF, signatures, and runtime behavior are not analyzed. Stripped binaries may not contain a regular symbol table.'],
+  }
+  const issue = (message: string) => { if (report.issues.length < 32) report.issues.push(message) }
+  if (b.length < 16 || b[0] !== 0x7f || b.toString('ascii', 1, 4) !== 'ELF') return report
+  report.isElf = true
+  const klass = b[4], data = b[5]
+  if ((klass !== 1 && klass !== 2) || (data !== 1 && data !== 2)) {
+    issue('Unsupported ELF class or byte order.')
+    return report
+  }
+  const le = data === 1
+  const u16 = (offset: number) => le ? b.readUInt16LE(offset) : b.readUInt16BE(offset)
+  const u32 = (offset: number) => le ? b.readUInt32LE(offset) : b.readUInt32BE(offset)
+  const u64 = (offset: number): number | null => {
+    const value = le ? b.readBigUInt64LE(offset) : b.readBigUInt64BE(offset)
+    return value <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(value) : null
+  }
+  const is64 = klass === 2
+  const headerSize = is64 ? 64 : 52
+  if (b.length < headerSize) { issue('ELF header is truncated before section-table metadata.'); return report }
+  const shoff = is64 ? u64(40) : u32(32)
+  const shentsize = u16(is64 ? 58 : 46)
+  const shnum = u16(is64 ? 60 : 48)
+  const shstrndx = u16(is64 ? 62 : 50)
+  const minimumEntry = is64 ? 64 : 40
+  if (shoff === null || shentsize < minimumEntry || shnum === 0) {
+    issue('ELF section table is absent, unsupported, or uses extended numbering.')
+    return report
+  }
+  if (shnum > Math.min(maxItems, 512) || shoff + shentsize * shnum > b.length) {
+    issue('ELF section table exceeds the available bytes or configured scan limit.')
+    return report
+  }
+  type Section = { nameOffset: number; type: number; offset: number; size: number; link: number; entrySize: number }
+  const sections: Section[] = []
+  for (let i = 0; i < shnum; i++) {
+    const at = shoff + i * shentsize
+    const offset = is64 ? u64(at + 24) : u32(at + 16)
+    const size = is64 ? u64(at + 32) : u32(at + 20)
+    const entrySize = is64 ? u64(at + 56) : u32(at + 36)
+    if (offset === null || size === null || entrySize === null) {
+      issue(`Section ${i} contains an offset or size too large to represent safely.`)
+      sections.push({ nameOffset: u32(at), type: u32(at + 4), offset: -1, size: 0, link: u32(at + (is64 ? 40 : 24)), entrySize: 0 })
+      continue
+    }
+    sections.push({
+      nameOffset: u32(at), type: u32(at + 4), offset, size,
+      link: u32(at + (is64 ? 40 : 24)), entrySize,
+    })
+  }
+  const boundedString = (table: Section | undefined, index: number): string | null => {
+    if (!table || table.offset < 0 || index < 0 || index >= table.size || table.offset + table.size > b.length) return null
+    const start = table.offset + index
+    const end = b.indexOf(0, start)
+    if (end < 0 || end >= table.offset + table.size || end - start > 512) return null
+    return b.toString('utf8', start, end) || null
+  }
+  const sectionNames = sections[shstrndx]
+  if (!sectionNames || sectionNames.type !== 3 || sectionNames.offset < 0 || sectionNames.offset + sectionNames.size > b.length) {
+    issue('Section-name string table is missing or outside available file data.')
+  } else {
+    for (let i = 0; i < sections.length && report.sections.length < maxItems; i++) {
+      const name = boundedString(sectionNames, sections[i].nameOffset)
+      if (name) report.sections.push(name)
+      else if (sections[i].nameOffset !== 0) issue(`Section ${i} has an invalid name offset.`)
+    }
+  }
+  const bindings: Record<number, string> = { 0: 'local', 1: 'global', 2: 'weak', 10: 'GNU-unique' }
+  const types: Record<number, string> = { 0: 'notype', 1: 'object', 2: 'function', 3: 'section', 4: 'file', 5: 'common', 6: 'TLS', 10: 'IFUNC' }
+  for (let index = 0; index < sections.length && report.symbols.length < maxItems; index++) {
+    const table = sections[index]
+    if (table.type !== 2 && table.type !== 11) continue
+    const minimumSymbol = is64 ? 24 : 16
+    const stride = table.entrySize || minimumSymbol
+    if (stride < minimumSymbol || table.offset < 0 || table.offset + table.size > b.length || table.link >= sections.length) {
+      issue(`Symbol table section ${index} is malformed or outside available file data.`)
+      continue
+    }
+    const strings = sections[table.link]
+    if (strings.type !== 3 || strings.offset < 0 || strings.offset + strings.size > b.length) {
+      issue(`Symbol table section ${index} links to an invalid string table.`)
+      continue
+    }
+    const count = Math.min(Math.floor(table.size / stride), maxItems - report.symbols.length)
+    for (let i = 0; i < count; i++) {
+      const at = table.offset + i * stride
+      const nameOffset = u32(at)
+      const info = b[at + (is64 ? 4 : 12)]
+      const sectionIndex = u16(at + (is64 ? 6 : 14))
+      const name = boundedString(strings, nameOffset)
+      if (!name) continue
+      const binding = info >>> 4, type = info & 0x0f
+      report.symbols.push({
+        name,
+        binding: bindings[binding] ?? `unknown (${binding})`,
+        type: types[type] ?? `unknown (${type})`,
+        defined: sectionIndex !== 0,
+      })
+    }
+    if (Math.floor(table.size / stride) > count) issue('Symbol scan stopped at the configured item limit.')
+  }
+  return report
+}
