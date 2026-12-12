@@ -54,6 +54,8 @@ test('creative player exports use rollback-safe atomic file replacement', () => 
 
 test('native ASCII renderer is registered for actual GIF and MP4 output', () => {
   assert.match(tools, /name: 'ascii_sequence_render'/)
+  assert.match(tools, /let preserveStagingForRecovery = false/)
+  assert.match(tools, /if \(!preserveStagingForRecovery\) await fs\.promises\.rm\(stagingRoot/)
   assert.match(tools, /buildAsciiRenderFilters/)
   assert.match(tools, /palettegen=stats_mode=diff/)
   assert.match(tools, /'libx264'/)
