@@ -356,7 +356,9 @@ export function analyzeObjTopology(source: string): ObjTopologyReport {
 
 
 /** Build a simple axis-aligned box collision proxy around an OBJ mesh. */
-export function generateCollisionProxy(source: string, name = 'WickedCollision'): GameMeshFiles {
+export type CollisionProxyShape = 'box' | 'sphere' | 'cylinder'
+
+export function generateCollisionProxy(source: string, name = 'WickedCollision', shape: CollisionProxyShape = 'box'): GameMeshFiles {
   const checked = validateObj(source)
   if (checked.errors.length) throw new Error(`Cannot build collision proxy from invalid OBJ: ${checked.errors.slice(0, 5).join('; ')}`)
   const points: Array<[number, number, number]> = []
@@ -371,10 +373,10 @@ export function generateCollisionProxy(source: string, name = 'WickedCollision')
   const max = [0, 1, 2].map(axis => Math.max(...points.map(point => point[axis]!)))
   const center = min.map((value, axis) => (value + max[axis]!) / 2)
   const size = min.map((value, axis) => Math.max(max[axis]! - value, 0.001))
-  const box = generateGameMesh({ shape: 'box', width: size[0]!, depth: size[1]!, height: size[2]!, name })
-  const obj = box.obj.replace(/^v ([^\n]+)$/gm, line => {
+  const proxy = generateGameMesh({ shape, width: size[0]!, depth: size[1]!, height: size[2]!, name })
+  const obj = proxy.obj.replace(/^v ([^\n]+)$/gm, line => {
     const values = line.slice(2).trim().split(/\s+/).map(Number)
     return `v ${(values[0]! + center[0]!).toFixed(6)} ${(values[1]! + center[1]!).toFixed(6)} ${(values[2]! + center[2]!).toFixed(6)}`
   })
-  return { ...box, obj }
+  return { ...proxy, obj }
 }
