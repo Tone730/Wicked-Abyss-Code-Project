@@ -67,6 +67,8 @@ jobs:
 
       - name: Run reverse-engineering case workflow tests
         run: pnpm test:re-case
+      - name: Run static binary string extraction tests
+        run: pnpm test:re-strings
 
       - name: Build renderer and Electron bundles
         run: pnpm build
