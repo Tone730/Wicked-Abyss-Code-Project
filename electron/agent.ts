@@ -382,10 +382,22 @@ function brief(chat: Chat, turnStart: number): string {
   // verify changes against the actual supplied source. Keep each excerpt bounded.
   const attachedText = request?.content
     .filter((block): block is TextBlock => block.type === 'text')
-    .slice(1)
-  for (const [index, block] of attachedText?.entries() ?? []) {
-    lines.push('', `## Contenido del adjunto de texto ${index + 1}`, block.text.slice(0, 4_000))
-    if (block.text.length > 4_000) lines.push('[Contenido truncado para mantener breve el informe de revisión.]')
+    .slice(1) ?? []
+  // Bound the aggregate attachment context as well as each individual excerpt.
+  // Large batches of individually small files must not crowd out the actual review.
+  const MAX_ATTACHMENT_REVIEW_CHARS = 12_000
+  let remainingAttachmentChars = MAX_ATTACHMENT_REVIEW_CHARS
+  for (const [index, block] of attachedText.entries()) {
+    if (remainingAttachmentChars <= 0) {
+      lines.push('', `[Se omitieron ${attachedText.length - index} adjuntos de texto adicionales por el límite de contexto.] `)
+      break
+    }
+    const excerpt = block.text.slice(0, Math.min(4_000, remainingAttachmentChars))
+    lines.push('', `## Contenido del adjunto de texto ${index + 1}`, excerpt)
+    remainingAttachmentChars -= excerpt.length
+    if (excerpt.length < block.text.length) {
+      lines.push('[Contenido truncado para mantener breve el informe de revisión.]')
+    }
   }
   lines.push('', '# Lo que hizo el agente principal')
   for (const message of chat.messages.slice(turnStart + 1)) {
