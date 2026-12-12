@@ -1,0 +1,28 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { STUDIOS, STUDIO_STATUS_LABEL } from '../src/studios/catalog.ts'
+
+test('studio catalog has unique stable IDs and truthful status labels', () => {
+  const ids = STUDIOS.map(studio => studio.id)
+  assert.equal(new Set(ids).size, ids.length)
+  for (const studio of STUDIOS) assert.ok(STUDIO_STATUS_LABEL[studio.status], studio.id)
+})
+
+test('reverse engineering studio describes implemented offline analysis without claiming external integrations', () => {
+  const studio = STUDIOS.find(item => item.id === 'reverse-engineering')
+  assert.ok(studio)
+  assert.equal(studio.status, 'foundation')
+  assert.match(studio.capabilities.join(' '), /PE, ELF, and Mach-O/)
+  assert.match(studio.capabilities.join(' '), /read-only Ghidra installation discovery/)
+  assert.match(studio.launchPrompt, /Do not execute samples/)
+  assert.match(studio.launchPrompt, /never claim it is installed/)
+})
+
+test('defensive security studio describes available evidence workflow and explicit limits', () => {
+  const studio = STUDIOS.find(item => item.id === 'defensive-security')
+  assert.ok(studio)
+  assert.equal(studio.status, 'foundation')
+  assert.match(studio.capabilities.join(' '), /PCAP\/PCAPNG/)
+  assert.match(studio.launchPrompt, /Never execute unknown samples/)
+  assert.match(studio.launchPrompt, /YARA\/Sigma authoring.*unavailable/)
+})
