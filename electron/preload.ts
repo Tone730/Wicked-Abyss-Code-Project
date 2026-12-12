@@ -27,10 +27,10 @@ const api = {
   netcapture: {
     listInterfaces: () => invoke<{ id: string; name: string }[]>('netcapture:list'),
     status: () => invoke<{ running: boolean }>('netcapture:status'),
-    importFile: () => invoke<{ fileName: string; packets: { time: string; source: string; destination: string; protocol: string; sourcePort: string; destinationPort: string; length: string }[] } | null>('netcapture:import'),
-    start: (interfaceId: string) => invoke<{ running: boolean }>('netcapture:start', interfaceId),
+    importFile: (includeDnsNames: boolean) => invoke<{ fileName: string; packets: { time: string; source: string; destination: string; protocol: string; sourcePort: string; destinationPort: string; length: string; dnsQueryName?: string }[] } | null>('netcapture:import', includeDnsNames),
+    start: (interfaceId: string, includeDnsNames: boolean) => invoke<{ running: boolean }>('netcapture:start', interfaceId, includeDnsNames),
     stop: () => invoke<{ running: boolean }>('netcapture:stop'),
-    onPacket: (cb: (packet: { time: string; source: string; destination: string; protocol: string; sourcePort: string; destinationPort: string; length: string }) => void) => listen('netcapture:packet', cb),
+    onPacket: (cb: (packet: { time: string; source: string; destination: string; protocol: string; sourcePort: string; destinationPort: string; length: string; dnsQueryName?: string }) => void) => listen('netcapture:packet', cb),
     onStopped: (cb: (message: string) => void) => listen('netcapture:stopped', cb),
   },
   platform: process.platform,
