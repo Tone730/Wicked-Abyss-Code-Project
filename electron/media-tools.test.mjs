@@ -32,6 +32,15 @@ test('creative media tools are registered and discoverable', () => {
   }
 })
 
+test('media project workspace includes a stable folder map and refuses overwrites', () => {
+  for (const folder of ['source', 'frames', 'ascii', 'subtitles', 'assets', 'exports']) {
+    assert.ok(tools.includes("'" + folder + "'"), `missing project folder: ${folder}`)
+  }
+  assert.ok(tools.includes('schemaVersion: 1'))
+  assert.ok(tools.includes('Project folder already exists'))
+  assert.ok(tools.includes("application: 'Wicked AI'"))
+})
+
 test('creative player exports use rollback-safe atomic file replacement', () => {
   for (const snippet of [
     'async function writeTextAtomically(',
