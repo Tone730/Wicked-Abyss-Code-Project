@@ -70,7 +70,7 @@ interface AppState {
   refreshModels(): Promise<void>
   refreshPlugins(): Promise<void>
   setPlugins(list: PluginInfo[]): void
-  newChat(mode?: ChatMode): Promise<Chat | null>
+  newChat(mode?: ChatMode, workspace?: string): Promise<Chat | null>
   ensureWorkspace(): Promise<boolean>
   openChat(id: string): Promise<void>
   deleteChat(id: string): Promise<void>
@@ -184,11 +184,11 @@ export const useApp = create<AppState>((set, get) => {
       return true
     },
 
-    async newChat(mode = 'chat') {
-      if (!(await get().ensureWorkspace())) return null
+    async newChat(mode = 'chat', workspace) {
+      if (!workspace && !(await get().ensureWorkspace())) return null
       const current = get().chat
-      if (current && mode === 'chat' && current.mode === 'chat' && current.messages.length === 0) return current
-      const chat = await window.abyss.chats.create(mode)
+      if (!workspace && current && mode === 'chat' && current.mode === 'chat' && current.messages.length === 0) return current
+      const chat = await window.abyss.chats.create(mode, workspace)
       set({ chat })
       return chat
     },
