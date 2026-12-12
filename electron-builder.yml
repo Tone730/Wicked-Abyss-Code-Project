@@ -37,7 +37,7 @@ win:
   target:
     - target: nsis
       arch: [x64]
-  executableName: AbyssCode
+  executableName: WickedAI
   legalTrademarks: Wicked AI
 
 nsis:
