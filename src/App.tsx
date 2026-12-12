@@ -29,7 +29,7 @@ export function App() {
   const [studioHubOpen, setStudioHubOpen] = useState(false)
 
   useEffect(() => { void init() }, [init])
-  useEffect(() => { document.documentElement.lang = language }, [language)
+  useEffect(() => { document.documentElement.lang = language }, [language])
 
   if (!ready) return <Splash />
 
