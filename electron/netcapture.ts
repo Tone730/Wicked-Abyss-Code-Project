@@ -32,6 +32,13 @@ export function parseInterfaces(output: string): CaptureInterface[] {
 
 // TShark's /t separator avoids ambiguity with the pipe character in decoded
 // text fields. Packet payload is never requested by this field-only parser.
+export function parseCaptureOutput(output: string, includeDnsNames: boolean): CapturedPacket[] {
+  return output.split(/\r?\n/).flatMap(line => {
+    const packet = parsePacketLine(line, includeDnsNames)
+    return packet ? [packet] : []
+  })
+}
+
 export function parsePacketLine(line: string, includeDnsNames: boolean): CapturedPacket | null {
   if (!line || line.length > MAX_LINE) return null
   const fields = line.split('\t')
@@ -87,10 +94,7 @@ export async function readCaptureFile(filePath: string, includeDnsNames = false)
       '-r', filePath, '-n', ...packetFieldArgs(includeDnsNames),
       '-c', String(MAX_CAPTURE_PACKETS),
     ], { timeout: 30_000, windowsHide: true, maxBuffer: MAX_CAPTURE_OUTPUT, encoding: 'utf8' })
-    return stdout.split(/\r?\n/).flatMap(line => {
-      const packet = parsePacketLine(line, includeDnsNames)
-      return packet ? [packet] : []
-    })
+    return parseCaptureOutput(stdout, includeDnsNames)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     if (/ENOENT|not found|cannot find/i.test(message)) throw new Error('TShark was not found. Install Wireshark with TShark, then restart Wicked AI.')
