@@ -369,7 +369,11 @@ async function runSubagent(plugin: Plugin, chat: Chat, run: Run, emit: Emit, api
 /** What the subagent needs to know: the request and everything the agent did for it. */
 function brief(chat: Chat, turnStart: number): string {
   const request = chat.messages[turnStart]
-  const lines: string[] = ['# Petición del usuario', lastText(request) || '(sin texto)']
+  // The first text block is the user's actual prompt. File text blocks are
+  // added below with explicit per-file and aggregate limits; including them
+  // through lastText() here would bypass those limits and duplicate content.
+  const requestText = request?.content.find((block): block is TextBlock => block.type === 'text')?.text.trim()
+  const lines: string[] = ['# Petición del usuario', requestText || '(sin texto)']
   const files = request?.meta?.attachments?.map(a => a.name) ?? []
   if (files.length) lines.push(`Archivos adjuntos: ${files.join(', ')}`)
   // Include text attachment contents, not just their filenames, so reviewers can
