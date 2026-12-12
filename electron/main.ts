@@ -10,6 +10,7 @@ import { ApiError, listModels } from './deepseek'
 import { tr } from './i18n'
 import { libraryRoot } from './library'
 import { downloadLocalModel, installLocalRuntime, localDiagnostics, stopLocal } from './local'
+import type { LocalRuntimeBackend } from '../shared/local-runtime'
 import { cacheInfo, clearCache, detectPc, optimizeForThisPc } from './pc'
 import { addSkillsFrom, ensureBundledSkills, removeSkill, setSkillEnabled } from './skills'
 import { buildCatalog } from './models'
@@ -258,7 +259,7 @@ function registerIpc(): void {
     const controller = new AbortController()
     localModelDownloads.set(id, controller)
     try {
-      const backend = ['cpu', 'vulkan', 'cuda124', 'cuda135'].includes(String(backendInput)) ? backendInput as import('./local').LocalRuntimeBackend : 'cpu'
+      const backend = ['cpu', 'vulkan', 'cuda124', 'cuda135'].includes(String(backendInput)) ? backendInput as LocalRuntimeBackend : 'cpu'
       const result = await installLocalRuntime(controller.signal, progress => send('local:download-progress', progress), backend)
       return { ok: true, ...result, diagnostics: localDiagnostics() }
     } finally {
