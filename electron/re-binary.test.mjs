@@ -118,7 +118,7 @@ function makeSectionlessElf64() {
     [5, 0x400200],
     [10, strings.length],
     [1, 1],
-    [15, 19],
+    [29, 19],
     [0, 0],
   ]
   dynamic.forEach(([tag, value], index) => {
