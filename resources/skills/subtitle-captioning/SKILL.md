@@ -6,6 +6,7 @@ description: Create, synchronize, validate, and style captions and subtitles for
 # Subtitle and Caption Production
 
 ## Workflow
+Use `subtitle_validate` to inspect an existing SRT/VTT file and `subtitle_convert` to convert formats after validation. These tools preserve timing and text; they do not transcribe audio.
 1. Inspect the media duration, frame rate, audio streams, language, and intended delivery platform before choosing subtitle format.
 2. Prefer an existing transcript or a real local speech-to-text backend such as Whisper when available. Check whether the model and runtime are installed before promising transcription.
 3. Keep transcription, translation, and editorial cleanup separate. Never invent spoken words or claim a transcript is verified when the audio was not processed.
