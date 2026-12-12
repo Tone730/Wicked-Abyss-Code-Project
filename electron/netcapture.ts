@@ -31,7 +31,7 @@ export function isValidCaptureInterfaceId(value: string): boolean {
 export function parseInterfaces(output: string): CaptureInterface[] {
   return output.split(/\r?\n/).flatMap(line => {
     const match = line.match(/^\s*(\d+)\.\s+(.+?)\s*$/)
-    return match ? [{ id: match[1]!, name: match[2]! }] : []
+    return match && isValidCaptureInterfaceId(match[1]!) ? [{ id: match[1]!, name: match[2]! }] : []
   })
 }
 
