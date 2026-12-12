@@ -932,7 +932,7 @@ const extractVideoFrames: Tool = {
   kind: 'write',
   schema: {
     name: 'extract_video_frames',
-    description: 'Extract a timestamped sequence of PNG or JPEG still frames from a video with FFmpeg. Creates a new output folder containing numbered frames and a JSON manifest with nominal sample timestamps. Never overwrites an existing folder.',
+    description: 'Extract PNG or JPEG still frames from a video with FFmpeg. Captures each sampled frame's actual post-filter presentation timestamp from FFmpeg showinfo in frames.json, with a nominal fallback only if a timestamp is unavailable. Creates a new folder and never overwrites an existing folder.',
     input_schema: {
       type: 'object',
       properties: {
@@ -966,7 +966,7 @@ const extractVideoFrames: Tool = {
     await fs.promises.mkdir(temporary, { recursive: false })
     const pattern = path.join(temporary, `frame-%05d.${format}`)
     const filters = [`fps=${fps}`, ...(width ? [`scale=${Math.round(width)}:-2`] : [])]
-    const args = ['-nostdin', '-hide_banner', '-loglevel', 'error', '-i', source, '-vf', filters.join(','), '-frames:v', String(maxFrames)]
+    const args = ['-nostdin', '-hide_banner', '-nostats', '-loglevel', 'info', '-i', source, '-vf', [...filters.slice(0, 1), 'showinfo', ...filters.slice(1)].join(','), '-frames:v', String(maxFrames)]
     if (format === 'jpg') args.push('-q:v', '2')
     args.push(pattern)
     const child = spawn('ffmpeg', args, { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] })
@@ -999,9 +999,11 @@ const extractVideoFrames: Tool = {
       await fs.promises.rm(temporary, { recursive: true, force: true })
       throw new ToolError('FFmpeg completed but produced no image frames.')
     }
+    const sampledTimestamps = [...stderr.matchAll(/pts_time:([+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+))/g)].map(match => Number(match[1])).filter(Number.isFinite)
     const manifest = {
-      source: path.basename(source), format, samplingFps: fps, frames: names.map((name, index) => ({ file: name, index: index + 1, nominalTimestampMs: Math.round(index * 1000 / fps) })),
-      note: 'Timestamps are nominal sampling positions from the requested FPS, not exact source presentation timestamps.',
+      source: path.basename(source), format, samplingFps: fps, timestampSource: sampledTimestamps.length >= names.length ? 'ffmpeg-showinfo-presentation-timestamp' : 'nominal-fallback',
+      frames: names.map((name, index) => ({ file: name, index: index + 1, timestampMs: sampledTimestamps[index] !== undefined ? Math.round(sampledTimestamps[index] * 1000) : Math.round(index * 1000 / fps) })),
+      note: sampledTimestamps.length >= names.length ? 'Frame timestamps are taken from FFmpeg showinfo after the sampling filter.' : 'Some FFmpeg presentation timestamps were unavailable; missing entries use nominal sampling positions.',
     }
     await fs.promises.writeFile(path.join(temporary, 'frames.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8')
     await fs.promises.rename(temporary, destination)
