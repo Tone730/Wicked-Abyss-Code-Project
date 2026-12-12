@@ -15,7 +15,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "dist": "tsc -b && vite build && electron-builder --win --x64",
+    "dist": "tsc -b && vite build && electron-builder --win --x64 --publish never",
     "dist:dir": "tsc -b && vite build && electron-builder --win --x64 --dir",
     "assets": "python -I scripts/make-assets.py",
     "mock": "node scripts/mock-deepseek.mjs",
