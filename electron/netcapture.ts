@@ -24,8 +24,8 @@ let buffer = ''
 let stopRequested = false
 
 function parseInterfaces(output: string): CaptureInterface[] {
-  return output.split(/\\r?\\n/).flatMap(line => {
-    const match = line.match(/^\\s*(\\d+)\\.\\s+(.+?)\\s*$/)
+  return output.split(/\r?\n/).flatMap(line => {
+    const match = line.match(/^\s*(\d+)\.\s+(.+?)\s*$/)
     return match ? [{ id: match[1]!, name: match[2]! }] : []
   })
 }
@@ -34,7 +34,7 @@ function parseInterfaces(output: string): CaptureInterface[] {
 // text fields. Packet payload is never requested by this field-only parser.
 function parsePacketLine(line: string, includeDnsNames: boolean): CapturedPacket | null {
   if (!line || line.length > MAX_LINE) return null
-  const fields = line.split('\\t')
+  const fields = line.split('\t')
   if (fields.length < 11) return null
   const source = fields[1] || fields[2] || ''
   const destination = fields[3] || fields[4] || ''
@@ -42,7 +42,7 @@ function parsePacketLine(line: string, includeDnsNames: boolean): CapturedPacket
   const destinationPort = fields[7] || fields[8] || ''
   const rawLength = fields[10] || ''
   // Reject malformed numeric frame lengths instead of polluting byte totals.
-  const length = /^\\d{1,8}$/.test(rawLength) ? rawLength : ''
+  const length = /^\d{1,8}$/.test(rawLength) ? rawLength : ''
   return {
     time: fields[0] || '',
     source,
