@@ -157,7 +157,7 @@ test('OBJ material inspection checks texture files relative to MTL and skips wor
   assert.ok(implementation.includes('parseMtlTexturePath(map.directive, map.value)'))
   assert.ok(implementation.includes('path.dirname(libraryPath)'))
   assert.ok(implementation.includes('isInside(texturePath, ctx.workspace)'))
-  assert.ok(implementation.includes("'MISSING'"))
+  assert.ok(implementation.includes('MISSING or not a file'))
   assert.ok(implementation.includes('fs.promises.realpath(texturePath)'))
   assert.ok(implementation.includes('resolved symlink leaves workspace'))
 })
