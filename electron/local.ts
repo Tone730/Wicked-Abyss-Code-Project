@@ -8,6 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { tr } from './i18n'
 import { isPlausibleModelSize, LOCAL_MODEL_LIBRARY } from '../shared/model-library'
+import { isSupportedRuntimeAsset, type LocalRuntimeBackend } from '../shared/local-runtime'
 import { isCandidateModelFile, isUsableModelFile, localLaunchTune, localModelFileName, localStartupFailureKind } from './local-model-utils'
 import { logLine, userPath } from './paths'
 
@@ -107,15 +108,6 @@ export function localModelFallbacks(exclude: string): string[] {
 
 
 /** Install the official Windows x64 CPU llama.cpp runtime without requiring a separate installer. */
-export type LocalRuntimeBackend = 'cpu' | 'vulkan' | 'cuda124' | 'cuda135'
-
-const RUNTIME_ASSETS: Record<LocalRuntimeBackend, RegExp> = {
-  cpu: /^llama-b\d+-bin-win-cpu-x64\.zip$/i,
-  vulkan: /^llama-b\d+-bin-win-vulkan-x64\.zip$/i,
-  cuda124: /^llama-b\d+-bin-win-cuda-12\.4-x64\.zip$/i,
-  cuda135: /^llama-b\d+-bin-win-cuda-13\.5-x64\.zip$/i,
-}
-
 export async function installLocalRuntime(
   signal: AbortSignal,
   onProgress: (progress: LocalModelDownloadProgress) => void,
@@ -144,7 +136,7 @@ export async function installLocalRuntime(
     if (!releaseResponse.ok) throw new Error(`Could not check the official llama.cpp release (HTTP ${releaseResponse.status}).`)
     const releases = await releaseResponse.json() as { tag_name?: string; assets?: { name: string; browser_download_url: string; size: number; digest?: string | null }[] }[]
     const release = releases[0]
-    const asset = release?.assets?.find(item => RUNTIME_ASSETS[backend].test(item.name))
+    const asset = release?.assets?.find(item => isSupportedRuntimeAsset(backend, item.name))
     if (!release?.tag_name || !asset || !asset.browser_download_url.startsWith('https://github.com/ggml-org/llama.cpp/releases/download/')) {
       throw new Error('The latest official llama.cpp release does not include the selected Windows x64 runtime package.')
     }
