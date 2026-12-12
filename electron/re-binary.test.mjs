@@ -306,6 +306,43 @@ test('extracts named imported PE functions alongside their DLLs', () => {
   assert.deepEqual(report.importedFunctions, [{ library: 'KERNEL32.dll', name: 'CreateFileW' }])
 })
 
+function makePeWithBoundImports({ malformedName = false } = {}) {
+  const bytes = makePeWithImports()
+  const pe = 0x80, optional = pe + 24, raw = 0x200
+  const directory = optional + 96 + 11 * 8
+  bytes.writeUInt32LE(0x1180, directory)
+  bytes.writeUInt32LE(64, directory + 4)
+  // Descriptor + one forwarder reference + terminating descriptor.
+  bytes.writeUInt32LE(0x12345678, raw + 0x180)
+  bytes.writeUInt16LE(malformedName ? 0xffff : 24, raw + 0x184)
+  bytes.writeUInt16LE(1, raw + 0x186)
+  bytes.writeUInt32LE(0x87654321, raw + 0x188)
+  bytes.writeUInt16LE(36, raw + 0x18c)
+  bytes.writeUInt16LE(0, raw + 0x18e)
+  bytes.writeUInt32LE(0, raw + 0x190)
+  bytes.writeUInt16LE(0, raw + 0x194)
+  bytes.writeUInt16LE(0, raw + 0x196)
+  bytes.write('KERNELBASE.dll\\0', raw + 0x198, 'ascii')
+  bytes.write('API-MS-WIN-CORE.dll\\0', raw + 0x1a8, 'ascii')
+  return bytes
+}
+
+test('extracts PE bound-import timestamps and forwarded module references', () => {
+  const report = inspectPeDirectories(makePeWithBoundImports())
+  assert.deepEqual(report.boundImports, [{
+    library: 'KERNELBASE.dll',
+    timestamp: 0x12345678,
+    forwarders: [{ library: 'API-MS-WIN-CORE.dll', timestamp: 0x87654321 }],
+  }])
+  assert.deepEqual(report.issues, [])
+})
+
+test('reports malformed PE bound-import module-name offsets safely', () => {
+  const report = inspectPeDirectories(makePeWithBoundImports({ malformedName: true }))
+  assert.deepEqual(report.boundImports, [])
+  assert.ok(report.issues.some(issue => issue.includes('invalid module-name offset')))
+})
+
 function makePeWithDelayImports({ is64 = false, rvaBased = true } = {}) {
   const bytes = makePeWithImports({ is64 })
   const pe = 0x80, optional = pe + 24
