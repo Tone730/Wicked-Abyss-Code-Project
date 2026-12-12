@@ -319,6 +319,19 @@ function registerIpc(): void {
     return { created: true, path: relative }
   })
 
+  handle('workspace:project-directories:create', async (rootInput: string, relativeInput: string) => {
+    if (typeof rootInput !== 'string' || !rootInput.trim() || typeof relativeInput !== 'string') throw new Error('Choose a project folder and directory name.')
+    const root = await fs.promises.realpath(path.resolve(rootInput))
+    const relative = relativeInput.replace(/\\/g, '/')
+    if (!relative || relative.startsWith('/') || /^[a-zA-Z]:/.test(relative) || relative.split('/').some(part => !part || part === '.' || part === '..')) throw new Error('Choose a new directory path inside the project folder.')
+    const target = path.resolve(root, ...relative.split('/'))
+    if (!target.startsWith(root + path.sep)) throw new Error('Project directory path is outside the workspace.')
+    const parent = await fs.promises.realpath(path.dirname(target))
+    if (parent !== root && !parent.startsWith(root + path.sep)) throw new Error('The new directory must stay inside the project folder.')
+    await fs.promises.mkdir(target)
+    return { created: true, path: relative }
+  })
+
   handle('workspace:open', (dir?: string) => {
     const target = typeof dir === 'string' && dir ? dir : workspaceOf(getSettings())
     fs.mkdirSync(target, { recursive: true })
