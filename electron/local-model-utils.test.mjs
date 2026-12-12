@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isCandidateModelFile, isUsableModelFile, localModelFileName } from './local-model-utils.ts'
+import { isCandidateModelFile, isUsableModelFile, localModelFileName, localStartupFailureKind } from './local-model-utils.ts'
 
 test('model discovery accepts regular GGUF files and excludes auxiliary or non-files', () => {
   assert.equal(isCandidateModelFile('assistant.gguf', true), true)
@@ -25,4 +25,12 @@ test('local model IDs map to a single GGUF filename', () => {
   assert.equal(localModelFileName('local/'), null)
   assert.equal(localModelFileName('remote/model'), null)
   assert.equal(localModelFileName('local/model.gguf'), null)
+})
+
+test('startup diagnostics classify common llama.cpp failures conservatively', () => {
+  assert.equal(localStartupFailureKind('CUDA error: failed to allocate memory'), 'memory')
+  assert.equal(localStartupFailureKind('illegal instruction'), 'hardware')
+  assert.equal(localStartupFailureKind('error: unknown argument --new-flag'), 'option')
+  assert.equal(localStartupFailureKind('failed to load model: invalid GGUF header'), 'model')
+  assert.equal(localStartupFailureKind('server stopped unexpectedly'), 'unknown')
 })
