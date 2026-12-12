@@ -21,6 +21,7 @@ export interface CapturedPacket {
 
 let child: ChildProcessWithoutNullStreams | null = null
 let buffer = ''
+let stopRequested = false
 
 function parseInterfaces(output: string): CaptureInterface[] {
   return output.split(/\\r?\\n/).flatMap(line => {
@@ -112,6 +113,7 @@ export function startMetadataCapture(interfaceId: string, onPacket: (packet: Cap
   const proc = spawn('tshark', args, { windowsHide: true, stdio: 'pipe' })
   child = proc
   buffer = ''
+  stopRequested = false
 
   proc.stdout.setEncoding('utf8')
   proc.stdout.on('data', (chunk: string) => {
@@ -133,11 +135,12 @@ export function startMetadataCapture(interfaceId: string, onPacket: (packet: Cap
     if (exited) return
     exited = true
     if (child === proc) child = null
+    stopRequested = false
     onExit(message)
   }
   proc.stderr.on('data', (chunk: string) => { stderr = (stderr + chunk).slice(-2_000) })
   proc.once('error', error => finish(error.message))
-  proc.once('close', code => finish(code === 0 ? 'Capture stopped.' : (stderr.trim() || `TShark exited with code ${code ?? 'unknown'}.`)))
+  proc.once('close', code => finish(stopRequested || code === 0 ? 'Capture stopped.' : (stderr.trim() || `TShark exited with code ${code ?? 'unknown'}.`)))
 }
 
 export function stopMetadataCapture(): void {
@@ -145,5 +148,6 @@ export function stopMetadataCapture(): void {
   if (!current || current.killed) return
   // Keep the process marked active until its close event arrives. This prevents
   // a second capture from starting while TShark is still shutting down.
+  stopRequested = true
   current.kill()
 }
