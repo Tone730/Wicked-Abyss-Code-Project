@@ -174,6 +174,7 @@ export function ConnectionTab() {
               <p className="m-0 mt-1 text-[13px] font-medium text-fg">{localInfo.modelCount} found</p>
               <p className="m-0 mt-1 text-[10.5px] text-fg-4">{localInfo.modelsDirectoryAvailable ? 'Model folder available' : 'Model folder not found'}</p>
               {localInfo.models.length > 0 && <p className="m-0 mt-2 break-words font-mono text-[10.5px] text-fg-3">{localInfo.models.join(', ')}</p>}
+              {localInfo.emptyModels.length > 0 && <p className="m-0 mt-2 text-[11px] text-danger">Empty or unreadable files: {localInfo.emptyModels.join(', ')}</p>}
             </div>
           </div>
         )}
