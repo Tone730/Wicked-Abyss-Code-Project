@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { analyzeObjBounds, analyzeObjTopology, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj } from '../shared/game-assets.ts'
+import { analyzeObjBounds, analyzeObjMaterials, analyzeObjTopology, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj } from '../shared/game-assets.ts'
 
 test('generates valid box, cylinder, cone, and sphere OBJ meshes', () => {
   for (const shape of ['box', 'cylinder', 'cone', 'sphere', 'torus', 'plane', 'stairs', 'low_poly_rock']) {
@@ -190,4 +190,25 @@ test('OBJ transform centers bounds and uniformly scales while retaining face ref
   assert.match(result.obj, /f 1\/1\/1 2\/1\/1 3\/1\/1/)
   assert.equal(validateObj(result.obj).errors.length, 0)
   assert.throws(() => transformObjMesh(source, { targetSize: 0 }), /positive finite/i)
+})
+
+
+test('OBJ material inspection counts faces and records libraries, objects and groups', () => {
+  const report = analyzeObjMaterials([
+    'mtllib body.mtl extra.mtl',
+    'o Character',
+    'g Body Hands',
+    'usemtl Skin',
+    'f 1 2 3',
+    'f 1 3 4',
+    'usemtl Metal',
+    'f 5 6 7',
+    'usemtl',
+    'f 8 9 10',
+  ].join('\n'))
+  assert.deepEqual(report.materialLibraries, ['body.mtl', 'extra.mtl'])
+  assert.deepEqual(report.materialUsage, [{ name: 'Skin', faces: 2 }, { name: 'Metal', faces: 1 }])
+  assert.equal(report.facesWithoutMaterial, 1)
+  assert.deepEqual(report.objects, ['Character'])
+  assert.deepEqual(report.groups, ['Body', 'Hands'])
 })
