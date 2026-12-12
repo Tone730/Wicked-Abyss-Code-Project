@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { isValidCaptureInterfaceId, parseCaptureOutput, parseInterfaces, parsePacketLine } from './netcapture.ts'
 
 test('parseInterfaces reads numbered TShark interfaces with CRLF and LF', () => {
-  assert.deepEqual(parseInterfaces('1. Ethernet 2\r\n2. Wi-Fi\n'), [
+  assert.deepEqual(parseInterfaces('1. Ethernet 2\r\n2. Wi-Fi\n1234567. Unsupported long ID\n'), [
     { id: '1', name: 'Ethernet 2' },
     { id: '2', name: 'Wi-Fi' },
   ])
