@@ -52,6 +52,15 @@ test('creative player exports use rollback-safe atomic file replacement', () => 
   ]) assert.ok(tools.includes(snippet), `missing atomic export behavior: ${snippet}`)
 })
 
+test('frame-to-ASCII export uses rollback-safe atomic replacement', () => {
+  const start = tools.indexOf('const framesToAscii: Tool = {')
+  const end = tools.indexOf('const imageToAscii: Tool = {', start)
+  assert.ok(start >= 0 && end > start, 'framesToAscii implementation not found')
+  const implementation = tools.slice(start, end)
+  assert.ok(implementation.includes('writeTextAtomically(destination, output, input.overwrite === true)'))
+  assert.ok(!implementation.includes('fs.promises.rm(destination, { force: true })'), 'must not delete the previous export before replacement')
+})
+
 test('video, ASCII, subtitle, and media inspection workflows are routed to the model', () => {
   for (const term of ['inspect_media_file', 'extract_video_frames', 'video_to_ascii', 'ascii_player_export', 'frames_to_ascii', 'subtitle_burn_in', 'media-production-pipeline']) {
     assert.ok(skills.includes(term) || prompts.includes(term) || pipeline.includes(term), `missing workflow routing: ${term}`)
