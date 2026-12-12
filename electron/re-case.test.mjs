@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { findTool, runTool } from './tools.ts'
+
+async function withWorkspace(fn) {
+  const workspace = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-re-case-'))
+  try {
+    await fs.writeFile(path.join(workspace, 'sample.bin'), Buffer.from([0x7f, 0x45, 0x4c, 0x46]))
+    await fn(workspace)
+  } finally {
+    await fs.rm(workspace, { recursive: true, force: true })
+  }
+}
+
+async function invoke(name, input, workspace) {
+  const tool = findTool(name)
+  assert.ok(tool, `tool ${name} is registered`)
+  return runTool(tool, input, { workspace, signal: new AbortController().signal, onOutput() {} })
+}
+
+test('creates a persistent reverse-engineering case without changing its source', async () => {
+  await withWorkspace(async workspace => {
+    const source = path.join(workspace, 'sample.bin')
+    const before = await fs.readFile(source)
+    const result = await invoke('create_re_case', {
+      id: 'sample-analysis', title: 'Sample analysis', source_path: 'sample.bin', summary: 'Initial static review.',
+    }, workspace)
+    assert.match(result.text, /Created reverse-engineering case/)
+    const metadata = JSON.parse(await fs.readFile(path.join(workspace, '.wicked/re-cases/sample-analysis/case.json'), 'utf8'))
+    assert.equal(metadata.source.path, 'sample.bin')
+    assert.equal(metadata.source.sizeBytes, 4)
+    assert.equal(metadata.summary, 'Initial static review.')
+    assert.match(await fs.readFile(path.join(workspace, '.wicked/re-cases/sample-analysis/notes.md'), 'utf8'), /## Notes/)
+    assert.deepEqual(await fs.readFile(source), before)
+  })
+})
+
+test('appends case notes and reads the accumulated report', async () => {
+  await withWorkspace(async workspace => {
+    await invoke('create_re_case', {
+      id: 'sample-analysis', title: 'Sample analysis', source_path: 'sample.bin', summary: 'Initial static review.',
+    }, workspace)
+    await invoke('add_re_case_note', { id: 'sample-analysis', kind: 'finding', note: 'Found a valid ELF magic value.' }, workspace)
+    await invoke('add_re_case_note', { id: 'sample-analysis', note: 'Check architecture next.' }, workspace)
+    const result = await invoke('read_re_case', { id: 'sample-analysis' }, workspace)
+    assert.match(result.text, /Found a valid ELF magic value/)
+    assert.match(result.text, /Check architecture next/)
+    assert.match(result.text, /FINDING/)
+    assert.match(result.text, /OBSERVATION/)
+  })
+})
+
+test('refuses duplicate case ids and traversal ids', async () => {
+  await withWorkspace(async workspace => {
+    const input = { id: 'sample-analysis', title: 'Sample analysis', source_path: 'sample.bin', summary: 'Initial static review.' }
+    await invoke('create_re_case', input, workspace)
+    const duplicate = await invoke('create_re_case', input, workspace)
+    assert.equal(duplicate.isError, true)
+    const traversal = await invoke('read_re_case', { id: '../outside' }, workspace)
+    assert.equal(traversal.isError, true)
+  })
+})
+
+test('refuses source paths outside the workspace', async () => {
+  await withWorkspace(async workspace => {
+    const result = await invoke('create_re_case', {
+      id: 'sample-analysis', title: 'Sample analysis', source_path: path.join(os.tmpdir(), 'outside.bin'), summary: 'No outside reads.',
+    }, workspace)
+    assert.equal(result.isError, true)
+  })
+})
