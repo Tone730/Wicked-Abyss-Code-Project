@@ -201,11 +201,11 @@ export function validateObj(source: string): { vertices: number; faces: number; 
   let faces = 0
   let textureCoordinates = 0
   let normals = 0
-  const lines = source.replace(/\\r\\n?/g, '\\n').split('\\n')
+  const lines = source.replace(/\r\n?/g, '\n').split('\n')
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!.trim()
     if (!line || line.startsWith('#')) continue
-    const parts = line.split(/\\s+/)
+    const parts = line.split(/\s+/)
     if (parts[0] === 'v') {
       if (parts.length < 4 || parts.slice(1, 4).some(value => !Number.isFinite(Number(value)))) errors.push(`Line ${i + 1}: invalid vertex.`)
       else vertices++
