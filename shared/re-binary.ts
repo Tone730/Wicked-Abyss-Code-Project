@@ -289,3 +289,117 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
   }
   return report
 }
+
+
+export interface MachOMetadataReport {
+  isMachO: boolean
+  fileType: string | null
+  commands: string[]
+  dylibs: string[]
+  symbols: Array<{ name: string; type: number; section: number; external: boolean }>
+  issues: string[]
+  limitations: string[]
+}
+
+/** Parse bounded thin Mach-O load commands and nlist symbols; never maps or executes the image. */
+export function inspectMachOMetadata(bytes: Uint8Array, maxItems = 256): MachOMetadataReport {
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const report: MachOMetadataReport = {
+    isMachO: false, fileType: null, commands: [], dylibs: [], symbols: [], issues: [],
+    limitations: ['Static thin Mach-O load-command and symbol-table metadata only; fat slices, chained fixups, code signatures, Objective-C runtime data, and execution behavior are not analyzed.'],
+  }
+  const issue = (message: string) => { if (report.issues.length < 32) report.issues.push(message) }
+  if (b.length < 4) return report
+  const magic = b.readUInt32BE(0)
+  const formats: Record<number, { is64: boolean; little: boolean }> = {
+    0xfeedface: { is64: false, little: false }, 0xcefaedfe: { is64: false, little: true },
+    0xfeedfacf: { is64: true, little: false }, 0xcffaedfe: { is64: true, little: true },
+  }
+  const format = formats[magic]
+  if (!format) return report
+  report.isMachO = true
+  const { is64, little } = format
+  const headerSize = is64 ? 32 : 28
+  if (b.length < headerSize) { issue('Mach-O header is truncated.'); return report }
+  const u32 = (at: number) => little ? b.readUInt32LE(at) : b.readUInt32BE(at)
+  const fileTypes: Record<number, string> = {
+    1: 'object', 2: 'executable', 3: 'fixed VM library', 4: 'core', 5: 'preloaded executable',
+    6: 'dylib', 7: 'dynamic linker', 8: 'bundle', 9: 'dylib stub', 10: 'DSYM',
+  }
+  report.fileType = fileTypes[u32(12)] ?? `unknown (filetype ${u32(12)})`
+  const commandCount = u32(16)
+  const commandBytes = u32(20)
+  if (commandCount > Math.min(maxItems, 4096) || headerSize + commandBytes > b.length) {
+    issue('Mach-O load-command area exceeds available bytes or configured scan limit.')
+    return report
+  }
+  let cursor = headerSize
+  let symtab: { symbolOffset: number; symbolCount: number; stringOffset: number; stringSize: number } | null = null
+  const commandNames: Record<number, string> = {
+    0x1: 'LC_SEGMENT', 0x2: 'LC_SYMTAB', 0x5: 'LC_UNIXTHREAD', 0x6: 'LC_LOADFVMLIB',
+    0x7: 'LC_IDFVMLIB', 0x8: 'LC_IDENT', 0x9: 'LC_FVMFILE', 0xb: 'LC_DYSYMTAB',
+    0xc: 'LC_LOAD_DYLIB', 0xd: 'LC_ID_DYLIB', 0xe: 'LC_LOAD_DYLINKER',
+    0xf: 'LC_ID_DYLINKER', 0x10: 'LC_PREBOUND_DYLIB', 0x18: 'LC_LOAD_WEAK_DYLIB',
+    0x1b: 'LC_UUID', 0x1f: 'LC_REEXPORT_DYLIB', 0x20: 'LC_LAZY_LOAD_DYLIB',
+    0x22: 'LC_DYLD_INFO', 0x23: 'LC_LOAD_UPWARD_DYLIB', 0x24: 'LC_VERSION_MIN_MACOSX',
+    0x25: 'LC_VERSION_MIN_IPHONEOS', 0x26: 'LC_FUNCTION_STARTS', 0x29: 'LC_DATA_IN_CODE',
+    0x2a: 'LC_SOURCE_VERSION', 0x2b: 'LC_DYLIB_CODE_SIGN_DRS', 0x2c: 'LC_ENCRYPTION_INFO',
+    0x2d: 'LC_DYLD_INFO_ONLY', 0x32: 'LC_BUILD_VERSION', 0x80000028: 'LC_MAIN',
+    0x8000001f: 'LC_REEXPORT_DYLIB', 0x80000018: 'LC_LOAD_WEAK_DYLIB',
+    0x80000023: 'LC_LOAD_UPWARD_DYLIB', 0x80000022: 'LC_DYLD_INFO_ONLY',
+  }
+  for (let i = 0; i < commandCount; i++) {
+    if (cursor + 8 > headerSize + commandBytes || cursor + 8 > b.length) { issue('Load-command header is truncated.'); break }
+    const rawCommand = u32(cursor)
+    const command = rawCommand & 0x7fffffff
+    const size = u32(cursor + 4)
+    if (size < 8 || cursor + size > headerSize + commandBytes || cursor + size > b.length) {
+      issue(`Load command ${i} has an invalid or truncated size.`)
+      break
+    }
+    report.commands.push(commandNames[rawCommand] ?? commandNames[command] ?? `LC_UNKNOWN(0x${rawCommand.toString(16)})`)
+    const dylibCommands = new Set([0xc, 0xd, 0x18, 0x1f, 0x20, 0x23])
+    if (dylibCommands.has(rawCommand) || dylibCommands.has(command)) {
+      if (size >= 24) {
+        const nameOffset = u32(cursor + 8)
+        if (nameOffset >= 8 && nameOffset < size) {
+          const start = cursor + nameOffset
+          const end = b.indexOf(0, start)
+          if (end >= start && end < cursor + size && end - start <= 1024) {
+            const name = b.toString('utf8', start, end)
+            if (name && report.dylibs.length < maxItems) report.dylibs.push(name)
+          } else issue('A dylib load command has an invalid or unterminated name.')
+        } else issue('A dylib load command name offset is outside its command.')
+      } else issue('A dylib load command is too short.')
+    }
+    if (command === 2) {
+      if (size < 24) issue('LC_SYMTAB command is truncated.')
+      else symtab = { symbolOffset: u32(cursor + 8), symbolCount: u32(cursor + 12), stringOffset: u32(cursor + 16), stringSize: u32(cursor + 20) }
+    }
+    cursor += size
+  }
+  if (symtab) {
+    const entrySize = is64 ? 16 : 12
+    const count = Math.min(symtab.symbolCount, maxItems)
+    if (symtab.symbolOffset + count * entrySize > b.length || symtab.stringOffset + symtab.stringSize > b.length) {
+      issue('Mach-O symbol or string table is outside available file data.')
+    } else {
+      for (let i = 0; i < count; i++) {
+        const at = symtab.symbolOffset + i * entrySize
+        const nameIndex = u32(at)
+        if (nameIndex === 0 || nameIndex >= symtab.stringSize) continue
+        const start = symtab.stringOffset + nameIndex
+        const end = b.indexOf(0, start)
+        if (end < start || end >= symtab.stringOffset + symtab.stringSize || end - start > 512) {
+          issue('A Mach-O symbol name is invalid or unterminated.')
+          continue
+        }
+        const type = b[at + 4] ?? 0
+        const section = b[at + 5] ?? 0
+        report.symbols.push({ name: b.toString('utf8', start, end), type, section, external: (type & 1) !== 0 })
+      }
+      if (symtab.symbolCount > count) issue('Symbol scan stopped at the configured item limit.')
+    }
+  }
+  return report
+}
