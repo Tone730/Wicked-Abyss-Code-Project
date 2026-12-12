@@ -144,7 +144,19 @@ export function startMetadataCapture(interfaceId: string, onPacket: (packet: Cap
   }
   proc.stderr.on('data', (chunk: string) => { stderr = (stderr + chunk).slice(-2_000) })
   proc.once('error', error => finish(error.message))
-  proc.once('close', code => finish(stopRequested || code === 0 ? 'Capture stopped.' : (stderr.trim() || `TShark exited with code ${code ?? 'unknown'}.`)))
+  proc.once('close', code => {
+    // TShark can exit with a final record that has no trailing newline. Flush
+    // it only while this process still owns the shared capture buffer; an
+    // earlier spawn error may already have allowed another capture to start.
+    if (child === proc) {
+      if (buffer.length > 0 && buffer.length <= MAX_LINE) {
+        const packet = parsePacketLine(buffer.replace(/\\r$/, ''), includeDnsNames)
+        if (packet) onPacket(packet)
+      }
+      buffer = ''
+    }
+    finish(stopRequested || code === 0 ? 'Capture stopped.' : (stderr.trim() || `TShark exited with code ${code ?? 'unknown'}.`))
+  })
 }
 
 export function stopMetadataCapture(): void {
