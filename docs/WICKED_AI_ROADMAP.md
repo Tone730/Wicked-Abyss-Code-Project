@@ -173,13 +173,13 @@ Do not remove or silently change these working capabilities during the rebrand.
 | Workspace permissions | Existing foundation; requires audit |
 | Local model support | Existing foundation |
 | Memory, skills, Lua plugins, MCP | Existing foundation |
-| Wicked branding/navigation | Planned |
-| Studio architecture | Planned |
+| Wicked branding/navigation | Implemented; desktop runtime verification still required |
+| Studio architecture | Initial Studio Hub implemented; deeper per-studio workflows remain in progress |
 | Ghidra integration | Planned; not verified |
 | REA integration | Planned; interface/license verification required |
-| Defensive malware lab | Planned |
-| Network traffic training | Planned |
-| Game Modification & Security Research Studio | Planned |
-| OSINT enhancements | Planned |
-| Release validation | Requires baseline run |
+| Malware-analysis training | Implemented synthetic/offline lessons; expanded analysis tooling remains planned |
+| Network traffic training | Implemented synthetic exercises, local metadata capture, PCAP/PCAPNG import, filtering, dashboards, alerts, and report/CSV export; desktop runtime verification outstanding |
+| Game Modification & Security Research Studio | Navigation/prompt foundation; deeper workflows planned |
+| OSINT enhancements | Navigation/prompt foundation; deeper workflows planned |
+| Release validation | CI typecheck/build passing on recent commits; packaged desktop runtime and Windows hardware testing still required |
 
