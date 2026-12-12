@@ -35,7 +35,7 @@ function TrainingLesson({ onBack }: { onBack: () => void }) {
   const [hintShown, setHintShown] = useState(false)
   const [score, setScore] = useState(0)
   const [answers, setAnswers] = useState<boolean[]>([])
-  const question = LESSON[step]
+  const question = LESSON[step] ?? LESSON[0]
   const complete = step === LESSON.length
   const correct = submitted && selected === question?.answer
 
