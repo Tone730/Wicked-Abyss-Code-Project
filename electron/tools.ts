@@ -2167,8 +2167,12 @@ const inspectGameMeshMaterials: Tool = {
           if (!parsed.path) { maps.push('    ' + map.directive + ': missing filename in map directive'); continue }
           const texturePath = path.resolve(path.dirname(libraryPath), parsed.path)
           if (!isInside(texturePath, ctx.workspace)) { maps.push('    ' + map.directive + ': skipped (path resolves outside workspace): ' + parsed.path); continue }
-          const stat = await fs.promises.stat(texturePath).catch(() => null)
-          maps.push('    ' + map.directive + ': ' + (stat?.isFile() ? 'found' : 'MISSING') + ' — ' + parsed.path)
+          const realTexturePath = await fs.promises.realpath(texturePath).catch(() => null)
+          if (!realTexturePath) { maps.push('    ' + map.directive + ': MISSING — ' + parsed.path); continue }
+          const realWorkspacePath = await fs.promises.realpath(ctx.workspace).catch(() => path.resolve(ctx.workspace))
+          if (!isInside(realTexturePath, realWorkspacePath)) { maps.push('    ' + map.directive + ': skipped (resolved symlink leaves workspace): ' + parsed.path); continue }
+          const stat = await fs.promises.stat(realTexturePath).catch(() => null)
+          maps.push('    ' + map.directive + ': ' + (stat?.isFile() ? 'found' : 'MISSING or not a file') + ' — ' + parsed.path)
         }
         materialDetails.push('  ' + material.name + '\n' + [...props, ...maps].join('\n'))
       }
