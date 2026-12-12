@@ -332,6 +332,29 @@ function registerIpc(): void {
     return { created: true, path: relative }
   })
 
+  handle('workspace:project-entry:rename', async (rootInput: string, relativeInput: string, newNameInput: string) => {
+    if (typeof rootInput !== 'string' || !rootInput.trim() || typeof relativeInput !== 'string' || typeof newNameInput !== 'string') throw new Error('Choose a project entry and new name.')
+    const root = await fs.promises.realpath(path.resolve(rootInput))
+    const relative = relativeInput.replace(/\\/g, '/')
+    const newName = newNameInput.trim()
+    if (!relative || relative.startsWith('/') || /^[a-zA-Z]:/.test(relative) || relative.split('/').some(part => !part || part === '.' || part === '..')) throw new Error('Choose an entry inside the project folder.')
+    if (!newName || newName === '.' || newName === '..' || /[\\/\\0]/.test(newName) || /^[a-zA-Z]:/.test(newName)) throw new Error('Enter a valid name without path separators.')
+    const source = path.resolve(root, ...relative.split('/'))
+    if (!source.startsWith(root + path.sep)) throw new Error('Project entry is outside the workspace.')
+    const actualSource = await fs.promises.realpath(source)
+    if (!actualSource.startsWith(root + path.sep)) throw new Error('Symbolic links outside the project folder are not available.')
+    const parent = path.dirname(actualSource)
+    const actualParent = await fs.promises.realpath(parent)
+    if (actualParent !== root && !actualParent.startsWith(root + path.sep)) throw new Error('Project entry is outside the workspace.')
+    const target = path.join(actualParent, newName)
+    if (target === actualSource) return { renamed: false, path: relative }
+    try { await fs.promises.lstat(target); throw new Error('An entry with that name already exists.') }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error }
+    await fs.promises.rename(actualSource, target)
+    const nextRelative = path.relative(root, target).split(path.sep).join('/')
+    return { renamed: true, path: nextRelative }
+  })
+
   handle('workspace:open', (dir?: string) => {
     const target = typeof dir === 'string' && dir ? dir : workspaceOf(getSettings())
     fs.mkdirSync(target, { recursive: true })
