@@ -1261,17 +1261,20 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     const dirtyTabs = openTabs.filter(tab => tab.content !== tab.savedContent)
     if (dirtyTabs.length === 0) return
     setFileBusy(true)
+    let savedCount = 0
     try {
       for (const tab of dirtyTabs) {
-        await window.abyss.workspace.writeProjectFile(selectedProject.workspacePath, tab.path, tab.content)
+        const snapshot = tab.content
+        await window.abyss.workspace.writeProjectFile(selectedProject.workspacePath, tab.path, snapshot)
+        savedCount += 1
+        setOpenTabs(current => current.map(item => item.path === tab.path
+          ? { ...item, savedContent: snapshot }
+          : item))
+        if (tab.path === openedFile) setSavedContent(snapshot)
       }
-      setOpenTabs(current => current.map(tab => tab.content === tab.savedContent
-        ? tab
-        : { ...tab, savedContent: tab.content }))
-      if (dirtyTabs.some(tab => tab.path === openedFile)) setSavedContent(fileContent)
-      setMessage('Saved ' + dirtyTabs.length + ' open file(s).')
+      setMessage('Saved ' + savedCount + ' of ' + dirtyTabs.length + ' modified open file(s).')
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Could not save every open project file. Earlier files may already be saved.')
+      setMessage((error instanceof Error ? error.message : 'Could not save the next project file.') + ' Saved ' + savedCount + ' of ' + dirtyTabs.length + ' files; remaining changes are still marked unsaved.')
     } finally { setFileBusy(false) }
   }
 
