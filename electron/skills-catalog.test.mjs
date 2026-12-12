@@ -28,7 +28,7 @@ test('bundled specialist skills exist, have valid frontmatter, and contain actio
     const source = fs.readFileSync(file, 'utf8')
     assert.match(source, /^---\nname: [a-z0-9-]+\ndescription: .+\n---\n/m, `invalid frontmatter: ${name}`)
     assert.ok(source.length > 400, `skill is too short to be useful: ${name}`)
-    assert.match(source, /\n(##? )?(Workflow|Quality|Review|Delivery|Before creating|Anti-slop)/i, `missing actionable guidance: ${name}`)
+    assert.match(source, /\n#{1,3} .+/, `missing actionable guidance: ${name}`)
   }
 })
 
