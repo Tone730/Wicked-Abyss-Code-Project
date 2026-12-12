@@ -1525,10 +1525,13 @@ const mediaCapabilities: Tool = {
     })
     const subtitleFilters = spawnSync('ffmpeg', ['-hide_banner', '-filters'], { encoding: 'utf8', timeout: 3000, windowsHide: true })
     const subtitleFilterAvailable = !subtitleFilters.error && subtitleFilters.status === 0 && /\bsubtitles\b/.test(subtitleFilters.stdout || '')
+    const filterList = subtitleFilters.stdout || ''
+    const drawtextAvailable = !subtitleFilters.error && subtitleFilters.status === 0 && /\bdrawtext\b/.test(filterList)
+    const gifPaletteAvailable = !subtitleFilters.error && subtitleFilters.status === 0 && /\bpalettegen\b/.test(filterList) && /\bpaletteuse\b/.test(filterList)
     const encoders = spawnSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8', timeout: 3000, windowsHide: true })
     const h264Available = !encoders.error && encoders.status === 0 && /\blibx264\b/.test(encoders.stdout || '')
     const availableCount = results.filter(line => line.includes(': available')).length
-    return { text: `Local creative backends: ${availableCount}/${candidates.length} detected\n${results.join('\n')}\n- FFmpeg subtitles/libass filter: ${subtitleFilterAvailable ? 'available' : 'not detected'}\n- FFmpeg libx264 encoder: ${h264Available ? 'available' : 'not detected'}\n\nAnimated ASCII HTML playback is built into Wicked AI and works offline. Subtitle burn-in requires both FFmpeg subtitle filter and an H.264 encoder. This is a PATH/filter check only; it does not verify optional model weights, codecs, GPU support, or full runtime compatibility.` }
+    return { text: `Local creative backends: ${availableCount}/${candidates.length} detected\n${results.join('\n')}\n- FFmpeg subtitles/libass filter: ${subtitleFilterAvailable ? 'available' : 'not detected'}\n- FFmpeg drawtext filter: ${drawtextAvailable ? 'available' : 'not detected'}\n- FFmpeg GIF palette filters: ${gifPaletteAvailable ? 'available' : 'not detected'}\n- FFmpeg libx264 encoder: ${h264Available ? 'available' : 'not detected'}\n\nAnimated ASCII HTML playback is built into Wicked AI and works offline. Subtitle burn-in requires both FFmpeg subtitle filter and an H.264 encoder. This is a PATH/filter check only; it does not verify optional model weights, codecs, GPU support, or full runtime compatibility.` }
   },
 }
 
