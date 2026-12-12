@@ -22,7 +22,8 @@ export function discoverGhidra(input: GhidraDiscoveryInput): GhidraDiscoveryResu
   const headlessNames = windows ? ['analyzeHeadless.bat', 'analyzeHeadless'] : ['analyzeHeadless']
   const roots = [...new Set([input.home, ...(input.commonRoots ?? []), ...(input.pathEntries ?? [])]
     .filter((value): value is string => typeof value === 'string' && value.trim().length > 0)
-    .map(value => value.trim()))]
+    .map(value => value.trim().replace(/[\\/]+$/, ''))
+    .filter(Boolean))]
   const evidence: string[] = []
   let detectedHome: string | null = null
   let launcher: string | null = null
