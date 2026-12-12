@@ -52,6 +52,14 @@ test('creative player exports use rollback-safe atomic file replacement', () => 
   ]) assert.ok(tools.includes(snippet), `missing atomic export behavior: ${snippet}`)
 })
 
+test('native ASCII renderer is registered for actual GIF and MP4 output', () => {
+  assert.match(tools, /name: 'ascii_sequence_render'/)
+  assert.match(tools, /buildAsciiRenderFilters/)
+  assert.match(tools, /palettegen=stats_mode=diff/)
+  assert.match(tools, /'libx264'/)
+  assert.match(tools, /commitBinaryAtomically/)
+})
+
 test('frame-to-ASCII export uses rollback-safe atomic replacement', () => {
   const start = tools.indexOf('const framesToAscii: Tool = {')
   const end = tools.indexOf('const imageToAscii: Tool = {', start)
