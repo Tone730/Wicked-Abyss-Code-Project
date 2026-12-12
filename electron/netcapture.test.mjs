@@ -101,6 +101,7 @@ test('capture interface IDs are bounded numeric identifiers', () => {
 test('capture exit messages explain common Windows capture permission failures', () => {
   assert.match(captureExitMessage(2, 'You do not have permission to capture on that device', false), /Npcap.*permission/i)
   assert.match(captureExitMessage(2, 'The NPF driver is not running', false), /Npcap.*permission/i)
+  assert.match(captureExitMessage(2, "The NPF driver isn't running", false), /Npcap.*permission/i)
   assert.equal(captureExitMessage(0, '', false), 'Capture stopped.')
   assert.equal(captureExitMessage(1, 'unexpected TShark failure', false), 'unexpected TShark failure')
   assert.equal(captureExitMessage(1, 'permission denied', true), 'Capture stopped.')
