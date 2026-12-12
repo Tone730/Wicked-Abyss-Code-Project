@@ -825,10 +825,17 @@ const videoToAscii: Tool = {
       }
     })
     child.stderr?.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString('utf8')).slice(-6000) })
-    const exitCode = await new Promise<number>((resolve, reject) => {
-      child.once('error', reject)
-      child.once('close', code => resolve(code ?? -1))
-    }).finally(() => ctx.signal.removeEventListener('abort', abort))
+    let exitCode = -1
+    try {
+      exitCode = await new Promise<number>((resolve, reject) => {
+        child.once('error', reject)
+        child.once('close', code => resolve(code ?? -1))
+      })
+    } catch (error) {
+      throw new ToolError(`Could not start FFmpeg: ${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      ctx.signal.removeEventListener('abort', abort)
+    }
     if (ctx.signal.aborted) throw new ToolError('Video-to-ASCII conversion was cancelled.')
     if (exitCode !== 0) throw new ToolError(`FFmpeg failed (exit ${exitCode}). Is FFmpeg installed and on PATH? ${stderr.trim()}`)
     if (!frames.length) throw new ToolError('FFmpeg produced no video frames.')
