@@ -248,6 +248,12 @@ async function executeTool(
     }
   }
 
+  // A user may approve at the same moment the run is cancelled. Re-check here
+  // so a late approval can never start a command or other tool after cancellation.
+  if (run.controller.signal.aborted) {
+    return result(cancelledText, { status: 'cancelled', durationMs: 0 }, tool.kind)
+  }
+
   emit({ type: 'tool-start', chatId: chat.id, toolUseId: use.id })
   const started = Date.now()
   let buffered = ''
