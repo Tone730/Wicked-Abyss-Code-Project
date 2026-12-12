@@ -65,7 +65,6 @@ export async function readCaptureFile(filePath: string, includeDnsNames = false)
         protocol: fields[9] || 'Unknown',
         length: fields[10] || '',
         ...(includeDnsNames && fields[11] ? { dnsQueryName: fields[11] } : {}),
-            ...(includeDnsNames && (fields[12] || fields[13]) ? { dnsAnswerIp: fields[12] || fields[13] } : {}),
         ...(includeDnsNames && (fields[12] || fields[13]) ? { dnsAnswerIp: fields[12] || fields[13] } : {}),
       }]
     })
@@ -90,7 +89,7 @@ export function startMetadataCapture(interfaceId: string, onPacket: (packet: Cap
     '-e', 'ip.src', '-e', 'ipv6.src', '-e', 'ip.dst', '-e', 'ipv6.dst',
     '-e', 'tcp.srcport', '-e', 'udp.srcport', '-e', 'tcp.dstport', '-e', 'udp.dstport',
     '-e', '_ws.col.Protocol', '-e', 'frame.len',
-    ...(includeDnsNames ? ['-e', 'dns.qry.name'] : []),
+    ...(includeDnsNames ? ['-e', 'dns.qry.name', '-e', 'dns.a', '-e', 'dns.aaaa'] : []),
   ]
   const proc = spawn('tshark', args, { windowsHide: true, stdio: 'pipe' })
   child = proc
@@ -117,6 +116,7 @@ export function startMetadataCapture(interfaceId: string, onPacket: (packet: Cap
             protocol: fields[9] || 'Unknown',
             length: fields[10] || '',
             ...(includeDnsNames && fields[11] ? { dnsQueryName: fields[11] } : {}),
+            ...(includeDnsNames && (fields[12] || fields[13]) ? { dnsAnswerIp: fields[12] || fields[13] } : {}),
           }
           onPacket(packet)
         }
