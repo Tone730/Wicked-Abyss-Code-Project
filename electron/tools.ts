@@ -2545,6 +2545,9 @@ const inspectBinaryHeaderTool: Tool = {
       ...(elf ? [
         `ELF sections (${elf.sections.length}): ${elf.sections.join(', ') || 'none found'}`,
         `ELF shared-library dependencies (${elf.dependencies.length}): ${elf.dependencies.join(', ') || 'none found'}`,
+        `ELF SONAME: ${elf.soname ?? 'not identified'}`,
+        `ELF RPATH entries (${elf.rpaths.length}): ${elf.rpaths.join(', ') || 'none found'}`,
+        `ELF RUNPATH entries (${elf.runpaths.length}): ${elf.runpaths.join(', ') || 'none found'}`,
         `ELF symbols (${elf.symbols.length}): ${elf.symbols.map(symbol => `${symbol.name} [${symbol.binding} ${symbol.type}${symbol.defined ? '' : ', undefined'}]`).join(', ') || 'none found'}`,
         `ELF unresolved symbols (${elf.symbols.filter(symbol => !symbol.defined).length}): ${elf.symbols.filter(symbol => !symbol.defined).map(symbol => symbol.name).join(', ') || 'none found'}`,
         `ELF defined symbols (${elf.symbols.filter(symbol => symbol.defined).length}): ${elf.symbols.filter(symbol => symbol.defined).map(symbol => symbol.name).join(', ') || 'none found'}`,
@@ -2687,6 +2690,9 @@ const buildReconstructionDossier: Tool = {
       ...(elf ? [
         '- ELF sections: ' + (elf.sections.join(', ') || 'none found'),
         '- ELF shared-library dependencies: ' + (elf.dependencies.join(', ') || 'none found'),
+        '- ELF SONAME: ' + (elf.soname ?? 'not identified'),
+        '- ELF RPATH entries: ' + (elf.rpaths.join(', ') || 'none found'),
+        '- ELF RUNPATH entries: ' + (elf.runpaths.join(', ') || 'none found'),
         '- ELF symbols: ' + (elf.symbols.map(item => item.name + ' [' + item.binding + ' ' + item.type + (item.defined ? '' : ', undefined') + ']').join(', ') || 'none found'),
         '- ELF unresolved symbols: ' + (elf.symbols.filter(item => !item.defined).map(item => item.name).join(', ') || 'none found'),
         '- ELF defined symbols: ' + (elf.symbols.filter(item => item.defined).map(item => item.name).join(', ') || 'none found'),
