@@ -139,3 +139,23 @@ test('OBJ UV inspection tool is registered and explicitly diagnostic-only', () =
   const registry = tools.slice(tools.lastIndexOf('export const TOOLS'), tools.indexOf('export function findTool'))
   assert.ok(registry.includes('inspectGameMeshUvs'), 'UV inspection tool must be registered')
 })
+
+
+test('MTL texture path parser handles common map options and preserves spaced filenames', () => {
+  const start = shared.indexOf('export function parseMtlTexturePath')
+  const end = shared.indexOf('export interface ObjUvReport', start)
+  assert.ok(start >= 0 && end > start, 'MTL texture path parser not found')
+  const implementation = shared.slice(start, end)
+  for (const term of ['-o', '-s', '-t', '-mm', 'authoredValue', 'tokens.slice(i)']) assert.ok(implementation.includes(term), 'MTL parser missing ' + term)
+})
+
+test('OBJ material inspection checks texture files relative to MTL and skips workspace escapes', () => {
+  const start = tools.indexOf('const inspectGameMeshMaterials: Tool = {')
+  const end = tools.indexOf('const inspectGameMeshUvs: Tool = {', start)
+  assert.ok(start >= 0 && end > start, 'OBJ material inspection tool not found')
+  const implementation = tools.slice(start, end)
+  assert.ok(implementation.includes('parseMtlTexturePath(map.directive, map.value)'))
+  assert.ok(implementation.includes('path.dirname(libraryPath)'))
+  assert.ok(implementation.includes('isInside(texturePath, ctx.workspace)'))
+  assert.ok(implementation.includes("'MISSING'"))
+})
