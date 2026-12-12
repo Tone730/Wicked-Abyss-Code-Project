@@ -293,7 +293,7 @@ const NETWORK_PROTOCOL_GUIDE = [
   { name: 'HTTP', ports: 'Often TCP 80', purpose: 'Web application protocol without TLS protection by itself. A successful response is not a trust verdict.' },
   { name: 'TLS / HTTPS', ports: 'HTTPS often TCP 443', purpose: 'Protects application traffic in transit. Encryption alone does not establish that a destination is safe.' },
   { name: 'SSH', ports: 'Often TCP 22', purpose: 'Encrypted remote administration and file transfer. Validate account, source device, destination, and authorization.' },
-].join('\n');
+];
 function NetworkTrafficLesson({ onBack }: { onBack: () => void }) {
   const [step, setStep] = useState(0)
   const [selected, setSelected] = useState<number | null>(null)
