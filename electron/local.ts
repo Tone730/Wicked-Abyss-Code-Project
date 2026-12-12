@@ -45,6 +45,39 @@ export function localRoot(): string {
 const serverExe = () => path.join(localRoot(), 'llama', 'llama-server.exe')
 const modelsDir = () => path.join(localRoot(), 'models')
 
+/** Read-only local model diagnostics; never starts a process or modifies model files. */
+export function localDiagnostics(): {
+  root: string
+  serverPath: string
+  serverAvailable: boolean
+  modelsPath: string
+  modelsDirectoryAvailable: boolean
+  modelCount: number
+  models: string[]
+} {
+  const root = localRoot()
+  const executable = serverExe()
+  const directory = modelsDir()
+  let models: string[] = []
+  try {
+    models = fs.readdirSync(directory)
+      .filter(file => file.toLowerCase().endsWith('.gguf') && !/mmproj|imatrix/i.test(file))
+      .map(file => LOCAL_PREFIX + file.slice(0, -'.gguf'.length))
+      .sort((a, b) => a.localeCompare(b))
+  } catch {
+    // Missing or unreadable model folders are reported as unavailable.
+  }
+  return {
+    root,
+    serverPath: executable,
+    serverAvailable: fs.existsSync(executable),
+    modelsPath: directory,
+    modelsDirectoryAvailable: fs.existsSync(directory),
+    modelCount: models.length,
+    models,
+  }
+}
+
 /** Context length the running local server was started with. */
 export function contextLimit(): number {
   return launchTune().ctx
