@@ -25,16 +25,17 @@ export function videoFrameToAscii(
 
 
 /** Build time-gated drawtext filters. Frame text files are staged beside the FFmpeg process. */
-export function buildAsciiRenderFilters(frameCount: number, fps: number, fontFile: string, fontSize: number): string {
+export function buildAsciiRenderFilters(frameCount: number, fps: number, fontFile: string, fontSize: number, fontColor = 'white'): string {
   if (!Number.isInteger(frameCount) || frameCount < 1 || frameCount > 600) throw new Error('ASCII render requires 1–600 frames.')
   if (!Number.isFinite(fps) || fps < 0.1 || fps > 30) throw new Error('ASCII render FPS must be between 0.1 and 30.')
   if (!Number.isInteger(fontSize) || fontSize < 8 || fontSize > 64) throw new Error('ASCII render font size must be 8–64.')
+  if (!/^(white|#[0-9a-f]{6})$/i.test(fontColor)) throw new Error('ASCII render font color must be white or a six-digit RGB hex value.')
   const escapedFont = fontFile.replace(/\\/g, '/').replace(/:/g, '\\\\:').replace(/'/g, "\\\\'").replace(/,/g, '\\\\,').replace(/\\[/g, '\\\\[').replace(/\\]/g, '\\\\]')
   return Array.from({ length: frameCount }, (_, index) => {
     const start = (index / fps).toFixed(6)
     const end = ((index + 1) / fps).toFixed(6)
     const file = `frame-${String(index + 1).padStart(4, '0')}.txt`
-    return `drawtext=fontfile='${escapedFont}':fontsize=${fontSize}:fontcolor=white:x=(w-text_w)/2:y=(h-text_h)/2:line_spacing=1:expansion=none:textfile=${file}:enable=gte(t\\\\,${start})*lt(t\\\\,${end})`
+    return `drawtext=fontfile='${escapedFont}':fontsize=${fontSize}:fontcolor=${fontColor}:x=(w-text_w)/2:y=(h-text_h)/2:line_spacing=1:expansion=none:textfile=${file}:enable=gte(t\\\\,${start})*lt(t\\\\,${end})`
   }).join(',')
 }
 
