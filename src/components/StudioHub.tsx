@@ -479,12 +479,6 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [running, setRunning] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-  const [selectedProject, setSelectedProject] = useState<StudioProject | null>(null)
-  const [entries, setEntries] = useState<{ name: string; path: string; directory: boolean; size: number }[]>([])
-  const [folder, setFolder] = useState('')
-  const [openedFile, setOpenedFile] = useState('')
-  const [fileContent, setFileContent] = useState('')
-  const [fileBusy, setFileBusy] = useState(false)
   const [savedContent, setSavedContent] = useState('')
   const [selectedProject, setSelectedProject] = useState<StudioProject | null>(null)
   const [entries, setEntries] = useState<{ name: string; path: string; directory: boolean; size: number }[]>([])
@@ -1067,6 +1061,13 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [message, setMessage] = useState('')
+  const [selectedProject, setSelectedProject] = useState<StudioProject | null>(null)
+  const [entries, setEntries] = useState<{ name: string; path: string; directory: boolean; size: number }[]>([])
+  const [folder, setFolder] = useState('')
+  const [openedFile, setOpenedFile] = useState('')
+  const [fileContent, setFileContent] = useState('')
+  const [fileBusy, setFileBusy] = useState(false)
+  const [savedContent, setSavedContent] = useState('')
 
   useEffect(() => {
     try { localStorage.setItem(STUDIO_PROJECTS_KEY, JSON.stringify(projects)) }
