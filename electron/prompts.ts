@@ -163,11 +163,10 @@ export function subagentPrompt(opts: { name: string; instructions: string; works
     opts.canRun
       ? 'Herramientas: puedes leer archivos, buscar y ejecutar comandos (para compilar o probar). No edites archivos.'
       : 'Herramientas: solo puedes leer archivos y buscar. No puedes ejecutar comandos ni editar.',
-    `Termina SIEMPRE con una línea exacta, sola:
+    `Escribe primero el informe y, si hay problemas, una lista numerada con archivo, línea, qué falla y cómo arreglarlo. Termina SIEMPRE con una única línea exacta, sola, al final del informe:
 VEREDICTO: APROBADO
 o bien
 VEREDICTO: CORREGIR
-seguida de una lista numerada de problemas concretos (archivo, línea, qué falla, cómo arreglarlo).
 Escribe el informe en ${opts.language === 'en' ? 'inglés' : 'español'}.`,
   ].join('\n\n')
 }
