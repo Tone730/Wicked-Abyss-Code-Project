@@ -394,6 +394,79 @@ export function analyzeMtlMaterials(source: string): MtlMaterial[] {
 }
 
 
+export interface ObjUvReport {
+  textureCoordinates: number
+  faces: number
+  corners: number
+  cornersWithoutUv: number
+  facesWithoutUv: number
+  outOfRangeReferences: number
+  degenerateUvTriangles: number
+  uvBounds: { min: [number, number]; max: [number, number] } | null
+  notes: string[]
+}
+
+/** Inspect Wavefront per-corner texture coordinates; does not modify or unwrap UVs. */
+export function analyzeObjUvs(source: string): ObjUvReport {
+  const lines = source.replace(/\r\n?/g, '\n').split('\n')
+  const uvs: Array<[number, number]> = []
+  const faces: string[][] = []
+  for (const raw of lines) {
+    const line = raw.trim()
+    if (!line || line.startsWith('#')) continue
+    const parts = line.split(/\s+/)
+    if (parts[0] === 'vt') {
+      const u = Number(parts[1]), v = Number(parts[2])
+      if (parts.length < 3 || !Number.isFinite(u) || !Number.isFinite(v)) throw new Error('Invalid texture-coordinate record.')
+      uvs.push([u, v])
+    } else if (parts[0] === 'f') faces.push(parts.slice(1))
+  }
+  let corners = 0, cornersWithoutUv = 0, facesWithoutUv = 0, outOfRangeReferences = 0, degenerateUvTriangles = 0
+  const used = new Set<number>()
+  const resolve = (raw: string): number | null => {
+    if (!raw) return null
+    const value = Number(raw)
+    if (!Number.isInteger(value) || value === 0) throw new Error('Invalid texture-coordinate index.')
+    const index = value > 0 ? value - 1 : uvs.length + value
+    if (index < 0 || index >= uvs.length) throw new Error('Texture-coordinate index is out of range.')
+    return index
+  }
+  for (const face of faces) {
+    const indices = face.map(token => {
+      corners++
+      const index = resolve(token.split('/')[1] ?? '')
+      if (index === null) cornersWithoutUv++
+      else used.add(index)
+      return index
+    })
+    if (indices.every(index => index === null)) facesWithoutUv++
+    for (let i = 1; i < indices.length - 1; i++) {
+      const a = indices[0], b = indices[i], c = indices[i + 1]
+      if (a === null || b === null || c === null) continue
+      const p = uvs[a]!, q = uvs[b]!, r = uvs[c]!
+      const area2 = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+      if (Math.abs(area2) <= 1e-12) degenerateUvTriangles++
+    }
+  }
+  for (const index of used) {
+    const uv = uvs[index]!
+    if (uv[0] < 0 || uv[0] > 1 || uv[1] < 0 || uv[1] > 1) outOfRangeReferences++
+  }
+  const coords = [...used].map(index => uvs[index]!)
+  const uvBounds = coords.length ? {
+    min: [Math.min(...coords.map(uv => uv[0])), Math.min(...coords.map(uv => uv[1]))] as [number, number],
+    max: [Math.max(...coords.map(uv => uv[0])), Math.max(...coords.map(uv => uv[1]))] as [number, number],
+  } : null
+  const notes: string[] = []
+  if (!uvs.length) notes.push('No texture-coordinate records were found.')
+  if (cornersWithoutUv) notes.push('Some face corners have no UV assignment.')
+  if (outOfRangeReferences) notes.push('UVs outside 0..1 may be intentional tiling or atlas coordinates.')
+  if (degenerateUvTriangles) notes.push('Zero-area UV triangles can cause texture pinching or missing texels.')
+  if (!notes.length) notes.push('No missing, out-of-range, or zero-area UV issues were detected by these checks.')
+  return { textureCoordinates: uvs.length, faces: faces.length, corners, cornersWithoutUv, facesWithoutUv, outOfRangeReferences, degenerateUvTriangles, uvBounds, notes }
+}
+
+
 export interface ObjLodLevel {
   ratio: number
   targetTriangles: number
