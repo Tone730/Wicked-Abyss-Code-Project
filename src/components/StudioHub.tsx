@@ -308,6 +308,32 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
+  // Derived dashboard metrics are calculated only from the bounded, in-memory
+  // metadata list. No packet contents are collected or persisted.
+  const protocolCounts = packets.reduce<Record<string, number>>((counts, packet) => {
+    const name = packet.protocol || 'Unknown'
+    counts[name] = (counts[name] ?? 0) + 1
+    return counts
+  }, {})
+  const topProtocols = Object.entries(protocolCounts).sort((a, b) => b[1] - a[1]).slice(0, 5)
+  const peerCount = new Set(packets.flatMap(packet => [packet.source, packet.destination]).filter(Boolean)).size
+  const totalBytes = packets.reduce((sum, packet) => sum + (Number(packet.length) || 0), 0)
+  const destinationPortCounts = packets.reduce<Record<string, number>>((counts, packet) => {
+    const port = packet.destinationPort
+    if (port) counts[port] = (counts[port] ?? 0) + 1
+    return counts
+  }, {})
+  const topPorts = Object.entries(destinationPortCounts).sort((a, b) => b[1] - a[1]).slice(0, 5)
+  const tcpPortFanout = packets.reduce<Record<string, Set<string>>>((groups, packet) => {
+    if (packet.protocol.toUpperCase().includes('TCP') && packet.destination && packet.destinationPort) {
+      groups[packet.destination] ??= new Set<string>()
+      groups[packet.destination]!.add(packet.destinationPort)
+    }
+    return groups
+  }, {})
+  const scanLikePeers = Object.entries(tcpPortFanout).filter(([, ports]) => ports.size >= 6)
+  const unknownCount = packets.filter(packet => !packet.protocol || packet.protocol === 'Unknown').length
+
   const refresh = async () => {
     setError('')
     try {
@@ -372,6 +398,24 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       {error && <p role="alert" className="mb-3 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">{error}</p>}
       {message && <p role="status" className="mb-3 rounded-lg border border-line bg-primary p-3 text-xs text-fg-2">{message}</p>}
       <div className="mb-3 flex items-center justify-between text-xs text-fg-3"><span>{running ? 'Capture active' : 'Capture stopped'}</span><span>{packets.length} recent packets · max 150 shown</span></div>
+      <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-4">
+        {[{ label: 'Packets observed', value: packets.length.toLocaleString() }, { label: 'Metadata volume', value: totalBytes.toLocaleString() + ' B' }, { label: 'Unique endpoints', value: peerCount.toLocaleString() }, { label: 'Protocols seen', value: Object.keys(protocolCounts).length.toLocaleString() }].map(metric => <div key={metric.label} className="rounded-xl border border-line bg-primary p-3"><p className="m-0 text-[10px] text-fg-3">{metric.label}</p><p className="mb-0 mt-1 text-lg font-semibold tabular-nums text-fg">{metric.value}</p></div>)}
+      </div>
+      <div className="mb-4 grid gap-3 md:grid-cols-2">
+        <div className="rounded-xl border border-line bg-primary p-3">
+          <h4 className="mb-3 mt-0 text-xs font-semibold text-fg">Protocol distribution</h4>
+          {topProtocols.length ? <div className="grid gap-2">{topProtocols.map(([name, count]) => <div key={name}><div className="mb-1 flex justify-between gap-2 text-[10px]"><span className="truncate text-fg-2">{name}</span><span className="tabular-nums text-fg-3">{count}</span></div><div className="h-1.5 overflow-hidden rounded-full bg-hover"><div className="h-full rounded-full bg-accent" style={{ width: `${(count / packets.length) * 100}%` }} /></div></div>)}</div> : <p className="m-0 text-xs text-fg-3">Protocol counts appear when packets arrive.</p>}
+        </div>
+        <div className="rounded-xl border border-line bg-primary p-3">
+          <h4 className="mb-3 mt-0 text-xs font-semibold text-fg">Destination ports</h4>
+          {topPorts.length ? <div className="grid gap-2">{topPorts.map(([port, count]) => <div key={port} className="flex items-center justify-between text-[11px]"><span className="font-mono text-fg-2">{port}</span><span className="tabular-nums text-fg-3">{count} packets</span></div>)}</div> : <p className="m-0 text-xs text-fg-3">Port counts appear when TCP/UDP packets arrive.</p>}
+        </div>
+      </div>
+      <div className="mb-4 rounded-xl border border-line bg-primary p-3">
+        <h4 className="mb-2 mt-0 text-xs font-semibold text-fg">Explainable traffic signals</h4>
+        {scanLikePeers.length ? <div className="grid gap-2">{scanLikePeers.map(([peer, ports]) => <p key={peer} className="m-0 rounded-lg border border-amber-500/30 bg-amber-500/5 p-2 text-[11px] leading-relaxed text-fg-2"><strong className="text-amber-300">Scan-like pattern to {peer}:</strong> {ports.size} distinct TCP destination ports appear in the recent sample. This can also be authorized inventory or health checking; verify device, process, and maintenance context.</p>)}</div> : <p className="m-0 text-[11px] leading-relaxed text-fg-3">No scan-like multi-port pattern detected in the current sample. {unknownCount ? `${unknownCount} packets have an unknown protocol label; verify capture decoding and application context.` : 'A quiet signal panel is not proof that a network is safe.'}</p>}
+        <p className="mb-0 mt-2 text-[10px] text-fg-3">Signals use only the latest {packets.length} displayed packet records. They are investigation leads, not threat verdicts.</p>
+      </div>
       <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full min-w-[680px] border-collapse text-left text-[11px]">
           <thead className="bg-hover text-fg-3"><tr>{['Time', 'Source', 'Destination', 'Protocol', 'Ports', 'Bytes'].map(label => <th key={label} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
