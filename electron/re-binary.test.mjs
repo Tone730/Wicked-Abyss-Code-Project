@@ -45,6 +45,52 @@ test('identifies ELF byte order and architecture from a bounded header', () => {
   }
 })
 
+function makeElf64WithDynamicMetadata() {
+  const bytes = Buffer.alloc(512)
+  bytes.set([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1])
+  bytes.writeUInt16LE(3, 16)
+  bytes.writeUInt16LE(62, 18)
+  bytes.writeUInt32LE(1, 20)
+  bytes.writeBigUInt64LE(64n, 40)
+  bytes.writeUInt16LE(64, 52)
+  bytes.writeUInt16LE(64, 58)
+  bytes.writeUInt16LE(3, 60)
+  bytes.writeUInt16LE(0, 62)
+  const strings = Buffer.from('\0libexample.so\0$ORIGIN/lib\0$ORIGIN/alt\0')
+  strings.copy(bytes, 256)
+  const dynamic = [
+    [1, 1],
+    [14, 1],
+    [15, 15],
+    [29, 27],
+    [0, 0],
+  ]
+  dynamic.forEach(([tag, value], index) => {
+    bytes.writeBigUInt64LE(BigInt(tag), 320 + index * 16)
+    bytes.writeBigUInt64LE(BigInt(value), 328 + index * 16)
+  })
+  // SHT_STRTAB
+  bytes.writeUInt32LE(3, 128 + 4)
+  bytes.writeBigUInt64LE(256n, 128 + 24)
+  bytes.writeBigUInt64LE(BigInt(strings.length), 128 + 32)
+  // SHT_DYNAMIC, linked to the string table above.
+  bytes.writeUInt32LE(6, 192 + 4)
+  bytes.writeBigUInt64LE(320n, 192 + 24)
+  bytes.writeBigUInt64LE(BigInt(dynamic.length * 16), 192 + 32)
+  bytes.writeUInt32LE(1, 192 + 40)
+  bytes.writeBigUInt64LE(16n, 192 + 56)
+  return bytes
+}
+
+test('extracts ELF DT_NEEDED, SONAME, RPATH, and RUNPATH metadata', () => {
+  const report = inspectElfMetadata(makeElf64WithDynamicMetadata())
+  assert.deepEqual(report.dependencies, ['libexample.so'])
+  assert.equal(report.soname, 'libexample.so')
+  assert.deepEqual(report.rpaths, ['$ORIGIN/lib'])
+  assert.deepEqual(report.runpaths, ['$ORIGIN/alt'])
+  assert.deepEqual(report.issues, [])
+})
+
 test('identifies a thin Mach-O header and its CPU architecture', () => {
   const report = inspectBinaryHeader(makeMachO64())
   assert.equal(report.format, 'Mach-O')
