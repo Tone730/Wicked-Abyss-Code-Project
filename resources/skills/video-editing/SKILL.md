@@ -7,6 +7,8 @@ description: Plan and execute video edits, timelines, transitions, titles, audio
 
 Use for video editing, reels, intros, promos, motion graphics, clips, subtitles, and conversion/export workflows.
 
+Before using optional local media software, call `media_capabilities` and verify that the required backend is available. A PATH detection is not proof that codecs, models, GPU support, or every feature is usable.
+
 ## Workflow
 1. Inspect source media: duration, resolution, frame rate, codec, audio streams, rotation metadata, variable frame rate, and aspect ratio. Preserve originals.
 2. Create an edit decision list before processing: source ranges, order, trims, transitions, titles, audio, captions, aspect ratio, target codec, and delivery constraints.
