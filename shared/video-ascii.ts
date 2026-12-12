@@ -22,3 +22,43 @@ export function videoFrameToAscii(
   }
   return lines.join('\n')
 }
+
+export interface AsciiPlayerOptions {
+  frames: string[]
+  fps: number
+  title?: string
+  theme?: 'dark' | 'light' | 'green'
+}
+
+export function buildAsciiPlayerHtml(options: AsciiPlayerOptions): string {
+  if (!Array.isArray(options.frames) || options.frames.length < 1 || options.frames.length > 600) {
+    throw new Error('ASCII player requires between 1 and 600 frames.')
+  }
+  if (!Number.isFinite(options.fps) || options.fps < 1 || options.fps > 30) {
+    throw new Error('ASCII player FPS must be between 1 and 30.')
+  }
+  const theme = options.theme ?? 'dark'
+  const themes = {
+    dark: { background: '#0b0e14', foreground: '#e7edf7', accent: '#8b9cff', panel: '#151b27' },
+    light: { background: '#f4f6fb', foreground: '#182033', accent: '#465dd8', panel: '#ffffff' },
+    green: { background: '#020b06', foreground: '#7dff9a', accent: '#2bff70', panel: '#07150b' },
+  }
+  const colors = themes[theme]
+  if (!colors) throw new Error('Unsupported ASCII player theme.')
+  const title = (options.title ?? 'Wicked ASCII Player').replace(/[<>]/g, '').slice(0, 120)
+  const safeFrames = JSON.stringify(options.frames).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+  const safeTitle = title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safeTitle}</title>
+<style>
+:root{color-scheme:${theme === 'light' ? 'light' : 'dark'};font-family:Inter,system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:${colors.background};color:${colors.foreground};display:grid;place-items:center;padding:24px}.player{width:min(100%,1200px);background:${colors.panel};border:1px solid color-mix(in srgb,${colors.foreground} 18%,transparent);border-radius:18px;padding:18px;box-shadow:0 18px 60px #0003}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:16px;margin:0}#frame{overflow:auto;min-height:240px;display:grid;place-items:center;padding:20px;margin:16px 0;border-radius:12px;background:${colors.background};color:${colors.foreground};font:clamp(5px,1vw,12px)/1.12 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre;letter-spacing:0;tab-size:2}.controls{display:grid;grid-template-columns:auto minmax(100px,1fr) auto auto;gap:12px;align-items:center}button,select{border:1px solid color-mix(in srgb,${colors.foreground} 22%,transparent);background:${colors.background};color:inherit;border-radius:9px;padding:9px 13px;font:inherit}button{cursor:pointer}button.primary{background:${colors.accent};color:#fff;border-color:transparent}input{accent-color:${colors.accent};width:100%}.meta{font-size:12px;opacity:.7;margin-top:12px}@media(max-width:620px){.controls{grid-template-columns:1fr 1fr}#frame{justify-content:start}}
+</style></head><body><main class="player"><div class="top"><h1>${safeTitle}</h1><span id="count">Frame 1 / ${options.frames.length}</span></div><pre id="frame" aria-live="off"></pre><div class="controls"><button id="toggle" class="primary" type="button">Play</button><input id="seek" type="range" min="0" max="${options.frames.length - 1}" value="0" aria-label="Frame position"><select id="speed" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select><button id="restart" type="button">Restart</button></div><p class="meta">Animated ASCII · ${options.fps} source FPS · ${options.frames.length} frames · Works offline in this browser</p></main>
+<script>
+const frames=${safeFrames};const sourceFps=${options.fps};const frame=document.getElementById('frame');const count=document.getElementById('count');const seek=document.getElementById('seek');const toggle=document.getElementById('toggle');const speed=document.getElementById('speed');let index=0;let playing=false;let timer=null;
+function show(next){index=Math.max(0,Math.min(frames.length-1,next));frame.textContent=frames[index];seek.value=String(index);count.textContent='Frame '+(index+1)+' / '+frames.length}
+function stop(){playing=false;toggle.textContent='Play';if(timer!==null)clearInterval(timer);timer=null}
+function play(){if(playing)return;if(index>=frames.length-1)show(0);playing=true;toggle.textContent='Pause';timer=setInterval(()=>{if(index>=frames.length-1){stop();return}show(index+1)},1000/(sourceFps*Number(speed.value)))}
+toggle.addEventListener('click',()=>playing?stop():play());seek.addEventListener('input',()=>{show(Number(seek.value));if(playing){stop();play()}});speed.addEventListener('change',()=>{if(playing){stop();play()}});document.getElementById('restart').addEventListener('click',()=>{stop();show(0)});document.addEventListener('keydown',event=>{if(event.code==='Space'&&event.target.tagName!=='INPUT'&&event.target.tagName!=='SELECT'){event.preventDefault();playing?stop():play()}else if(event.code==='ArrowRight')show(index+1);else if(event.code==='ArrowLeft')show(index-1)});show(0);
+</script></body></html>
+`
+}
