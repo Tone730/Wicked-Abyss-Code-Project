@@ -598,6 +598,73 @@ const runCommand: Tool = {
   },
 }
 
+const inspectMediaFile: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'inspect_media_file',
+    description: 'Inspect video/audio file metadata with ffprobe before editing. Reports duration, container, size, video dimensions/frame rate/codec, audio streams, and embedded subtitle streams. Read-only; requires ffprobe on PATH.',
+    input_schema: {
+      type: 'object',
+      properties: { path: { type: 'string', description: 'Media file path, absolute or relative to workspace.' } },
+      required: ['path'],
+    },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const file = resolvePath(str(input, 'path'), ctx.workspace)
+    const stat = await fs.promises.stat(file).catch(() => null)
+    if (!stat?.isFile()) throw new ToolError(`Media file not found: ${file}`)
+    const child = spawn('ffprobe', [
+      '-v', 'error', '-show_entries',
+      'format=filename,format_name,duration,size:stream=index,codec_type,codec_name,width,height,r_frame_rate,avg_frame_rate,sample_rate,channels,channel_layout',
+      '-of', 'json', file,
+    ], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    const abort = () => killTree(child)
+    ctx.signal.addEventListener('abort', abort, { once: true })
+    const stdout: Buffer[] = []
+    let stdoutBytes = 0
+    let stderr = ''
+    child.stdout?.on('data', (chunk: Buffer) => {
+      stdoutBytes += chunk.length
+      if (stdoutBytes > 2 * 1024 * 1024) { killTree(child); return }
+      stdout.push(chunk)
+    })
+    child.stderr?.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString('utf8')).slice(-4000) })
+    let exitCode = -1
+    try {
+      exitCode = await new Promise<number>((resolve, reject) => {
+        child.once('error', reject)
+        child.once('close', code => resolve(code ?? -1))
+      })
+    } catch (error) {
+      throw new ToolError(`Could not start ffprobe: ${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      ctx.signal.removeEventListener('abort', abort)
+    }
+    if (ctx.signal.aborted) throw new ToolError('Media inspection was cancelled.')
+    if (exitCode !== 0) throw new ToolError(`ffprobe failed (exit ${exitCode}). Is FFmpeg/ffprobe installed? ${stderr.trim()}`)
+    let metadata: { format?: Record<string, string>; streams?: Array<Record<string, string | number>> }
+    try { metadata = JSON.parse(Buffer.concat(stdout).toString('utf8')) } catch { throw new ToolError('ffprobe returned invalid metadata JSON.') }
+    const format = metadata.format ?? {}
+    const streams = metadata.streams ?? []
+    const seconds = Number(format.duration)
+    const lines = [
+      `File: ${path.basename(file)}`,
+      `Container: ${format.format_name ?? 'unknown'}`,
+      `Duration: ${Number.isFinite(seconds) ? `${seconds.toFixed(2)} seconds` : 'unknown'}`,
+      `Size: ${(stat.size / 1048576).toFixed(2)} MiB`,
+      ...streams.map(stream => {
+        const type = String(stream.codec_type ?? 'unknown').toUpperCase()
+        if (type === 'VIDEO') return `Video stream ${stream.index}: ${stream.codec_name ?? 'unknown'} | ${stream.width ?? '?'}×${stream.height ?? '?'} | avg FPS ${stream.avg_frame_rate ?? stream.r_frame_rate ?? 'unknown'}`
+        if (type === 'AUDIO') return `Audio stream ${stream.index}: ${stream.codec_name ?? 'unknown'} | ${stream.sample_rate ?? '?'} Hz | ${stream.channels ?? '?'} channels ${stream.channel_layout ?? ''}`
+        if (type === 'SUBTITLES') return `Subtitle stream ${stream.index}: ${stream.codec_name ?? 'unknown'}`
+        return `Stream ${stream.index}: ${type} / ${stream.codec_name ?? 'unknown'}`
+      }),
+    ]
+    return { text: lines.join('\n') }
+  },
+}
+
 const videoToAscii: Tool = {
   kind: 'write',
   schema: {
@@ -1316,7 +1383,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, videoToAscii, asciiPlayerExport, extractVideoFrames, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, scaffoldGameProject, generateGameMeshTool, validateGameMesh,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, inspectMediaFile, videoToAscii, asciiPlayerExport, extractVideoFrames, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, scaffoldGameProject, generateGameMeshTool, validateGameMesh,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
