@@ -298,6 +298,11 @@ function explainLivePacket(packet: LivePacket): string {
   return 'Identify the application and compare this traffic with a known-good baseline. Protocol labels are clues, not verdicts.'
 }
 
+function csvCell(value: string): string {
+  const safe = /^[=+@\\-]/.test(value) ? `'${value}` : value
+  return `"${safe.replace(/"/g, '""')}"`
+}
+
 function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [interfaces, setInterfaces] = useState<{ id: string; name: string }[]>([])
   const [selected, setSelected] = useState('')
@@ -374,6 +379,23 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
     })
     return () => { offPacket(); offStopped(); void window.abyss.netcapture.stop().catch(() => undefined) }
   }, [])
+
+  const exportInvestigation = () => {
+    const header = ['Time', 'Source', 'Destination', 'Protocol', 'Source port', 'Destination port', 'Frame bytes']
+    const rows = filteredPackets.map(packet => [
+      packet.time, packet.source, packet.destination, packet.protocol,
+      packet.sourcePort, packet.destinationPort, packet.length,
+    ])
+    const csv = [header, ...rows].map(row => row.map(value => csvCell(String(value ?? ''))).join(',')).join('\\r\\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'wicked-ai-network-investigation.csv'
+    anchor.click()
+    URL.revokeObjectURL(url)
+    setMessage(`Exported ${rows.length} filtered metadata records. No packet payloads are included.`)
+  }
 
   const importCapture = async () => {
     setBusy(true); setError(''); setMessage('')
@@ -460,6 +482,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" onClick={() => setPackets([])} disabled={running || packets.length === 0} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Clear results</button>
         <button type="button" onClick={() => { setSearchText(''); setProtocolFilter('all') }} disabled={!searchText && protocolFilter === 'all'} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Reset filters</button>
+        <button type="button" onClick={exportInvestigation} disabled={filteredPackets.length === 0} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Export filtered CSV</button>
       </div>
       <p className="mb-0 mt-3 text-[10px] leading-relaxed text-fg-3">Requires Wireshark/TShark installed and capture permissions (Npcap on Windows). Capture stays local. Stop immediately if you are unsure whether you have authorization.</p>
     </section>
