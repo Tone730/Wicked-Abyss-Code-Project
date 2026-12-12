@@ -361,6 +361,39 @@ export function analyzeObjMaterials(source: string): ObjMaterialReport {
 }
 
 
+export interface MtlMaterial {
+  name: string
+  properties: Record<string, string[]>
+  textureMaps: Array<{ directive: string; value: string }>
+}
+
+/** Parse common Wavefront MTL material properties without interpreting texture paths. */
+export function analyzeMtlMaterials(source: string): MtlMaterial[] {
+  const materials: MtlMaterial[] = []
+  let active: MtlMaterial | null = null
+  const textureDirectives = new Set(['map_Ka', 'map_Kd', 'map_Ks', 'map_Ns', 'map_d', 'map_Ke', 'map_Bump', 'bump', 'norm', 'disp', 'decal', 'refl'])
+  for (const raw of source.replace(/\r\n?/g, '\n').split('\n')) {
+    const line = raw.trim()
+    if (!line || line.startsWith('#')) continue
+    const split = line.search(/\s/)
+    const directive = split < 0 ? line : line.slice(0, split)
+    const value = split < 0 ? '' : line.slice(split).trim()
+    if (directive === 'newmtl') {
+      if (!value) { active = null; continue }
+      active = { name: value, properties: {}, textureMaps: [] }
+      materials.push(active)
+      continue
+    }
+    if (!active || !value) continue
+    if (textureDirectives.has(directive)) active.textureMaps.push({ directive, value })
+    else if (['Ka', 'Kd', 'Ks', 'Ke', 'Tf', 'Ns', 'Ni', 'd', 'Tr', 'illum'].includes(directive)) {
+      (active.properties[directive] ??= []).push(value)
+    }
+  }
+  return materials
+}
+
+
 export interface ObjCleanupReport {
   obj: string
   mergedVertices: number
