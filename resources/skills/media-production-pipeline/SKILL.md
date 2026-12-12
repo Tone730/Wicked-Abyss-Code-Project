@@ -15,7 +15,7 @@ description: Coordinate video inspection, frame extraction, animated ASCII playb
 1. Use `extract_video_frames` to create numbered PNG/JPEG frames plus `frames.json`. Manifest timestamps are nominal sample positions, not guaranteed source presentation timestamps.
 2. Use `frames_to_ascii` to convert that extracted folder into an ASCII sequence or HTML player without decoding the original video again.
 3. Use `video_to_ascii` when converting directly from the original video. Choose `.txt` for editable frames or `.html` for a self-contained offline player with play/pause, seeking, speed, and theme controls.
-4. Use `ascii_player_export` to turn a previously saved numbered ASCII `.txt` sequence into an HTML playback page.
+4. Use `ascii_player_export` to turn a previously saved numbered ASCII `.txt` sequence into an HTML playback page.\n5. Use `ascii_sequence_render` to render an actual GIF or MP4 when FFmpeg has `drawtext`, the required palette/encoder support, and a monospace font file. Preserve the editable text master and inspect the render.
 5. Inspect representative first, middle, and last frames for aspect distortion, crushed highlights, lost shadows, flicker, and unreadable character density.
 
 ## Subtitle workflow
