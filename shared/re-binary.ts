@@ -76,6 +76,7 @@ export interface PeDirectoryReport {
   imports: string[]
   importedFunctions: Array<{ library: string; name: string; ordinal?: number }>
   exports: string[]
+  exportedFunctions: Array<{ name: string | null; ordinal: number; rva: number; forwardedTo?: string }>
   issues: string[]
   limitations: string[]
 }
@@ -138,16 +139,60 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
     const at = rvaToOffset(exportDir.rva)
     if (at === null || at + 40 > b.length) issue('Export directory is outside available file data.')
     else {
-      const count = Math.min(b.readUInt32LE(at + 24), maxNames)
+      const ordinalBase = b.readUInt32LE(at + 16)
+      const functionCount = b.readUInt32LE(at + 20)
+      const nameCount = b.readUInt32LE(at + 24)
+      const functionsRva = b.readUInt32LE(at + 28)
       const namesRva = b.readUInt32LE(at + 32)
+      const ordinalsRva = b.readUInt32LE(at + 36)
+      const boundedFunctions = Math.min(functionCount, maxNames)
+      const functionsAt = rvaToOffset(functionsRva)
       const namesAt = rvaToOffset(namesRva)
-      if (count && namesAt === null) issue('Export name table is outside available file data.')
-      else if (namesAt !== null) for (let i = 0; i < count; i++) {
-        const slot = namesAt + i * 4
-        if (slot + 4 > b.length) { issue('Export name table is truncated.'); break }
-        const nameAt = rvaToOffset(b.readUInt32LE(slot))
-        const name = nameAt === null ? null : readName(nameAt)
-        if (name) result.exports.push(name)
+      const ordinalsAt = rvaToOffset(ordinalsRva)
+      const names = new Map<number, string>()
+      if (boundedFunctions && functionsAt === null) issue('Export address table is outside available file data.')
+      if (nameCount && (namesAt === null || ordinalsAt === null)) issue('Export name or ordinal table is outside available file data.')
+      if (namesAt !== null && ordinalsAt !== null) {
+        const boundedNames = Math.min(nameCount, maxNames)
+        for (let i = 0; i < boundedNames; i++) {
+          const nameSlot = namesAt + i * 4
+          const ordinalSlot = ordinalsAt + i * 2
+          if (nameSlot + 4 > b.length || ordinalSlot + 2 > b.length) {
+            issue('Export name or ordinal table is truncated.')
+            break
+          }
+          const nameAt = rvaToOffset(b.readUInt32LE(nameSlot))
+          const name = nameAt === null ? null : readName(nameAt)
+          const functionIndex = b.readUInt16LE(ordinalSlot)
+          if (!name || functionIndex >= functionCount) {
+            issue('Export name entry contains an invalid name or function index.')
+            continue
+          }
+          names.set(functionIndex, name)
+          result.exports.push(name)
+        }
+        if (nameCount > boundedNames) issue('Export name scan stopped at the configured item limit.')
+      }
+      if (functionsAt !== null) {
+        for (let i = 0; i < boundedFunctions; i++) {
+          const slot = functionsAt + i * 4
+          if (slot + 4 > b.length) {
+            issue('Export address table is truncated.')
+            break
+          }
+          const functionRva = b.readUInt32LE(slot)
+          if (!functionRva) continue
+          const forwarded = functionRva >= exportDir.rva && functionRva - exportDir.rva < exportDir.size
+          const forwardedTo = forwarded ? readName(rvaToOffset(functionRva) ?? -1) ?? undefined : undefined
+          if (forwarded && !forwardedTo) issue('A forwarded export contains an invalid forwarder string.')
+          result.exportedFunctions.push({
+            name: names.get(i) ?? null,
+            ordinal: ordinalBase + i,
+            rva: functionRva,
+            ...(forwardedTo ? { forwardedTo } : {}),
+          })
+        }
+        if (functionCount > boundedFunctions) issue('Export address scan stopped at the configured item limit.')
       }
     }
   }
