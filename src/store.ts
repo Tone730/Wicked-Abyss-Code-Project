@@ -154,11 +154,19 @@ export const useApp = create<AppState>((set, get) => {
     },
 
     async refreshModels() {
-      set({ models: await window.abyss.models.list() })
+      try {
+        set({ models: await window.abyss.models.list() })
+      } catch (error) {
+        get().toast('error', error instanceof Error ? error.message : String(error))
+      }
     },
 
     async refreshPlugins() {
-      set({ plugins: await window.abyss.plugins.list() })
+      try {
+        set({ plugins: await window.abyss.plugins.list() })
+      } catch (error) {
+        get().toast('error', error instanceof Error ? error.message : String(error))
+      }
     },
 
     setPlugins(list) {
