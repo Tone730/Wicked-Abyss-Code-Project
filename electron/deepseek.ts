@@ -2,7 +2,7 @@ import type { EventSourceMessage } from 'eventsource-parser'
 import { EventSourceParserStream } from 'eventsource-parser/stream'
 import type { ContentBlock, Effort, TextBlock } from '../shared/types'
 import { tr } from './i18n'
-import { isLocal, localEndpoint } from './local'
+import { isLocal, localEndpoint, localModelFallbacks } from './local'
 
 /** `ABYSS_API_BASE` points development builds at a local mock server. */
 const API_ROOT = (process.env.ABYSS_API_BASE || 'https://api.deepseek.com').replace(/\/+$/u, '')
@@ -98,17 +98,28 @@ interface Target {
   url: string
   headers: Record<string, string>
   local: boolean
+  model?: string
 }
 
 async function targetFor(apiKey: string, model: string, signal: AbortSignal): Promise<Target> {
   if (!isLocal(model)) return { url: MESSAGES_URL, headers: { 'x-api-key': apiKey }, local: false }
-  try {
-    const { base, key } = await localEndpoint(model, signal)
-    return { url: `${base}/v1/messages`, headers: { 'x-api-key': key, 'authorization': `Bearer ${key}` }, local: true }
-  } catch (error) {
-    if (signal.aborted) throw aborted()
-    throw new ApiError(error instanceof Error ? error.message : String(error), 'LOCAL')
+  const candidates = [model, ...localModelFallbacks(model)]
+  let lastError: unknown
+  for (const candidate of candidates) {
+    try {
+      const { base, key, model: activeModel } = await localEndpoint(candidate, signal)
+      return {
+        url: `${base}/v1/messages`,
+        headers: { 'x-api-key': key, 'authorization': `Bearer ${key}` },
+        local: true,
+        model: activeModel,
+      }
+    } catch (error) {
+      if (signal.aborted) throw aborted()
+      lastError = error
+    }
   }
+  throw new ApiError(lastError instanceof Error ? lastError.message : String(lastError ?? 'No installed local model could start.'), 'LOCAL')
 }
 
 function body(req: MessageRequest, target: Target): string {
@@ -118,7 +129,7 @@ function body(req: MessageRequest, target: Target): string {
     ...req.effort === 'off' ? {} : { output_config: { effort: req.effort } },
   }
   return JSON.stringify({
-    model: req.model,
+    model: target.model ?? req.model,
     stream: true,
     max_tokens: req.maxTokens,
     system: req.system,
