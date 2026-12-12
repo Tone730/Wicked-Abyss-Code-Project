@@ -1301,6 +1301,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       const activeTab = openTabs.find(tab => tab.path === openedFile)
       const nextActive = openedFile ? nextPathFor(openedFile) : ''
       setOpenTabs(current => current.map(tab => ({ ...tab, path: nextPathFor(tab.path) })))
+      setRecentlyClosedTabs(current => current.map(tab => ({ ...tab, path: nextPathFor(tab.path) })))
       setMessage('Renamed to ' + result.path + '.')
       await browseProject(selectedProject, folder)
       if (activeTab && nextActive) {
