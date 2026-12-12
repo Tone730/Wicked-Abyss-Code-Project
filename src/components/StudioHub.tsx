@@ -314,6 +314,9 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [error, setError] = useState('')
   const [searchText, setSearchText] = useState('')
   const [protocolFilter, setProtocolFilter] = useState('all')
+  const [caseTitle, setCaseTitle] = useState('Network investigation')
+  const [caseNotes, setCaseNotes] = useState('')
+  const [nextSteps, setNextSteps] = useState('')
 
   // Derived dashboard metrics are calculated only from the bounded, in-memory
   // metadata list. No packet contents are collected or persisted.
@@ -423,6 +426,55 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
     setMessage(`Exported ${rows.length} filtered metadata records. No packet payloads are included.`)
   }
 
+  const exportCaseReport = () => {
+    const report = [
+      'Wicked AI — Network Investigation Summary',
+      '========================================',
+      '',
+      'Case: ' + (caseTitle.trim() || 'Untitled investigation'),
+      'Generated: ' + new Date().toISOString(),
+      'Capture state: ' + (running ? 'Active' : 'Stopped'),
+      'Records in current sample: ' + packets.length,
+      'Records matching current filters: ' + filteredPackets.length,
+      'Unique endpoints: ' + peerCount,
+      'Metadata bytes: ' + totalBytes,
+      '',
+      'Top protocols:',
+      ...(topProtocols.length ? topProtocols.map(([name, count]) => '- ' + name + ': ' + count) : ['- No records']),
+      '',
+      'Top destination ports:',
+      ...(topPorts.length ? topPorts.map(([port, count]) => '- ' + port + ': ' + count) : ['- No records']),
+      '',
+      'Analyst notes:',
+      caseNotes.trim() || '(No notes entered)',
+      '',
+      'Recommended follow-up:',
+      nextSteps.trim() || '(No follow-up entered)',
+      '',
+      'Recent connection summaries:',
+      ...(connectionTimeline.length ? connectionTimeline.map(flow =>
+        '- ' + flow.lastSeen + ' | ' + flow.source + ':' + flow.sourcePort + ' -> ' +
+        flow.destination + ':' + flow.destinationPort + ' | ' + flow.protocol +
+        ' | ' + flow.packets + ' packets | ' + flow.bytes + ' bytes'
+      ) : ['- No conversation summaries']),
+      '',
+      'Scope and limitations:',
+      '- Summary uses packet metadata only; no payload contents are included.',
+      '- Conversation groups are directional summaries, not reconstructed sessions.',
+      '- Automated traffic signals are leads for review, not proof of malicious activity.',
+      '- Validate device ownership, authorization, application context, and known-good baselines.',
+      '',
+    ].join('\\n')
+    const blob = new Blob([report], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'wicked-ai-investigation-summary.txt'
+    anchor.click()
+    URL.revokeObjectURL(url)
+    setMessage('Investigation summary exported. Notes remain in this screen only.')
+  }
+
   const importCapture = async () => {
     setBusy(true); setError(''); setMessage('')
     try {
@@ -527,6 +579,23 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
         </table>
       </div>
       {selectedPacket && <div className="mt-4 rounded-xl border border-line bg-primary p-4"><p className="m-0 text-[10px] font-semibold uppercase tracking-widest text-accent-light">Guided protocol note</p><p className="mb-1 mt-2 text-sm font-semibold text-fg">{selectedPacket.protocol} · {selectedPacket.sourcePort || '—'} → {selectedPacket.destinationPort || '—'}</p><p className="m-0 text-xs leading-relaxed text-fg-2">{explainLivePacket(selectedPacket)}</p><p className="mb-0 mt-2 text-[10px] text-fg-3">This is general protocol guidance, not a maliciousness verdict.</p></div>}
+      <div className="mb-4 rounded-xl border border-line bg-primary p-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h4 className="m-0 text-xs font-semibold text-fg">Investigation case notes</h4>
+          <span className="text-[10px] text-fg-3">Local to this screen · not saved automatically</span>
+        </div>
+        <label className="mb-1 block text-[10px] text-fg-3" htmlFor="wicked-case-title">Case title</label>
+        <input id="wicked-case-title" value={caseTitle} onChange={event => setCaseTitle(event.target.value)} maxLength={120} placeholder="e.g. Unexpected outbound connection" className="mb-3 w-full rounded-lg border border-line bg-panel px-3 py-2 text-xs text-fg" />
+        <label className="mb-1 block text-[10px] text-fg-3" htmlFor="wicked-case-notes">Observations and evidence</label>
+        <textarea id="wicked-case-notes" value={caseNotes} onChange={event => setCaseNotes(event.target.value)} maxLength={8000} rows={4} placeholder="Record what you observed, relevant timestamps, affected devices, and what is confirmed versus uncertain…" className="mb-3 w-full resize-y rounded-lg border border-line bg-panel px-3 py-2 text-xs text-fg placeholder:text-fg-3" />
+        <label className="mb-1 block text-[10px] text-fg-3" htmlFor="wicked-case-next-steps">Follow-up actions</label>
+        <textarea id="wicked-case-next-steps" value={nextSteps} onChange={event => setNextSteps(event.target.value)} maxLength={4000} rows={3} placeholder="List authorized checks, owners to contact, and what evidence is still needed…" className="w-full resize-y rounded-lg border border-line bg-panel px-3 py-2 text-xs text-fg placeholder:text-fg-3" />
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button type="button" onClick={exportCaseReport} className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white hover:brightness-110">Export case summary (.txt)</button>
+          <button type="button" onClick={() => { setCaseTitle('Network investigation'); setCaseNotes(''); setNextSteps('') }} disabled={!caseNotes && !nextSteps && caseTitle === 'Network investigation'} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Clear notes</button>
+        </div>
+        <p className="mb-0 mt-2 text-[10px] leading-relaxed text-fg-3">The export includes aggregate metadata and the notes you enter, but never packet payloads. Save the exported report somewhere appropriate; clearing or closing this screen discards unsaved notes.</p>
+      </div>
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" onClick={() => setPackets([])} disabled={running || packets.length === 0} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Clear results</button>
         <button type="button" onClick={() => { setSearchText(''); setProtocolFilter('all') }} disabled={!searchText && protocolFilter === 'all'} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Reset filters</button>
