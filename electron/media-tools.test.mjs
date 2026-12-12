@@ -33,11 +33,13 @@ test('creative media tools are registered and discoverable', () => {
 })
 
 test('creative player exports use rollback-safe atomic file replacement', () => {
-  assert.match(tools, /async function writeTextAtomically\\(/)
-  assert.match(tools, /await fs\\.promises\\.rename\\(destination, backup\\)/)
-  assert.match(tools, /await fs\\.promises\\.rename\\(backup, destination\\)/)
-  assert.match(tools, /writeTextAtomically\\(outputPath, html, input\\.overwrite === true\\)/)
-  assert.match(tools, /writeTextAtomically\\(destination, output, input\\.overwrite === true\\)/)
+  for (const snippet of [
+    'async function writeTextAtomically(',
+    'await fs.promises.rename(destination, backup)',
+    'await fs.promises.rename(backup, destination)',
+    'writeTextAtomically(outputPath, html, input.overwrite === true)',
+    'writeTextAtomically(destination, output, input.overwrite === true)',
+  ]) assert.ok(tools.includes(snippet), `missing atomic export behavior: ${snippet}`)
 })
 
 test('video, ASCII, subtitle, and media inspection workflows are routed to the model', () => {
