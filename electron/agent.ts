@@ -585,8 +585,8 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
           outcome = {
             verdict: 'error',
             report: tr(
-              \`La revisión no pudo completarse: \${detail}\`,
-              \`The review could not be completed: \${detail}\`,
+              `La revisión no pudo completarse: ${detail}`,
+              `The review could not be completed: ${detail}`,
             ),
             steps: [],
           }
