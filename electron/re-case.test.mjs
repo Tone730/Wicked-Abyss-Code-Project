@@ -188,3 +188,34 @@ test('returns an empty inventory and rejects a case root symlink escaping the wo
     }
   })
 })
+
+
+test('runs a provenance-gated static dossier and stores it inside the case', async () => {
+  await withWorkspace(async workspace => {
+    await invoke('create_re_case', {
+      id: 'sample-analysis', title: 'Sample analysis', source_path: 'sample.bin', summary: 'Initial static review.',
+    }, workspace)
+    const result = await invoke('analyze_re_case', { id: 'sample-analysis', max_strings: 10 }, workspace)
+    assert.match(result.text, /Provenance: SHA-256 MATCH/)
+    const report = await fs.readFile(path.join(workspace, '.wicked/re-cases/sample-analysis/analysis.md'), 'utf8')
+    assert.match(report, /Case analysis: Sample analysis/)
+    assert.match(report, /Provenance check: SHA-256 MATCH/)
+    assert.match(report, /Reverse-engineering reconstruction dossier/)
+    const duplicate = await invoke('analyze_re_case', { id: 'sample-analysis' }, workspace)
+    assert.equal(duplicate.isError, true)
+    assert.match(duplicate.text, /no existing report was overwritten/)
+  })
+})
+
+test('blocks dossier generation when case source provenance no longer matches', async () => {
+  await withWorkspace(async workspace => {
+    await invoke('create_re_case', {
+      id: 'sample-analysis', title: 'Sample analysis', source_path: 'sample.bin', summary: 'Initial static review.',
+    }, workspace)
+    await fs.writeFile(path.join(workspace, 'sample.bin'), Buffer.from([1, 2, 3, 4, 5]))
+    const result = await invoke('analyze_re_case', { id: 'sample-analysis' }, workspace)
+    assert.equal(result.isError, true)
+    assert.match(result.text, /does not match its SHA-256 provenance/)
+    await assert.rejects(fs.access(path.join(workspace, '.wicked/re-cases/sample-analysis/analysis.md')))
+  })
+})
