@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -32,6 +33,7 @@ test('creates a persistent reverse-engineering case without changing its source'
     const metadata = JSON.parse(await fs.readFile(path.join(workspace, '.wicked/re-cases/sample-analysis/case.json'), 'utf8'))
     assert.equal(metadata.source.path, 'sample.bin')
     assert.equal(metadata.source.sizeBytes, 4)
+    assert.equal(metadata.source.sha256, createHash('sha256').update(before).digest('hex'))
     assert.equal(metadata.summary, 'Initial static review.')
     assert.match(await fs.readFile(path.join(workspace, '.wicked/re-cases/sample-analysis/notes.md'), 'utf8'), /## Notes/)
     assert.deepEqual(await fs.readFile(source), before)
@@ -87,6 +89,29 @@ test('rejects source symlinks that resolve outside the workspace', async () => {
       assert.match(result.text, /external symlink targets/)
     } finally {
       await fs.rm(outside, { force: true })
+    }
+  })
+})
+
+
+test('rejects case folders redirected outside the workspace', async () => {
+  await withWorkspace(async workspace => {
+    await invoke('create_re_case', {
+      id: 'sample-analysis', title: 'Sample analysis', source_path: 'sample.bin', summary: 'Initial static review.',
+    }, workspace)
+    const caseDirectory = path.join(workspace, '.wicked/re-cases/sample-analysis')
+    const externalDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-external-case-'))
+    const displacedDirectory = path.join(workspace, 'case-backup')
+    try {
+      await fs.rename(caseDirectory, displacedDirectory)
+      await fs.symlink(externalDirectory, caseDirectory, 'dir')
+      const read = await invoke('read_re_case', { id: 'sample-analysis' }, workspace)
+      assert.equal(read.isError, true)
+      assert.match(read.text, /inside the workspace/)
+    } finally {
+      await fs.rm(caseDirectory, { recursive: true, force: true })
+      await fs.rename(displacedDirectory, caseDirectory).catch(() => {})
+      await fs.rm(externalDirectory, { recursive: true, force: true })
     }
   })
 })
