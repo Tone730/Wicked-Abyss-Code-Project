@@ -2276,6 +2276,50 @@ const analyzeGameMeshTopology: Tool = {
   },
 }
 
+import { discoverGhidra } from '../shared/re-tools'
+
+const discoverGhidraTool: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'discover_ghidra',
+    description: 'Read-only discovery of a local Ghidra installation using GHIDRA_HOME, PATH, and a small set of common install locations. Reports launcher and headless analyzer presence without starting either program.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  paths: () => [],
+  async run() {
+    const env = process.env
+    const commonRoots = [
+      '/opt/ghidra', '/usr/local/ghidra', '/Applications/Ghidra.app/Contents/MacOS',
+      env.ProgramFiles ? path.join(env.ProgramFiles, 'Ghidra') : '',
+      env['ProgramFiles(x86)'] ? path.join(env['ProgramFiles(x86)']!, 'Ghidra') : '',
+      env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'Programs', 'Ghidra') : '',
+    ].filter(Boolean)
+    for (const parent of [env.ProgramFiles, env['ProgramFiles(x86)'], '/opt', '/usr/local']) {
+      if (!parent) continue
+      try {
+        for (const entry of fs.readdirSync(parent, { withFileTypes: true })) {
+          if (entry.isDirectory() && /^ghidra(?:[-_ ]|$)/i.test(entry.name)) commonRoots.push(path.join(parent, entry.name))
+        }
+      } catch { /* A missing or inaccessible optional install root is not an error. */ }
+    }
+    const report = discoverGhidra({
+      platform: process.platform,
+      home: env.GHIDRA_HOME,
+      pathEntries: (env.PATH ?? '').split(path.delimiter),
+      commonRoots,
+      exists: file => { try { return fs.statSync(file).isFile() } catch { return false } },
+    })
+    return { text: [
+      'Ghidra discovery: ' + (report.installed ? 'possible installation found' : 'not detected'),
+      'Installation directory: ' + (report.home ?? 'not identified'),
+      'GUI launcher: ' + (report.launcher ?? 'not found'),
+      'Headless analyzer: ' + (report.headlessAnalyzer ?? 'not found'),
+      ...report.evidence.map(item => '- ' + item),
+      ...report.limitations.map(item => 'Note: ' + item),
+    ].join('\\n') }
+  },
+}
+
 const commandOutput: Tool = {
   kind: 'control',
   schema: {
@@ -2317,7 +2361,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, discoverGhidraTool,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
