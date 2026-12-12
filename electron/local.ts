@@ -151,8 +151,8 @@ function waitReady(base: string, proc: ChildProcess, log: () => string): Promise
       const lastLines = output.split('\n').slice(-6).join('\n')
       const hint = startupHint(output)
       fail(tr(
-        `El modelo local se cerró al cargar (código ${code}).${hint ? `\\n\\n${hint}` : ''}\\n${lastLines}`,
-        `The local model closed while loading (code ${code}).${hint ? `\\n\\n${hint}` : ''}\\n${lastLines}`,
+        `El modelo local se cerró al cargar (código ${code}).${hint ? `\n\n${hint}` : ''}\n${lastLines}`,
+        `The local model closed while loading (code ${code}).${hint ? `\n\n${hint}` : ''}\n${lastLines}`,
       ))
     })
     proc.once('error', error => fail(error.message))
