@@ -74,6 +74,7 @@ export function inspectBinaryHeader(bytes: Uint8Array): BinaryHeaderReport {
 export interface PeDirectoryReport {
   boundImports: Array<{ library: string; timestamp: number; forwarders: Array<{ library: string; timestamp: number }> }>
   tls: { rawDataSize: number; zeroFillSize: number; characteristics: number; callbackRvas: number[] } | null
+  codeView: Array<{ format: 'RSDS' | 'NB10'; guid?: string; age: number; pdbPath: string; timestamp: number }>
   isPe: boolean
   imports: string[]
   importedFunctions: Array<{ library: string; name: string; ordinal?: number }>
@@ -90,7 +91,7 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   maxNames = boundedItemLimit(maxNames)
   const result: PeDirectoryReport = {
-    isPe: false, imports: [], importedFunctions: [], boundImports: [], tls: null, delayImports: [], delayImportedFunctions: [], exports: [], exportedFunctions: [], issues: [],
+    isPe: false, imports: [], importedFunctions: [], boundImports: [], tls: null, codeView: [], delayImports: [], delayImportedFunctions: [], exports: [], exportedFunctions: [], issues: [],
     limitations: ['Static PE directory parsing only; delay-load imports are parsed for RVA-based descriptors; VA-based delay descriptors and runtime resolution are not covered; bound-import timestamps are observations, not proof that a dependency is present or current. Forwarded exports are identified from the export-directory RVA range. Ordinal imports are reported as ordinal references, not resolved names.'],
   }
   const issue = (message: string) => { if (result.issues.length < 32) result.issues.push(message) }
@@ -109,7 +110,7 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
   const numberOffset = optional + (is64 ? 108 : 92)
   if (numberOffset + 4 > optional + optionalSize) { issue('Data-directory count is unavailable.'); return result }
   const directoryCount = b.readUInt32LE(numberOffset)
-  const imageBase = is64 ? Number(b.readBigUInt64LE(optional + 24)) : b.readUInt32LE(optional + 28)
+  const imageBase = is64 ? b.readBigUInt64LE(optional + 24) : BigInt(b.readUInt32LE(optional + 28))
   const sectionTable = optional + optionalSize
   if (sectionTable + sectionCount * 40 > b.length) { issue('Section table is truncated.'); return result }
   const sections = Array.from({ length: sectionCount }, (_, i) => {
@@ -316,6 +317,49 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
       else if (!terminated && cursor + 8 > end) issue('Bound-import descriptor terminator was not found within the directory bounds.')
     }
   }
+  // IMAGE_DEBUG_DIRECTORY CodeView records preserve linker/PDB provenance without executing the image.
+  const debugDir = dir(6)
+  if (debugDir.rva) {
+    const start = rvaToOffset(debugDir.rva)
+    if (start === null) issue('Debug directory is outside available file data.')
+    else {
+      const count = Math.min(Math.floor(debugDir.size / 28), maxNames)
+      for (let i = 0; i < count; i++) {
+        const at = start + i * 28
+        if (at + 28 > b.length) { issue('Debug directory entry table is truncated.'); break }
+        const timestamp = b.readUInt32LE(at + 4)
+        const type = b.readUInt32LE(at + 12)
+        const dataSize = b.readUInt32LE(at + 16)
+        const dataRva = b.readUInt32LE(at + 20)
+        const dataPointer = b.readUInt32LE(at + 24)
+        if (type !== 2) continue
+        const dataAt = dataPointer > 0 && dataPointer < b.length ? dataPointer : rvaToOffset(dataRva)
+        if (dataAt === null || dataAt + Math.min(dataSize, 24) > b.length || dataSize < 16) {
+          issue('CodeView debug record is outside available file data or truncated.')
+          continue
+        }
+        const signature = b.toString('ascii', dataAt, dataAt + 4)
+        if (signature === 'RSDS') {
+          if (dataSize < 25 || dataAt + dataSize > b.length) { issue('RSDS CodeView record is truncated.'); continue }
+          const g = b.subarray(dataAt + 4, dataAt + 20)
+          const guid = [g.subarray(0, 4).toString('hex'), g.subarray(4, 6).toString('hex'), g.subarray(6, 8).toString('hex'), g.subarray(8, 10).toString('hex'), g.subarray(10, 16).toString('hex')].join('-')
+          const age = b.readUInt32LE(dataAt + 20)
+          const path = readName(dataAt + 24)
+          if (!path || dataAt + 24 + Buffer.byteLength(path, 'utf8') >= dataAt + dataSize) issue('RSDS CodeView record has an invalid PDB path.')
+          else result.codeView.push({ format: 'RSDS', guid, age, pdbPath: path, timestamp })
+        } else if (signature === 'NB10') {
+          if (dataSize < 17 || dataAt + dataSize > b.length) { issue('NB10 CodeView record is truncated.'); continue }
+          const pdbTimestamp = b.readUInt32LE(dataAt + 8)
+          const age = b.readUInt32LE(dataAt + 12)
+          const path = readName(dataAt + 16)
+          if (!path || dataAt + 16 + Buffer.byteLength(path, 'utf8') >= dataAt + dataSize) issue('NB10 CodeView record has an invalid PDB path.')
+          else result.codeView.push({ format: 'NB10', age, pdbPath: path, timestamp: pdbTimestamp || timestamp })
+        }
+      }
+      if (debugDir.size % 28 !== 0) issue('Debug directory size is not a multiple of 28 bytes.')
+      if (Math.floor(debugDir.size / 28) > count) issue('Debug directory scan stopped at the configured item limit.')
+    }
+  }
   // IMAGE_TLS_DIRECTORY contains VAs, so translate through ImageBase before mapping callback arrays.
   const tlsDir = dir(9)
   if (tlsDir.rva) {
@@ -333,7 +377,7 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
       if (endVa < startVa) issue('TLS raw-data end VA precedes its start VA.')
       const toRva = (va: bigint): number | null => {
         if (va === 0n) return null
-        const delta = va - BigInt(imageBase)
+        const delta = va - imageBase
         return delta < 0n || delta > BigInt(Number.MAX_SAFE_INTEGER) ? null : Number(delta)
       }
       const callbackRvas: number[] = []
