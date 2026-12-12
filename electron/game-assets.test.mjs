@@ -19,6 +19,29 @@ test('generates valid box, cylinder, cone, and sphere OBJ meshes', () => {
   }
 })
 
+test('sphere and rock meshes use single poles without degenerate faces', () => {
+  for (const shape of ['sphere', 'low_poly_rock']) {
+    const mesh = generateGameMesh({ shape, segments: 24 })
+    const vertices = mesh.obj.split('\\n').filter(line => line.startsWith('v ')).map(line => line.split(/\\s+/).slice(1).map(Number))
+    const faces = mesh.obj.split('\\n').filter(line => line.startsWith('f ')).map(line => line.split(/\\s+/).slice(1).map(token => Number(token.split('/')[0]) - 1))
+    for (const face of faces) {
+      assert.ok(face.length >= 3)
+      const a = vertices[face[0]!]!, b = vertices[face[1]!]!, d = vertices[face[2]!]!
+      const ab = b.map((value, i) => value - a[i]!)
+      const ad = d.map((value, i) => value - a[i]!)
+      const cross = [ab[1]! * ad[2]! - ab[2]! * ad[1]!, ab[2]! * ad[0]! - ab[0]! * ad[2]!, ab[0]! * ad[1]! - ab[1]! * ad[0]!]
+      assert.ok(Math.hypot(...cross) > 1e-8, `${shape} contains a degenerate face`)
+    }
+  }
+})
+
+test('stair mesh is a single extruded profile with concave end caps', () => {
+  const mesh = generateGameMesh({ shape: 'stairs', segments: 24 })
+  const faceLines = mesh.obj.split('\\n').filter(line => line.startsWith('f '))
+  assert.equal(faceLines.length, 2 + 2 * (Math.max(3, Math.min(24, Math.floor(24 / 2)))))
+  assert.ok(faceLines.some(line => line.trim().split(/\\s+/).length > 10), 'stair end caps retain their concave profile')
+})
+
 test('rejects invalid dimensions and segment counts', () => {
   assert.throws(() => generateGameMesh({ shape: 'box', width: 0 }))
   assert.throws(() => generateGameMesh({ shape: 'sphere', segments: 5 }))
