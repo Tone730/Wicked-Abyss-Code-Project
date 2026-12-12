@@ -315,6 +315,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   // would otherwise discard those earliest records.
   const captureStarting = useRef(false)
   const pendingStartPackets = useRef<LivePacket[]>([])
+  const stoppedDuringStart = useRef<string | null>(null)
   const [running, setRunning] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -490,6 +491,10 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       setPackets(current => [...current.slice(-149), packet])
     })
     const offStopped = window.abyss.netcapture.onStopped(text => {
+      if (captureStarting.current) {
+        stoppedDuringStart.current = text
+        return
+      }
       setRunning(false)
       setBusy(false)
       setMessage(text)
@@ -613,6 +618,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
     setBusy(true); setError(''); setMessage('')
     captureStarting.current = true
     pendingStartPackets.current = []
+    stoppedDuringStart.current = null
     try {
       await window.abyss.netcapture.start(selected, includeDnsNames)
       // Keep packets that arrived between process launch and IPC acknowledgement.
@@ -621,15 +627,19 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       pendingStartPackets.current = []
       captureStarting.current = false
       setDnsDataAvailable(firstPackets.some(packet => Boolean(packet.dnsQueryName || packet.dnsAnswerIp)))
+      const earlyStopMessage = stoppedDuringStart.current
+      stoppedDuringStart.current = null
       setReviewedAlertIds([])
       setSelectedPacket(null)
       setSearchText('')
       setProtocolFilter('all')
       setDataSource('Live local interface: ' + (interfaces.find(item => item.id === selected)?.name || selected))
-      setRunning(true)
+      setRunning(!earlyStopMessage)
+      if (earlyStopMessage) setMessage(earlyStopMessage)
     } catch (e) {
       captureStarting.current = false
       pendingStartPackets.current = []
+      stoppedDuringStart.current = null
       setError(e instanceof Error ? e.message : String(e))
     } finally { setBusy(false) }
   }
