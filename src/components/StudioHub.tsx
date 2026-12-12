@@ -344,6 +344,10 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   }, {})
   const scanLikePeers = Object.entries(tcpPortFanout).filter(([, ports]) => ports.size >= 6)
   const unknownCount = packets.filter(packet => !packet.protocol || packet.protocol === 'Unknown').length
+  const protocolPacketCount = (pattern: RegExp) => packets.filter(packet => pattern.test(packet.protocol || '')).length
+  const dnsPacketCount = protocolPacketCount(/\\bDNS\\b/i)
+  const tlsPacketCount = protocolPacketCount(/\\bTLS\\b|SSL/i)
+  const httpPacketCount = protocolPacketCount(/\\bHTTP\\b/i)
   const availableProtocols = Array.from(new Set(packets.map(packet => packet.protocol || 'Unknown'))).sort()
   const normalizedSearch = searchText.trim().toLowerCase()
   const filteredPackets = packets.filter(packet => {
@@ -440,6 +444,9 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       'Records matching current filters: ' + filteredPackets.length,
       'Unique endpoints: ' + peerCount,
       'Metadata bytes: ' + totalBytes,
+      'DNS-labeled packets: ' + dnsPacketCount,
+      'TLS/SSL-labeled packets: ' + tlsPacketCount,
+      'HTTP-labeled packets: ' + httpPacketCount,
       '',
       'Top protocols:',
       ...(topProtocols.length ? topProtocols.map(([name, count]) => '- ' + name + ': ' + count) : ['- No records']),
@@ -543,6 +550,13 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
           <h4 className="mb-3 mt-0 text-xs font-semibold text-fg">Destination ports</h4>
           {topPorts.length ? <div className="grid gap-2">{topPorts.map(([port, count]) => <div key={port} className="flex items-center justify-between text-[11px]"><span className="font-mono text-fg-2">{port}</span><span className="tabular-nums text-fg-3">{count} packets</span></div>)}</div> : <p className="m-0 text-xs text-fg-3">Port counts appear when TCP/UDP packets arrive.</p>}
         </div>
+      </div>
+      <div className="mb-4 rounded-xl border border-line bg-primary p-3">
+        <h4 className="mb-2 mt-0 text-xs font-semibold text-fg">Protocol evidence from this capture</h4>
+        <div className="grid grid-cols-3 gap-2">
+          {[{ label: 'DNS', count: dnsPacketCount }, { label: 'TLS / SSL', count: tlsPacketCount }, { label: 'HTTP', count: httpPacketCount }].map(item => <div key={item.label} className="rounded-lg border border-line bg-panel p-2"><p className="m-0 text-[10px] text-fg-3">{item.label}</p><p className="mb-0 mt-1 text-base font-semibold tabular-nums text-fg">{item.count}</p></div>)}
+        </div>
+        <p className="mb-0 mt-2 text-[10px] leading-relaxed text-fg-3">Counts come from TShark's decoded protocol labels in the selected real capture. DNS names and packet payloads are not collected. Protocol counts alone do not establish risk.</p>
       </div>
       <div className="mb-4 rounded-xl border border-line bg-primary p-3">
         <h4 className="mb-2 mt-0 text-xs font-semibold text-fg">Explainable traffic signals</h4>
