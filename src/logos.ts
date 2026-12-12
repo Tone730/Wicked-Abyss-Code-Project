@@ -5,10 +5,7 @@ import { useApp } from './store'
 
 /** One unified Wicked AI identity across the app and all window surfaces. */
 export const LOGOS: Record<LogoId, { full: string; mark: string }> = {
-  1: { full, mark },
-  2: { full, mark },
-  3: { full, mark },
-  4: { full, mark },
+  1: { full, mark }, 2: { full, mark }, 3: { full, mark }, 4: { full, mark },
 }
 
 export function useLogo(): { full: string; mark: string } {
