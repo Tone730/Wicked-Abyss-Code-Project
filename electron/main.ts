@@ -72,7 +72,7 @@ function serveInterface(): void {
 }
 
 function iconPath(): string {
-  return path.join(RESOURCES, 'icons', 'wicked-ai.svg')
+  return path.join(RESOURCES, 'icons', 'wicked-ai.ico')
 }
 
 function send(channel: string, payload: unknown): void {
