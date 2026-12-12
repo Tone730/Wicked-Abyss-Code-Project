@@ -65,6 +65,15 @@ Do not remove or silently change these working capabilities during the rebrand.
 - Defensive anti-cheat architecture and compatibility research.
 - Controlled device-identity/privacy simulations.
 - No operational anti-cheat bypasses, multiplayer cheating, credential theft, or unauthorized tampering.
+ 
+**Implemented starter capabilities (code-backed, not native game-engine exports):**
+- Roblox/Rojo, FiveM, and RedM starter project scaffolding, plus project-type inspection.
+- Procedural Wavefront OBJ + MTL primitives: box, cylinder, cone, sphere, torus, plane, stairs, and low-poly rock.
+- Generated OBJ files now include planar per-face UV coordinates and flat face normals; sphere/rock poles avoid duplicate degenerate rings, and stairs use one extruded concave profile rather than overlapping boxes.
+- OBJ validation checks vertex, UV, normal, and face-index references.
+
+**Next asset-pipeline milestones:** UV seam/layout quality, smoothing groups and material slots, mesh topology diagnostics, LOD/collision generation, rigged character exports, and tested conversion paths for Roblox imports and GTA/FiveM/RedM native asset formats. Native YDR/YDD/YTD/YFT output is not implemented by the OBJ generator.
+
 
 ### 6. OSINT Studio
 - Passive, lawful public-source research.
