@@ -2652,7 +2652,7 @@ const buildReconstructionDossier: Tool = {
     const lines = [
       '# Reverse-engineering reconstruction dossier',
       '',
-      '- File: `' + path.relative(ctx.workspace, fileReal).replaceAll('\\\\', '/') + '`',
+      '- File: `' + path.relative(ctx.workspace, fileReal).replaceAll('\\', '/') + '`',
       '- Size: ' + size + ' bytes',
       '- SHA-256: `' + hash + '`',
       '- Format: ' + header.format,
