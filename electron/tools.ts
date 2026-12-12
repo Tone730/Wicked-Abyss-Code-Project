@@ -20,7 +20,7 @@ import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
 import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, parseFfmpegShowInfoTimestamp, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
-import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjLod, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
+import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjLod, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, parseMtlTexturePath, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 import { inspectGameProjectManifest } from '../shared/game-project'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
@@ -2158,13 +2158,23 @@ const inspectGameMeshMaterials: Tool = {
       const mtlSource = await fs.promises.readFile(libraryPath, 'utf8').catch(() => null)
       if (mtlSource === null) { missingLibraries.push(library); continue }
       const materials = analyzeMtlMaterials(mtlSource)
-      mtlReports.push(library + ':\n' + (materials.length ? materials.map(material => {
+      const materialDetails: string[] = []
+      for (const material of materials) {
         const props = Object.entries(material.properties).flatMap(([key, values]) => values.map(value => '    ' + key + ' ' + value))
-        const maps = material.textureMaps.map(map => '    ' + map.directive + ' ' + map.value)
-        return '  ' + material.name + '\n' + [...props, ...maps].join('\n')
-      }).join('\n') : '  No supported material records found.'))
+        const maps: string[] = []
+        for (const map of material.textureMaps) {
+          const parsed = parseMtlTexturePath(map.directive, map.value)
+          if (!parsed.path) { maps.push('    ' + map.directive + ': missing filename in map directive'); continue }
+          const texturePath = path.resolve(path.dirname(libraryPath), parsed.path)
+          if (!isInside(texturePath, ctx.workspace)) { maps.push('    ' + map.directive + ': skipped (path resolves outside workspace): ' + parsed.path); continue }
+          const stat = await fs.promises.stat(texturePath).catch(() => null)
+          maps.push('    ' + map.directive + ': ' + (stat?.isFile() ? 'found' : 'MISSING') + ' — ' + parsed.path)
+        }
+        materialDetails.push('  ' + material.name + '\n' + [...props, ...maps].join('\n'))
+      }
+      mtlReports.push(library + ':\n' + (materialDetails.join('\n') || '  No supported material records found.'))
     }
-    return { text: 'OBJ material report: ' + file + '\nMaterial libraries: ' + (report.materialLibraries.join(', ') || 'none referenced') + '\nUsed materials:\n' + usage + '\nFaces without material: ' + report.facesWithoutMaterial + '\nObjects: ' + (report.objects.join(', ') || 'none named') + '\nGroups: ' + (report.groups.join(', ') || 'none named') + '\nMTL details:\n' + (mtlReports.join('\n') || 'No readable MTL libraries.') + '\nMissing MTL libraries: ' + (missingLibraries.join(', ') || 'none') + '\nTexture map values are reported verbatim; file existence and engine compatibility are not checked.' }
+    return { text: 'OBJ material report: ' + file + '\nMaterial libraries: ' + (report.materialLibraries.join(', ') || 'none referenced') + '\nUsed materials:\n' + usage + '\nFaces without material: ' + report.facesWithoutMaterial + '\nObjects: ' + (report.objects.join(', ') || 'none named') + '\nGroups: ' + (report.groups.join(', ') || 'none named') + '\nMTL details:\n' + (mtlReports.join('\n') || 'No readable MTL libraries.') + '\nMissing MTL libraries: ' + (missingLibraries.join(', ') || 'none') + '\nTexture map paths are resolved relative to each MTL file and checked for file existence; paths outside the workspace are skipped. Image decoding, dimensions, and engine compatibility are not checked.' }
   },
 }
 
