@@ -202,3 +202,9 @@ Do not remove or silently change these working capabilities during the rebrand.
 | OSINT enhancements | Navigation/prompt foundation; deeper workflows planned |
 | Release validation | CI typecheck/build passing on recent commits; packaged desktop runtime and Windows hardware testing still required |
 
+
+
+### OBJ UV inspection — implemented
+- Added `analyzeObjUvs` shared analysis and registered `inspect_game_mesh_uvs` read-only tool.
+- Reports missing per-corner UV assignments, faces with no UVs, referenced UVs outside 0..1, zero-area UV triangles, and referenced UV bounds. Negative OBJ UV indices are supported.
+- Diagnostics only; UV unwrapping, repacking, automatic repair, texture-file existence checks, and engine-specific validation remain separate work.
