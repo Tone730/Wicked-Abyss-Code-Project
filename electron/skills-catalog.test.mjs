@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import test from 'node:test'
+
+const root = path.join(process.cwd(), 'resources', 'skills')
+const expected = [
+  'web-pages',
+  'web-craft',
+  'ui-ux-craft',
+  'ascii-art-studio',
+  'fivem-nui',
+  'image-art-direction',
+  'video-editing',
+  'visual-qa',
+  'asset-production',
+  'motion-design',
+  'audio-production',
+  '3d-production',
+  'brand-typography',
+  'product-design',
+]
+
+test('bundled specialist skills exist, have valid frontmatter, and contain actionable workflows', () => {
+  for (const name of expected) {
+    const file = path.join(root, name, 'SKILL.md')
+    assert.ok(fs.existsSync(file), `missing bundled skill: ${name}`)
+    const source = fs.readFileSync(file, 'utf8')
+    assert.match(source, /^---\nname: [a-z0-9-]+\ndescription: .+\n---\n/m, `invalid frontmatter: ${name}`)
+    assert.ok(source.length > 400, `skill is too short to be useful: ${name}`)
+    assert.match(source, /\n(##? )?(Workflow|Quality|Review|Delivery|Before creating|Anti-slop)/i, `missing actionable guidance: ${name}`)
+  }
+})
+
+test('specialist skill names are unique', () => {
+  const names = expected.map(name => {
+    const source = fs.readFileSync(path.join(root, name, 'SKILL.md'), 'utf8')
+    return source.match(/^name: (.+)$/m)?.[1]?.trim()
+  })
+  assert.equal(new Set(names).size, names.length)
+})
