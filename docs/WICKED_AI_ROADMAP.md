@@ -68,6 +68,7 @@ Do not remove or silently change these working capabilities during the rebrand.
  
 **Implemented starter capabilities (code-backed, not native game-engine exports):**
 - Roblox/Rojo, FiveM, and RedM starter project scaffolding, plus project-type inspection.
+- A game-project validator that checks Rojo JSON `$path` mappings and FiveM/RedM `fxmanifest.lua` targets plus referenced scripts, NUI pages, and file patterns; it rejects paths escaping the project root.
 - Procedural Wavefront OBJ + MTL primitives: box, cylinder, cone, sphere, torus, plane, stairs, and low-poly rock.
 - Generated OBJ files now include planar per-face UV coordinates and flat face normals; sphere/rock poles avoid duplicate degenerate rings, and stairs use one extruded concave profile rather than overlapping boxes.
 - OBJ validation checks vertex, UV, normal, and face-index references.
