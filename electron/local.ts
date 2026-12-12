@@ -96,6 +96,14 @@ export function localDiagnostics(): {
   }
 }
 
+/** Installed alternatives ordered from smallest to largest for automatic recovery. */
+export function localModelFallbacks(exclude: string): string[] {
+  return inspectModelFiles()
+    .filter(file => file.valid && file.id !== exclude)
+    .sort((a, b) => a.size - b.size)
+    .map(file => file.id)
+}
+
 /** Context length the running local server was started with. */
 export function contextLimit(): number {
   return launchTune().ctx
@@ -188,7 +196,7 @@ function waitReady(base: string, proc: ChildProcess, log: () => string): Promise
 }
 
 /** Start (or reuse) llama-server for `model` and return where to reach it. */
-export async function localEndpoint(model: string, signal: AbortSignal): Promise<{ base: string; key: string }> {
+export async function localEndpoint(model: string, signal: AbortSignal): Promise<{ base: string; key: string; model: string }> {
   // A caller may already have cancelled before model startup begins.
   signal.throwIfAborted()
   if (!server || server.model !== model || server.proc.exitCode !== null || server.proc.signalCode !== null || server.proc.killed) {
@@ -263,7 +271,7 @@ export async function localEndpoint(model: string, signal: AbortSignal): Promise
     if (current.proc.exitCode !== null || current.proc.signalCode !== null || current.proc.killed) {
       throw new Error(tr('El servidor del modelo local se cerró durante el inicio.', 'The local model server exited during startup.'))
     }
-    return { base: current.base, key: current.key }
+    return { base: current.base, key: current.key, model: current.model }
   } finally {
     if (onAbort) signal.removeEventListener('abort', onAbort)
   }
