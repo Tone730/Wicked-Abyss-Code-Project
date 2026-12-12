@@ -299,7 +299,9 @@ function explainLivePacket(packet: LivePacket): string {
 }
 
 function csvCell(value: string): string {
-  const safe = /^[=+@\\-]/.test(value) ? `'${value}` : value
+  // Protect spreadsheet consumers even when a formula is prefixed with whitespace or control characters.
+  const formulaLike = /^[\s\u0000-\u001f]*[=+@-]/.test(value)
+  const safe = formulaLike ? `'${value}` : value
   return `"${safe.replace(/"/g, '""')}"`
 }
 
@@ -491,7 +493,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       packet.sourcePort, packet.destinationPort, packet.length,
       ...(includeDnsNames ? [packet.dnsQueryName || '', packet.dnsAnswerIp || ''] : []),
     ])
-    const csv = [header, ...rows].map(row => row.map(value => csvCell(String(value ?? ''))).join(',')).join('\\r\\n')
+    const csv = [header, ...rows].map(row => row.map(value => csvCell(String(value ?? ''))).join(',')).join('\r\n')
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
