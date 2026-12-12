@@ -2552,6 +2552,7 @@ const inspectBinaryHeaderTool: Tool = {
       ...(machO ? [
         `Mach-O load commands (${machO.commands.length}): ${machO.commands.join(', ') || 'none found'}`,
         `Linked dylibs (${machO.dylibs.length}): ${machO.dylibs.join(', ') || 'none found'}`,
+        `Mach-O runtime search paths (${machO.rpaths.length}): ${machO.rpaths.join(', ') || 'none found'}`,
         `Mach-O symbols (${machO.symbols.length}): ${machO.symbols.map(symbol => `${symbol.name} [${symbol.external ? 'external' : 'local'}, type 0x${symbol.type.toString(16)}, section ${symbol.section}]`).join(', ') || 'none found'}`,
         ...machO.issues.map(item => 'Mach-O note: ' + item),
         ...machO.limitations.map(item => 'Mach-O limitation: ' + item),
@@ -2684,6 +2685,7 @@ const buildReconstructionDossier: Tool = {
       ...(mach ? [
         '- Mach-O load commands: ' + (mach.commands.join(', ') || 'none found'),
         '- Linked dylibs: ' + (mach.dylibs.join(', ') || 'none found'),
+        '- Mach-O runtime search paths: ' + (mach.rpaths.join(', ') || 'none found'),
         '- Mach-O symbols: ' + (mach.symbols.map(item => item.name).join(', ') || 'none found'),
         ...mach.issues.map(item => '- Mach-O parser note: ' + item),
       ] : []),
