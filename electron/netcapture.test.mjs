@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseInterfaces, parsePacketLine } from './netcapture.ts'
+import { parseCaptureOutput, parseInterfaces, parsePacketLine } from './netcapture.ts'
 
 test('parseInterfaces reads numbered TShark interfaces with CRLF and LF', () => {
   assert.deepEqual(parseInterfaces('1. Ethernet 2\r\n2. Wi-Fi\n'), [
@@ -50,4 +50,24 @@ test('parsePacketLine rejects malformed and oversized rows and sanitizes length'
   const row = ['time', '192.0.2.1', '', '198.51.100.1', '', '1', '', '2', '', 'TCP', 'not-a-number'].join('\t')
   assert.equal(parsePacketLine(row, false)?.length, '')
   assert.equal(parsePacketLine('x'.repeat(16_385), false), null)
+})
+
+test('parseCaptureOutput splits LF and CRLF records without dropping packets', () => {
+  const first = ['t1', '192.0.2.1', '', '198.51.100.1', '', '10', '', '443', '', 'TCP', '60'].join('\\t')
+  const second = ['t2', '', '2001:db8::1', '', '2001:db8::2', '', '53', '', '5353', 'UDP', '72'].join('\\t')
+  assert.deepEqual(parseCaptureOutput(first + '\\r\\n' + second + '\\n', false), [
+    {
+      time: 't1', source: '192.0.2.1', destination: '198.51.100.1',
+      sourcePort: '10', destinationPort: '443', protocol: 'TCP', length: '60',
+    },
+    {
+      time: 't2', source: '2001:db8::1', destination: '2001:db8::2',
+      sourcePort: '53', destinationPort: '5353', protocol: 'UDP', length: '72',
+    },
+  ])
+})
+
+test('parseCaptureOutput ignores empty and malformed lines', () => {
+  const row = ['t1', '192.0.2.1', '', '198.51.100.1', '', '10', '', '443', '', 'TCP', '60'].join('\\t')
+  assert.equal(parseCaptureOutput('\\r\\n' + row + '\\ninvalid\\n', false).length, 1)
 })
