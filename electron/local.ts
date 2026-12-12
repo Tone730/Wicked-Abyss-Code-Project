@@ -5,7 +5,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { tr } from './i18n'
-import { isCandidateModelFile, isUsableModelFile, localModelFileName } from './local-model-utils'
+import { isCandidateModelFile, isUsableModelFile, localModelFileName, localStartupFailureKind } from './local-model-utils'
 import { logLine, userPath } from './paths'
 
 /**
@@ -136,20 +136,18 @@ function freePort(): Promise<number> {
 }
 
 function startupHint(logText: string): string {
-  const value = logText.toLowerCase()
-  if (/out of memory|cuda.*alloc|failed to allocate|not enough memory|bad_alloc/.test(value)) {
-    return tr('Parece que no hay memoria RAM/VRAM suficiente para cargar este modelo. Prueba un modelo más pequeño o reduce el contexto y el batch en Optimizar para tu PC.', 'The model appears to need more RAM/VRAM than is available. Try a smaller model or reduce context and batch in Optimize for your PC.')
+  switch (localStartupFailureKind(logText)) {
+    case 'memory':
+      return tr('Parece que no hay memoria RAM/VRAM suficiente para cargar este modelo. Prueba un modelo más pequeño o reduce el contexto y el batch en Optimizar para tu PC.', 'The model appears to need more RAM/VRAM than is available. Try a smaller model or reduce context and batch in Optimize for your PC.')
+    case 'hardware':
+      return tr('Esta compilación de llama.cpp puede no ser compatible con el procesador o la GPU. Usa una compilación compatible con tu hardware.', 'This llama.cpp build may not support this CPU or GPU. Use a build compatible with your hardware.')
+    case 'option':
+      return tr('La versión de llama-server no reconoce una opción de inicio usada por Wicked AI. Actualiza llama.cpp a una compilación compatible.', 'This llama-server build does not recognize a startup option used by Wicked AI. Update llama.cpp to a compatible build.')
+    case 'model':
+      return tr('No se pudo cargar el archivo GGUF. Comprueba que la descarga esté completa y que el modelo sea compatible con llama.cpp.', 'The GGUF file could not be loaded. Check that the download is complete and the model is supported by llama.cpp.')
+    default:
+      return ''
   }
-  if (/unsupported.*(instruction|cpu)|illegal instruction| avx| no kernel image/.test(value)) {
-    return tr('Esta compilación de llama.cpp puede no ser compatible con el procesador o la GPU. Usa una compilación compatible con tu hardware.', 'This llama.cpp build may not support this CPU or GPU. Use a build compatible with your hardware.')
-  }
-  if (/unknown argument|unrecognized option|invalid argument/.test(value)) {
-    return tr('La versión de llama-server no reconoce una opción de inicio usada por Wicked AI. Actualiza llama.cpp a una compilación compatible.', 'This llama-server build does not recognize a startup option used by Wicked AI. Update llama.cpp to a compatible build.')
-  }
-  if (/failed to load model|invalid.*gguf|gguf.*(invalid|corrupt)|unsupported model/.test(value)) {
-    return tr('No se pudo cargar el archivo GGUF. Comprueba que la descarga esté completa y que el modelo sea compatible con llama.cpp.', 'The GGUF file could not be loaded. Check that the download is complete and the model is supported by llama.cpp.')
-  }
-  return ''
 }
 
 function waitReady(base: string, proc: ChildProcess, log: () => string): Promise<void> {
