@@ -226,7 +226,7 @@ export function validateObj(source: string): { vertices: number; faces: number; 
           || (texture !== null && (!Number.isInteger(texture) || texture === 0 || Math.abs(texture) > textureCoordinates))
           || (normal !== null && (!Number.isInteger(normal) || normal === 0 || Math.abs(normal) > normals))
       })
-      if (invalid) errors.push(`Line ${i + 1}: face references an invalid vertex, UV, or normal index.`)
+      if (invalid) errors.push(`Line ${i + 1}: face references an invalid vertex index, UV index, or normal index.`)
       else faces++
     }
   }
