@@ -9,7 +9,7 @@ import * as chats from './chats'
 import { ApiError, listModels } from './deepseek'
 import { tr } from './i18n'
 import { libraryRoot } from './library'
-import { downloadLocalModel, localDiagnostics, stopLocal } from './local'
+import { downloadLocalModel, installLocalRuntime, localDiagnostics, stopLocal } from './local'
 import { cacheInfo, clearCache, detectPc, optimizeForThisPc } from './pc'
 import { addSkillsFrom, ensureBundledSkills, removeSkill, setSkillEnabled } from './skills'
 import { buildCatalog } from './models'
@@ -250,6 +250,18 @@ function registerIpc(): void {
       return { ok: true, ...result, diagnostics: localDiagnostics() }
     } finally {
       if (localModelDownloads.get(modelId) === controller) localModelDownloads.delete(modelId)
+    }
+  })
+  handle('local:runtime-install', async () => {
+    const id = '__runtime__'
+    if (localModelDownloads.has(id)) throw new Error('The local runtime is already installing.')
+    const controller = new AbortController()
+    localModelDownloads.set(id, controller)
+    try {
+      const result = await installLocalRuntime(controller.signal, progress => send('local:download-progress', progress))
+      return { ok: true, ...result, diagnostics: localDiagnostics() }
+    } finally {
+      if (localModelDownloads.get(id) === controller) localModelDownloads.delete(id)
     }
   })
   handle('local:download-cancel', (modelId: string) => {
