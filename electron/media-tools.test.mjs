@@ -92,3 +92,28 @@ test('pipeline skill documents the actual executable stages and their limitation
     assert.ok(pipeline.includes(term), `pipeline documentation missing: ${term}`)
   }
 })
+
+test('Blender LOD generator invokes real decimation and publishes separate no-overwrite outputs', () => {
+  const start = tools.indexOf('const generateGameMeshLods: Tool = {')
+  const end = tools.indexOf('const analyzeGameMeshLod: Tool = {', start)
+  assert.ok(start >= 0 && end > start, 'Blender LOD generator implementation not found')
+  const implementation = tools.slice(start, end)
+  for (const term of [
+    "name: 'generate_game_mesh_lods'",
+    "spawn('blender'",
+    "modifier.decimate_type = 'COLLAPSE'",
+    'modifier.ratio = ratio',
+    "bpy.ops.wm.obj_import",
+    "bpy.ops.wm.obj_export",
+    "bpy.ops.import_scene.obj",
+    "bpy.ops.export_scene.obj",
+    "await fs.promises.mkdir(output)",
+    "await fs.promises.rename(path.join(exportDir, name), path.join(output, name))",
+    'lod-manifest.json',
+    'Source OBJ was not modified',
+  ]) assert.ok(implementation.includes(term), 'missing Blender LOD behavior: ' + term)
+  assert.ok(implementation.includes("if (fs.existsSync(output))"), 'must refuse an existing output folder')
+  assert.ok(implementation.includes('ctx.signal.addEventListener'), 'must support cancellation')
+  const registry = tools.slice(tools.lastIndexOf('export const TOOLS'), tools.indexOf('export function findTool'))
+  assert.ok(registry.includes('generateGameMeshLods'), 'Blender LOD generator must be registered')
+})
