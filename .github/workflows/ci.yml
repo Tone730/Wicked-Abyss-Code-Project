@@ -47,6 +47,8 @@ jobs:
         run: pnpm test:video-ascii
       - name: Run subtitle parser and conversion tests
         run: pnpm test:subtitles
+      - name: Run creative media tool integration tests
+        run: pnpm test:media-tools
       - name: Run procedural game asset tests
         run: pnpm test:game-assets
 
