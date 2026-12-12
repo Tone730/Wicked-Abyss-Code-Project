@@ -29,6 +29,11 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      - name: Install FFmpeg and monospace test font
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -45,6 +50,8 @@ jobs:
         run: pnpm test:skills
       - name: Run video-to-ASCII conversion tests
         run: pnpm test:video-ascii
+      - name: Render ASCII GIF and MP4 with FFmpeg
+        run: pnpm test:ascii-render
       - name: Run subtitle parser and conversion tests
         run: pnpm test:subtitles
       - name: Run creative media tool integration tests
