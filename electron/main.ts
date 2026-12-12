@@ -441,6 +441,26 @@ function registerIpc(): void {
     return { renamed: true, path: nextRelative }
   })
 
+  handle('workspace:project-entry:delete', async (rootInput: string, relativeInput: string) => {
+    if (typeof rootInput !== 'string' || !rootInput.trim() || typeof relativeInput !== 'string') throw new Error('Choose a project entry to delete.')
+    const root = await fs.promises.realpath(path.resolve(rootInput))
+    const relative = relativeInput.replace(/\\/g, '/')
+    if (!relative || relative.startsWith('/') || /^[a-zA-Z]:/.test(relative) || relative.split('/').some(part => !part || part === '.' || part === '..')) throw new Error('Choose an entry inside the project folder.')
+    const target = path.resolve(root, ...relative.split('/'))
+    if (!target.startsWith(root + path.sep)) throw new Error('Project entry is outside the workspace.')
+    const info = await fs.promises.lstat(target)
+    if (info.isSymbolicLink()) throw new Error('Symbolic links cannot be deleted from the project explorer.')
+    const actual = await fs.promises.realpath(target)
+    if (!actual.startsWith(root + path.sep)) throw new Error('Project entry is outside the workspace.')
+    if (info.isDirectory()) {
+      await fs.promises.rmdir(actual)
+      return { deleted: true, path: relative, directory: true }
+    }
+    if (!info.isFile()) throw new Error('Only regular files and empty folders can be deleted here.')
+    await fs.promises.unlink(actual)
+    return { deleted: true, path: relative, directory: false }
+  })
+
   handle('workspace:open', (dir?: string) => {
     const target = typeof dir === 'string' && dir ? dir : workspaceOf(getSettings())
     fs.mkdirSync(target, { recursive: true })
