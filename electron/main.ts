@@ -260,6 +260,51 @@ function registerIpc(): void {
     })
     return result.canceled || !result.filePaths[0] ? null : result.filePaths[0]
   })
+  const resolveProjectFile = async (rootInput: string, relativeInput: string): Promise<{ root: string; target: string }> => {
+    if (typeof rootInput !== 'string' || !rootInput.trim() || typeof relativeInput !== 'string') throw new Error('Invalid project file path.')
+    const root = await fs.promises.realpath(path.resolve(rootInput))
+    const relative = relativeInput.replace(/\\/g, '/')
+    if (!relative || relative.startsWith('/') || /^[a-zA-Z]:/.test(relative) || relative.split('/').some(part => !part || part === '.' || part === '..')) throw new Error('Choose a file inside the project folder.')
+    const target = path.resolve(root, ...relative.split('/'))
+    if (!target.startsWith(root + path.sep)) throw new Error('Project file path is outside the workspace.')
+    const actual = await fs.promises.realpath(target)
+    if (!actual.startsWith(root + path.sep)) throw new Error('Symbolic links outside the project folder are not available.')
+    return { root, target: actual }
+  }
+  handle('workspace:project-files:list', async (rootInput: string, relativeInput = '') => {
+    if (typeof rootInput !== 'string' || !rootInput.trim()) throw new Error('No project folder is linked.')
+    const root = await fs.promises.realpath(path.resolve(rootInput))
+    const relative = typeof relativeInput === 'string' ? relativeInput.replace(/\\/g, '/') : ''
+    const directory = relative ? (await resolveProjectFile(root, relative)).target : root
+    const stat = await fs.promises.stat(directory)
+    if (!stat.isDirectory()) throw new Error('Choose a project folder.')
+    const entries = await fs.promises.readdir(directory, { withFileTypes: true })
+    return entries.filter(entry => !entry.isSymbolicLink() && entry.name !== '.git')
+      .map(entry => {
+        const absolute = path.join(directory, entry.name)
+        let size = 0
+        try { if (entry.isFile()) size = fs.statSync(absolute).size } catch { /* unreadable size */ }
+        return { name: entry.name, path: relative ? relative + '/' + entry.name : entry.name, directory: entry.isDirectory(), size }
+      }).sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name)).slice(0, 500)
+  })
+  handle('workspace:project-files:read', async (rootInput: string, relativeInput: string) => {
+    const { target } = await resolveProjectFile(rootInput, relativeInput)
+    const stat = await fs.promises.stat(target)
+    if (!stat.isFile()) throw new Error('Choose a file to open.')
+    if (stat.size > 1024 * 1024) throw new Error('Files larger than 1 MB cannot be opened in the project editor.')
+    const buffer = await fs.promises.readFile(target)
+    if (buffer.includes(0)) throw new Error('This looks like a binary file and cannot be edited as text.')
+    return { content: buffer.toString('utf8'), size: stat.size }
+  })
+  handle('workspace:project-files:write', async (rootInput: string, relativeInput: string, content: string) => {
+    if (typeof content !== 'string' || Buffer.byteLength(content, 'utf8') > 1024 * 1024) throw new Error('Project editor saves are limited to 1 MB.')
+    const { target } = await resolveProjectFile(rootInput, relativeInput)
+    const stat = await fs.promises.stat(target)
+    if (!stat.isFile()) throw new Error('Choose an existing file to save.')
+    await fs.promises.writeFile(target, content, { encoding: 'utf8', flag: 'w' })
+    return { saved: true, size: Buffer.byteLength(content, 'utf8') }
+  })
+
   handle('workspace:open', (dir?: string) => {
     const target = typeof dir === 'string' && dir ? dir : workspaceOf(getSettings())
     fs.mkdirSync(target, { recursive: true })
