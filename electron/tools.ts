@@ -637,7 +637,7 @@ const registerMediaAsset: Tool = {
   kind: 'write',
   schema: {
     name: 'register_media_asset',
-    description: 'Register a source or generated file in a Wicked AI media project's project.json manifest. Keeps a searchable record of extracted frames, ASCII sequences/players, subtitle tracks, media assets, and final exports. Updates only the manifest.',
+    description: "Register a source or generated file in a Wicked AI media project's project.json manifest. Keeps a searchable record of extracted frames, ASCII sequences/players, subtitle tracks, media assets, and final exports. Updates only the manifest.",
     input_schema: {
       type: 'object',
       properties: {
