@@ -13,6 +13,7 @@ export interface CapturedPacket {
   sourcePort: string
   destinationPort: string
   length: string
+  dnsQueryName?: string
 }
 
 let child: ChildProcessWithoutNullStreams | null = null
@@ -36,7 +37,7 @@ export async function listCaptureInterfaces(): Promise<CaptureInterface[]> {
   }
 }
 
-export async function readCaptureFile(filePath: string): Promise<CapturedPacket[]> {
+export async function readCaptureFile(filePath: string, includeDnsNames = false): Promise<CapturedPacket[]> {
   const extension = filePath.toLowerCase().split('.').pop()
   if (extension !== 'pcap' && extension !== 'pcapng') throw new Error('Choose a .pcap or .pcapng capture file.')
   try {
@@ -61,6 +62,7 @@ export async function readCaptureFile(filePath: string): Promise<CapturedPacket[
         destinationPort: fields[7] || fields[8] || '',
         protocol: fields[9] || 'Unknown',
         length: fields[10] || '',
+        ...(includeDnsNames && fields[11] ? { dnsQueryName: fields[11] } : {}),
       }]
     })
   } catch (error) {
@@ -74,7 +76,7 @@ export function isCaptureRunning(): boolean {
   return child !== null
 }
 
-export function startMetadataCapture(interfaceId: string, onPacket: (packet: CapturedPacket) => void, onExit: (message: string) => void): void {
+export function startMetadataCapture(interfaceId: string, onPacket: (packet: CapturedPacket) => void, onExit: (message: string) => void, includeDnsNames = false): void {
   if (child) throw new Error('A packet capture is already running.')
   if (!/^\d+$/.test(interfaceId)) throw new Error('Choose a valid interface from the detected list.')
   const args = [
@@ -109,6 +111,7 @@ export function startMetadataCapture(interfaceId: string, onPacket: (packet: Cap
             destinationPort: fields[7] || fields[8] || '',
             protocol: fields[9] || 'Unknown',
             length: fields[10] || '',
+            ...(includeDnsNames && fields[11] ? { dnsQueryName: fields[11] } : {}),
           }
           onPacket(packet)
         }
