@@ -35,9 +35,9 @@ export function App() {
 
   if (!ready) return <Splash />
 
-  const launchStudio = async (prompt: string) => {
+  const launchStudio = async (prompt: string, workspace?: string) => {
     setStudioHubOpen(false)
-    const chat = await newChat()
+    const chat = await newChat('chat', workspace)
     if (chat) seedComposer(prompt)
   }
 
@@ -63,7 +63,7 @@ export function App() {
         {browserOpen && <BrowserPanel key="browser" />}
       </AnimatePresence>
       <SettingsModal />
-      {studioHubOpen && <StudioHub onClose={() => setStudioHubOpen(false)} onLaunch={prompt => void launchStudio(prompt)} />}
+      {studioHubOpen && <StudioHub onClose={() => setStudioHubOpen(false)} onLaunch={(prompt, workspace) => void launchStudio(prompt, workspace)} />}
       <Toasts />
     </div>
   )
