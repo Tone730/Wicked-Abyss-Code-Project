@@ -65,3 +65,107 @@ export function inspectBinaryHeader(bytes: Uint8Array): BinaryHeaderReport {
   }
   return unknown()
 }
+
+
+export interface PeDirectoryReport {
+  isPe: boolean
+  imports: string[]
+  exports: string[]
+  issues: string[]
+  limitations: string[]
+}
+
+/** Parse bounded PE import/export name tables without loading or executing the image. */
+export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirectoryReport {
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const result: PeDirectoryReport = {
+    isPe: false, imports: [], exports: [], issues: [],
+    limitations: ['Static PE directory parsing only; forwarded exports, ordinal-only imports/exports, delay-load imports, bound imports, and runtime resolution are not covered.'],
+  }
+  const issue = (message: string) => { if (result.issues.length < 32) result.issues.push(message) }
+  if (b.length < 64 || b[0] !== 0x4d || b[1] !== 0x5a) return result
+  const pe = b.readUInt32LE(0x3c)
+  if (pe + 24 > b.length || b.toString('binary', pe, pe + 4) !== 'PE\0\0') return result
+  result.isPe = true
+  const sectionCount = b.readUInt16LE(pe + 6)
+  const optionalSize = b.readUInt16LE(pe + 20)
+  const optional = pe + 24
+  if (optional + optionalSize > b.length || optionalSize < 96) { issue('Optional header is truncated.'); return result }
+  const magic = b.readUInt16LE(optional)
+  const is64 = magic === 0x20b
+  if (!is64 && magic !== 0x10b) { issue('Unsupported PE optional-header magic.'); return result }
+  const directoryBase = optional + (is64 ? 112 : 96)
+  const numberOffset = optional + (is64 ? 108 : 92)
+  if (numberOffset + 4 > optional + optionalSize) { issue('Data-directory count is unavailable.'); return result }
+  const directoryCount = b.readUInt32LE(numberOffset)
+  const sectionTable = optional + optionalSize
+  if (sectionTable + sectionCount * 40 > b.length) { issue('Section table is truncated.'); return result }
+  const sections = Array.from({ length: sectionCount }, (_, i) => {
+    const at = sectionTable + i * 40
+    return { virtualSize: b.readUInt32LE(at + 8), virtualAddress: b.readUInt32LE(at + 12), rawSize: b.readUInt32LE(at + 16), rawPointer: b.readUInt32LE(at + 20) }
+  })
+  const rvaToOffset = (rva: number): number | null => {
+    if (rva < 0) return null
+    for (const section of sections) {
+      const span = Math.max(section.virtualSize, section.rawSize)
+      if (rva >= section.virtualAddress && rva - section.virtualAddress < span) {
+        const delta = rva - section.virtualAddress
+        if (delta >= section.rawSize) return null
+        const offset = section.rawPointer + delta
+        return offset < b.length ? offset : null
+      }
+    }
+    return rva < b.length ? rva : null
+  }
+  const readName = (offset: number): string | null => {
+    if (offset < 0 || offset >= b.length) return null
+    const end = b.indexOf(0, offset)
+    if (end < 0 || end - offset > 512) return null
+    return b.toString('utf8', offset, end) || null
+  }
+  const dir = (index: number) => {
+    if (directoryCount <= index || directoryBase + (index + 1) * 8 > optional + optionalSize) return { rva: 0, size: 0 }
+    return { rva: b.readUInt32LE(directoryBase + index * 8), size: b.readUInt32LE(directoryBase + index * 8 + 4) }
+  }
+  const exportDir = dir(0)
+  if (exportDir.rva) {
+    const at = rvaToOffset(exportDir.rva)
+    if (at === null || at + 40 > b.length) issue('Export directory is outside available file data.')
+    else {
+      const count = Math.min(b.readUInt32LE(at + 24), maxNames)
+      const namesRva = b.readUInt32LE(at + 32)
+      const namesAt = rvaToOffset(namesRva)
+      if (count && namesAt === null) issue('Export name table is outside available file data.')
+      else if (namesAt !== null) for (let i = 0; i < count; i++) {
+        const slot = namesAt + i * 4
+        if (slot + 4 > b.length) { issue('Export name table is truncated.'); break }
+        const nameAt = rvaToOffset(b.readUInt32LE(slot))
+        const name = nameAt === null ? null : readName(nameAt)
+        if (name) result.exports.push(name)
+      }
+    }
+  }
+  const importDir = dir(1)
+  if (importDir.rva) {
+    const start = rvaToOffset(importDir.rva)
+    if (start === null) issue('Import directory is outside available file data.')
+    else {
+      const maxDescriptors = Math.min(Math.floor(importDir.size / 20) || 1, maxNames)
+      let terminated = false
+      for (let i = 0; i < maxDescriptors; i++) {
+        const at = start + i * 20
+        if (at + 20 > b.length) { issue('Import descriptor table is truncated.'); break }
+        const originalThunk = b.readUInt32LE(at)
+        const nameRva = b.readUInt32LE(at + 12)
+        const firstThunk = b.readUInt32LE(at + 16)
+        if (!originalThunk && !nameRva && !firstThunk) { terminated = true; break }
+        const nameAt = rvaToOffset(nameRva)
+        const name = nameAt === null ? null : readName(nameAt)
+        if (name) result.imports.push(name)
+        else issue('An import descriptor contains an invalid DLL name.')
+      }
+      if (!terminated) issue('Import descriptor terminator was not found within the bounded scan.')
+    }
+  }
+  return result
+}
