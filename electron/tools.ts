@@ -734,10 +734,18 @@ const extractVideoFrames: Tool = {
     ctx.signal.addEventListener('abort', abort, { once: true })
     let stderr = ''
     child.stderr?.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString('utf8')).slice(-6000) })
-    const exitCode = await new Promise<number>((resolve, reject) => {
-      child.once('error', reject)
-      child.once('close', code => resolve(code ?? -1))
-    }).finally(() => ctx.signal.removeEventListener('abort', abort))
+    let exitCode = -1
+    try {
+      exitCode = await new Promise<number>((resolve, reject) => {
+        child.once('error', reject)
+        child.once('close', code => resolve(code ?? -1))
+      })
+    } catch (error) {
+      await fs.promises.rm(temporary, { recursive: true, force: true })
+      throw new ToolError(`Could not start FFmpeg: ${error instanceof Error ? error.message : String(error)}`)
+    } finally {
+      ctx.signal.removeEventListener('abort', abort)
+    }
     if (ctx.signal.aborted) {
       await fs.promises.rm(temporary, { recursive: true, force: true })
       throw new ToolError('Video frame extraction was cancelled; temporary files were removed.')
@@ -1069,8 +1077,12 @@ const mediaCapabilities: Tool = {
       const firstLine = (probe.stdout || probe.stderr || '').split(/\r?\n/)[0]?.trim() ?? ''
       return `- ${candidate.name}: ${available ? `available (${firstLine.slice(0, 100) || 'version detected'})` : 'not detected'} — ${candidate.purpose}`
     })
+    const subtitleFilters = spawnSync('ffmpeg', ['-hide_banner', '-filters'], { encoding: 'utf8', timeout: 3000, windowsHide: true })
+    const subtitleFilterAvailable = !subtitleFilters.error && subtitleFilters.status === 0 && /\\bsubtitles\\b/.test(subtitleFilters.stdout || '')
+    const encoders = spawnSync('ffmpeg', ['-hide_banner', '-encoders'], { encoding: 'utf8', timeout: 3000, windowsHide: true })
+    const h264Available = !encoders.error && encoders.status === 0 && /\\blibx264\\b/.test(encoders.stdout || '')
     const availableCount = results.filter(line => line.includes(': available')).length
-    return { text: `Local creative backends: ${availableCount}/${candidates.length} detected\n${results.join('\n')}\n\nThis is a PATH check only; it does not verify optional model weights, codecs, GPU support, or full runtime compatibility.` }
+    return { text: `Local creative backends: ${availableCount}/${candidates.length} detected\n${results.join('\n')}\n- FFmpeg subtitles/libass filter: ${subtitleFilterAvailable ? 'available' : 'not detected'}\n- FFmpeg libx264 encoder: ${h264Available ? 'available' : 'not detected'}\n\nAnimated ASCII HTML playback is built into Wicked AI and works offline. Subtitle burn-in requires both FFmpeg subtitle filter and an H.264 encoder. This is a PATH/filter check only; it does not verify optional model weights, codecs, GPU support, or full runtime compatibility.` }
   },
 }
 
