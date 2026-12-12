@@ -40,6 +40,9 @@ test('media project workspace includes a stable folder map and refuses overwrite
   }
   assert.ok(tools.includes('schemaVersion: 1'))
   assert.ok(tools.includes('Project folder already exists'))
+  assert.ok(tools.includes("'ffmpeg-showinfo-presentation-timestamp'"))
+  assert.ok(tools.includes('timestampMs: sampledTimestamps[index]'))
+  assert.ok(tools.includes("'nominal-fallback'"))
   assert.ok(tools.includes("application: 'Wicked AI'"))
 })
 
