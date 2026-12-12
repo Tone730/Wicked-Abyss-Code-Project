@@ -45,6 +45,8 @@ jobs:
         run: pnpm test:skills
       - name: Run video-to-ASCII conversion tests
         run: pnpm test:video-ascii
+      - name: Run subtitle parser and conversion tests
+        run: pnpm test:subtitles
 
       - name: Build renderer and Electron bundles
         run: pnpm build
