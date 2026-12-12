@@ -50,3 +50,8 @@ Burn-in supports font family, font size, bottom/center/top placement, vertical m
 7. Review the actual outputs and run visual QA
 
 Do not describe a tool as executed merely because it exists in this repository. Runtime use still depends on the user's local media files and installed codecs/filters.
+
+## Automated rendering checks
+
+CI installs FFmpeg and a monospace font, then renders real two-frame GIF and MP4 outputs from an ASCII sequence and verifies their codecs, dimensions, and frame counts with FFprobe. It also generates a sample video, burns an SRT caption track into a second video, and verifies the resulting H.264 stream. A separate FFmpeg smoke test checks sampled frame timestamps. These checks validate the rendering primitives in the Linux CI environment; they do not replace testing on the target Windows machine with its installed FFmpeg build and fonts.
+
