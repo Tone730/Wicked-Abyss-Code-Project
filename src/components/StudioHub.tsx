@@ -1195,6 +1195,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       const restoredTabs = recovery?.tabs ?? []
       setOpenTabs(restoredTabs)
       setRecentlyClosedTabs([])
+      setWorkspaceDiagnostics(null)
       setOpenedFile(restoredTabs.some(tab => tab.path === recovery?.activePath) ? recovery!.activePath : '')
       const activeTab = restoredTabs.find(tab => tab.path === recovery?.activePath)
       setFileContent(activeTab?.content ?? '')
@@ -1269,7 +1270,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       setSavedContent(result.content)
       setOpenTabs(current => [...current, { path: relative, content: result.content, savedContent: result.content }])
       setMessage('Opened ' + relative + '.')
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not open project file.') }
+    } catch (error) { setPendingSearchLine(null); setMessage(error instanceof Error ? error.message : 'Could not open project file.') }
     finally { setFileBusy(false) }
   }
 
