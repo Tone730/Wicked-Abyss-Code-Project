@@ -762,6 +762,8 @@ export function inspectTextureImage(data: Uint8Array): TextureImageMetadata {
     return { format:'BMP', width, height, bitDepth, compression:code === 0 ? 'BI_RGB' : code === 3 ? 'BI_BITFIELDS' : 'BMP compression ' + code }
   }
   if (has(0,30) && String.fromCharCode(...data.slice(0,4)) === 'RIFF' && String.fromCharCode(...data.slice(8,12)) === 'WEBP') {
+    const riffSize = u32le(4)
+    if (riffSize < 4 || riffSize + 8 > data.byteLength) return fail()
     const chunk = String.fromCharCode(...data.slice(12,16))
     if (chunk === 'VP8X') {
       if (u32le(16) < 10) return fail()
@@ -770,14 +772,15 @@ export function inspectTextureImage(data: Uint8Array): TextureImageMetadata {
       if (!width || !height) return fail()
       return { format:'WebP', width, height, compression:'VP8X extended' }
     }
-    if (chunk === 'VP8 ' && has(0,30) && data[23] === 157 && data[24] === 1 && data[25] === 42) {
+    if (chunk === 'VP8 ' && u32le(16) >= 10 && has(20,10) && data[23] === 157 && data[24] === 1 && data[25] === 42) {
       const width = (view.getUint16(26,true) & 16383), height = (view.getUint16(28,true) & 16383)
       if (!width || !height) return fail()
       return { format:'WebP', width, height, compression:'VP8 lossy' }
     }
-    if (chunk === 'VP8L' && has(0,25) && data[20] === 47) {
+    if (chunk === 'VP8L' && u32le(16) >= 5 && has(20,5) && data[20] === 47) {
       const width = 1 + data[21]! + ((data[22]! & 63) << 8)
       const height = 1 + (data[22]! >> 6) + (data[23]! << 2) + ((data[24]! & 15) << 10)
+      if (!width || !height) return fail()
       return { format:'WebP', width, height, compression:'VP8L lossless' }
     }
     return fail()

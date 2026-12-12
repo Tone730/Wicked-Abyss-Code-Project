@@ -65,3 +65,5 @@ Use `inspect_texture_image` for a PNG, JPEG, DDS, BMP, or WebP texture. It reads
 ## Transform game-mesh UVs
 
 `transform_game_mesh_uvs` creates a new OBJ copy after applying global U/V scale and offset values to every `vt` record. This supports texture tiling, repositioning, and mirroring (negative scales) while preserving shared UV indices and seams. Coordinates are deliberately not clamped to 0..1 because tiled and atlas UVs may be intentional. The tool does not unwrap, repack, relax, or automatically fix UV islands; review the result in Blender or the target game workflow. The source file is never overwritten.
+
+Texture-header inspection also recognizes the WebP VP8 lossy and VP8L lossless bitstream headers, in addition to VP8X extended headers. It checks the declared RIFF length and relevant chunk-header lengths before reading dimensions; it remains a header-only inspection and does not decode or validate pixel payloads.

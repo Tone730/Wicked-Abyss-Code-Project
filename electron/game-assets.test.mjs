@@ -307,6 +307,17 @@ test('texture headers report PNG, JPEG, DDS and BMP dimensions', () => {
   const webp = new Uint8Array(30); webp.set([82,73,70,70,22,0,0,0,87,69,66,80,86,80,56,88,10,0,0,0,0,0,0,0,255,1,0,127,0,0])
   assert.deepEqual(inspectTextureImage(webp), { format:'WebP', width:512, height:128, compression:'VP8X extended' })
 })
+test('WebP inspector handles lossy VP8 and lossless VP8L frame headers', () => {
+  const lossy = new Uint8Array(30); lossy.set([82,73,70,70,22,0,0,0,87,69,66,80,86,80,56,32,10,0,0,0,0,0,0,157,1,42,64,1,200,0])
+  assert.deepEqual(inspectTextureImage(lossy), { format:'WebP', width:320, height:200, compression:'VP8 lossy' })
+  const lossless = new Uint8Array(25); lossless.set([82,73,70,70,17,0,0,0,87,69,66,80,86,80,56,76,5,0,0,0,47,63,193,49,0])
+  assert.deepEqual(inspectTextureImage(lossless), { format:'WebP', width:320, height:200, compression:'VP8L lossless' })
+})
+test('WebP inspector rejects a RIFF length that extends beyond the available bytes', () => {
+  const truncated = new Uint8Array(30); truncated.set([82,73,70,70,255,255,255,127,87,69,66,80,86,80,56,88,10,0,0,0])
+  assert.throws(() => inspectTextureImage(truncated), /Unsupported, truncated, or malformed/)
+})
+
 test('texture header inspection rejects truncated and unknown data', () => {
   assert.throws(() => inspectTextureImage(new Uint8Array([137,80,78,71])), /Unsupported, truncated, or malformed/)
   assert.throws(() => inspectTextureImage(new Uint8Array([1,2,3,4,5])), /Unsupported, truncated, or malformed/)
