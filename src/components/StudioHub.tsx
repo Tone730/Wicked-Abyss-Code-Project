@@ -1185,8 +1185,9 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     if (!findText || !openedFile) return
     const editor = editorRef.current
     const start = editor?.selectionStart ?? fileContent.length
-    const index = fileContent.lastIndexOf(findText, Math.max(0, start - 1))
-    const wrappedIndex = index < 0 ? fileContent.lastIndexOf(findText) : index
+    let index = fileContent.lastIndexOf(findText, start - 1)
+    if (index < 0) index = fileContent.lastIndexOf(findText)
+    const wrappedIndex = index
     if (wrappedIndex < 0) { setMessage('No matches found in ' + openedFile + '.'); return }
     editor?.focus()
     editor?.setSelectionRange(wrappedIndex, wrappedIndex + findText.length)
