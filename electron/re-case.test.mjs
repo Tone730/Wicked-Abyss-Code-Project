@@ -129,3 +129,28 @@ test('verifies source integrity and detects changed source bytes', async () => {
     assert.match(changed.text, /source content has changed/)
   })
 })
+
+test('exports a Markdown case report without overwriting existing files', async () => {
+  await withWorkspace(async workspace => {
+    await invoke('create_re_case', {
+      id: 'sample-analysis', title: 'Sample analysis', source_path: 'sample.bin', summary: 'Initial static review.',
+    }, workspace)
+    await invoke('add_re_case_note', {
+      id: 'sample-analysis', kind: 'finding', note: 'Found a stable header signature.',
+    }, workspace)
+    const output = path.join(workspace, 'reports/sample-analysis.md')
+    const exported = await invoke('export_re_case_report', {
+      id: 'sample-analysis', output_path: 'reports/sample-analysis.md',
+    }, workspace)
+    assert.match(exported.text, /Exported case report/)
+    const report = await fs.readFile(output, 'utf8')
+    assert.match(report, /# Sample analysis/)
+    assert.match(report, /Initial static review/)
+    assert.match(report, /Found a stable header signature/)
+    const duplicate = await invoke('export_re_case_report', {
+      id: 'sample-analysis', output_path: 'reports/sample-analysis.md',
+    }, workspace)
+    assert.equal(duplicate.isError, true)
+    assert.match(duplicate.text, /already exists/)
+  })
+})
