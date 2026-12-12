@@ -215,22 +215,22 @@ export function validateObj(source: string): { vertices: number; faces: number; 
     const parts = line.split(/\s+/)
     if (parts[0] === 'v') {
       const values = parts.slice(1, 4).map(Number)
-      if (parts.length < 4 || values.some(value => !Number.isFinite(value))) errors.push(\`Line \${i + 1}: invalid vertex.\`)
+      if (parts.length < 4 || values.some(value => !Number.isFinite(value))) errors.push(`Line ${i + 1}: invalid vertex.`)
       else positions.push([values[0]!, values[1]!, values[2]!])
     } else if (parts[0] === 'vt') {
       const values = parts.slice(1, 3).map(Number)
-      if (parts.length < 3 || values.some(value => !Number.isFinite(value))) errors.push(\`Line \${i + 1}: invalid texture coordinate.\`)
+      if (parts.length < 3 || values.some(value => !Number.isFinite(value))) errors.push(`Line ${i + 1}: invalid texture coordinate.`)
       else textureCoordinates++
     } else if (parts[0] === 'vn') {
       const values = parts.slice(1, 4).map(Number)
       if (parts.length < 4 || values.some(value => !Number.isFinite(value))) {
-        errors.push(\`Line \${i + 1}: invalid normal.\`)
+        errors.push(`Line ${i + 1}: invalid normal.`)
       } else {
-        if (Math.hypot(values[0]!, values[1]!, values[2]!) < 1e-10) errors.push(\`Line \${i + 1}: zero-length normal.\`)
+        if (Math.hypot(values[0]!, values[1]!, values[2]!) < 1e-10) errors.push(`Line ${i + 1}: zero-length normal.`)
         normals++
       }
     } else if (parts[0] === 'f') {
-      if (parts.length < 4) { errors.push(\`Line \${i + 1}: face needs at least 3 vertices.\`); continue }
+      if (parts.length < 4) { errors.push(`Line ${i + 1}: face needs at least 3 vertices.`); continue }
       const vertexRefs: number[] = []
       let invalidReference = false
       for (const token of parts.slice(1)) {
@@ -248,11 +248,11 @@ export function validateObj(source: string): { vertices: number; faces: number; 
         } else vertexRefs.push(vertex)
       }
       if (invalidReference) {
-        errors.push(\`Line \${i + 1}: face references an invalid vertex index, UV index, or normal index.\`)
+        errors.push(`Line ${i + 1}: face references an invalid vertex index, UV index, or normal index.`)
         continue
       }
       if (new Set(vertexRefs).size !== vertexRefs.length) {
-        errors.push(\`Line \${i + 1}: face repeats a vertex index.\`)
+        errors.push(`Line ${i + 1}: face repeats a vertex index.`)
         continue
       }
       // Newell's polygon normal detects zero-area triangles and n-gons without
@@ -265,7 +265,7 @@ export function validateObj(source: string): { vertices: number; faces: number; 
         ny += (a[2] - b[2]) * (a[0] + b[0])
         nz += (a[0] - b[0]) * (a[1] + b[1])
       }
-      if (Math.hypot(nx, ny, nz) < 1e-10) errors.push(\`Line \${i + 1}: face has zero area or degenerate geometry.\`)
+      if (Math.hypot(nx, ny, nz) < 1e-10) errors.push(`Line ${i + 1}: face has zero area or degenerate geometry.`)
       else faces++
     }
   }
