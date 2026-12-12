@@ -660,12 +660,17 @@ const registerMediaAsset: Tool = {
     if (!['source', 'frame', 'ascii', 'subtitle', 'asset', 'export'].includes(stage)) throw new ToolError('Unsupported media project stage.')
     if (!/^[a-z0-9][a-z0-9._-]{0,47}$/i.test(kind)) throw new ToolError('Asset kind must be a short identifier (letters, numbers, dot, underscore, hyphen).')
     if (description.length > 500) throw new ToolError('Asset description must be 500 characters or fewer.')
-    const relative = path.relative(root, file)
-    if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) throw new ToolError('Registered asset must be inside the media project folder.')
-    const manifestPath = path.join(root, 'project.json')
+    const [realRoot, realFile] = await Promise.all([
+      fs.promises.realpath(root).catch(() => null),
+      fs.promises.realpath(file).catch(() => null),
+    ])
+    if (!realRoot || !realFile) throw new ToolError('Project folder or asset file could not be resolved.')
+    const relative = path.relative(realRoot, realFile)
+    if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) throw new ToolError('Registered asset must resolve to a file inside the media project folder.')
+    const manifestPath = path.join(realRoot, 'project.json')
     const [manifestSource, stat] = await Promise.all([
       fs.promises.readFile(manifestPath, 'utf8').catch(() => null),
-      fs.promises.stat(file).catch(() => null),
+      fs.promises.stat(realFile).catch(() => null),
     ])
     if (manifestSource === null) throw new ToolError('Wicked AI project.json not found. Create a media project first.')
     if (!stat?.isFile()) throw new ToolError(`Asset file not found: ${file}`)
