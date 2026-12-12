@@ -91,6 +91,53 @@ test('extracts ELF DT_NEEDED, SONAME, RPATH, and RUNPATH metadata', () => {
   assert.deepEqual(report.issues, [])
 })
 
+function makeSectionlessElf64() {
+  const bytes = Buffer.alloc(512)
+  bytes.set([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1])
+  bytes.writeUInt16LE(3, 16)
+  bytes.writeUInt16LE(62, 18)
+  bytes.writeUInt32LE(1, 20)
+  bytes.writeBigUInt64LE(64n, 32)
+  bytes.writeUInt16LE(64, 52)
+  bytes.writeUInt16LE(56, 54)
+  bytes.writeUInt16LE(2, 56)
+  bytes.writeUInt16LE(0, 60)
+  // PT_LOAD maps the file-backed virtual-address range.
+  bytes.writeUInt32LE(1, 64)
+  bytes.writeBigUInt64LE(0n, 72)
+  bytes.writeBigUInt64LE(0x400000n, 80)
+  bytes.writeBigUInt64LE(512n, 96)
+  // PT_DYNAMIC contains tags referring to the mapped dynamic string table.
+  bytes.writeUInt32LE(2, 120)
+  bytes.writeBigUInt64LE(0x180n, 128)
+  bytes.writeBigUInt64LE(0x400180n, 136)
+  bytes.writeBigUInt64LE(80n, 152)
+  const strings = Buffer.from('\0libsectionless.so\0$ORIGIN/runtime\0')
+  strings.copy(bytes, 0x200)
+  const dynamic = [
+    [5, 0x400200],
+    [10, strings.length],
+    [1, 1],
+    [15, 19],
+    [0, 0],
+  ]
+  dynamic.forEach(([tag, value], index) => {
+    bytes.writeBigInt64LE(BigInt(tag), 0x180 + index * 16)
+    bytes.writeBigUInt64LE(BigInt(value), 0x188 + index * 16)
+  })
+  return bytes
+}
+
+test('recovers ELF dependencies and RUNPATH when section headers are absent', () => {
+  const report = inspectElfMetadata(makeSectionlessElf64())
+  assert.deepEqual(report.dependencies, ['libsectionless.so'])
+  assert.deepEqual(report.runpaths, ['$ORIGIN/runtime'])
+  assert.equal(report.soname, null)
+  assert.equal(report.sections.length, 0)
+  assert.ok(report.limitations.some(item => item.includes('Section headers were unavailable')))
+  assert.deepEqual(report.issues, [])
+})
+
 test('identifies a thin Mach-O header and its CPU architecture', () => {
   const report = inspectBinaryHeader(makeMachO64())
   assert.equal(report.format, 'Mach-O')
