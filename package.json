@@ -25,13 +25,14 @@
     "release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-release.ps1",
     "test:netcapture": "node --experimental-strip-types --test electron/netcapture.test.mjs src/studios/networkEvidence.test.mjs",
     "test:local-model": "node --experimental-strip-types --test electron/local-model-utils.test.mjs",
-    "test": "npm run test:netcapture && npm run test:local-model && npm run test:model-library && npm run test:skills && npm run test:video-ascii && npm run test:subtitles && npm run test:game-assets && npm run test:media-tools",
+    "test": "npm run test:netcapture && npm run test:local-model && npm run test:model-library && npm run test:skills && npm run test:video-ascii && npm run test:subtitles && npm run test:game-assets && npm run test:media-tools && npm run test:ascii-render",
     "test:model-library": "node --experimental-strip-types --test electron/model-library.test.mjs",
     "test:skills": "node --test electron/skills-catalog.test.mjs",
     "test:video-ascii": "node --experimental-strip-types --test electron/video-ascii.test.mjs",
     "test:subtitles": "node --experimental-strip-types --test electron/subtitles.test.mjs",
     "test:game-assets": "node --experimental-strip-types --test electron/game-assets.test.mjs",
-    "test:media-tools": "node --test electron/media-tools.test.mjs"
+    "test:media-tools": "node --test electron/media-tools.test.mjs",
+    "test:ascii-render": "node --experimental-strip-types --test electron/ascii-render.integration.test.mjs"
   },
   "dependencies": {
     "eventsource-parser": "4.1.2",
