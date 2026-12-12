@@ -2309,10 +2309,15 @@ const createReCase: Tool = {
     if (!summary || summary.length > 8000) throw new ToolError('Case summary must contain 1–8,000 characters.')
     const source = resolvePath(str(input, 'source_path'), ctx.workspace)
     if (!isInside(source, ctx.workspace)) throw new ToolError('Source file must be inside the workspace.')
-    const stat = await fs.promises.stat(source).catch(() => null)
+    const workspaceReal = await fs.promises.realpath(ctx.workspace)
+    const sourceReal = await fs.promises.realpath(source).catch(() => null)
+    if (!sourceReal || !isInside(sourceReal, workspaceReal)) throw new ToolError('Source file must resolve to a regular file inside the workspace; external symlink targets are not allowed.')
+    const stat = await fs.promises.stat(sourceReal).catch(() => null)
     if (!stat?.isFile()) throw new ToolError('Source path must identify an existing regular file inside the workspace.')
     const paths = reCasePaths(id, ctx.workspace)
     await fs.promises.mkdir(path.dirname(paths.directory), { recursive: true })
+    const caseRootReal = await fs.promises.realpath(path.dirname(paths.directory))
+    if (!isInside(caseRootReal, workspaceReal)) throw new ToolError('Case storage directory must resolve inside the workspace.')
     await fs.promises.mkdir(paths.directory, { recursive: false }).catch(error => {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new ToolError(`Case "${id}" already exists; no files were overwritten.`)
       throw error
