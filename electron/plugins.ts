@@ -364,8 +364,8 @@ export async function installPlugin(source: string): Promise<PluginInstallResult
       return {
         ok: false,
         error: tr(
-          `El id "${plugin.id}" pertenece a un plugin incluido en AbyssCode. Cambia el id.`,
-          `The id "${plugin.id}" belongs to a plugin built into AbyssCode. Change the id.`,
+          `El id "${plugin.id}" pertenece a un plugin incluido en Wicked AI. Cambia el id.`,
+          `The id "${plugin.id}" belongs to a plugin built into Wicked AI. Change the id.`,
         ),
       }
     }
