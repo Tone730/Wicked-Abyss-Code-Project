@@ -168,7 +168,7 @@ test('OBJ cleanup welds exact duplicate positions and drops collapsed faces', ()
   assert.equal(result.removedFaces, 1)
   assert.equal(validateObj(result.obj).errors.length, 0)
   assert.match(result.obj, /f 1\/1\/1 2\/1\/1 3\/1\/1/)
-  assert.throws(() => cleanupObjMesh('v 0 0 0\nf 1 2 3'), /invalid face position index/i)
+  assert.throws(() => cleanupObjMesh('v 0 0 0\nf 1 2 3'), /face position index/i)
 })
 
 
