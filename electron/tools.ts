@@ -2406,6 +2406,64 @@ const readReCase: Tool = {
   },
 }
 
+const exportReCaseReport: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'export_re_case_report',
+    description: 'Export a self-contained Markdown report from an existing reverse-engineering case metadata and notes. Creates a new file inside the workspace and refuses to overwrite.',
+    input_schema: { type: 'object', properties: {
+      id: { type: 'string', description: 'Existing case id.' },
+      output_path: { type: 'string', description: 'New Markdown file path inside the workspace.' },
+    }, required: ['id', 'output_path'], additionalProperties: false },
+  },
+  paths: (input, ws) => [reCasePaths(str(input, 'id'), ws).metadata, resolvePath(str(input, 'output_path'), ws)],
+  async run(input, ctx) {
+    const id = str(input, 'id')
+    const paths = reCasePaths(id, ctx.workspace)
+    await assertReCaseStorageInside(paths, ctx.workspace)
+    const [raw, notes] = await Promise.all([
+      fs.promises.readFile(paths.metadata, 'utf8').catch(() => null),
+      fs.promises.readFile(paths.notes, 'utf8').catch(() => null),
+    ])
+    if (!raw || notes === null) throw new ToolError('Reverse-engineering case not found or incomplete.')
+    let record: any
+    try { record = JSON.parse(raw) } catch { throw new ToolError('Case metadata is not valid JSON.') }
+    const output = resolvePath(str(input, 'output_path'), ctx.workspace)
+    if (!isInside(output, ctx.workspace)) throw new ToolError('Report output must be inside the workspace.')
+    await fs.promises.mkdir(path.dirname(output), { recursive: true })
+    const parentReal = await fs.promises.realpath(path.dirname(output))
+    const workspaceReal = await fs.promises.realpath(ctx.workspace)
+    if (!isInside(parentReal, workspaceReal)) throw new ToolError('Report output directory must resolve inside the workspace.')
+    const markdown = [
+      '# ' + String(record.title ?? id),
+      '',
+      '- Case ID: `' + id + '`',
+      '- Created: ' + String(record.createdAt ?? 'unknown'),
+      '- Source: `' + String(record.source?.path ?? 'unknown') + '`',
+      '- Source size: ' + String(record.source?.sizeBytes ?? 'unknown') + ' bytes',
+      '- Source SHA-256: `' + String(record.source?.sha256 ?? 'not recorded') + '`',
+      '',
+      '## Summary',
+      '',
+      String(record.summary ?? 'No summary recorded.'),
+      '',
+      '## Notes',
+      '',
+      notes.replace(/^# .*?\\n(?:\\nCase created: .*?\\n)?\\n## Notes\\n*/s, '').trim() || 'No notes recorded.',
+      '',
+      '## Handling',
+      '',
+      String(record.safety ?? 'Source handling details were not recorded.'),
+      '',
+    ].join('\\n')
+    const handle = await fs.promises.open(output, 'wx').catch(error => {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new ToolError('Report output already exists; no file was overwritten.')
+      throw error
+    })
+    try { await handle.writeFile(markdown, 'utf8') } finally { await handle.close() }
+    return { text: 'Exported case report to ' + output + '. Source files were not copied, changed, or executed.' }
+  },
+}
 const verifyReCaseSource: Tool = {
   kind: 'read',
   schema: {
@@ -2632,7 +2690,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, discoverGhidraTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, discoverGhidraTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
