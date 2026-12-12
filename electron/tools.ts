@@ -2578,7 +2578,10 @@ const inspectBinaryStringsTool: Tool = {
   async run(input, ctx) {
     const file = resolvePath(str(input, 'path'), ctx.workspace)
     if (!isInside(file, ctx.workspace)) throw new ToolError('String extraction requires a file inside the workspace.')
-    const handle = await fs.promises.open(file, 'r').catch(() => null)
+    const workspaceReal = await fs.promises.realpath(ctx.workspace)
+    const fileReal = await fs.promises.realpath(file).catch(() => null)
+    if (!fileReal || !isInside(fileReal, workspaceReal)) throw new ToolError('String extraction requires a file that resolves inside the workspace; external symlink targets are not allowed.')
+    const handle = await fs.promises.open(fileReal, 'r').catch(() => null)
     if (!handle) throw new ToolError('File not found or unreadable.')
     let bytes: Buffer
     let fileSize = 0
@@ -2598,7 +2601,7 @@ const inspectBinaryStringsTool: Tool = {
     })
     const lines = report.strings.map(item => '0x' + item.offset.toString(16).padStart(8, '0') + ' [' + item.encoding + '] ' + item.value)
     return { text: [
-      'Static strings: ' + file,
+      'Static strings: ' + fileReal,
       'Bytes scanned: ' + report.bytesScanned + ' of ' + fileSize + (fileSize > report.bytesScanned ? ' (32 MiB scan limit reached)' : ''),
       'Strings returned: ' + report.strings.length + (report.truncated ? ' (result cap reached)' : ''),
       ...(lines.length ? lines : ['No printable strings met the minimum length.']),
