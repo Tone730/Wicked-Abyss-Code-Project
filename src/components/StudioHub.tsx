@@ -1061,6 +1061,32 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
 
 type StudioProject = { id: string; name: string; description: string; updatedAt: number; workspacePath?: string }
 const STUDIO_PROJECTS_KEY = 'wicked-ai.studio-projects.v1'
+const PROJECT_EDITOR_RECOVERY_PREFIX = 'wicked-ai.project-editor-recovery.v1:'
+type ProjectEditorTab = { path: string; content: string; savedContent: string }
+
+function readProjectEditorRecovery(projectId: string): { folder: string; activePath: string; tabs: ProjectEditorTab[] } | null {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(PROJECT_EDITOR_RECOVERY_PREFIX + projectId) || 'null')
+    if (!raw || typeof raw !== 'object') return null
+    const value = raw as Record<string, unknown>
+    if (!Array.isArray(value.tabs)) return null
+    const tabs: ProjectEditorTab[] = []
+    let totalSize = 0
+    for (const item of value.tabs.slice(0, 20)) {
+      if (!item || typeof item !== 'object') continue
+      const tab = item as Record<string, unknown>
+      if (typeof tab.path !== 'string' || !tab.path || typeof tab.content !== 'string' || typeof tab.savedContent !== 'string') continue
+      totalSize += tab.content.length + tab.savedContent.length
+      if (totalSize > 2_000_000) break
+      tabs.push({ path: tab.path, content: tab.content, savedContent: tab.savedContent })
+    }
+    return {
+      folder: typeof value.folder === 'string' ? value.folder : '',
+      activePath: typeof value.activePath === 'string' ? value.activePath : '',
+      tabs,
+    }
+  } catch { return null }
+}
 
 function readStudioProjects(): StudioProject[] {
   try {
@@ -1086,7 +1112,8 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   const [fileContent, setFileContent] = useState('')
   const [fileBusy, setFileBusy] = useState(false)
   const [savedContent, setSavedContent] = useState('')
-  const [openTabs, setOpenTabs] = useState<{ path: string; content: string; savedContent: string }[]>([])
+  const [openTabs, setOpenTabs] = useState<ProjectEditorTab[]>([])
+  const [recoveryNotice, setRecoveryNotice] = useState('')
   const [recentlyClosedTabs, setRecentlyClosedTabs] = useState<{ path: string; content: string; savedContent: string }[]>([])
   const [newFileName, setNewFileName] = useState('')
   const [newFolderName, setNewFolderName] = useState('')
@@ -1110,6 +1137,19 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     try { localStorage.setItem(STUDIO_PROJECTS_KEY, JSON.stringify(projects)) }
     catch { setMessage('Could not save the project library in this app profile.') }
   }, [projects])
+
+  useEffect(() => {
+    if (!selectedProject) return
+    try {
+      const key = PROJECT_EDITOR_RECOVERY_PREFIX + selectedProject.id
+      const snapshot = { folder, activePath: openedFile, tabs: openTabs }
+      const serialized = JSON.stringify(snapshot)
+      if (serialized.length <= 2_000_000) localStorage.setItem(key, serialized)
+      else setRecoveryNotice('Workspace recovery snapshot is too large; save your files before closing the app.')
+    } catch {
+      setRecoveryNotice('Workspace recovery storage is unavailable. Save your files before closing the app.')
+    }
+  }, [selectedProject, folder, openedFile, openTabs])
 
   const createProject = () => {
     const cleanName = name.trim().slice(0, 100)
@@ -1149,11 +1189,31 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     if (selectedProject?.id !== project.id) {
       const dirtyCount = openTabs.filter(tab => tab.content !== tab.savedContent).length
       if (dirtyCount > 0 && !window.confirm('Switch projects and close ' + openTabs.length + ' open tab(s), including ' + dirtyCount + ' with unsaved changes? Save or cancel first if you need those edits.')) return
-      setOpenTabs([])
+      const recovery = readProjectEditorRecovery(project.id)
+      const restoredTabs = recovery?.tabs ?? []
+      setOpenTabs(restoredTabs)
       setRecentlyClosedTabs([])
+      setOpenedFile(restoredTabs.some(tab => tab.path === recovery?.activePath) ? recovery!.activePath : '')
+      const activeTab = restoredTabs.find(tab => tab.path === recovery?.activePath)
+      setFileContent(activeTab?.content ?? '')
+      setSavedContent(activeTab?.savedContent ?? '')
+      setRecoveryNotice(restoredTabs.length
+        ? 'Restored ' + restoredTabs.length + ' editor tab(s) from the previous session. Unsaved drafts are kept locally.'
+        : '')
+      if (restoredTabs.length) {
+        void Promise.all(restoredTabs.map(async tab => {
+          try {
+            const disk = await window.abyss.workspace.readProjectFile(project.workspacePath!, tab.path)
+            return disk.content !== tab.savedContent ? tab.path : ''
+          } catch { return tab.path }
+        })).then(conflicts => {
+          const changed = conflicts.filter(Boolean)
+          if (changed.length) setRecoveryNotice('Recovered drafts are preserved. ' + changed.length + ' file(s) differ from the last saved version on disk; review before saving: ' + changed.join(', '))
+        })
+      }
     }
     setSelectedProject(project)
-    setFolder(relative)
+    setFolder(relative);
     setFileFilter('')
     setOpenedFile('')
     setFileContent('')
