@@ -7,6 +7,8 @@ description: Create high-quality text art, image-to-ASCII conversions, ANSI colo
 
 Use for text art, image-to-ASCII, ANSI terminal graphics, banners, logos, and ASCII animation.
 
+Before using optional local media software, call `media_capabilities` and verify that the required backend is available. A PATH detection is not proof that codecs, models, GPU support, or every feature is usable.
+
 ## Workflow
 1. Determine output target: plain text, Unicode block art, ANSI 16/256/truecolor, HTML canvas, SVG, GIF, or video overlay. Confirm terminal width and character support when relevant.
 2. For image conversion, inspect source dimensions and aspect ratio. Convert to grayscale or luminance, compensate for character cell aspect ratio (typically characters are taller than wide), and map brightness to a carefully ordered ramp such as `@%#*+=-:. `.
