@@ -212,7 +212,7 @@ export function ConnectionTab() {
             <p className="m-0 text-[13.5px] font-medium text-fg">Local model diagnostics</p>
             <p className="m-0 mt-1 text-[12px] text-fg-3">Checks the local runtime and model folder. Choose a CPU, Vulkan, or NVIDIA CUDA build if setup is needed.</p>
           </div>
-          {localInfo && !localInfo.serverAvailable && (
+          {localInfo && (
             <div className="flex flex-wrap items-center gap-2">
               {!downloadProgress.__runtime__ && (
                 <select aria-label="llama.cpp runtime type" value={runtimeBackend} onChange={event => setRuntimeBackend(event.target.value as typeof runtimeBackend)} className="h-9 rounded-lg border border-line-2 bg-canvas px-2 text-[12px] text-fg">
@@ -224,7 +224,7 @@ export function ConnectionTab() {
               )}
               {downloadProgress.__runtime__
                 ? <Button variant="danger" onClick={() => void cancelModelDownload('__runtime__')}>Cancel setup</Button>
-                : <Button variant="primary" onClick={() => void installRuntime()}>Install {runtimeBackend === 'cpu' ? 'CPU' : runtimeBackend === 'vulkan' ? 'Vulkan' : runtimeBackend === 'cuda124' ? 'CUDA 12.4' : 'CUDA 13.5'} runtime</Button>}
+                 : <Button variant="primary" onClick={() => void installRuntime()}>{localInfo.serverAvailable ? 'Switch to' : 'Install'} {runtimeBackend === 'cpu' ? 'CPU' : runtimeBackend === 'vulkan' ? 'Vulkan' : runtimeBackend === 'cuda124' ? 'CUDA 12.4' : 'CUDA 13.5'} runtime</Button>}
             </div>
           )}
           <Button variant="secondary" disabled={localChecking} onClick={() => void checkLocal()}>
