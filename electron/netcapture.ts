@@ -48,6 +48,7 @@ export async function readCaptureFile(filePath: string, includeDnsNames = false)
       '-e', 'ip.src', '-e', 'ipv6.src', '-e', 'ip.dst', '-e', 'ipv6.dst',
       '-e', 'tcp.srcport', '-e', 'udp.srcport', '-e', 'tcp.dstport', '-e', 'udp.dstport',
       '-e', '_ws.col.Protocol', '-e', 'frame.len',
+      ...(includeDnsNames ? ['-e', 'dns.qry.name'] : []),
       '-c', '500',
     ], { timeout: 30_000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 })
     return stdout.split(/\r?\n/).filter(Boolean).flatMap(line => {
@@ -86,6 +87,7 @@ export function startMetadataCapture(interfaceId: string, onPacket: (packet: Cap
     '-e', 'ip.src', '-e', 'ipv6.src', '-e', 'ip.dst', '-e', 'ipv6.dst',
     '-e', 'tcp.srcport', '-e', 'udp.srcport', '-e', 'tcp.dstport', '-e', 'udp.dstport',
     '-e', '_ws.col.Protocol', '-e', 'frame.len',
+    ...(includeDnsNames ? ['-e', 'dns.qry.name'] : []),
   ]
   const proc = spawn('tshark', args, { windowsHide: true, stdio: 'pipe' })
   child = proc
