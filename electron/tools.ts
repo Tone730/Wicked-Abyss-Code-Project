@@ -2561,6 +2561,7 @@ const inspectBinaryHeaderTool: Tool = {
         `Imported DLLs (${directories.imports.length}): ${directories.imports.join(', ') || 'none found'}`,
         `Imported functions (${directories.importedFunctions.length}): ${directories.importedFunctions.map(item => item.library + '!' + item.name).join(', ') || 'none found'}`,
         `Exported names (${directories.exports.length}): ${directories.exports.join(', ') || 'none found'}`,
+        `Exported functions (${directories.exportedFunctions.length}): ${directories.exportedFunctions.map(item => `${item.name ?? '[ordinal-only]'} #${item.ordinal} RVA 0x${item.rva.toString(16)}${item.forwardedTo ? ' -> ' + item.forwardedTo : ''}`).join(', ') || 'none found'}`,
         ...directories.issues.map(item => 'Directory note: ' + item),
         ...directories.limitations.map(item => 'Directory limitation: ' + item),
       ] : []),
@@ -2676,6 +2677,7 @@ const buildReconstructionDossier: Tool = {
         '- Imported DLLs: ' + (pe.imports.join(', ') || 'none found'),
         '- Imported functions: ' + (pe.importedFunctions.map(item => item.library + '!' + item.name).join(', ') || 'none found'),
         '- Exported names: ' + (pe.exports.join(', ') || 'none found'),
+        '- Exported functions: ' + (pe.exportedFunctions.map(item => (item.name ?? '[ordinal-only]') + ' #' + item.ordinal + ' RVA 0x' + item.rva.toString(16) + (item.forwardedTo ? ' -> ' + item.forwardedTo : '')).join(', ') || 'none found'),
         ...pe.issues.map(item => '- PE parser note: ' + item),
       ] : []),
       ...(elf ? [
