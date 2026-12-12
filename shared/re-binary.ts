@@ -191,7 +191,7 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
   maxItems = boundedItemLimit(maxItems)
   const report: ElfMetadataReport = {
     isElf: false, sections: [], dependencies: [], symbols: [], issues: [],
-    limitations: ['Static ELF section/symbol metadata only; relocations, dynamic linking, DWARF, signatures, and runtime behavior are not analyzed. Stripped binaries may not contain a regular symbol table.'],
+    limitations: ['Static ELF section, symbol, and DT_NEEDED dependency metadata only; relocations, symbol versioning, DWARF, signatures, and runtime behavior are not analyzed. Stripped binaries may not contain a regular symbol table.'],
   }
   const issue = (message: string) => { if (report.issues.length < 32) report.issues.push(message) }
   if (b.length < 16 || b[0] !== 0x7f || b.toString('ascii', 1, 4) !== 'ELF') return report
