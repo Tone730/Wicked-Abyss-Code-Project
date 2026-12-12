@@ -1,0 +1,53 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { parseInterfaces, parsePacketLine } from './netcapture.ts'
+
+test('parseInterfaces reads numbered TShark interfaces with CRLF and LF', () => {
+  assert.deepEqual(parseInterfaces('1. Ethernet 2\r\n2. Wi-Fi\n'), [
+    { id: '1', name: 'Ethernet 2' },
+    { id: '2', name: 'Wi-Fi' },
+  ])
+})
+
+test('parsePacketLine reads IPv4 fields and optional DNS metadata', () => {
+  const row = [
+    'Dec 12, 2026 12:00:00.000000000',
+    '192.0.2.10', '', '198.51.100.20', '',
+    '53000', '', '443', '', 'TLS', '512',
+    'portal.example.test', '203.0.113.8', '',
+  ].join('\t')
+  assert.deepEqual(parsePacketLine(row, true), {
+    time: 'Dec 12, 2026 12:00:00.000000000',
+    source: '192.0.2.10',
+    destination: '198.51.100.20',
+    sourcePort: '53000',
+    destinationPort: '443',
+    protocol: 'TLS',
+    length: '512',
+    dnsQueryName: 'portal.example.test',
+    dnsAnswerIp: '203.0.113.8',
+  })
+  const withoutDns = parsePacketLine(row, false)
+  assert.equal(withoutDns?.dnsQueryName, undefined)
+  assert.equal(withoutDns?.dnsAnswerIp, undefined)
+})
+
+test('parsePacketLine falls back to IPv6 and UDP fields', () => {
+  const row = [
+    'time', '', '2001:db8::1', '', '2001:db8::2',
+    '', '5353', '', '53', 'DNS', '88',
+  ].join('\t')
+  const packet = parsePacketLine(row, false)
+  assert.equal(packet?.source, '2001:db8::1')
+  assert.equal(packet?.destination, '2001:db8::2')
+  assert.equal(packet?.sourcePort, '5353')
+  assert.equal(packet?.destinationPort, '53')
+})
+
+test('parsePacketLine rejects malformed and oversized rows and sanitizes length', () => {
+  assert.equal(parsePacketLine('', false), null)
+  assert.equal(parsePacketLine('too\tfew\tfields', false), null)
+  const row = ['time', '192.0.2.1', '', '198.51.100.1', '', '1', '', '2', '', 'TCP', 'not-a-number'].join('\t')
+  assert.equal(parsePacketLine(row, false)?.length, '')
+  assert.equal(parsePacketLine('x'.repeat(16_385), false), null)
+})
