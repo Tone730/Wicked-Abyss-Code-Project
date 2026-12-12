@@ -5,7 +5,7 @@ import { useLogo } from '../../logos'
 import { useApp } from '../../store'
 import { CheckCircle, Eye, FolderOpen, Key, Plug } from '../icons'
 import { Badge, Button, Spinner } from '../ui'
-import { LOCAL_MODEL_LIBRARY } from '../../../shared/model-library'
+import { LOCAL_MODEL_LIBRARY, modelMemoryFit } from '../../../shared/model-library'
 
 export function ConnectionTab() {
   const t = useT()
@@ -276,6 +276,7 @@ export function ConnectionTab() {
             const selected = settings.model === model.id
             const runtimeReady = Boolean(localInfo?.serverAvailable)
             const progress = downloadProgress[model.id]
+            const memoryFit = hardware ? modelMemoryFit(model, hardware.ramGb, hardware.vramGb) : null
             return (
               <div key={model.id} className="rounded-xl border border-line p-3">
                 <div className="flex flex-wrap items-center gap-2">
@@ -286,7 +287,7 @@ export function ConnectionTab() {
                 </div>
                 <p className="m-0 mt-1 text-[11.5px] text-fg-3">{model.parameters} parameters · {model.quantization} · about {model.approximateDownloadGb} GB download · {model.license}</p>
                 <p className="m-0 mt-1 text-[12px] text-fg-3">{model.description} Plan for roughly {model.minimumMemoryGb} GB or more of available memory.</p>
-                {hardware && <p className={`m-0 mt-1 text-[11px] ${hardware.ramGb >= model.minimumMemoryGb ? 'text-success' : 'text-danger'}`}>{hardware.ramGb >= model.minimumMemoryGb ? 'Meets the basic system-RAM estimate' : 'Below the basic system-RAM estimate'} · detected {hardware.ramGb} GB RAM</p>}
+                {memoryFit && <p className={`m-0 mt-1 text-[11px] ${memoryFit === 'comfortable' ? 'text-success' : 'text-danger'}`}>{memoryFit === 'comfortable' ? 'Estimated memory fit' : 'May exceed available memory'} · {hardware!.ramGb} GB RAM{hardware!.vramGb ? ` + ${hardware!.vramGb} GB VRAM` : ''}</p>}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button variant="secondary" onClick={() => void window.abyss.app.openExternal(model.repository)}>Model files & license</Button>
                   {installed ? (
