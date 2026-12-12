@@ -143,7 +143,7 @@ export function skillsPrompt(): string {
     used += line.length
   }
   if (lines.length === 0) return ''
-  return '<skills>\nSkills disponibles. Si la tarea es una página, una web, una landing o cualquier interfaz, llama primero a read_skill con name web-pages y sigue ese archivo. No entregues una página de una sola pasada. Para analizar un binario, Ghidra, IDA o endurecer un programa propio, llama a read_skill con la skill que encaje.\n' + lines.join('\n') + '\n</skills>'
+  return '<skills>\nSkills instaladas. Antes de empezar una tarea visual o especializada, carga con read_skill las skills que correspondan y sigue sus flujos. En web usa web-pages y web-craft; en GUI usa ui-ux-craft; en ASCII usa ascii-art-studio; en FiveM usa fivem-nui; para imágenes usa image-art-direction y asset-production; para vídeo usa video-editing. Al terminar cualquier trabajo visual importante, ejecuta visual-qa y corrige los defectos de mayor impacto. No afirmes que generaste imágenes, renderizaste vídeo o verificaste una interfaz si no ejecutaste la herramienta y revisaste el resultado.\n' + lines.join('\n') + '\n</skills>'
 }
 
 export function readSkillText(name: string): string | null {
