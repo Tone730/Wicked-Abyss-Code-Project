@@ -669,7 +669,7 @@ const createMediaProject: Tool = {
     const folders = ['source', 'frames', 'ascii', 'subtitles', 'assets', 'exports']
     try {
       await fs.promises.mkdir(staging, { recursive: false })
-      await Promise.all(folders.map(folder => fs.promises.mkdir(path.join(staging, folder))))
+      for (const folder of folders) await fs.promises.mkdir(path.join(staging, folder))
       const manifest = {
         schemaVersion: 1,
         application: 'Wicked AI',
