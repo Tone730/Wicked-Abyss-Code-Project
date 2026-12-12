@@ -4,6 +4,13 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+// Reuse the legacy profile during rebranding so chats, settings, and credentials survive.
+const legacyUserData = path.join(app.getPath('appData'), 'AbyssCode')
+const wickedUserData = path.join(app.getPath('appData'), 'Wicked AI')
+if (fs.existsSync(legacyUserData) && !fs.existsSync(wickedUserData)) {
+  app.setPath('userData', legacyUserData)
+}
+
 export const isDev = !app.isPackaged
 
 /** dist-electron/ at runtime. */
@@ -22,7 +29,7 @@ export function userPath(...parts: string[]): string {
 }
 
 export function defaultWorkspace(): string {
-  return path.join(app.getPath('documents'), 'AbyssCode')
+  return path.join(app.getPath('documents'), 'Wicked AI')
 }
 
 export function ensureDir(dir: string): string {
