@@ -2359,14 +2359,14 @@ const listReCases: Tool = {
       '  Created: ' + item.createdAt,
       '  Source: ' + item.sourcePath + ' (' + item.sizeBytes + ' bytes)',
       '  SHA-256: ' + item.sha256,
-      '  Summary: ' + item.summary.replace(/\\s+/g, ' ').slice(0, 400),
-    ].join('\\n'))
+      '  Summary: ' + item.summary.replace(/\s+/g, ' ').slice(0, 400),
+    ].join('\n'))
     return { text: [
       'Reverse-engineering cases: ' + cases.length,
       ...lines,
       skipped ? 'Skipped unsafe or malformed entries: ' + skipped : '',
       cases.length ? 'Use read_re_case, verify_re_case_source, add_re_case_note, or export_re_case_report with a listed case id.' : 'No valid case records were found.',
-    ].filter(Boolean).join('\\n\\n') }
+    ].filter(Boolean).join('\n\n') }
   },
 }
 
