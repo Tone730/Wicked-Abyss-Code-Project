@@ -49,3 +49,16 @@ test('rejects string extraction through a symlink outside the workspace', async 
     await fs.rm(outside, { recursive: true, force: true })
   }
 })
+
+
+test('normalizes non-finite and out-of-range extraction options', () => {
+  const bytes = Buffer.from('first printable string\\0second printable string')
+  const nanLimit = extractBinaryStrings(bytes, { minLength: Number.NaN, maxResults: Number.NaN })
+  assert.equal(nanLimit.strings.length, 2)
+  assert.equal(nanLimit.truncated, false)
+  const zeroLimit = extractBinaryStrings(bytes, { maxResults: 0 })
+  assert.equal(zeroLimit.strings.length, 1)
+  assert.equal(zeroLimit.truncated, true)
+  const hugeLimit = extractBinaryStrings(bytes, { maxResults: Number.POSITIVE_INFINITY })
+  assert.equal(hugeLimit.strings.length, 2)
+})
