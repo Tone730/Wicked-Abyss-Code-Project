@@ -1982,6 +1982,128 @@ const inspectGameMeshBounds: Tool = {
 }
 
 
+const generateGameMeshLods: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'generate_game_mesh_lods',
+    description: 'Use an installed Blender CLI to create real decimated OBJ LOD meshes from a source OBJ. Each level is exported separately with material assignments where supported. Requires Blender with the built-in OBJ importer/exporter; source mesh is never modified. Review silhouette, UV seams, normals, and material boundaries before shipping.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Source Wavefront OBJ path.' },
+        output_dir: { type: 'string', description: 'New destination folder for LOD OBJ/MTL files and a manifest. Must not already exist.' },
+        ratios: { type: 'array', items: { type: 'number' }, description: 'Optional keep ratios between 0 and 1, e.g. [0.75, 0.5, 0.25, 0.1].' },
+      },
+      required: ['path', 'output_dir'],
+    },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws), resolvePath(str(input, 'output_dir'), ws)],
+  async run(input, ctx) {
+    const source = resolvePath(str(input, 'path'), ctx.workspace)
+    const output = resolvePath(str(input, 'output_dir'), ctx.workspace)
+    if (!/\.obj$/i.test(source)) throw new ToolError('LOD generation currently supports Wavefront .obj sources.')
+    if (!isInside(source, ctx.workspace) || !isInside(output, ctx.workspace)) throw new ToolError('Source and output must stay inside the active workspace.')
+    if (!fs.existsSync(source)) throw new ToolError('Source OBJ file not found: ' + source)
+    if (!fs.statSync(source).isFile()) throw new ToolError('Source path must be a file.')
+    if (fs.existsSync(output)) throw new ToolError('Output folder already exists; choose a new destination.')
+    const ratios = Array.isArray(input.ratios) ? input.ratios : [0.75, 0.5, 0.25, 0.1]
+    if (!ratios.length || ratios.length > 8 || ratios.some(value => typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || value >= 1)) {
+      throw new ToolError('Provide 1–8 finite keep ratios greater than 0 and less than 1.')
+    }
+    const levels = [...new Set(ratios as number[])].sort((a, b) => b - a)
+    const blender = spawnSync('blender', ['--version'], { encoding: 'utf8', timeout: 4000, windowsHide: true })
+    if (blender.error || blender.status !== 0) throw new ToolError('Blender was not detected on PATH. Install Blender or add its executable to PATH, then retry.')
+    const parent = path.dirname(output)
+    if (!fs.existsSync(parent)) throw new ToolError('Output parent folder does not exist.')
+    const staging = await fs.promises.mkdtemp(path.join(parent, '.wicked-lod-'))
+    const exportDir = path.join(staging, 'exports')
+    const scriptPath = path.join(staging, 'generate_lods.py')
+    await fs.promises.mkdir(exportDir)
+    const script = [
+      "import bpy, json, os, sys",
+      "args = sys.argv[sys.argv.index('--') + 1:]",
+      "source, out_dir, ratio_text = args",
+      "ratios = [float(item) for item in ratio_text.split(',') if item]",
+      "os.makedirs(out_dir, exist_ok=True)",
+      "if hasattr(bpy.ops.wm, 'obj_import'):",
+      "    bpy.ops.wm.obj_import(filepath=source)",
+      "else:",
+      "    bpy.ops.import_scene.obj(filepath=source)",
+      "base_objects = [obj for obj in bpy.context.scene.objects if obj.type == 'MESH']",
+      "if not base_objects:",
+      "    raise RuntimeError('The OBJ importer did not create any mesh objects.')",
+      "manifest = {'source': source, 'blender_version': bpy.app.version_string, 'levels': []}",
+      "for index, ratio in enumerate(ratios, 1):",
+      "    duplicates = []",
+      "    for original in base_objects:",
+      "        duplicate = original.copy()",
+      "        duplicate.data = original.data.copy()",
+      "        duplicate.name = original.name + '_LOD' + str(index)",
+      "        original.users_collection[0].objects.link(duplicate)",
+      "        duplicates.append(duplicate)",
+      "    for duplicate in duplicates:",
+      "        bpy.ops.object.select_all(action='DESELECT')",
+      "        duplicate.select_set(True)",
+      "        bpy.context.view_layer.objects.active = duplicate",
+      "        modifier = duplicate.modifiers.new(name='WickedLODDecimate', type='DECIMATE')",
+      "        modifier.decimate_type = 'COLLAPSE'",
+      "        modifier.ratio = ratio",
+      "        bpy.ops.object.modifier_apply(modifier=modifier.name)",
+      "    bpy.ops.object.select_all(action='DESELECT')",
+      "    for duplicate in duplicates:",
+      "        duplicate.select_set(True)",
+      "    bpy.context.view_layer.objects.active = duplicates[0]",
+      "    stem = 'LOD' + str(index) + '_' + str(round(ratio * 100)) + 'pct'",
+      "    obj_path = os.path.join(out_dir, stem + '.obj')",
+      "    if hasattr(bpy.ops.wm, 'obj_export'):",
+      "        bpy.ops.wm.obj_export(filepath=obj_path, export_selected_objects=True, export_materials=True)",
+      "    else:",
+      "        bpy.ops.export_scene.obj(filepath=obj_path, use_selection=True, use_materials=True)",
+      "    manifest['levels'].append({'name': stem, 'keep_ratio': ratio, 'mesh_objects': len(duplicates), 'polygons_after_decimation': sum(len(obj.data.polygons) for obj in duplicates), 'obj': os.path.basename(obj_path)})",
+      "    for duplicate in duplicates:",
+      "        bpy.data.objects.remove(duplicate, do_unlink=True)",
+      "with open(os.path.join(out_dir, 'lod-manifest.json'), 'w', encoding='utf-8') as handle:",
+      "    json.dump(manifest, handle, indent=2)",
+      "print('WICKED_LOD_RESULT=' + json.dumps(manifest))",
+    ].join('\n')
+    await fs.promises.writeFile(scriptPath, script, { encoding: 'utf8', flag: 'wx' })
+    let stdout = ''
+    let stderr = ''
+    let aborted = false
+    const child = spawn('blender', ['--background', '--factory-startup', '--python', scriptPath, '--', source, exportDir, levels.join(',')], {
+      cwd: parent, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    const abort = () => { aborted = true; child.kill() }
+    ctx.signal.addEventListener('abort', abort, { once: true })
+    try {
+      const code = await new Promise<number>((resolve, reject) => {
+        child.stdout?.on('data', (chunk: Buffer) => { stdout = (stdout + chunk.toString('utf8')).slice(-12000) })
+        child.stderr?.on('data', (chunk: Buffer) => { stderr = (stderr + chunk.toString('utf8')).slice(-12000) })
+        child.once('error', reject)
+        child.once('close', value => resolve(value ?? -1))
+      })
+      if (aborted || ctx.signal.aborted) throw new ToolError('Blender LOD generation was cancelled. Source mesh remains unchanged.')
+      if (code !== 0) throw new ToolError('Blender LOD generation failed (exit ' + code + '). ' + (stderr || stdout).slice(-5000))
+      const files = await fs.promises.readdir(exportDir)
+      const objFiles = files.filter(name => /\.obj$/i.test(name))
+      if (objFiles.length !== levels.length || !files.includes('lod-manifest.json')) throw new ToolError('Blender finished without producing every expected OBJ level and manifest. No output was published.')
+      await fs.promises.mkdir(output)
+      try {
+        for (const name of files) await fs.promises.rename(path.join(exportDir, name), path.join(output, name))
+      } catch (error) {
+        await fs.promises.rm(output, { recursive: true, force: true })
+        throw error
+      }
+      const manifest = JSON.parse(await fs.promises.readFile(path.join(output, 'lod-manifest.json'), 'utf8')) as { levels: Array<{ name: string; polygons_after_decimation: number; obj: string }> }
+      const summary = manifest.levels.map(level => level.name + ': ' + level.polygons_after_decimation.toLocaleString() + ' polygons → ' + level.obj).join('\n')
+      return { text: 'Generated Blender-decimated LOD meshes in: ' + output + '\n' + summary + '\nEach level is a separate OBJ; Blender also writes MTL files when materials are supported. Source OBJ was not modified. Inspect every level for silhouette loss, UV seams, normals, material boundaries, and target-game import requirements before use.' }
+    } finally {
+      ctx.signal.removeEventListener('abort', abort)
+      await fs.promises.rm(staging, { recursive: true, force: true }).catch(() => {})
+    }
+  },
+}
+
 const analyzeGameMeshLod: Tool = {
   kind: 'read',
   schema: {
@@ -2114,7 +2236,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, analyzeGameMeshLod, analyzeGameMeshTopology,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
