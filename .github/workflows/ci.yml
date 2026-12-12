@@ -43,6 +43,8 @@ jobs:
         run: pnpm test:model-library
       - name: Run bundled creative skills catalogue tests
         run: pnpm test:skills
+      - name: Run video-to-ASCII conversion tests
+        run: pnpm test:video-ascii
 
       - name: Build renderer and Electron bundles
         run: pnpm build
