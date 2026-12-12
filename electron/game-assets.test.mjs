@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { analyzeObjTopology, generateGameMesh, validateObj } from '../shared/game-assets.ts'
+import { analyzeObjTopology, generateCollisionProxy, generateGameMesh, validateObj } from '../shared/game-assets.ts'
 
 test('generates valid box, cylinder, cone, and sphere OBJ meshes', () => {
   for (const shape of ['box', 'cylinder', 'cone', 'sphere', 'torus', 'plane', 'stairs', 'low_poly_rock']) {
@@ -91,4 +91,16 @@ test('topology analyzer distinguishes closed, open, disconnected and non-manifol
 
   const nonManifold = analyzeObjTopology('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 -1 0\nv 0 0 1\nf 1 2 3\nf 2 1 4\nf 1 2 5')
   assert.ok(nonManifold.nonManifoldEdges > 0)
+})
+
+
+test('collision proxy encloses source bounds and rejects invalid input', () => {
+  const source = generateGameMesh({ shape: 'sphere', width: 4, depth: 2, height: 6 }).obj
+  const proxy = generateCollisionProxy(source, 'SphereProxy')
+  const checked = validateObj(proxy.obj)
+  assert.equal(checked.errors.length, 0)
+  const points = proxy.obj.split('\\n').filter(line => line.startsWith('v ')).map(line => line.trim().split(/\\s+/).slice(1).map(Number))
+  const bounds = [0, 1, 2].map(axis => [Math.min(...points.map(point => point[axis])), Math.max(...points.map(point => point[axis]))])
+  assert.deepEqual(bounds, [[-2, 2], [-1, 1], [-3, 3]])
+  assert.throws(() => generateCollisionProxy('not an obj'), /invalid OBJ/i)
 })
