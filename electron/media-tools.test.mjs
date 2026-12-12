@@ -12,6 +12,7 @@ const pipeline = fs.readFileSync(path.join(root, 'resources', 'skills', 'media-p
 test('creative media tools are registered and discoverable', () => {
   for (const [constant, name] of [
     ['createMediaProject', 'create_media_project'],
+    ['registerMediaAsset', 'register_media_asset'],
     ['inspectMediaFile', 'inspect_media_file'],
     ['videoToAscii', 'video_to_ascii'],
     ['asciiPlayerExport', 'ascii_player_export'],
@@ -27,7 +28,7 @@ test('creative media tools are registered and discoverable', () => {
     assert.match(tools, new RegExp(`\\b${constant}\\b`), `missing registry reference: ${constant}`)
   }
   const registry = tools.slice(tools.lastIndexOf('export const TOOLS'), tools.indexOf('export function findTool'))
-  for (const name of ['createMediaProject', 'inspectMediaFile', 'videoToAscii', 'asciiPlayerExport', 'extractVideoFrames', 'framesToAscii', 'subtitleValidate', 'subtitleConvert', 'subtitleBurnIn', 'mediaCapabilities']) {
+  for (const name of ['createMediaProject', 'registerMediaAsset', 'inspectMediaFile', 'videoToAscii', 'asciiPlayerExport', 'extractVideoFrames', 'framesToAscii', 'subtitleValidate', 'subtitleConvert', 'subtitleBurnIn', 'mediaCapabilities']) {
     assert.match(registry, new RegExp(`\\b${name}\\b`), `not registered: ${name}`)
   }
 })
