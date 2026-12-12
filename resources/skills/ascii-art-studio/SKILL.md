@@ -10,6 +10,10 @@ Use for text art, image-to-ASCII, ANSI terminal graphics, banners, logos, and AS
 Before using optional local media software, call `media_capabilities` and verify that the required backend is available. A PATH detection is not proof that codecs, models, GPU support, or every feature is usable.
 
 ## Workflow
+
+- Use `video_to_ascii` with `.html` output for a ready-to-play offline animation with pause, seek, speed, and theme controls.
+- Use `.txt` output when you need editable frames; `ascii_player_export` converts the saved sequence into an HTML player later.
+- `extract_video_frames` can create PNG/JPEG stills and a timestamp manifest for frame-by-frame artwork or motion design.
 1. Determine output target: plain text, Unicode block art, ANSI 16/256/truecolor, HTML canvas, SVG, GIF, or video overlay. Confirm terminal width and character support when relevant.
 2. For image conversion, inspect source dimensions and aspect ratio. Convert to grayscale or luminance, compensate for character cell aspect ratio (typically characters are taller than wide), and map brightness to a carefully ordered ramp such as `@%#*+=-:. `.
 3. Preserve silhouette and important edges first. Use adaptive contrast, edge-aware mapping, dithering only when it improves detail, and crop/fit controls rather than stretching.
