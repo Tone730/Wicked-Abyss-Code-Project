@@ -846,7 +846,7 @@ const asciiPlayerExport: Tool = {
       properties: {
         input: { type: 'string', description: 'Animated ASCII sequence .txt file.' },
         output: { type: 'string', description: 'Destination .html file.' },
-        fps: { type: 'number', description: 'Optional playback FPS override (1–30); defaults to the sequence sample rate.' },
+        fps: { type: 'number', description: 'Optional playback FPS override (0.1–30); defaults to the sequence sample rate.' },
         theme: { type: 'string', enum: ['dark', 'light', 'green'], description: 'Player color theme.' },
         title: { type: 'string', description: 'Optional player title.' },
         overwrite: { type: 'boolean', description: 'Allow replacing an existing HTML file. Default false.' },
@@ -864,7 +864,7 @@ const asciiPlayerExport: Tool = {
     let parsed
     try { parsed = parseAsciiSequence(source) } catch (error) { throw new ToolError(error instanceof Error ? error.message : String(error)) }
     const fps = num(input, 'fps') ?? parsed.fps
-    if (fps < 1 || fps > 30) throw new ToolError('Playback FPS must be between 1 and 30.')
+    if (fps < 0.1 || fps > 30) throw new ToolError('Playback FPS must be between 0.1 and 30.')
     if (!fs.existsSync(path.dirname(outputPath))) throw new ToolError('Output folder does not exist.')
     const existing = await fs.promises.stat(outputPath).catch(() => null)
     if (existing && input.overwrite !== true) throw new ToolError(`Output already exists: ${outputPath}`)
@@ -897,7 +897,7 @@ const framesToAscii: Tool = {
         output: { type: 'string', description: 'Destination .txt or .html file.' },
         width: { type: 'number', description: 'Character columns (20–240, default 100).' },
         height: { type: 'number', description: 'Character rows (8–120, default 40).' },
-        fps: { type: 'number', description: 'Playback FPS (1–15; defaults to manifest sampling FPS clamped to this range).' },
+        fps: { type: 'number', description: 'Playback FPS (0.1–15; defaults to manifest sampling FPS clamped to this range).' },
         max_frames: { type: 'number', description: 'Maximum frames to convert (1–600, default 180).' },
         ramp: { type: 'string', description: 'Dark-to-light character ramp.' },
         theme: { type: 'string', enum: ['dark', 'light', 'green'], description: 'HTML player theme.' },
@@ -925,11 +925,11 @@ const framesToAscii: Tool = {
     const maxFrames = Math.round(num(input, 'max_frames') ?? 180)
     const width = Math.round(num(input, 'width') ?? 100)
     const height = Math.round(num(input, 'height') ?? 40)
-    const fps = num(input, 'fps') ?? Math.max(1, Math.min(15, manifest.samplingFps ?? 6))
+    const fps = num(input, 'fps') ?? Math.max(0.1, Math.min(15, manifest.samplingFps ?? 6))
     const ramp = str(input, 'ramp', false) || '@%#*+=-:. '
     if (maxFrames < 1 || maxFrames > 600) throw new ToolError('Maximum frames must be between 1 and 600.')
     if (width < 20 || width > 240 || height < 8 || height > 120) throw new ToolError('ASCII dimensions must be width 20–240 and height 8–120.')
-    if (fps < 1 || fps > 15) throw new ToolError('Playback FPS must be between 1 and 15.')
+    if (fps < 0.1 || fps > 15) throw new ToolError('Playback FPS must be between 0.1 and 15.')
     if (ramp.length < 2 || ramp.length > 128) throw new ToolError('Character ramp must contain 2–128 characters.')
     const count = Math.min(maxFrames, names.length)
     for (const name of names.slice(0, count)) {
