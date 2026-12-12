@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url'
 // Reuse the legacy profile during rebranding so chats, settings, and credentials survive.
 const legacyUserData = path.join(app.getPath('appData'), 'AbyssCode')
 const wickedUserData = path.join(app.getPath('appData'), 'Wicked AI')
-if (fs.existsSync(legacyUserData) && !fs.existsSync(wickedUserData)) {
+const wickedProfileIsEmpty = !fs.existsSync(wickedUserData)
+  || (fs.statSync(wickedUserData).isDirectory() && fs.readdirSync(wickedUserData).length === 0)
+if (fs.existsSync(legacyUserData) && wickedProfileIsEmpty) {
   app.setPath('userData', legacyUserData)
 }
 
