@@ -822,6 +822,35 @@ const subtitleConvert: Tool = {
   },
 }
 
+const mediaCapabilities: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'media_capabilities',
+    description: 'Check which optional local creative backends are installed and available on PATH, including FFmpeg, ffprobe, Blender, ImageMagick, yt-dlp, whisper.cpp CLI, and Python. Does not install or modify anything.',
+    input_schema: { type: 'object', properties: {} },
+  },
+  paths: () => [],
+  async run() {
+    const candidates: Array<{ name: string; binary: string; args: string[]; purpose: string }> = [
+      { name: 'FFmpeg', binary: 'ffmpeg', args: ['-version'], purpose: 'video conversion, frame extraction, image/video ASCII' },
+      { name: 'FFprobe', binary: 'ffprobe', args: ['-version'], purpose: 'media metadata and stream inspection' },
+      { name: 'Blender', binary: 'blender', args: ['--version'], purpose: '3D scenes, rendering, and asset processing' },
+      { name: 'ImageMagick', binary: 'magick', args: ['-version'], purpose: 'image transforms and batch asset processing' },
+      { name: 'yt-dlp', binary: 'yt-dlp', args: ['--version'], purpose: 'user-authorized media source retrieval' },
+      { name: 'whisper.cpp', binary: 'whisper-cli', args: ['--help'], purpose: 'local speech transcription when model files are installed' },
+      { name: 'Python', binary: process.platform === 'win32' ? 'python' : 'python3', args: ['--version'], purpose: 'local creative and data-processing scripts' },
+    ]
+    const results = candidates.map(candidate => {
+      const probe = spawnSync(candidate.binary, candidate.args, { encoding: 'utf8', timeout: 2500, windowsHide: true })
+      const available = !probe.error && probe.status === 0
+      const firstLine = (probe.stdout || probe.stderr || '').split(/\r?\n/)[0]?.trim() ?? ''
+      return `- ${candidate.name}: ${available ? `available (${firstLine.slice(0, 100) || 'version detected'})` : 'not detected'} — ${candidate.purpose}`
+    })
+    const availableCount = results.filter(line => line.includes(': available')).length
+    return { text: `Local creative backends: ${availableCount}/${candidates.length} detected\n${results.join('\n')}\n\nThis is a PATH check only; it does not verify optional model weights, codecs, GPU support, or full runtime compatibility.` }
+  },
+}
+
 const commandOutput: Tool = {
   kind: 'control',
   schema: {
@@ -863,7 +892,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, videoToAscii, imageToAscii, subtitleValidate, subtitleConvert,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, videoToAscii, imageToAscii, subtitleValidate, subtitleConvert, mediaCapabilities,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
