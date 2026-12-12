@@ -41,6 +41,8 @@ jobs:
         run: pnpm test:local-model
       - name: Run curated model library tests
         run: pnpm test:model-library
+      - name: Run bundled creative skills catalogue tests
+        run: pnpm test:skills
 
       - name: Build renderer and Electron bundles
         run: pnpm build
