@@ -128,21 +128,32 @@ test('reads PE import DLL and export names from bounded section data', () => {
   b.writeUInt16LE(0x00f0, 0x94); b.writeUInt16LE(0x20b, 0x98)
   const opt = 0x98
   b.writeUInt32LE(16, opt + 108)
-  b.writeUInt32LE(0x1000, opt + 112); b.writeUInt32LE(40, opt + 116)
+  b.writeUInt32LE(0x1000, opt + 112); b.writeUInt32LE(0x100, opt + 116)
   b.writeUInt32LE(0x1040, opt + 120); b.writeUInt32LE(40, opt + 124)
   const section = 0x188
   b.writeUInt32LE(0x400, section + 8); b.writeUInt32LE(0x1000, section + 12)
   b.writeUInt32LE(0x400, section + 16); b.writeUInt32LE(0x200, section + 20)
+
+  // Export directory: one named function at ordinal base 1.
   const exp = 0x200
-  b.writeUInt32LE(1, exp + 24); b.writeUInt32LE(0x1080, exp + 32)
-  b.writeUInt32LE(0x1090, 0x280)
-  b.write('ExportedFn', 0x290, 'ascii')
-  b.writeUInt32LE(0x10c0, 0x240)
-  b.writeUInt32LE(0x10b0, 0x24c)
-  b.writeUInt32LE(0x10c0, 0x250)
-  b.write('KERNEL32.dll', 0x2b0, 'ascii')
-  // A valid empty PE32+ thunk table terminator.
-  b.writeBigUInt64LE(0n, 0x2c0)
+  b.writeUInt32LE(1, exp + 16)
+  b.writeUInt32LE(1, exp + 20)
+  b.writeUInt32LE(1, exp + 24)
+  b.writeUInt32LE(0x1090, exp + 28)
+  b.writeUInt32LE(0x10a0, exp + 32)
+  b.writeUInt32LE(0x10b0, exp + 36)
+  b.writeUInt32LE(0x10d0, 0x290) // function RVA
+  b.writeUInt32LE(0x10c0, 0x2a0) // name pointer
+  b.writeUInt16LE(0, 0x2b0) // name ordinal index
+  b.write('ExportedFn', 0x2c0, 'ascii')
+  b.write('KERNEL32.dll', 0x2d0, 'ascii')
+
+  // Import descriptor and a valid empty PE32+ thunk table.
+  b.writeUInt32LE(0x10e0, 0x240)
+  b.writeUInt32LE(0x10d8, 0x24c)
+  b.writeUInt32LE(0x10f0, 0x250)
+  b.write('KERNEL32.dll', 0x2d8, 'ascii')
+  b.writeBigUInt64LE(0n, 0x2f0)
   const report = inspectPeDirectories(b)
   assert.equal(report.isPe, true)
   assert.deepEqual(report.exports, ['ExportedFn'])
