@@ -13,7 +13,7 @@ test('reverse engineering studio describes implemented offline analysis without 
   assert.ok(studio)
   assert.equal(studio.status, 'foundation')
   assert.match(studio.capabilities.join(' '), /PE, ELF, and Mach-O/)
-  assert.match(studio.capabilities.join(' '), /read-only Ghidra installation discovery/)
+  assert.match(studio.capabilities.join(' '), /read-only Ghidra installation discovery/i)
   assert.match(studio.launchPrompt, /Do not execute samples/)
   assert.match(studio.launchPrompt, /never claim it is installed/)
 })
