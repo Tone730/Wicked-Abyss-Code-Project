@@ -13,14 +13,14 @@ function makeElf64({ endian = 'little', sectionOffset = 64, sectionCount = 1 } =
   const write16 = endian === 'little' ? 'writeUInt16LE' : 'writeUInt16BE'
   const write32 = endian === 'little' ? 'writeUInt32LE' : 'writeUInt32BE'
   const write64 = endian === 'little' ? 'writeBigUInt64LE' : 'writeBigUInt64BE'
-  bytes[write16](16, 2)
-  bytes[write16](18, 62)
-  bytes[write32](20, 1)
-  bytes[write64](40, BigInt(sectionOffset))
-  bytes[write16](52, 64)
-  bytes[write16](58, 64)
-  bytes[write16](60, sectionCount)
-  bytes[write16](62, 0)
+  bytes[write16](2, 16)
+  bytes[write16](62, 18)
+  bytes[write32](1, 20)
+  bytes[write64](BigInt(sectionOffset), 40)
+  bytes[write16](64, 52)
+  bytes[write16](64, 58)
+  bytes[write16](sectionCount, 60)
+  bytes[write16](0, 62)
   return bytes
 }
 
@@ -46,7 +46,7 @@ test('identifies ELF byte order and architecture from a bounded header', () => {
 })
 
 function makeElf64WithDynamicMetadata() {
-  const bytes = Buffer.alloc(512)
+  const bytes = Buffer.alloc(1024)
   bytes.set([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1])
   bytes.writeUInt16LE(3, 16)
   bytes.writeUInt16LE(62, 18)
@@ -106,7 +106,7 @@ function makeSectionlessElf64() {
   bytes.writeUInt32LE(1, 64)
   bytes.writeBigUInt64LE(0n, 72)
   bytes.writeBigUInt64LE(0x400000n, 80)
-  bytes.writeBigUInt64LE(512n, 96)
+  bytes.writeBigUInt64LE(1024n, 96)
   // PT_DYNAMIC contains tags referring to the mapped dynamic string table.
   bytes.writeUInt32LE(2, 120)
   bytes.writeBigUInt64LE(0x180n, 128)
@@ -262,7 +262,7 @@ test('reports truncated Mach-O build-version tool arrays', () => {
 })
 
 function makeMachOWithDylib(name = '/usr/lib/libSystem.B.dylib') {
-  const encoded = Buffer.from(name + '\\0', 'utf8')
+  const encoded = Buffer.from(name + '\0', 'utf8')
   const commandSize = Math.ceil((24 + encoded.length) / 8) * 8
   const bytes = Buffer.alloc(32 + commandSize)
   bytes.writeUInt32BE(0xfeedfacf, 0)
@@ -431,6 +431,7 @@ function makePeWithTls({ is64 = false, truncatedCallbacks = false } = {}) {
   bytes.writeUInt32LE(0x400000, tlsAt + width * 4 + 4)
   writeVa(raw + 0x1d0, imageBase + 0x1200n)
   if (!truncatedCallbacks) writeVa(raw + 0x1d0 + width, 0n)
+  else bytes.fill(0xff, raw + 0x1d0 + width)
   return bytes
 }
 
@@ -470,8 +471,8 @@ function makePeWithBoundImports({ malformedName = false } = {}) {
   bytes.writeUInt32LE(0, raw + 0x190)
   bytes.writeUInt16LE(0, raw + 0x194)
   bytes.writeUInt16LE(0, raw + 0x196)
-  bytes.write('KERNELBASE.dll\\0', raw + 0x198, 'ascii')
-  bytes.write('API-MS-WIN-CORE.dll\\0', raw + 0x1a8, 'ascii')
+  bytes.write('KERNELBASE.dll\0', raw + 0x198, 'ascii')
+  bytes.write('API-MS-WIN-CORE.dll\0', raw + 0x1a8, 'ascii')
   return bytes
 }
 
