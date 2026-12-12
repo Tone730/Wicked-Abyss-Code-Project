@@ -20,7 +20,7 @@ import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
 import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, parseFfmpegShowInfoTimestamp, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
-import { analyzeObjBounds, analyzeObjTopology, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
+import { analyzeObjBounds, analyzeObjTopology, cleanupObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 import { inspectGameProjectManifest } from '../shared/game-project'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
@@ -1888,6 +1888,40 @@ const validateGameMesh: Tool = {
 }
 
 
+const cleanupGameMesh: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'cleanup_game_mesh',
+    description: 'Create a cleaned OBJ copy by welding exactly coincident vertex positions and removing faces collapsed by that weld. UV and normal references are preserved. No approximate welding, hole filling, decimation, or native game export.',
+    input_schema: { type: 'object', properties: { input: { type: 'string', description: 'Source OBJ path.' }, output: { type: 'string', description: 'Destination OBJ path; must differ from source.' } }, required: ['input', 'output'] },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'input'), ws), resolvePath(str(input, 'output'), ws)],
+  async run(input, ctx) {
+    const sourcePath = resolvePath(str(input, 'input'), ctx.workspace)
+    const outputPath = resolvePath(str(input, 'output'), ctx.workspace)
+    if (!/\.obj$/i.test(sourcePath) || !/\.obj$/i.test(outputPath)) throw new ToolError('Mesh cleanup currently supports Wavefront .obj files only.')
+    if (path.resolve(sourcePath) === path.resolve(outputPath)) throw new ToolError('Choose a different output path; the source mesh is never overwritten.')
+    const source = await fs.promises.readFile(sourcePath, 'utf8').catch(() => null)
+    if (source === null) throw new ToolError('Source mesh not found: ' + sourcePath)
+    let cleaned
+    try { cleaned = cleanupObjMesh(source) }
+    catch (error) { throw new ToolError(error instanceof Error ? error.message : String(error)) }
+    const validation = validateObj(cleaned.obj)
+    if (validation.errors.length) throw new ToolError('Cleaned mesh did not pass validation: ' + validation.errors.slice(0, 5).join('; '))
+    await fs.promises.mkdir(path.dirname(outputPath), { recursive: true })
+    const temporary = outputPath + '.' + process.pid + '.' + Date.now() + '.tmp'
+    try {
+      await fs.promises.writeFile(temporary, cleaned.obj, { flag: 'wx' })
+      await fs.promises.rename(temporary, outputPath)
+    } catch (error) {
+      await fs.promises.rm(temporary, { force: true }).catch(() => {})
+      throw error
+    }
+    return { text: 'Cleaned OBJ copy: ' + outputPath + '\nMerged exact duplicate vertices: ' + cleaned.mergedVertices + '\nRemoved collapsed faces: ' + cleaned.removedFaces + '\nRemaining vertices: ' + validation.vertices + ' | Faces: ' + validation.faces + '\nOriginal preserved. No approximate welding, hole filling, decimation, or native game conversion.' }
+  },
+}
+
+
 const inspectGameMeshBounds: Tool = {
   kind: 'read',
   schema: {
@@ -1978,7 +2012,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, inspectGameMeshBounds, analyzeGameMeshTopology,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, inspectGameMeshBounds, analyzeGameMeshTopology,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
