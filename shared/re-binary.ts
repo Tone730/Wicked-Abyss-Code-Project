@@ -670,7 +670,7 @@ export function inspectMachOMetadata(bytes: Uint8Array, maxItems = 256): MachOMe
     0x22: 'LC_DYLD_INFO', 0x23: 'LC_LOAD_UPWARD_DYLIB', 0x24: 'LC_VERSION_MIN_MACOSX',
     0x25: 'LC_VERSION_MIN_IPHONEOS', 0x26: 'LC_FUNCTION_STARTS', 0x29: 'LC_DATA_IN_CODE',
     0x2a: 'LC_SOURCE_VERSION', 0x2b: 'LC_DYLIB_CODE_SIGN_DRS', 0x2c: 'LC_ENCRYPTION_INFO',
-    0x2d: 'LC_DYLD_INFO_ONLY', 0x32: 'LC_BUILD_VERSION', 0x80000028: 'LC_MAIN',
+    0x2d: 'LC_DYLD_INFO_ONLY', 0x2f: 'LC_VERSION_MIN_TVOS', 0x30: 'LC_VERSION_MIN_WATCHOS', 0x31: 'LC_VERSION_MIN_BRIDGEOS', 0x32: 'LC_BUILD_VERSION', 0x80000028: 'LC_MAIN',
     0x8000001f: 'LC_REEXPORT_DYLIB', 0x80000018: 'LC_LOAD_WEAK_DYLIB',
     0x80000023: 'LC_LOAD_UPWARD_DYLIB', 0x80000022: 'LC_DYLD_INFO_ONLY',
     0x8000001c: 'LC_RPATH',
@@ -704,6 +704,16 @@ export function inspectMachOMetadata(bytes: Uint8Array, maxItems = 256): MachOMe
       else {
         const value = b.subarray(cursor + 8, cursor + 24).toString('hex')
         report.uuid = [value.slice(0, 8), value.slice(8, 12), value.slice(12, 16), value.slice(16, 20), value.slice(20)].join('-')
+      }
+    }
+    // Older Apple toolchains use LC_VERSION_MIN_* instead of LC_BUILD_VERSION.
+    if ([0x24, 0x25, 0x2f, 0x30, 0x31].includes(command) && report.buildVersion === null) {
+      if (size < 16) issue('A legacy Mach-O minimum-version command is truncated.')
+      else {
+        const platform = ({ 0x24: 1, 0x25: 2, 0x2f: 3, 0x30: 4, 0x31: 5 } as Record<number, number>)[command]
+        const min = u32(cursor + 8)
+        const version = (value: number) => [value >>> 16, (value >>> 8) & 0xff, value & 0xff].join('.')
+        report.buildVersion = { platform, minOS: version(min), sdk: 'not recorded', tools: [] }
       }
     }
     if (command === 0x32) {
