@@ -71,3 +71,14 @@ test('parseCaptureOutput ignores empty and malformed lines', () => {
   const row = ['t1', '192.0.2.1', '', '198.51.100.1', '', '10', '', '443', '', 'TCP', '60'].join('\\t')
   assert.equal(parseCaptureOutput('\\r\\n' + row + '\\ninvalid\\n', false).length, 1)
 })
+
+test('parsePacketLine reads the first IPv6 DNS answer when present', () => {
+  const row = [
+    'time', '192.0.2.1', '', '198.51.100.2', '',
+    '53000', '', '53', '', 'DNS', '96',
+    'host.example.test', '', '2001:db8::53',
+  ].join('\\t')
+  const packet = parsePacketLine(row, true)
+  assert.equal(packet?.dnsQueryName, 'host.example.test')
+  assert.equal(packet?.dnsAnswerIp, '2001:db8::53')
+})
