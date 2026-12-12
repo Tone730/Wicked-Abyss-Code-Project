@@ -15,7 +15,7 @@ test('creative media tools are registered and discoverable', () => {
     ['registerMediaAsset', 'register_media_asset'],
     ['inspectMediaFile', 'inspect_media_file'],
     ['videoToAscii', 'video_to_ascii'],
-    ['asciiPlayerExport', 'ascii_player_export'],
+    ['asciiPlayerExport', 'ascii_player_export'],\n    ['asciiSequenceRender', 'ascii_sequence_render'],
     ['extractVideoFrames', 'extract_video_frames'],
     ['framesToAscii', 'frames_to_ascii'],
     ['subtitleValidate', 'subtitle_validate'],
