@@ -306,11 +306,10 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
     }
   }
 
-  useState(() => {
+  useEffect(() => {
     void refresh()
     void window.abyss.netcapture.status().then(status => setRunning(status.running)).catch(() => undefined)
-    return undefined
-  })
+  }, [])
 
   // Subscriptions are owned by this screen and removed when it closes.
   useEffect(() => {
@@ -322,7 +321,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       setBusy(false)
       setMessage(text)
     })
-    return () => { offPacket(); offStopped() }
+    return () => { offPacket(); offStopped(); void window.abyss.netcapture.stop().catch(() => undefined) }
   }, [])
 
   const start = async () => {
@@ -396,7 +395,7 @@ export function StudioHub({ onClose, onLaunch }: { onClose: () => void; onLaunch
                   <button type="button" onClick={() => setTrainingOpen(false)} className="mb-5 rounded-lg border border-line px-3 py-2 text-xs text-fg-2 hover:bg-hover">← Back to studios</button>
                   <p className="m-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-light">Wicked AI Training Center</p>
                   <h3 className="mb-2 mt-1 text-lg font-semibold text-fg">Choose a training module</h3>
-                  <p className="mb-5 mt-0 text-xs text-fg-3">Interactive, fictional exercises. No samples are executed and no live traffic is collected.</p>
+                  <p className="mb-5 mt-0 text-xs text-fg-3">Fictional exercises plus an optional, explicitly started local live-capture lab.</p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <button type="button" onClick={() => setTrainingModule('malware')} className="rounded-xl border border-line bg-primary p-4 text-left hover:border-accent"><span className="text-sm font-semibold text-fg">Malware Analysis</span><span className="mt-2 block text-xs text-fg-3">Recognize suspicious behavior, persistence clues, and process chains.</span><span className="mt-4 block text-xs font-semibold text-accent-light">Play lesson →</span></button>
                     <button type="button" onClick={() => setTrainingModule('network')} className="rounded-xl border border-line bg-primary p-4 text-left hover:border-accent"><span className="text-sm font-semibold text-fg">Network Traffic Analysis</span><span className="mt-2 block text-xs text-fg-3">Read fictional packet records, identify protocols, and investigate suspicious patterns.</span><span className="mt-4 block text-xs font-semibold text-accent-light">Play lesson →</span></button>
