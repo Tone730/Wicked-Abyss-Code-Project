@@ -119,7 +119,7 @@ export async function readCaptureFile(filePath: string, includeDnsNames = false)
 export function captureExitMessage(code: number | null, stderr: string, stopRequested: boolean): string {
   if (stopRequested || code === 0) return 'Capture stopped.'
   const detail = stderr.trim()
-  if (/permission denied|access is denied|not have permission|insufficient privileges|npcap.*(not running|not installed)|\bnpf\b.*(not running|not found)/i.test(detail)) {
+  if (/permission denied|access is denied|not have permission|insufficient privileges|npcap.*(not running|not installed)|\bnpf\b.*(?:not running|is not running|isn't running|not found)/i.test(detail)) {
     return 'TShark could not access this capture interface. Check that Wireshark and Npcap are installed correctly and that your account has permission to capture on this interface.'
   }
   return detail || `TShark exited with code ${code ?? 'unknown'}.`
