@@ -128,3 +128,21 @@ test('runtime installer accepts only the selected official Windows x64 package f
   for (const [backend, asset, expected] of cases) assert.equal(isSupportedRuntimeAsset(backend, asset), expected)
   assert.deepEqual(['cpu', 'vulkan', 'cuda124', 'cuda135'].map(value => runtimeBackendLabel(value)), ['CPU', 'Vulkan', 'CUDA 12.4', 'CUDA 13.5'])
 })
+
+
+test('new compact Qwen and Spark backups have exact published GGUF identities', () => {
+  const expected = [
+    ['local/Qwen3.5-0.8B-abliterated-Q4_K_M', 'Qwen3.5-0.8B-abliterated-Q4_K_M.gguf', 'xdchinza/Qwen3.5-0.8B-abliterated-GGUF', 0.517],
+    ['local/Spark-X2.6-4B-abliterated-FIT-BALANCED-3G-Q4_K_M', 'Spark-X2.6-4B-abliterated-FIT-BALANCED-3G-Q4_K_M.gguf', 'SC117/Spark-X2.6-4B-abliterated-FIT-GGUF', 2.7],
+  ]
+  for (const [id, fileName, repository, size] of expected) {
+    const model = LOCAL_MODEL_LIBRARY.find(entry => entry.id === id)
+    assert.ok(model, `missing catalogue entry: ${id}`)
+    assert.equal(model.fileName, fileName)
+    assert.equal(model.id, `local/${fileName.slice(0, -5)}`)
+    assert.equal(model.repository, `https://huggingface.co/${repository}`)
+    assert.equal(model.license, 'Apache-2.0')
+    assert.equal(model.approximateDownloadGb, size)
+    assert.ok(model.minimumMemoryGb > 0)
+  }
+})
