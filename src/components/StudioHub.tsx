@@ -346,9 +346,9 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const scanLikePeers = Object.entries(tcpPortFanout).filter(([, ports]) => ports.size >= 6)
   const unknownCount = packets.filter(packet => !packet.protocol || packet.protocol === 'Unknown').length
   const protocolPacketCount = (pattern: RegExp) => packets.filter(packet => pattern.test(packet.protocol || '')).length
-  const dnsPacketCount = protocolPacketCount(/\\bDNS\\b/i)
-  const tlsPacketCount = protocolPacketCount(/\\bTLS\\b|SSL/i)
-  const httpPacketCount = protocolPacketCount(/\\bHTTP\\b/i)
+  const dnsPacketCount = protocolPacketCount(/\bDNS\b/i)
+  const tlsPacketCount = protocolPacketCount(/\bTLS\b|SSL/i)
+  const httpPacketCount = protocolPacketCount(/\bHTTP\b/i)
   const dnsCorrelations = includeDnsNames
     ? Array.from(new Map(packets.filter(packet => packet.dnsQueryName && packet.dnsAnswerIp)
       .map(packet => [packet.dnsQueryName + '|' + packet.dnsAnswerIp, { domain: packet.dnsQueryName!, address: packet.dnsAnswerIp! }])).values())
@@ -603,7 +603,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       <p className="mb-3 rounded-lg border border-line bg-primary px-3 py-2 text-[10px] text-fg-2">Data source: <span className="font-semibold text-fg">{dataSource}</span></p>
       <p className="mb-3 text-xs leading-relaxed text-fg-3">Reads actual packet metadata from a network interface or imported capture. Packet payloads are not collected. Only capture networks and devices you own or are authorized to monitor.</p>
       <label className="mb-4 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-[11px] leading-relaxed text-fg-2">
-        <input type="checkbox" checked={includeDnsNames} disabled={running || busy} onChange={event => { setIncludeDnsNames(event.target.checked); if (!event.target.checked) setPackets(current => current.map(packet => { const { dnsQueryName: _dns, dnsAnswerIp: _answer, ...safePacket } = packet; return safePacket })) }} className="mt-0.5 accent-current" />
+        <input type="checkbox" checked={includeDnsNames} disabled={running || busy} onChange={event => { setIncludeDnsNames(event.target.checked); if (!event.target.checked) { setPackets(current => current.map(packet => { const { dnsQueryName: _dns, dnsAnswerIp: _answer, ...safePacket } = packet; return safePacket })); setSelectedPacket(current => { if (!current) return null; const { dnsQueryName: _dns, dnsAnswerIp: _answer, ...safePacket } = current; return safePacket }) } }} className="mt-0.5 accent-current" />
         <span><strong className="text-fg">Allow DNS query-name collection (optional).</strong> DNS query names and DNS answer IP addresses can reveal browsing and app activity. Off by default. When enabled, TShark extracts these decoded DNS fields only; it does not collect packet payloads. Turning this off clears both fields from the current on-screen sample.</span>
       </label>
       <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-primary p-3">
