@@ -466,7 +466,7 @@ export function analyzeObjUvs(source: string): ObjUvReport {
     if (indices.every(index => index === null)) facesWithoutUv++
     for (let i = 1; i < indices.length - 1; i++) {
       const a = indices[0], b = indices[i], c = indices[i + 1]
-      if (a === null || b === null || c === null) continue
+      if (a === null || a === undefined || b === null || b === undefined || c === null || c === undefined) continue
       const p = uvs[a]!, q = uvs[b]!, r = uvs[c]!
       const area2 = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
       if (Math.abs(area2) <= 1e-12) degenerateUvTriangles++
