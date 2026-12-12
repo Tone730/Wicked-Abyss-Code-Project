@@ -292,8 +292,8 @@ export function analyzeObjBounds(source: string): ObjBoundsReport {
   const min: [number, number, number] = [Infinity, Infinity, Infinity]
   const max: [number, number, number] = [-Infinity, -Infinity, -Infinity]
   let vertices = 0
-  for (const raw of source.replace(/\\r\\n?/g, '\\n').split('\\n')) {
-    const parts = raw.trim().split(/\\s+/)
+  for (const raw of source.replace(/\r\n?/g, '\n').split('\n')) {
+    const parts = raw.trim().split(/\s+/)
     if (parts[0] !== 'v') continue
     const point = parts.slice(1, 4).map(Number)
     if (point.length !== 3 || !point.every(Number.isFinite)) continue
