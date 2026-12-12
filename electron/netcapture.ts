@@ -49,7 +49,7 @@ export async function readCaptureFile(filePath: string): Promise<CapturedPacket[
       '-e', '_ws.col.Protocol', '-e', 'frame.len',
       '-c', '500',
     ], { timeout: 30_000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 })
-    return stdout.split(/\\r?\\n/).filter(Boolean).flatMap(line => {
+    return stdout.split(/\r?\n/).filter(Boolean).flatMap(line => {
       if (line.length > MAX_LINE) return []
       const fields = line.split('|')
       if (fields.length < 11) return []
