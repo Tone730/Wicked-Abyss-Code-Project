@@ -2277,7 +2277,7 @@ const analyzeGameMeshTopology: Tool = {
 }
 
 import { discoverGhidra } from '../shared/re-tools'
-import { inspectBinaryHeader, inspectPeDirectories, inspectElfMetadata } from '../shared/re-binary'
+import { inspectBinaryHeader, inspectPeDirectories, inspectElfMetadata, inspectMachOMetadata } from '../shared/re-binary'
 
 const inspectBinaryHeaderTool: Tool = {
   kind: 'read',
@@ -2304,6 +2304,7 @@ const inspectBinaryHeaderTool: Tool = {
     const report = inspectBinaryHeader(header)
     const directories = report.format === 'PE' ? inspectPeDirectories(header) : null
     const elf = report.format === 'ELF' ? inspectElfMetadata(header) : null
+    const machO = report.format === 'Mach-O' ? inspectMachOMetadata(header) : null
     return { text: [
       `Binary header report: ${file}`,
       `Format: ${report.format}`,
@@ -2317,6 +2318,13 @@ const inspectBinaryHeaderTool: Tool = {
         `ELF symbols (${elf.symbols.length}): ${elf.symbols.map(symbol => `${symbol.name} [${symbol.binding} ${symbol.type}${symbol.defined ? '' : ', undefined'}]`).join(', ') || 'none found'}`,
         ...elf.issues.map(item => 'ELF note: ' + item),
         ...elf.limitations.map(item => 'ELF limitation: ' + item),
+      ] : []),
+      ...(machO ? [
+        `Mach-O load commands (${machO.commands.length}): ${machO.commands.join(', ') || 'none found'}`,
+        `Linked dylibs (${machO.dylibs.length}): ${machO.dylibs.join(', ') || 'none found'}`,
+        `Mach-O symbols (${machO.symbols.length}): ${machO.symbols.map(symbol => `${symbol.name} [${symbol.external ? 'external' : 'local'}, type 0x${symbol.type.toString(16)}, section ${symbol.section}]`).join(', ') || 'none found'}`,
+        ...machO.issues.map(item => 'Mach-O note: ' + item),
+        ...machO.limitations.map(item => 'Mach-O limitation: ' + item),
       ] : []),
       ...(directories ? [
         `Imported DLLs (${directories.imports.length}): ${directories.imports.join(', ') || 'none found'}`,
