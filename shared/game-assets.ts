@@ -243,7 +243,7 @@ export function validateObj(source: string): { vertices: number; faces: number; 
           || (refs.length > 1 && refs[1] !== '' && texture === null)
           || (refs.length > 2 && refs[2] !== '' && normal === null)
           || (refs.length === 2 && refs[1] === '')
-          || (refs.length === 3 && refs[1] === '' && refs[2] === '')) {
+          || (refs.length === 3 && (refs[2] === '' || (refs[1] === '' && refs[2] === '')))) {
           invalidReference = true
         } else vertexRefs.push(vertex)
       }
