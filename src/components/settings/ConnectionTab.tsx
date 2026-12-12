@@ -80,6 +80,7 @@ export function ConnectionTab() {
     }
   }
 
+  const runtimeProgress = downloadProgress.__runtime__
   const formatBytes = (bytes: number) => bytes >= 1024 ** 3
     ? `${(bytes / 1024 ** 3).toFixed(2)} GB`
     : `${(bytes / 1024 ** 2).toFixed(1)} MB`
@@ -205,7 +206,7 @@ export function ConnectionTab() {
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="m-0 text-[13.5px] font-medium text-fg">Local model diagnostics</p>
-            <p className="m-0 mt-1 text-[12px] text-fg-3">Read-only checks. Nothing is installed, started, moved or deleted.</p>
+            <p className="m-0 mt-1 text-[12px] text-fg-3">Checks the local runtime and model folder. Install the official CPU runtime here if it is missing.</p>
           </div>
           {localInfo && !localInfo.serverAvailable && (
             downloadProgress.__runtime__
@@ -216,14 +217,14 @@ export function ConnectionTab() {
             {localChecking ? <><Spinner size={13} /> Checking</> : 'Refresh'}
           </Button>
         </div>
-        {downloadProgress.__runtime__ && (
+        {runtimeProgress && (
           <div className="mt-3">
             <div className="flex items-center justify-between gap-2 text-[11px] text-fg-3">
-              <span>{downloadProgress.__runtime__.phase === 'connecting' ? 'Checking official llama.cpp release…' : downloadProgress.__runtime__.phase === 'verifying' ? 'Installing runtime…' : 'Downloading Windows CPU runtime…'}</span>
-              <span className="tabular-nums">{downloadProgress.__runtime__.percent === null ? formatBytes(downloadProgress.__runtime__.receivedBytes) : `${downloadProgress.__runtime__.percent}% · ${formatBytes(downloadProgress.__runtime__.receivedBytes)}`}{downloadProgress.__runtime__.totalBytes ? ` / ${formatBytes(downloadProgress.__runtime__.totalBytes!)}` : ''}</span>
+              <span>{runtimeProgress.phase === 'connecting' ? 'Checking official llama.cpp release…' : runtimeProgress.phase === 'verifying' ? 'Installing runtime…' : 'Downloading Windows CPU runtime…'}</span>
+              <span className="tabular-nums">{runtimeProgress.percent === null ? formatBytes(runtimeProgress.receivedBytes) : `${runtimeProgress.percent}% · ${formatBytes(runtimeProgress.receivedBytes)}`}{runtimeProgress.totalBytes ? ` / ${formatBytes(runtimeProgress.totalBytes!)}` : ''}</span>
             </div>
             <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-canvas">
-              <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${downloadProgress.__runtime__.percent ?? 3}%` }} />
+              <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${runtimeProgress.percent ?? 3}%` }} />
             </div>
           </div>
         )}
