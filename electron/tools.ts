@@ -20,6 +20,7 @@ import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
 import { videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
+import { generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -851,6 +852,195 @@ const mediaCapabilities: Tool = {
   },
 }
 
+const inspectGameProject: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'inspect_game_project',
+    description: 'Inspect a game project and identify Roblox/Rojo, FiveM, RedM, and common 3D asset structures. Reports manifests, likely engine, source files, and missing expected files without changing anything.',
+    input_schema: { type: 'object', properties: { path: { type: 'string', description: 'Project folder, absolute or relative to workspace. Defaults to workspace.' } } },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path', false) || '.', ws)],
+  async run(input, ctx) {
+    const root = resolvePath(str(input, 'path', false) || '.', ctx.workspace)
+    const stat = await fs.promises.stat(root).catch(() => null)
+    if (!stat?.isDirectory()) throw new ToolError(`Project folder not found: ${root}`)
+    const files = await fg(['**/*'], { cwd: root, ignore: IGNORE, dot: true, onlyFiles: true, suppressErrors: true })
+    const names = new Set(files.map(file => file.replace(/\\\\/g, '/')))
+    const has = (name: string) => names.has(name)
+    const engines: string[] = []
+    if (has('fxmanifest.lua') || has('__resource.lua')) {
+      const manifest = has('fxmanifest.lua') ? await fs.promises.readFile(path.join(root, 'fxmanifest.lua'), 'utf8') : ''
+      engines.push(/game\\s*['"]rdr3['"]|rdr3_warning/i.test(manifest) ? 'RedM / Red Dead Redemption 2' : 'FiveM / GTA V')
+    }
+    if (has('default.project.json') || files.some(file => /\\.rbxlx?$/i.test(file)) || files.some(file => /\\.server\\.lua$|\\.client\\.lua$/.test(file))) engines.push('Roblox / Luau (verify Rojo mapping)')
+    if (files.some(file => /\\.(obj|fbx|gltf|glb|blend|ydr|ydd|yft|ytd|rpf)$/i.test(file))) engines.push('3D or game asset content detected')
+    const missing: string[] = []
+    if (engines.some(engine => engine.startsWith('FiveM')) && !has('fxmanifest.lua')) missing.push('fxmanifest.lua (legacy __resource.lua detected)')
+    if (engines.some(engine => engine.startsWith('RedM')) && !has('fxmanifest.lua')) missing.push('fxmanifest.lua')
+    if (has('fxmanifest.lua') && !has('client.lua') && !has('client/main.lua')) missing.push('client-side script')
+    if (has('fxmanifest.lua') && !has('server.lua') && !has('server/main.lua')) missing.push('server-side script')
+    if (engines.some(engine => engine.startsWith('Roblox')) && !has('default.project.json')) missing.push('default.project.json (Rojo project mapping)')
+    const shown = files.slice(0, 160)
+    return { text: [
+      `Project: ${root}`,
+      `Detected: ${engines.length ? engines.join('; ') : 'Unknown / generic project'}`,
+      `Files scanned: ${files.length}`,
+      missing.length ? `Review: ${missing.join('; ')}` : 'No obvious expected-file gaps detected from filename inspection.',
+      'Files:',
+      ...shown.map(file => `- ${file}`),
+      files.length > shown.length ? `… and ${files.length - shown.length} more` : '',
+      'Detection is heuristic; inspect manifests and runtime configuration before assuming compatibility.',
+    ].filter(Boolean).join('\\n') }
+  },
+}
+
+const scaffoldGameProject: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'scaffold_game_project',
+    description: 'Create a starter Roblox/Rojo, FiveM, or RedM resource with real manifest and source files. Creates new files only and refuses to overwrite existing files. Does not install game tools or claim in-game testing.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        engine: { type: 'string', enum: ['roblox', 'fivem', 'redm'], description: 'Target platform.' },
+        path: { type: 'string', description: 'New project folder path relative to workspace or absolute.' },
+        name: { type: 'string', description: 'Project/resource name.' },
+        include_nui: { type: 'boolean', description: 'For FiveM only: include a small NUI page and callbacks.' },
+      },
+      required: ['engine', 'path', 'name'],
+    },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const engine = str(input, 'engine')
+    if (!['roblox', 'fivem', 'redm'].includes(engine)) throw new ToolError('engine must be roblox, fivem, or redm.')
+    if (engine === 'redm' && input.include_nui === true) throw new ToolError('This starter keeps RedM UI out until a RedM-specific NUI compatibility target is selected.')
+    const root = resolvePath(str(input, 'path'), ctx.workspace)
+    const rawName = str(input, 'name')
+    const name = rawName.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48)
+    if (!name) throw new ToolError('Project name must contain letters or numbers.')
+    if (fs.existsSync(root)) throw new ToolError(`Refusing to overwrite existing project folder: ${root}`)
+    const title = rawName.replace(/[<>]/g, '').slice(0, 80)
+    const files: Record<string, string> = {}
+    if (engine === 'roblox') {
+      files['default.project.json'] = JSON.stringify({
+        name: title,
+        tree: {
+          $className: 'DataModel',
+          ReplicatedStorage: { $className: 'ReplicatedStorage', Shared: { $path: 'src/shared' } },
+          ServerScriptService: { $className: 'ServerScriptService', Server: { $path: 'src/server' } },
+          StarterPlayer: { $className: 'StarterPlayer', StarterPlayerScripts: { $className: 'StarterPlayerScripts', Client: { $path: 'src/client' } } },
+        },
+      }, null, 2) + '\\n'
+      files['src/shared/Config.lua'] = 'local Config = {}\\n\\nConfig.Debug = true\\nConfig.ProjectName = ' + JSON.stringify(title) + '\\n\\nreturn Config\\n'
+      files['src/server/main.server.lua'] = 'local ReplicatedStorage = game:GetService("ReplicatedStorage")\\nlocal Config = require(ReplicatedStorage.Shared.Config)\\n\\nprint(("[[36m%s[0m] Server initialized"):format(Config.ProjectName))\\n'
+      files['src/client/main.client.lua'] = 'local Players = game:GetService("Players")\\nlocal player = Players.LocalPlayer\\n\\nprint(("Client ready for %s"):format(player.Name))\\n'
+      files['README.md'] = `# ${title}\\n\\nRoblox Luau starter mapped for Rojo. Open in Roblox Studio after syncing with Rojo.\\n\\n## Structure\\n- \`src/shared\`: shared configuration and modules\\n- \`src/server\`: server-authoritative gameplay code\\n- \`src/client\`: client presentation and input\\n\\n## Safety\\nKeep currency, inventory, permissions, and rewards server-authoritative. Validate all RemoteEvent/RemoteFunction payloads.\\n`
+    } else {
+      const gameName = engine === 'redm' ? 'rdr3' : 'gta5'
+      const warning = engine === 'redm' ? "rdr3_warning 'I acknowledge that this is a prerelease version of RedM, and I am aware my resources may become incompatible when RedM is updated.'\\n" : ''
+      const nui = engine === 'fivem' && input.include_nui === true
+      files['fxmanifest.lua'] = `fx_version 'cerulean'\\ngame '${gameName}'\\n${warning}lua54 'yes'\\n\\nauthor 'Wicked AI'\\ndescription '${title.replace(/'/g, '')}'\\nversion '1.0.0'\\n\\nshared_script 'config.lua'\\nclient_script 'client.lua'\\nserver_script 'server.lua'\\n${nui ? "\\nui_page 'html/index.html'\\nfiles { 'html/index.html' }\\n" : ''}`
+      files['config.lua'] = `Config = {}\\nConfig.Debug = true\\nConfig.ResourceName = '${name}'\\n`
+      files['client.lua'] = `CreateThread(function()\\n    print(('[${name}] client initialized'))\\nend)\\n${nui ? `\\nRegisterCommand('${name}_ui', function()\\n    SetNuiFocus(true, true)\\n    SendNUIMessage({ action = 'open' })\\nend, false)\\n\\nRegisterNUICallback('close', function(_, cb)\\n    SetNuiFocus(false, false)\\n    cb({ ok = true })\\nend)\\n\\nAddEventHandler('onResourceStop', function(resource)\\n    if resource == GetCurrentResourceName() then SetNuiFocus(false, false) end\\nend)\\n` : ''}`
+      files['server.lua'] = `AddEventHandler('onResourceStart', function(resource)\\n    if resource ~= GetCurrentResourceName() then return end\\n    print(('[${name}] server initialized'))\\nend)\\n`
+      if (nui) files['html/index.html'] = `<!doctype html>\\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>body{margin:0;background:#10131b;color:#f4f6fb;font:16px system-ui;display:grid;min-height:100vh;place-items:center}.panel{padding:2rem;border:1px solid #343b4c;border-radius:16px;background:#191f2b}button{padding:.7rem 1rem;border:0;border-radius:8px;cursor:pointer}</style></head><body><main class="panel"><h1>${title}</h1><p>Starter NUI is ready for your UI design.</p><button id="close">Close</button></main><script>document.getElementById('close').addEventListener('click',()=>fetch(`https://${name}/close`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({})}));window.addEventListener('message',e=>{if(e.data?.action==='open')document.body.style.display='grid'});</script></body></html>\\n`
+      files['README.md'] = `# ${title}\\n\\nStarter ${engine === 'redm' ? 'RedM / Red Dead Redemption 2' : 'FiveM / GTA V'} resource.\\n\\n## Install\\n1. Place this folder in your server resources directory.\\n2. Add \`ensure ${name}\` to server.cfg.\\n3. Review config.lua and the manifest before starting the resource.\\n${nui ? '\\nThe NUI starter uses a close callback and resets focus when the resource stops. Replace its UI with your finished design.' : ''}\\n## Compatibility\\nThis is a standalone Lua starter. Framework-specific ESX/QBCore/Qbox integrations must be added and tested against the server versions you actually run.\\n`
+    }
+    const created: string[] = []
+    try {
+      for (const [relative, content] of Object.entries(files)) {
+        const target = path.join(root, relative)
+        if (!isInside(target, root)) throw new ToolError('Generated file path escaped the project folder.')
+        await fs.promises.mkdir(path.dirname(target), { recursive: true })
+        await fs.promises.writeFile(target, content, { flag: 'wx' })
+        created.push(relative)
+      }
+    } catch (error) {
+      await fs.promises.rm(root, { recursive: true, force: true }).catch(() => {})
+      throw new ToolError(`Scaffold failed and its newly-created folder was cleaned up: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    return { text: `Created ${engine.toUpperCase()} starter at ${root}\\nFiles:\\n- ${created.join('\\n- ')}\\nNo existing files were overwritten. Install Rojo/Roblox Studio or a FiveM/RedM test server separately to validate runtime behavior.` }
+  },
+}
+
+const generateGameMeshTool: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'generate_game_mesh',
+    description: 'Generate a real editable low-poly 3D mesh as Wavefront OBJ plus MTL material file. Shapes: box, cylinder, cone, sphere. Suitable as a starter mesh for Blender, Roblox Studio import, and further FiveM/RedM asset work; does not produce native YDR/YDD/FBX.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        output: { type: 'string', description: 'Destination .obj path; matching .mtl is created beside it.' },
+        shape: { type: 'string', enum: ['box', 'cylinder', 'cone', 'sphere'], description: 'Procedural base mesh shape.' },
+        width: { type: 'number', description: 'X dimension (default 1).' },
+        depth: { type: 'number', description: 'Y dimension (default width).' },
+        height: { type: 'number', description: 'Z dimension (default width).' },
+        segments: { type: 'number', description: 'Radial detail 6–96 for curved shapes (default 24).' },
+        overwrite: { type: 'boolean', description: 'Allow replacing existing OBJ/MTL files. Default false.' },
+      },
+      required: ['output', 'shape'],
+    },
+  },
+  paths: (input, ws) => {
+    const output = resolvePath(str(input, 'output'), ws)
+    return [output, output.replace(/\\.obj$/i, '.mtl')]
+  },
+  async run(input, ctx) {
+    const output = resolvePath(str(input, 'output'), ctx.workspace)
+    if (!/\\.obj$/i.test(output)) throw new ToolError('Output must use .obj extension.')
+    const material = output.replace(/\\.obj$/i, '.mtl')
+    if (!fs.existsSync(path.dirname(output))) throw new ToolError('Output folder does not exist.')
+    const existing = [output, material].filter(file => fs.existsSync(file))
+    if (existing.length && input.overwrite !== true) throw new ToolError(`Refusing to overwrite existing mesh files: ${existing.join(', ')}`)
+    let mesh
+    try {
+      mesh = generateGameMesh({
+        shape: str(input, 'shape') as GameMeshShape,
+        width: num(input, 'width'),
+        depth: num(input, 'depth'),
+        height: num(input, 'height'),
+        segments: num(input, 'segments'),
+        name: path.basename(output, '.obj'),
+      })
+    } catch (error) {
+      throw new ToolError(error instanceof Error ? error.message : String(error))
+    }
+    const objTemp = `${output}.wicked-tmp`
+    const mtlTemp = `${material}.wicked-tmp`
+    try {
+      await fs.promises.writeFile(objTemp, mesh.obj, { flag: 'wx' })
+      await fs.promises.writeFile(mtlTemp, mesh.mtl, { flag: 'wx' })
+      if (input.overwrite === true) await Promise.all([fs.promises.rm(output, { force: true }), fs.promises.rm(material, { force: true })])
+      await fs.promises.rename(mtlTemp, material)
+      await fs.promises.rename(objTemp, output)
+    } catch (error) {
+      await Promise.all([fs.promises.rm(objTemp, { force: true }), fs.promises.rm(mtlTemp, { force: true })])
+      throw new ToolError(`Could not write mesh pair: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    return { text: `Generated ${str(input, 'shape')} mesh: ${output}\\nVertices: ${mesh.vertices} | Faces: ${mesh.faces}\\nMaterial: ${material}\\nImport OBJ into Blender or Roblox Studio for further modeling. For FiveM/RedM, convert and validate in the appropriate game asset pipeline; this is not a native YDR/YDD export.` }
+  },
+}
+
+const validateGameMesh: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'validate_game_mesh',
+    description: 'Validate a Wavefront OBJ mesh for vertices, faces, malformed values, and invalid face indices before importing into Blender, Roblox Studio, or a game asset pipeline.',
+    input_schema: { type: 'object', properties: { path: { type: 'string', description: 'OBJ file path.' } }, required: ['path'] },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const file = resolvePath(str(input, 'path'), ctx.workspace)
+    if (!/\\.obj$/i.test(file)) throw new ToolError('Mesh validation currently supports Wavefront .obj files.')
+    const source = await fs.promises.readFile(file, 'utf8').catch(() => null)
+    if (source === null) throw new ToolError(`Mesh file not found: ${file}`)
+    const result = validateObj(source)
+    return { text: `OBJ: ${file}\\nVertices: ${result.vertices} | Faces: ${result.faces}\\n${result.errors.length ? `Issues:\\n- ${result.errors.join('\\n- ')}` : 'Basic OBJ structure and face indices are valid.'}\\nThis does not check UV quality, normals, scale, topology suitability, rigging, collision, or target-game import compatibility.` }
+  },
+}
+
 const commandOutput: Tool = {
   kind: 'control',
   schema: {
@@ -892,7 +1082,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, videoToAscii, imageToAscii, subtitleValidate, subtitleConvert, mediaCapabilities,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, videoToAscii, imageToAscii, subtitleValidate, subtitleConvert, mediaCapabilities, inspectGameProject, scaffoldGameProject, generateGameMeshTool, validateGameMesh,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
