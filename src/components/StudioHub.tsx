@@ -1049,7 +1049,7 @@ function readStudioProjects(): StudioProject[] {
   } catch { return [] }
 }
 
-function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (prompt: string) => void }) {
+function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (prompt: string, workspace?: string) => void }) {
   const [projects, setProjects] = useState<StudioProject[]>(readStudioProjects)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -1100,7 +1100,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       project.description ? `Project brief: ${project.description}` : '',
       project.workspacePath ? `Project folder: ${project.workspacePath}. Use this as the active project folder.` : 'No project folder is linked yet. Ask the user to link or choose the project folder before making file changes.',
       'Inspect the current workspace and repository state before editing. Preserve existing files, explain the next concrete task, and make changes only after identifying the project structure. Do not claim files or tools exist until verified.',
-    ].filter(Boolean).join('\n\n'))
+    ].filter(Boolean).join('\n\n'), project.workspacePath)
   }
 
   return (
@@ -1126,7 +1126,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   )
 }
 
-export function StudioHub({ onClose, onLaunch }: { onClose: () => void; onLaunch: (prompt: string) => void }) {
+export function StudioHub({ onClose, onLaunch }: { onClose: () => void; onLaunch: (prompt: string, workspace?: string) => void }) {
   const [trainingOpen, setTrainingOpen] = useState(false)
   const [projectLibraryOpen, setProjectLibraryOpen] = useState(false)
   const [trainingModule, setTrainingModule] = useState<'menu' | 'malware' | 'network' | 'live'>('menu')
