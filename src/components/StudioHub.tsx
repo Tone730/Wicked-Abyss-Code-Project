@@ -1343,7 +1343,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     const otherTabs = openTabs.filter(tab => tab.path !== openedFile)
     const dirtyCount = otherTabs.filter(tab => tab.content !== tab.savedContent).length
     if (dirtyCount > 0 && !window.confirm('Close ' + otherTabs.length + ' other tab(s), including ' + dirtyCount + ' with unsaved changes?')) return
-    setRecentlyClosedTabs(current => [...otherTabs, ...current].slice(0, 20))
+    setRecentlyClosedTabs(current => [...otherTabs].reverse().concat(current).slice(0, 20))
     setOpenTabs(current => current.filter(tab => tab.path === openedFile))
     setMessage('Closed ' + otherTabs.length + ' other tab(s).')
   }
@@ -1374,7 +1374,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     const savedTabs = openTabs.filter(tab => tab.content === tab.savedContent)
     if (savedTabs.length === 0) return
     const remaining = openTabs.filter(tab => tab.content !== tab.savedContent)
-    setRecentlyClosedTabs(current => [...savedTabs, ...current].slice(0, 20))
+    setRecentlyClosedTabs(current => [...savedTabs].reverse().concat(current).slice(0, 20))
     setOpenTabs(remaining)
     if (savedTabs.some(tab => tab.path === openedFile)) {
       const next = remaining[remaining.length - 1]
