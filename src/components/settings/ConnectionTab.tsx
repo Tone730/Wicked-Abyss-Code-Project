@@ -21,6 +21,7 @@ export function ConnectionTab() {
   const [error, setError] = useState<string | null>(null)
   const [localInfo, setLocalInfo] = useState<Awaited<ReturnType<typeof window.abyss.local.diagnostics>> | null>(null)
   const [localChecking, setLocalChecking] = useState(false)
+  const [runtimeBackend, setRuntimeBackend] = useState<'cpu' | 'vulkan' | 'cuda124' | 'cuda135'>('cpu')
   const [hardware, setHardware] = useState<Awaited<ReturnType<typeof window.abyss.pc.info>> | null>(null)
   const [downloadProgress, setDownloadProgress] = useState<Record<string, { receivedBytes: number; totalBytes: number | null; percent: number | null; phase: 'connecting' | 'downloading' | 'verifying' | 'complete' }>>({})
 
@@ -68,10 +69,10 @@ export function ConnectionTab() {
 
   const installRuntime = async () => {
     try {
-      const result = await window.abyss.local.installRuntime()
+      const result = await window.abyss.local.installRuntime(runtimeBackend)
       setLocalInfo(result.diagnostics)
       await refreshModels()
-      toast('ok', `Installed llama.cpp ${result.version} (CPU runtime).`)
+      toast('ok', `Installed llama.cpp ${result.version} (${result.backend.toUpperCase()} runtime).`)
     } catch (cause) {
       toast('error', cause instanceof Error ? cause.message : String(cause))
     } finally {
@@ -209,12 +210,22 @@ export function ConnectionTab() {
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="m-0 text-[13.5px] font-medium text-fg">Local model diagnostics</p>
-            <p className="m-0 mt-1 text-[12px] text-fg-3">Checks the local runtime and model folder. Install the official CPU runtime here if it is missing.</p>
+            <p className="m-0 mt-1 text-[12px] text-fg-3">Checks the local runtime and model folder. Choose a CPU, Vulkan, or NVIDIA CUDA build if setup is needed.</p>
           </div>
           {localInfo && !localInfo.serverAvailable && (
-            downloadProgress.__runtime__
-              ? <Button variant="danger" onClick={() => void cancelModelDownload('__runtime__')}>Cancel setup</Button>
-              : <Button variant="primary" onClick={() => void installRuntime()}>Install llama.cpp</Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {!downloadProgress.__runtime__ && (
+                <select aria-label="llama.cpp runtime type" value={runtimeBackend} onChange={event => setRuntimeBackend(event.target.value as typeof runtimeBackend)} className="h-9 rounded-lg border border-line-2 bg-canvas px-2 text-[12px] text-fg">
+                  <option value="cpu">CPU · works without GPU</option>
+                  <option value="vulkan">Vulkan · NVIDIA / AMD / Intel</option>
+                  <option value="cuda124">CUDA 12.4 · NVIDIA</option>
+                  <option value="cuda135">CUDA 13.5 · NVIDIA</option>
+                </select>
+              )}
+              {downloadProgress.__runtime__
+                ? <Button variant="danger" onClick={() => void cancelModelDownload('__runtime__')}>Cancel setup</Button>
+                : <Button variant="primary" onClick={() => void installRuntime()}>Install {runtimeBackend === 'cpu' ? 'CPU' : runtimeBackend === 'vulkan' ? 'Vulkan' : runtimeBackend === 'cuda124' ? 'CUDA 12.4' : 'CUDA 13.5'} runtime</Button>}
+            </div>
           )}
           <Button variant="secondary" disabled={localChecking} onClick={() => void checkLocal()}>
             {localChecking ? <><Spinner size={13} /> Checking</> : 'Refresh'}
@@ -223,7 +234,7 @@ export function ConnectionTab() {
         {runtimeProgress && (
           <div className="mt-3">
             <div className="flex items-center justify-between gap-2 text-[11px] text-fg-3">
-              <span>{runtimeProgress.phase === 'connecting' ? 'Checking official llama.cpp release…' : runtimeProgress.phase === 'verifying' ? 'Installing runtime…' : 'Downloading Windows CPU runtime…'}</span>
+              <span>{runtimeProgress.phase === 'connecting' ? 'Checking official llama.cpp release…' : runtimeProgress.phase === 'verifying' ? 'Installing runtime…' : `Downloading Windows ${runtimeBackend === 'cpu' ? 'CPU' : runtimeBackend === 'vulkan' ? 'Vulkan' : runtimeBackend === 'cuda124' ? 'CUDA 12.4' : 'CUDA 13.5'} runtime…`}</span>
               <span className="tabular-nums">{runtimeProgress.percent === null ? formatBytes(runtimeProgress.receivedBytes) : `${runtimeProgress.percent}% · ${formatBytes(runtimeProgress.receivedBytes)}`}{runtimeProgress.totalBytes ? ` / ${formatBytes(runtimeProgress.totalBytes!)}` : ''}</span>
             </div>
             <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-canvas">
