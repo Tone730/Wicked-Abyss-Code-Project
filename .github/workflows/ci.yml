@@ -72,6 +72,10 @@ jobs:
 
       - name: Run reconstruction dossier tests
         run: pnpm test:re-reconstruction
+      - name: Run PE, ELF, and Mach-O static binary analysis tests
+        run: pnpm test:re-binary
+      - name: Verify studio catalog capability claims
+        run: pnpm test:studio-catalog
       - name: Build renderer and Electron bundles
         run: pnpm build
   windows-installer:
