@@ -416,7 +416,19 @@ function brief(chat: Chat, turnStart: number): string {
     }
   }
   lines.push('', `Carpeta de trabajo: ${chat.workspace}`, 'Revisa este trabajo ahora.')
-  return lines.join('\n')
+  const report = lines.join('\n')
+  const MAX_REVIEW_BRIEF_CHARS = 48_000
+  if (report.length <= MAX_REVIEW_BRIEF_CHARS) return report
+
+  // Preserve the initial request and the latest actions/instructions when a
+  // long tool session would otherwise create an oversized reviewer prompt.
+  const headChars = 34_000
+  const tailChars = MAX_REVIEW_BRIEF_CHARS - headChars
+  return [
+    report.slice(0, headChars),
+    '\n\n[Se omitió parte del historial intermedio para limitar el tamaño de la revisión.]\n\n',
+    report.slice(-tailChars),
+  ].join('')
 }
 
 async function makeTitle(chat: Chat, emit: Emit, apiKey: string): Promise<void> {
