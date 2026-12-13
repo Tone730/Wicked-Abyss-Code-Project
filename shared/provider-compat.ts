@@ -159,3 +159,107 @@ export function fromCompatibleChatResponse(response: CompatibleChatResponse): {
     },
   }
 }
+
+export interface CompatibleStreamChunk {
+  choices?: Array<{
+    delta?: {
+      content?: string | Array<{ type?: string; text?: string }>
+      tool_calls?: Array<{
+        index: number
+        id?: string
+        function?: { name?: string; arguments?: string }
+      }>
+    }
+    finish_reason?: string | null
+  }>
+  usage?: { prompt_tokens?: number; completion_tokens?: number }
+}
+
+export async function consumeCompatibleChatStream(
+  stream: ReadableStream<Uint8Array>,
+  onTextDelta?: (delta: string) => void,
+): Promise<ReturnType<typeof fromCompatibleChatResponse>> {
+  const reader = stream.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let stopped = false
+  let text = ''
+  let finishReason: string | null = null
+  let usage: CompatibleStreamChunk['usage']
+  const calls = new Map<number, { id: string; name: string; arguments: string }>()
+
+  const processFrame = (frame: string) => {
+    const data = frame.split(/\\r?\\n/u)
+      .filter(line => line.startsWith('data:'))
+      .map(line => line.slice(5).trimStart())
+      .join('\\n')
+    if (!data || data === '[DONE]') {
+      if (data === '[DONE]') stopped = true
+      return
+    }
+    let chunk: CompatibleStreamChunk
+    try {
+      chunk = JSON.parse(data) as CompatibleStreamChunk
+    } catch {
+      throw new Error('Provider returned malformed streaming data.')
+    }
+    if (chunk.usage) usage = chunk.usage
+    const choice = chunk.choices?.[0]
+    if (choice?.finish_reason) finishReason = choice.finish_reason
+    const content = choice?.delta?.content
+    const delta = typeof content === 'string' ? content
+      : Array.isArray(content) ? content.filter(part => part.type === 'text').map(part => part.text ?? '').join('')
+        : ''
+    if (delta) {
+      text += delta
+      onTextDelta?.(delta)
+    }
+    for (const part of choice?.delta?.tool_calls ?? []) {
+      const existing = calls.get(part.index) ?? { id: '', name: '', arguments: '' }
+      if (part.id) existing.id = part.id
+      if (part.function?.name) existing.name += part.function.name
+      if (part.function?.arguments) existing.arguments += part.function.arguments
+      calls.set(part.index, existing)
+    }
+  }
+
+  try {
+    while (!stopped) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let boundary: number
+      while ((boundary = buffer.search(/\\r?\\n\\r?\\n/u)) !== -1) {
+        const frame = buffer.slice(0, boundary)
+        const separator = buffer.slice(boundary).match(/^\\r?\\n\\r?\\n/u)?.[0] ?? '\\n\\n'
+        buffer = buffer.slice(boundary + separator.length)
+        processFrame(frame)
+        if (stopped) break
+      }
+    }
+    buffer += decoder.decode()
+    if (!stopped && buffer.trim()) processFrame(buffer)
+  } finally {
+    reader.releaseLock()
+  }
+
+  const content: ContentBlock[] = []
+  if (text) content.push({ type: 'text', text })
+  for (const [, call] of [...calls.entries()].sort((a, b) => a[0] - b[0])) {
+    if (!call.id || !call.name) continue
+    let input: Record<string, unknown>
+    try {
+      const parsed: unknown = JSON.parse(call.arguments || '{}')
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Tool arguments must be an object.')
+      input = parsed as Record<string, unknown>
+    } catch {
+      input = { __invalid_json: call.arguments }
+    }
+    content.push({ type: 'tool_use', id: call.id, name: call.name, input })
+  }
+  return {
+    content,
+    stopReason: finishReason === 'tool_calls' ? 'tool_use' : finishReason === 'length' ? 'max_tokens' : finishReason ?? 'end_turn',
+    usage: { input: usage?.prompt_tokens ?? 0, output: usage?.completion_tokens ?? 0 },
+  }
+}
