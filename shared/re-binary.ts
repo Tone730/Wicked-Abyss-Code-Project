@@ -1453,7 +1453,7 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
     const limit = Math.min(root + stringHeap.offset + stringHeap.size, start + 512)
     const end = b.indexOf(0, start)
     if (end < start || end >= limit) return null
-    return b.toString('utf8', start, end).replace(/[\\x00-\\x1f]/g, '')
+    return b.toString('utf8', start, end).replace(/[\x00-\x1f]/g, '')
   }
   const readHeapIndex = (at: number, width: number): number | null => {
     if (at < rowCursor || at + width > tableEnd) return null
