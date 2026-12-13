@@ -67,6 +67,9 @@ jobs:
       - name: Run Roblox toolchain discovery tests
         run: pnpm test:roblox-toolchain
 
+      - name: Run capability-aware provider routing tests
+        run: pnpm test:provider-routing
+
       - name: Run reverse-engineering case workflow tests
         run: pnpm test:re-case
       - name: Run persistent network investigation case tests
