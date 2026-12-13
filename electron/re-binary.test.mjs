@@ -1051,7 +1051,7 @@ function makeManagedPe({ invalidMetadata = false, badStream = false } = {}) {
   bytes.writeBigUInt64LE((1n << 0n) | (1n << 2n) | (1n << 6n) | (1n << 32n) | (1n << 35n), tables + 8)
   bytes.writeBigUInt64LE(0n, tables + 16)
   ;[1, 3, 7, 1, 2].forEach((count, index) => bytes.writeUInt32LE(count, tables + 24 + index * 4))
-  const strings = Buffer.from('\\0Example\\0Demo\\0Main\\0Run\\0Worker\\0', 'binary')
+  const strings = Buffer.from('\0Example\0Demo\0Main\0Run\0Worker\0', 'binary')
   strings.copy(bytes, root + 0x150)
   let row = tables + 44
   // Module: generation, name, and three GUID heap indexes.
