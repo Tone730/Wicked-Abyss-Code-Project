@@ -755,6 +755,26 @@ test('rejects malformed PE Authenticode certificate-table ranges and records', (
   assert.equal(inspectPeSecurityPosture(bytes).authenticode.status, 'invalid')
 })
 
+test('reports PE image identity and computes its non-cryptographic checksum', () => {
+  const bytes = makePeWithImports()
+  const pe = bytes.readUInt32LE(0x3c)
+  const report = inspectPeSecurityPosture(bytes)
+  assert.equal(report.imageIdentity?.machine, 'x86')
+  assert.equal(report.imageIdentity?.timestamp, 0)
+  assert.equal(report.imageIdentity?.linkerVersion, '0.0')
+  assert.ok((report.imageIdentity?.checksum.calculated ?? 0) > 0)
+  assert.equal(report.imageIdentity?.checksum.matches, false)
+  bytes.writeUInt32LE(report.imageIdentity.checksum.calculated, pe + 24 + 64)
+  const checked = inspectPeSecurityPosture(bytes)
+  assert.equal(checked.imageIdentity?.checksum.matches, true)
+})
+
+test('identifies PE32+ machine type and documents checksum limitations', () => {
+  const report = inspectPeSecurityPosture(makePeWithImports({ is64: true }))
+  assert.equal(report.imageIdentity?.machine, 'x86-64')
+  assert.ok(report.limitations.some(item => item.includes('non-cryptographic loader checksum')))
+})
+
 test('handles truncated and non-PE inputs in PE security posture inspection', () => {
   assert.equal(inspectPeSecurityPosture(Buffer.from('not a PE')).isPe, false)
   const bytes = Buffer.alloc(80)

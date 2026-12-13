@@ -72,6 +72,7 @@ export function inspectBinaryHeader(bytes: Uint8Array): BinaryHeaderReport {
 
 
 export interface PeSecurityPostureReport {
+  imageIdentity: { machine: string; timestamp: number; characteristics: number; linkerVersion: string; imageVersion: string; operatingSystemVersion: string; subsystemVersion: string; checksum: { stored: number; calculated: number; matches: boolean } } | null
   isPe: boolean
   subsystem: string | null
   dllCharacteristics: number | null
@@ -87,7 +88,7 @@ export interface PeSecurityPostureReport {
 export function inspectPeSecurityPosture(bytes: Uint8Array): PeSecurityPostureReport {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const report: PeSecurityPostureReport = {
-    isPe: false, subsystem: null, dllCharacteristics: null, mitigations: [], sections: [],
+    isPe: false, imageIdentity: null, subsystem: null, dllCharacteristics: null, mitigations: [], sections: [],
     writableExecutableSections: [], authenticode: { status: 'not-present', offset: null, size: 0, records: [] }, issues: [],
     limitations: ['Mitigation flags describe PE declarations only. Actual process policy, OS support, runtime memory protections, exploitability, and signature trust are not verified.'],
   }
@@ -102,6 +103,32 @@ export function inspectPeSecurityPosture(bytes: Uint8Array): PeSecurityPostureRe
   if (optionalSize < 72 || optional > b.length - optionalSize) { issue('Optional header is truncated before subsystem and DLL characteristics.'); return report }
   const magic = b.readUInt16LE(optional)
   if (magic !== 0x10b && magic !== 0x20b) { issue('Unsupported PE optional-header magic.'); return report }
+  const machineValue = b.readUInt16LE(pe + 4)
+  const machineNames: Record<number, string> = { 0x014c: 'x86', 0x8664: 'x86-64', 0x01c0: 'ARM', 0x01c4: 'ARMv7', 0xaa64: 'ARM64', 0x0200: 'IA-64', 0x5032: 'RISC-V 32', 0x5064: 'RISC-V 64', 0x5128: 'RISC-V 128', 0x6232: 'LoongArch 32', 0x6264: 'LoongArch 64' }
+  const checksumOffset = optional + 64
+  if (optionalSize < 68) { issue('Optional header is too short to contain the PE checksum.'); return report }
+  const storedChecksum = b.readUInt32LE(checksumOffset)
+  let checksumSum = 0
+  for (let offset = 0; offset < b.length; offset += 2) {
+    if (offset === checksumOffset || offset === checksumOffset + 2) continue
+    checksumSum = (checksumSum + b[offset]! + ((b[offset + 1] ?? 0) << 8)) >>> 0
+    checksumSum = ((checksumSum & 0xffff) + (checksumSum >>> 16)) >>> 0
+  }
+  checksumSum = ((checksumSum & 0xffff) + (checksumSum >>> 16)) >>> 0
+  checksumSum = ((checksumSum & 0xffff) + (checksumSum >>> 16)) >>> 0
+  const calculatedChecksum = (checksumSum + b.length) >>> 0
+  const version = (major: number, minor: number) => major + '.' + minor
+  report.imageIdentity = {
+    machine: machineNames[machineValue] ?? `unknown (0x${machineValue.toString(16)})`,
+    timestamp: b.readUInt32LE(pe + 8),
+    characteristics: b.readUInt16LE(pe + 22),
+    linkerVersion: version(b[optional + 2]!, b[optional + 3]!),
+    imageVersion: version(b.readUInt16LE(optional + 44), b.readUInt16LE(optional + 46)),
+    operatingSystemVersion: version(b.readUInt16LE(optional + 40), b.readUInt16LE(optional + 42)),
+    subsystemVersion: version(b.readUInt16LE(optional + 48), b.readUInt16LE(optional + 50)),
+    checksum: { stored: storedChecksum, calculated: calculatedChecksum, matches: storedChecksum !== 0 && storedChecksum === calculatedChecksum },
+  }
+  report.limitations.push('PE checksum is a non-cryptographic loader checksum; a match does not establish file authenticity or integrity.')
   const subsystemValue = b.readUInt16LE(optional + 68)
   const subsystems: Record<number, string> = { 1: 'native', 2: 'Windows GUI', 3: 'Windows console', 5: 'OS/2 console', 7: 'POSIX console', 9: 'Windows CE GUI', 10: 'EFI application', 11: 'EFI boot service driver', 12: 'EFI runtime driver', 13: 'EFI ROM', 14: 'Xbox', 16: 'Windows boot application' }
   report.subsystem = subsystems[subsystemValue] ?? `unknown (${subsystemValue})`

@@ -2697,6 +2697,8 @@ const inspectBinaryHeaderTool: Tool = {
       ] : []),
       ...(peSecurity ? [
         `PE subsystem: ${peSecurity.subsystem ?? 'unknown'}`,
+        `PE image identity: ${peSecurity.imageIdentity ? peSecurity.imageIdentity.machine + ', COFF timestamp ' + peSecurity.imageIdentity.timestamp + ', linker ' + peSecurity.imageIdentity.linkerVersion + ', image ' + peSecurity.imageIdentity.imageVersion + ', OS ' + peSecurity.imageIdentity.operatingSystemVersion + ', subsystem ' + peSecurity.imageIdentity.subsystemVersion : 'unavailable'}`,
+        `PE checksum: ${peSecurity.imageIdentity ? 'stored 0x' + peSecurity.imageIdentity.checksum.stored.toString(16) + ', calculated 0x' + peSecurity.imageIdentity.checksum.calculated.toString(16) + ', match=' + peSecurity.imageIdentity.checksum.matches + ' (non-cryptographic)' : 'unavailable'}`,
         `Declared PE mitigations: ${peSecurity.mitigations.map(item => item.name + ': ' + (item.enabled ? 'enabled' : 'not declared')).join('; ')}`,
         `Writable + executable PE sections: ${peSecurity.writableExecutableSections.join(', ') || 'none identified'}`,
         `Authenticode certificate table: ${peSecurity.authenticode.status} (${peSecurity.authenticode.records.length} bounded record(s); trust not verified)`,
