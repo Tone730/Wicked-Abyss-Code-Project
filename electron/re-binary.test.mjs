@@ -1040,7 +1040,7 @@ function makeManagedPe({ invalidMetadata = false, badStream = false } = {}) {
     bytes.write(name + '\0', cursor + 8, 'ascii')
     cursor += 8 + Math.ceil((name.length + 1) / 4) * 4
   }
-  stream('#~', badStream ? 0x2ff : 0x80, 254)
+  stream('#~', badStream ? 0x2ff : 0x80, 256)
   stream('#Strings', 0x200, 96)
   stream('#Blob', 0x260, 4)
   const tables = root + 0x80
