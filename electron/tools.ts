@@ -3099,7 +3099,7 @@ const captureReToolInventory: Tool = {
     inventory.push(snapshot)
     record.toolInventory = inventory
     const handle = await fs.promises.open(paths.metadata, 'w')
-    try { await handle.writeFile(JSON.stringify(record, null, 2) + '\\n', 'utf8') } finally { await handle.close() }
+    try { await handle.writeFile(JSON.stringify(record, null, 2) + '\n', 'utf8') } finally { await handle.close() }
     return { text: [
       'Captured reverse-engineering tool inventory for case ' + id + '.',
       'Timestamp: ' + snapshot.capturedAt,
