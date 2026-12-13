@@ -151,6 +151,19 @@ async function readCaseFiles(userDataPath: string, id: string) {
   return { directory: realDirectory, record, metadataText, report }
 }
 
+async function readOptionalCaseFile(directory: string, name: string): Promise<string> {
+  const target = path.join(directory, name)
+  const stat = await fs.lstat(target).catch(error => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw error
+  })
+  if (!stat) return ''
+  if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('Case file is not a regular file: ' + name)
+  const realPath = await fs.realpath(target)
+  if (!inside(realPath, directory)) throw new Error('Case file resolves outside its case directory: ' + name)
+  return fs.readFile(realPath, 'utf8')
+}
+
 export async function readNetworkCase(userDataPath: string, id: string) {
   const { record, report } = await readCaseFiles(userDataPath, id)
   return { id: record.id, title: record.title, createdAt: record.createdAt, packetCount: record.packetCount, source: record.source, summary: record.summary, timeline: record.timeline, analystNotes: record.analystNotes, report }
@@ -178,10 +191,7 @@ export async function appendNetworkCaseNote(userDataPath: string, id: string, no
 export async function verifyNetworkCase(userDataPath: string, id: string) {
   const { directory, record, metadataText, report } = await readCaseFiles(userDataPath, id)
   const notesPath = path.join(directory, 'notes.jsonl')
-  const notes = await fs.readFile(notesPath, 'utf8').catch(error => {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ''
-    throw error
-  })
+  const notes = await readOptionalCaseFile(directory, 'notes.jsonl')
   let parsedNotes = 0
   for (const line of notes.split('\n').filter(Boolean)) {
     const entry = JSON.parse(line)
@@ -189,10 +199,7 @@ export async function verifyNetworkCase(userDataPath: string, id: string) {
     parsedNotes++
   }
   const manifestPath = path.join(directory, 'integrity.json')
-  const manifestText = await fs.readFile(manifestPath, 'utf8').catch(error => {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ''
-    throw error
-  })
+  const manifestText = await readOptionalCaseFile(directory, 'integrity.json')
   const manifest = manifestText ? JSON.parse(manifestText) : null
   const hashes = manifest?.algorithm === 'SHA-256' ? manifest.files : null
   const metadataValid = Boolean(hashes && hashes['case.json'] === digest(metadataText))
