@@ -1061,7 +1061,7 @@ function makeManagedPe({ invalidMetadata = false, badStream = false, badTables =
   bytes.writeUInt16LE(1, row + 2)
   row += 10
   // TypeDef rows: flags, name, namespace, extends, field-list, method-list.
-  for (const [nameIndex, methodList, fieldList] of [[1, 1, 1], [14, 3, 2], [23, 5, 4]]) {
+  for (const [nameIndex, methodList, fieldList] of [[1, 1, 1], [14, 3, 2], [23, 5, 3]]) {
     bytes.writeUInt32LE(0x00100001, row)
     bytes.writeUInt16LE(nameIndex, row + 4)
     bytes.writeUInt16LE(9, row + 6)
