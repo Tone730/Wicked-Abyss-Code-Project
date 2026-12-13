@@ -299,6 +299,35 @@ end)
   assert.ok(report.findings.some(item => item.message.includes('economy, inventory')))
 })
 
+
+test('FiveM event review flags unchecked numeric inputs and missing cooldowns on state changes', () => {
+  const report = auditFiveMServerEvents(`
+RegisterNetEvent('shop:buy')
+AddEventHandler('shop:buy', function(item, price)
+  Player.Functions.RemoveMoney('cash', price)
+  Player.Functions.AddItem(item, 1)
+end)
+`)
+  assert.ok(report.findings.some(item => item.message.includes('numeric conversion and range check')))
+  assert.ok(report.findings.some(item => item.message.includes('cooldown or rate-limit')))
+})
+
+test('FiveM event review recognizes explicit numeric bounds and cooldown markers', () => {
+  const report = auditFiveMServerEvents(`
+RegisterNetEvent('shop:buy')
+AddEventHandler('shop:buy', function(item, price)
+  local amount = tonumber(price)
+  if not amount or amount < 1 or amount > 500 then return end
+  local now = GetGameTimer()
+  if cooldown[source] and now - cooldown[source] < 1000 then return end
+  Player.Functions.RemoveMoney('cash', amount)
+  Player.Functions.AddItem(item, 1)
+end)
+`)
+  assert.ok(!report.findings.some(item => item.message.includes('numeric conversion and range check')))
+  assert.ok(!report.findings.some(item => item.message.includes('cooldown or rate-limit')))
+})
+
 test('FiveM server event review recognizes obvious authorization guards and ignores comments', () => {
   const report = auditFiveMServerEvents(`
 -- RegisterNetEvent('comment:fake')

@@ -227,6 +227,26 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
           message: 'This event context appears to touch economy, inventory, job, weapon, or player state; validate all client-supplied values and derive identity from the server-side source.',
         })
       }
+      const mutatesSensitiveState = /\b(AddMoney|RemoveMoney|AddItem|RemoveItem|SetJob|GiveWeapon|RemoveWeapon|Bank|Withdraw|Deposit|SetPlayerData|SaveResourceFile|ExecuteCommand)\b/i.test(context)
+      const acceptsNumericInput = /\b(?:amount|price|count|quantity|qty|value|cost)\b/i.test(context)
+      const validatesNumericInput = /\btonumber\s*\(|math\.(?:clamp|floor|ceil|min|max)\s*\(|type\s*\([^)]*(?:amount|price|count|quantity|qty|value|cost)[^)]*\)\s*==\s*['"]number['"]/i.test(context)
+      if (mutatesSensitiveState && acceptsNumericInput && !validatesNumericInput) {
+        findings.push({
+          severity: 'review',
+          event: name,
+          line: index + 1,
+          message: 'Sensitive event logic references a client-supplied amount, price, count, quantity, or value without an obvious numeric conversion and range check; reject NaN, negative, fractional, and out-of-policy values.',
+        })
+      }
+      const hasRateLimit = /\b(?:cooldown|rate[_-]?limit|GetGameTimer\s*\(|os\.time\s*\(|last[_A-Za-z]*Action)\b/i.test(context)
+      if (mutatesSensitiveState && !hasRateLimit) {
+        findings.push({
+          severity: 'review',
+          event: name,
+          line: index + 1,
+          message: 'Sensitive state-changing event has no obvious cooldown or rate-limit marker nearby; review spam, replay, and duplicate-purchase protections.',
+        })
+      }
     }
   }
   return { events, findings }
