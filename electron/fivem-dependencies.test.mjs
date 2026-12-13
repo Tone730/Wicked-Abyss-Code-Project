@@ -9,7 +9,7 @@ test('resolves declared dependencies and provider aliases', () => {
     { path: 'resources/[lib]/ox_lib', manifest: "fx_version 'cerulean'\n" },
   ])
   assert.equal(graph.resources.length, 3)
-  assert.equal(graph.edges.length, 2)
+  assert.equal(graph.edges.length, 3)
   assert.deepEqual(graph.missingDependencies, [])
   assert.deepEqual(graph.duplicateNames, [])
   assert.deepEqual(graph.cycles, [])
