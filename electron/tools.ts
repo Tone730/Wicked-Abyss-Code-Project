@@ -2957,8 +2957,134 @@ const stopCommand: Tool = {
   },
 }
 
+
+const NETWORK_CASE_ROOT = '.wicked/network-cases'
+const NETWORK_CASE_ID = /^[a-z0-9][a-z0-9_-]{2,47}$/
+const saveNetworkInvestigationCase: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'save_network_investigation_case',
+    description: 'Persist a metadata-only PCAP/PCAPNG investigation as a reusable local case in the current workspace. Records capture SHA-256 provenance when available, packet counts, analyst summary, timeline, and notes. Does not copy or modify the original capture or store packet payloads.',
+    input_schema: { type: 'object', properties: {
+      id: { type: 'string', description: 'Unique case id: 3–48 lowercase letters, digits, hyphens, or underscores.' },
+      title: { type: 'string', description: 'Short investigation title.' },
+      source_file_name: { type: 'string', description: 'Original capture filename, or Live capture.' },
+      source_sha256: { type: 'string', description: 'Optional SHA-256 of the imported source capture.' },
+      source_size_bytes: { type: 'integer', minimum: 0, description: 'Optional original capture size in bytes.' },
+      imported_at: { type: 'string', description: 'Capture import timestamp, if available.' },
+      packet_count: { type: 'integer', minimum: 0, description: 'Number of packet metadata records analyzed.' },
+      summary: { type: 'string', description: 'Analyst-authored summary and interpretation.' },
+      timeline: { type: 'string', description: 'Chronological metadata timeline and notable flows.' },
+      analyst_notes: { type: 'string', description: 'Analyst observations, hypotheses, and follow-up tasks.' },
+    }, required: ['id', 'title', 'source_file_name', 'packet_count', 'summary'], additionalProperties: false },
+  },
+  paths: (input, ws) => [resolvePath(NETWORK_CASE_ROOT, ws), path.resolve(resolvePath(NETWORK_CASE_ROOT, ws), str(input, 'id'))],
+  async run(input, ctx) {
+    const id = str(input, 'id')
+    if (!NETWORK_CASE_ID.test(id)) throw new ToolError('Case id must be 3–48 lowercase letters, numbers, hyphens, or underscores.')
+    const title = str(input, 'title').trim()
+    const sourceFileName = str(input, 'source_file_name').trim()
+    const summary = str(input, 'summary').trim()
+    const timeline = str(input, 'timeline', false)
+    const analystNotes = str(input, 'analyst_notes', false)
+    const sha256 = str(input, 'source_sha256', false)
+    const size = input.source_size_bytes
+    const packetCount = input.packet_count
+    if (!title || title.length > 240) throw new ToolError('Case title must contain 1–240 characters.')
+    if (!sourceFileName || sourceFileName.length > 512) throw new ToolError('Source filename must contain 1–512 characters.')
+    if (!summary || summary.length > 12000 || timeline.length > 24000 || analystNotes.length > 12000) throw new ToolError('Summary, timeline, or notes exceed the supported size.')
+    if (!Number.isSafeInteger(packetCount) || Number(packetCount) < 0 || Number(packetCount) > 500000) throw new ToolError('Packet count must be an integer between 0 and 500,000.')
+    if (sha256 && !/^[a-f0-9]{64}$/i.test(sha256)) throw new ToolError('Source SHA-256 must contain exactly 64 hexadecimal characters.')
+    if (size !== undefined && (!Number.isSafeInteger(size) || Number(size) < 0)) throw new ToolError('Source size must be a non-negative safe integer.')
+    const root = resolvePath(NETWORK_CASE_ROOT, ctx.workspace)
+    const directory = path.resolve(root, id)
+    if (!isInside(directory, root) || !isInside(directory, ctx.workspace)) throw new ToolError('Network case directory must stay inside the workspace.')
+    const workspaceReal = await fs.promises.realpath(ctx.workspace)
+    await fs.promises.mkdir(root, { recursive: true })
+    const rootStat = await fs.promises.lstat(root)
+    const rootReal = await fs.promises.realpath(root)
+    if (!rootStat.isDirectory() || rootStat.isSymbolicLink() || !isInside(rootReal, workspaceReal)) {
+      throw new ToolError('Network case storage must be a real directory inside the workspace.')
+    }
+    await fs.promises.mkdir(directory, { recursive: false }).catch(error => {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new ToolError('Network case ' + id + ' already exists; no files were overwritten.')
+      throw error
+    })
+    const createdAt = new Date().toISOString()
+    const record = {
+      schemaVersion: 1, id, title, createdAt,
+      source: {
+        fileName: sourceFileName,
+        sha256: sha256 || null,
+        sizeBytes: size === undefined ? null : Number(size),
+        importedAt: str(input, 'imported_at', false) || null,
+      },
+      packetCount: Number(packetCount),
+      summary, timeline, analystNotes,
+      scope: 'Packet metadata only. No packet payloads or original PCAP/PCAPNG bytes are stored in this case.',
+    }
+    const report = [
+      '# ' + title, '', '- Case ID: ' + id, '- Created: ' + createdAt,
+      '- Source capture: ' + sourceFileName,
+      '- Source SHA-256: ' + (sha256 || 'not available (for example, live capture)'),
+      '- Source size: ' + (size === undefined ? 'not recorded' : String(size) + ' bytes'),
+      '- Imported: ' + (record.source.importedAt || 'not recorded'),
+      '- Packet metadata records analyzed: ' + packetCount, '',
+      '## Analyst summary', '', summary,
+      '', '## Evidence timeline', '', timeline || 'No timeline supplied.',
+      '', '## Analyst notes', '', analystNotes || 'No additional notes supplied.',
+      '', '## Scope and handling', '', record.scope, '',
+    ].join('\n')
+    try {
+      await fs.promises.writeFile(path.join(directory, 'case.json'), JSON.stringify(record, null, 2) + '\n', { encoding: 'utf8', flag: 'wx' })
+      await fs.promises.writeFile(path.join(directory, 'report.md'), report, { encoding: 'utf8', flag: 'wx' })
+    } catch (error) {
+      await fs.promises.rm(directory, { recursive: true, force: true }).catch(() => {})
+      throw error
+    }
+    return { text: 'Saved network investigation case ' + id + '.\nCase data: ' + path.join(directory, 'case.json') + '\nReport: ' + path.join(directory, 'report.md') + '\nSource capture bytes were not copied, changed, or executed; only metadata and analyst notes were stored.' }
+  },
+}
+const listNetworkInvestigationCases: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'list_network_investigation_cases',
+    description: 'List saved metadata-only network investigation cases in the current workspace. Read-only and rejects unsafe case storage paths.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  paths: (_input, ws) => [resolvePath(NETWORK_CASE_ROOT, ws)],
+  async run(_input, ctx) {
+    const root = resolvePath(NETWORK_CASE_ROOT, ctx.workspace)
+    const rootStat = await fs.promises.lstat(root).catch(() => null)
+    if (!rootStat) return { text: 'No network investigation cases have been saved in this workspace.' }
+    const workspaceReal = await fs.promises.realpath(ctx.workspace)
+    const rootReal = await fs.promises.realpath(root)
+    if (!rootStat.isDirectory() || rootStat.isSymbolicLink() || !isInside(rootReal, workspaceReal)) {
+      throw new ToolError('Network case storage must be a real directory inside the workspace.')
+    }
+    const entries = await fs.promises.readdir(root, { withFileTypes: true })
+    const cases: string[] = []
+    let skipped = 0
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !NETWORK_CASE_ID.test(entry.name)) { skipped++; continue }
+      const dir = path.join(root, entry.name)
+      const real = await fs.promises.realpath(dir).catch(() => null)
+      if (!real || !isInside(real, rootReal)) { skipped++; continue }
+      try {
+        const metadataPath = path.join(dir, 'case.json')
+        const metadataReal = await fs.promises.realpath(metadataPath)
+        if (!isInside(metadataReal, real) || !(await fs.promises.stat(metadataReal)).isFile()) { skipped++; continue }
+        const record = JSON.parse(await fs.promises.readFile(metadataReal, 'utf8'))
+        if (record?.id !== entry.name || typeof record?.title !== 'string') { skipped++; continue }
+        cases.push(record.title + ' [' + entry.name + '] — ' + String(record.createdAt || 'unknown') + ' — ' + String(record.packetCount ?? 0) + ' packet metadata records — SHA-256: ' + String(record.source?.sha256 || 'not available'))
+      } catch { skipped++ }
+    }
+    return { text: ['Network investigation cases: ' + cases.length, ...cases, skipped ? 'Skipped unsafe or malformed entries: ' + skipped : ''].filter(Boolean).join('\n\n') || 'No valid network investigation cases were found.' }
+  },
+}
+
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, saveNetworkInvestigationCase, listNetworkInvestigationCases,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
