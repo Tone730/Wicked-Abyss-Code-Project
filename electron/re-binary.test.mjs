@@ -479,6 +479,57 @@ function makePeWithImports({ ordinal = false, is64 = false } = {}) {
   return bytes
 }
 
+function makePeWithResources() {
+  const bytes = makePeWithImports()
+  const pe = bytes.readUInt32LE(0x3c)
+  const optional = pe + 24
+  const directory = optional + 96 + 2 * 8
+  bytes.writeUInt32LE(0x1100, directory)
+  bytes.writeUInt32LE(0x100, directory + 4)
+  const base = 0x300 // RVA 0x1100 maps to raw offset 0x300.
+  // Type -> name -> language -> IMAGE_RESOURCE_DATA_ENTRY.
+  bytes.writeUInt16LE(1, base + 14)
+  bytes.writeUInt32LE(24, base + 16) // RT_MANIFEST
+  bytes.writeUInt32LE(0x80000020, base + 20)
+  bytes.writeUInt16LE(1, base + 0x20 + 14)
+  bytes.writeUInt32LE(1, base + 0x20 + 16)
+  bytes.writeUInt32LE(0x80000040, base + 0x20 + 20)
+  bytes.writeUInt16LE(1, base + 0x40 + 14)
+  bytes.writeUInt32LE(1033, base + 0x40 + 16)
+  bytes.writeUInt32LE(0x60, base + 0x40 + 20)
+  bytes.writeUInt32LE(0x1180, base + 0x60)
+  bytes.writeUInt32LE(12, base + 0x64)
+  bytes.writeUInt32LE(65001, base + 0x68)
+  bytes.write('<assembly/>', 0x380, 'ascii')
+  return bytes
+}
+
+test('parses bounded PE resource type, name, language, and payload metadata', () => {
+  const report = inspectPeDirectories(makePeWithResources())
+  assert.equal(report.resources.length, 1)
+  assert.deepEqual(report.resources[0], {
+    type: 'MANIFEST', name: '1', language: 1033, dataRva: 0x1180, size: 12, codePage: 65001,
+  })
+  assert.deepEqual(report.issues, [])
+})
+
+test('rejects PE resource directory cycles and payloads outside file bounds', () => {
+  const cyclic = makePeWithResources()
+  const pe = cyclic.readUInt32LE(0x3c)
+  const directory = pe + 24 + 96 + 2 * 8
+  const base = 0x300
+  cyclic.writeUInt32LE(0x80000000, base + 20)
+  const cycleReport = inspectPeDirectories(cyclic)
+  assert.ok(cycleReport.issues.some(issue => issue.includes('cycle or repeated directory')))
+
+  const outOfRange = makePeWithResources()
+  outOfRange.writeUInt32LE(0x1fff, base + 0x60)
+  outOfRange.writeUInt32LE(0x200, base + 0x64)
+  const rangeReport = inspectPeDirectories(outOfRange)
+  assert.ok(rangeReport.issues.some(issue => issue.includes('Resource payload range')))
+})
+
+
 test('extracts named imported PE functions alongside their DLLs', () => {
   const report = inspectPeDirectories(makePeWithImports())
   assert.deepEqual(report.imports, ['KERNEL32.dll'])

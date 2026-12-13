@@ -176,6 +176,7 @@ export interface PeDirectoryReport {
   boundImports: Array<{ library: string; timestamp: number; forwarders: Array<{ library: string; timestamp: number }> }>
   tls: { rawDataSize: number; zeroFillSize: number; characteristics: number; callbackRvas: number[] } | null
   codeView: Array<{ format: 'RSDS' | 'NB10'; guid?: string; age: number; pdbPath: string; timestamp: number }>
+  resources: Array<{ type: string; name: string | null; language: number | null; dataRva: number; size: number; codePage: number }>
   isPe: boolean
   imports: string[]
   importedFunctions: Array<{ library: string; name: string; ordinal?: number }>
@@ -192,7 +193,7 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   maxNames = boundedItemLimit(maxNames)
   const result: PeDirectoryReport = {
-    isPe: false, imports: [], importedFunctions: [], boundImports: [], tls: null, codeView: [], delayImports: [], delayImportedFunctions: [], exports: [], exportedFunctions: [], issues: [],
+    isPe: false, imports: [], importedFunctions: [], boundImports: [], tls: null, codeView: [], resources: [], delayImports: [], delayImportedFunctions: [], exports: [], exportedFunctions: [], issues: [],
     limitations: ['Static PE directory parsing only; delay-load imports are parsed for RVA-based descriptors; VA-based delay descriptors and runtime resolution are not covered; bound-import timestamps are observations, not proof that a dependency is present or current. Forwarded exports are identified from the export-directory RVA range. Ordinal imports are reported as ordinal references, not resolved names.'],
   }
   const issue = (message: string) => { if (result.issues.length < 32) result.issues.push(message) }
@@ -530,6 +531,99 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
       }
       if (indexVa !== 0n && toRva(indexVa) === null) issue('TLS index VA is outside the image address range.')
       result.tls = { rawDataSize: rawLength, zeroFillSize, characteristics, callbackRvas }
+    }
+  }
+  // Traverse the PE resource directory as bounded metadata. Resource payloads
+  // are never loaded or interpreted; only their declared ranges are validated.
+  const resourceDir = dir(2)
+  if (resourceDir.rva || resourceDir.size) {
+    const base = rvaToOffset(resourceDir.rva)
+    if (!resourceDir.rva || !resourceDir.size || base === null || resourceDir.size > b.length - base) {
+      issue('Resource directory range is invalid or outside available file data.')
+    } else {
+      const resourceEnd = base + resourceDir.size
+      const visited = new Set<number>()
+      const typeNames: Record<number, string> = {
+        1: 'CURSOR', 2: 'BITMAP', 3: 'ICON', 4: 'MENU', 5: 'DIALOG',
+        6: 'STRING', 7: 'FONTDIR', 8: 'FONT', 9: 'ACCELERATOR', 10: 'RCDATA',
+        11: 'MESSAGETABLE', 12: 'GROUP_CURSOR', 14: 'GROUP_ICON', 16: 'VERSION',
+         Manifest: 24,
+      } as Record<number, string>
+      typeNames[24] = 'MANIFEST'
+      const readResourceName = (raw: number): string | null => {
+        if ((raw & 0x80000000) === 0) return String(raw & 0xffff)
+        const relative = raw & 0x7fffffff
+        const at = base + relative
+        if (at < base || at + 2 > resourceEnd) return null
+        const length = b.readUInt16LE(at)
+        const byteLength = length * 2
+        if (length > 256 || at + 2 + byteLength > resourceEnd) return null
+        return b.toString('utf16le', at + 2, at + 2 + byteLength)
+      }
+      let scanned = 0
+      const walk = (relative: number, depth: number, chain: Array<string | number>) => {
+        if (scanned >= maxNames) return
+        if (!Number.isSafeInteger(relative) || relative < 0 || relative + 16 > resourceDir.size) {
+          issue('Resource directory entry points outside the declared resource range.')
+          return
+        }
+        if (visited.has(relative)) {
+          issue('Resource directory contains a cycle or repeated directory reference.')
+          return
+        }
+        visited.add(relative)
+        const at = base + relative
+        const count = b.readUInt16LE(at + 12) + b.readUInt16LE(at + 14)
+        const bounded = Math.min(count, maxNames - scanned)
+        if (count > bounded) issue('Resource directory scan stopped at the configured item limit.')
+        for (let i = 0; i < bounded; i++) {
+          const entryAt = at + 16 + i * 8
+          if (entryAt + 8 > resourceEnd) {
+            issue('Resource directory entry table is truncated.')
+            return
+          }
+          scanned++
+          const rawName = b.readUInt32LE(entryAt)
+          const rawTarget = b.readUInt32LE(entryAt + 4)
+          const label = readResourceName(rawName)
+          if (label === null) {
+            issue('Resource directory contains an invalid UTF-16 name offset.')
+            continue
+          }
+          const nextChain = [...chain, (rawName & 0x80000000) !== 0 ? label : Number(label)]
+          const target = rawTarget & 0x7fffffff
+          if ((rawTarget & 0x80000000) !== 0) {
+            if (depth >= 2) {
+              issue('Resource directory nesting exceeds the supported type/name/language hierarchy.')
+              continue
+            }
+            walk(target, depth + 1, nextChain)
+            continue
+          }
+          const dataAt = base + target
+          if (target + 16 > resourceDir.size || dataAt + 16 > resourceEnd) {
+            issue('Resource data-entry record is outside the declared resource range.')
+            continue
+          }
+          const dataRva = b.readUInt32LE(dataAt)
+          const size = b.readUInt32LE(dataAt + 4)
+          const codePage = b.readUInt32LE(dataAt + 8)
+          const payloadAt = rvaToOffset(dataRva)
+          if (size && (payloadAt === null || payloadAt > b.length || size > b.length - payloadAt)) {
+            issue('Resource payload range is outside available file data.')
+            continue
+          }
+          const rawType = nextChain[0]
+          const typeId = typeof rawType === 'number' ? rawType : -1
+          const type = typeof rawType === 'string' ? rawType : typeNames[typeId] ?? String(typeId)
+          const rawNameValue = nextChain.length > 1 ? nextChain[1] : null
+          const name = rawNameValue === null ? null : String(rawNameValue)
+          const rawLanguage = nextChain.length > 2 ? nextChain[2] : null
+          const language = typeof rawLanguage === 'number' ? rawLanguage : null
+          result.resources.push({ type, name, language, dataRva, size, codePage })
+        }
+      }
+      walk(0, 0, [])
     }
   }
   const delayDir = dir(13)
