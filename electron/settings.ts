@@ -51,7 +51,7 @@ function sanitize(raw: Partial<Settings>): Settings {
   if (typeof raw.libraryPath === 'string' && raw.libraryPath.trim()) s.libraryPath = raw.libraryPath.trim()
   if (Array.isArray(raw.skills)) s.skills = raw.skills.filter(isSkill)
   if (isTune(raw.localTune)) s.localTune = raw.localTune
-  if (raw.providerMode === 'deepseek' || raw.providerMode === 'openai-compatible') s.providerMode = raw.providerMode
+  if (raw.providerMode === 'deepseek' || raw.providerMode === 'openai-compatible' || raw.providerMode === 'anthropic') s.providerMode = raw.providerMode
   if (typeof raw.compatibleBaseUrl === 'string') {
     try { s.compatibleBaseUrl = normalizeCompatibleBaseUrl(raw.compatibleBaseUrl) } catch { /* retain safe default */ }
   }
@@ -129,7 +129,7 @@ const LOCAL_MODEL = 'local/AbyssCode-30B-Albitrated'
 
 export function settingsView(): SettingsView {
   const s = getSettings()
-  const key = s.providerMode === 'openai-compatible' ? getProviderCredential('openai-compatible') : getApiKey()
+  const key = s.providerMode === 'openai-compatible' ? getProviderCredential('openai-compatible') : s.providerMode === 'anthropic' ? getProviderCredential('anthropic') : getApiKey()
   // Without an active remote key the app falls back to a local model. The home screen does not ask for a key.
   if (!key && !isLocal(s.model)) {
     const locals = localModels()

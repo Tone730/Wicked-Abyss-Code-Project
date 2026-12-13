@@ -20,6 +20,9 @@ export function ConnectionTab() {
   const [compatibleBaseUrl, setCompatibleBaseUrl] = useState('https://api.openai.com/v1')
   const [compatibleModel, setCompatibleModel] = useState('gpt-4o-mini')
   const [compatibleSaving, setCompatibleSaving] = useState(false)
+  const [anthropicKey, setAnthropicKey] = useState('')
+  const [anthropicModel, setAnthropicModel] = useState('claude-sonnet-4-5')
+  const [anthropicSaving, setAnthropicSaving] = useState(false)
   const [show, setShow] = useState(false)
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -155,6 +158,19 @@ export function ConnectionTab() {
       toast('error', cause instanceof Error ? cause.message : String(cause))
     }
   }
+  const saveAnthropicProvider = async () => {
+    setAnthropicSaving(true)
+    try {
+      setSettingsView(await window.abyss.key.setAnthropic({ key: anthropicKey, model: anthropicModel }))
+      setAnthropicKey('')
+      toast('ok', 'Anthropic connected. New chats will use Claude.')
+    } catch (cause) { toast('error', cause instanceof Error ? cause.message : String(cause)) }
+    finally { setAnthropicSaving(false) }
+  }
+  const clearAnthropicProvider = async () => {
+    try { setSettingsView(await window.abyss.key.clearAnthropic()); setAnthropicKey(''); toast('ok', 'Anthropic disconnected.') }
+    catch (cause) { toast('error', cause instanceof Error ? cause.message : String(cause)) }
+  }
 
   const showForm = editing
 
@@ -242,6 +258,18 @@ export function ConnectionTab() {
       <div className="rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-5">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
+      <div className="rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0"><p className="m-0 text-[13.5px] font-semibold text-fg">Anthropic Claude · Native API</p><p className="m-0 mt-1 text-[12px] text-fg-3">Direct Claude Messages API connection with streaming and native tool calls.</p></div>
+          {settings.providerMode === 'anthropic' && settings.connected ? <Badge tone="ok">Active · {settings.keyHint ? '••••' + settings.keyHint : 'Connected'}</Badge> : <Badge tone="neutral">Not active</Badge>}
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="text-[11px] text-fg-3">Claude model identifier<input value={anthropicModel} onChange={e => setAnthropicModel(e.target.value)} placeholder="claude-sonnet-4-5" spellCheck={false} className="mt-1 h-10 w-full rounded-lg border border-line-2 bg-canvas px-3 text-[12px] text-fg outline-none focus:border-accent" /></label>
+          <label className="text-[11px] text-fg-3">Anthropic API key<input type="password" value={anthropicKey} onChange={e => setAnthropicKey(e.target.value)} placeholder="sk-ant-..." autoComplete="off" spellCheck={false} className="mt-1 h-10 w-full rounded-lg border border-line-2 bg-canvas px-3 font-mono text-[12px] text-fg outline-none focus:border-accent" /></label>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2"><Button variant="primary" disabled={!anthropicKey.trim() || !anthropicModel.trim() || anthropicSaving} onClick={() => void saveAnthropicProvider()}>{anthropicSaving ? <><Spinner size={13} /> Saving</> : 'Save and use Claude'}</Button>{settings.providerMode === 'anthropic' && settings.connected && <Button variant="danger" onClick={() => void clearAnthropicProvider()}>Disconnect Anthropic</Button>}</div>
+        <p className="m-0 mt-2 text-[10.5px] text-fg-4">The API key is encrypted with your operating system account. Claude API billing and access are managed by Anthropic. Model capabilities may vary.</p>
+      </div>
             <p className="m-0 text-[13.5px] font-semibold text-fg">OpenAI-compatible providers</p>
             <p className="m-0 mt-1 text-[12px] text-fg-3">Connect compatible services and self-hosted endpoints. Remote URLs must use HTTPS; localhost may use HTTP.</p>
           </div>

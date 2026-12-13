@@ -56,6 +56,8 @@ const api = {
     clear: () => invoke<SettingsView>('key:clear'),
     setCompatible: (config: { key: string; baseUrl: string; model: string }) => invoke<SettingsView>('compatible:key:set', config),
     clearCompatible: () => invoke<SettingsView>('compatible:key:clear'),
+    setAnthropic: (config: { key: string; model: string }) => invoke<SettingsView>('anthropic:key:set', config),
+    clearAnthropic: () => invoke<SettingsView>('anthropic:key:clear'),
   },
   models: {
     list: () => invoke<ModelInfo[]>('models:list'),

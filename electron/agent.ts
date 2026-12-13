@@ -38,6 +38,11 @@ type Emit = (event: AgentEvent) => void
 
 async function streamAgentProvider(apiKey: string, req: MessageRequest, signal: AbortSignal, handlers: StreamHandlers = {}): Promise<MessageResult> {
   const settings = getSettings()
+  if (settings.providerMode === 'anthropic') {
+    const credential = getProviderCredential('anthropic')
+    if (!credential) throw new ApiError('Connect Anthropic in Settings → Connection.', 'AUTH')
+    return streamAnthropicMessage(credential, req, signal, handlers)
+  }
   if (settings.providerMode !== 'openai-compatible') return streamMessage(apiKey, req, signal, handlers)
   const credential = getProviderCredential('openai-compatible')
   if (!credential) throw new ApiError('Connect an OpenAI-compatible provider in Settings → Connection.', 'AUTH')
@@ -533,7 +538,7 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
     chats.save(chat)
     return
   }
-  if (input.attachments.some(a => a.kind === 'image') && settings.providerMode !== 'openai-compatible' && !supportsVision(settings.model)) {
+  if (input.attachments.some(a => a.kind === 'image') && settings.providerMode !== 'openai-compatible' && settings.providerMode !== 'anthropic' && !supportsVision(settings.model)) {
     addNotice(chat, emit, {
       type: 'error',
       afterIndex: turnStart,

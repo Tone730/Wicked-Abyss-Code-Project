@@ -240,8 +240,9 @@ function registerIpc(): void {
     return { ok: true, settings: settingsView() }
   })
   handle('key:clear', () => {
-    if (getSettings().providerMode === 'openai-compatible') {
-      setProviderCredential('openai-compatible', null)
+    const activeProvider = getSettings().providerMode
+    if (activeProvider === 'openai-compatible' || activeProvider === 'anthropic') {
+      setProviderCredential(activeProvider, null)
       updateSettings({ providerMode: 'deepseek' })
     } else {
       setApiKey(null)
@@ -261,6 +262,20 @@ function registerIpc(): void {
   })
   handle('compatible:key:clear', () => {
     setProviderCredential('openai-compatible', null)
+    updateSettings({ providerMode: 'deepseek' })
+    return settingsView()
+  })
+  handle('anthropic:key:set', (raw: { key?: string; model?: string }) => {
+    const key = typeof raw?.key === 'string' ? raw.key.trim() : ''
+    const model = typeof raw?.model === 'string' ? raw.model.trim() : ''
+    if (key.length < 16 || key.length > 4096 || /[\\x00-\\x1f\\x7f]/u.test(key)) throw new Error('Anthropic API key must contain 16–4096 printable characters.')
+    if (!/^[a-zA-Z0-9._:-]{1,200}$/u.test(model)) throw new Error('Enter a valid Anthropic model identifier.')
+    setProviderCredential('anthropic', key)
+    updateSettings({ providerMode: 'anthropic', compatibleModel: model })
+    return settingsView()
+  })
+  handle('anthropic:key:clear', () => {
+    setProviderCredential('anthropic', null)
     updateSettings({ providerMode: 'deepseek' })
     return settingsView()
   })

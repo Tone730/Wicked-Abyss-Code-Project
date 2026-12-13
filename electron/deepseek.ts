@@ -139,6 +139,19 @@ function body(req: MessageRequest, target: Target): string {
   })
 }
 
+/** Native Anthropic Messages API adapter. */
+export async function streamAnthropicMessage(apiKey: string, req: MessageRequest, signal: AbortSignal, handlers: StreamHandlers = {}): Promise<MessageResult> {
+  const target: Target = { url: 'https://api.anthropic.com/v1/messages', headers: { 'x-api-key': apiKey }, local: false }
+  for (let attempt = 0; ; attempt++) {
+    try { return await streamOnce(target, req, signal, handlers) }
+    catch (error) {
+      const err = error instanceof ApiError ? error : toApiError(error, signal)
+      if (!err.retryable || attempt >= RETRY_DELAYS_MS.length || (err as ApiError & { started?: boolean }).started) throw err
+      await wait(RETRY_DELAYS_MS[attempt]!, signal)
+    }
+  }
+}
+
 /** Stream one model reply. Retries rate limits, server errors and network failures before the first byte. */
 export async function streamMessage(
   apiKey: string,

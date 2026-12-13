@@ -36,7 +36,7 @@ export interface Settings {
   libraryPath: string | null
   skills: SkillEntry[]
   localTune: LocalTune | null
-  providerMode?: 'deepseek' | 'openai-compatible'
+  providerMode?: 'deepseek' | 'openai-compatible' | 'anthropic'
   compatibleBaseUrl?: string
   compatibleModel?: string
 }
