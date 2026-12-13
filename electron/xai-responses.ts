@@ -229,8 +229,10 @@ export async function consumeXaiResponsesStream(
     reader.releaseLock()
   }
 
+  const orderedOutputItems = [...outputItems.entries()].sort((a, b) => a[0] - b[0]).map(([, item]) => item)
+  const citations = formatXaiUrlCitations(orderedOutputItems)
   const content: ContentBlock[] = []
-  if (text) content.push({ type: 'text', text })
+  if (text || citations) content.push({ type: 'text', text: text + citations })
   for (const [index, block] of [...toolBlocks.entries()].sort((a, b) => a[0] - b[0])) {
     const args = toolArguments.get(index)
     if (args !== undefined) {
@@ -243,7 +245,7 @@ export async function consumeXaiResponsesStream(
     content,
     stopReason: status === 'incomplete' ? 'max_tokens' : toolBlocks.size ? 'tool_use' : 'end_turn',
     usage,
-    providerOutputItems: [...outputItems.entries()].sort((a, b) => a[0] - b[0]).map(([, item]) => item),
+    providerOutputItems: orderedOutputItems,
   }
 }
 
