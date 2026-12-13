@@ -25,6 +25,7 @@ import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjLod, analyzeObjMateria
 import { inspectGameProjectManifest } from '../shared/game-project'
 import { analyzeHarToOpenApi } from '../shared/har-openapi'
 import { validateOpenApiDocument } from '../shared/openapi-validation'
+import { analyzeProjectInventory, formatProjectInventory } from '../shared/project-inventory'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -3276,8 +3277,40 @@ const validateOpenApi: Tool = {
   },
 }
 
+
+
+const inspectProjectInventory: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'inspect_project_inventory',
+    description: 'Create a read-only structural map of the current workspace: languages, file types, dependency/build manifests, conventional entrypoint candidates, tests, docs, CI, and selected package.json metadata. Skips generated/vendor folders and secret files; never reads source contents, lockfiles, environment files, or executes commands.',
+    input_schema: { type: 'object', properties: { max_files: { type: 'integer', minimum: 100, maximum: 20000, description: 'Optional file cap; defaults to 20,000.' } }, additionalProperties: false },
+  },
+  paths: (_input, workspace) => [workspace],
+  async run(input, ctx) {
+    const maxFiles = Math.min(20_000, Math.max(100, Math.floor(num(input, 'max_files') ?? 20_000)))
+    const files = await fg(['**/*'], {
+      cwd: ctx.workspace, onlyFiles: true, dot: true, followSymbolicLinks: false,
+      ignore: ['**/node_modules/**', '**/.git/**', '**/dist/**', '**/build/**', '**/coverage/**',
+        '**/.next/**', '**/.venv/**', '**/venv/**', '**/__pycache__/**', '**/target/**',
+        '**/.env', '**/.env.*', '**/*secret*', '**/*credential*', '**/*token*', '**/*key*'],
+      suppressErrors: true, unique: true,
+    }).then(items => items.slice(0, maxFiles))
+    let packageJson: unknown
+    if (files.includes('package.json')) {
+      try {
+        const stat = await fs.promises.stat(path.join(ctx.workspace, 'package.json'))
+        if (stat.isFile() && stat.size <= 512 * 1024) packageJson = JSON.parse(await fs.promises.readFile(path.join(ctx.workspace, 'package.json'), 'utf8'))
+      } catch { /* malformed or inaccessible package metadata is reported as unavailable */ }
+    }
+    const inventory = analyzeProjectInventory({ files, packageJson })
+    const report = formatProjectInventory(inventory)
+    return { text: report + (files.length >= maxFiles ? '\\n\\nInventory was capped at ' + maxFiles + ' files.' : '') }
+  },
+}
+
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
