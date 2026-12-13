@@ -44,6 +44,7 @@ const expected = [
   'game-ui-hud',
   'world-building',
   'media-production-pipeline',
+  'multi-provider-agent-engineering',
   'api-anything',
   'reverse-api-engineer',
   'traffic-to-openapi',
