@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { discoverGhidra, discoverIda } from '../shared/re-tools.ts'
+import { discoverGhidra, discoverIda, discoverReverseEngineeringTools } from '../shared/re-tools.ts'
 
 test('discovers a Ghidra launcher and headless analyzer in GHIDRA_HOME', () => {
   const existing = new Set(['/opt/ghidra/ghidraRun', '/opt/ghidra/analyzeHeadless'])
@@ -90,4 +90,52 @@ test('reports absent IDA and does not infer a license or decompiler from executa
   assert.equal(result.installed, false)
   assert.equal(result.guiExecutable, null)
   assert.match(result.limitations.join(' '), /IDA was not found/)
+})
+
+
+test('discovers the five additional reverse-engineering tools without launching them', () => {
+  const existing = new Set([
+    'C:/Tools/dnSpyEx/dnSpy.exe',
+    'C:/Tools/Detect It Easy/die.exe',
+    'C:/Tools/x64dbg/x64dbg.exe',
+    'C:/Tools/System Informer/SystemInformer.exe',
+    'C:/Tools/Binary Ninja/binaryninja.exe',
+  ])
+  const reports = discoverReverseEngineeringTools({
+    platform: 'win32',
+    roots: {
+      dnspyex: 'C:/Tools/dnSpyEx',
+      'detect-it-easy': 'C:/Tools/Detect It Easy',
+      x64dbg: 'C:/Tools/x64dbg',
+      'system-informer': 'C:/Tools/System Informer',
+      'binary-ninja': 'C:/Tools/Binary Ninja',
+    },
+    exists: file => existing.has(file),
+  })
+  assert.equal(reports.length, 5)
+  assert.ok(reports.every(report => report.installed && report.executable))
+  assert.deepEqual(reports.map(report => report.id), ['dnspyex', 'detect-it-easy', 'x64dbg', 'system-informer', 'binary-ninja'])
+  assert.ok(reports.every(report => report.limitations.some(item => /never launches/i.test(item))))
+})
+
+test('reports missing tools and actionable environment-variable hints', () => {
+  const reports = discoverReverseEngineeringTools({ platform: 'linux', exists: () => false })
+  assert.ok(reports.every(report => !report.installed && report.executable === null))
+  assert.match(reports.find(report => report.id === 'dnspyex').limitations.join(' '), /DNSPYEX_HOME/)
+  assert.match(reports.find(report => report.id === 'binary-ninja').limitations.join(' '), /BINARYNINJA_HOME/)
+})
+
+test('deduplicates search roots and selects the first matching executable', () => {
+  const checked = []
+  const reports = discoverReverseEngineeringTools({
+    platform: 'linux',
+    roots: { 'detect-it-easy': '/opt/die/' },
+    commonRoots: ['/opt/die', '/other'],
+    pathEntries: ['/opt/die'],
+    exists: file => { checked.push(file); return file === '/opt/die/die' },
+  })
+  const report = reports.find(item => item.id === 'detect-it-easy')
+  assert.equal(report.installed, true)
+  assert.equal(report.executable, '/opt/die/die')
+  assert.equal(checked.filter(file => file === '/opt/die/die').length, 1)
 })
