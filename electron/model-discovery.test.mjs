@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { COMMUNITY_MODEL_CANDIDATES, searchCommunityModels } from '../shared/model-discovery.ts'
-import { validateModelEvaluationRecord } from '../shared/model-evaluation.ts'
 
 test('community model candidates remain discovery-only and carry provenance cautions', () => {
   assert.ok(COMMUNITY_MODEL_CANDIDATES.length >= 4)
