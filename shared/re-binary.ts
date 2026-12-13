@@ -1434,7 +1434,9 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
       HasDeclSecurity: [[2, 6, 32], 2], HasSemantics: [[20, 23], 1],
       MethodDefOrRef: [[6, 10], 1], MemberForwarded: [[4, 6], 1],
     }
-    const [indexes, bits] = definitions[name]
+    const definition = definitions[name]
+    if (!definition) return 4
+    const [indexes, bits] = definition
     return codedWidth(indexes, bits)
   }
   const rowSizes = new Map<number, number>([
