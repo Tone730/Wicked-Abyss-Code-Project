@@ -60,6 +60,8 @@ const api = {
     clearAnthropic: () => invoke<SettingsView>('anthropic:key:clear'),
     setGemini: (config: { key: string; model: string }) => invoke<SettingsView>('gemini:key:set', config),
     clearGemini: () => invoke<SettingsView>('gemini:key:clear'),
+    setXai: (config: { key: string; model: string }) => invoke<SettingsView>('xai:key:set', config),
+    clearXai: () => invoke<SettingsView>('xai:key:clear'),
   },
   models: {
     list: () => invoke<ModelInfo[]>('models:list'),

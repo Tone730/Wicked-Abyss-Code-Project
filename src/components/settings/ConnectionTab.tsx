@@ -26,6 +26,9 @@ export function ConnectionTab() {
   const [geminiKey, setGeminiKey] = useState('')
   const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash')
   const [geminiSaving, setGeminiSaving] = useState(false)
+  const [xaiKey, setXaiKey] = useState('')
+  const [xaiModel, setXaiModel] = useState('grok-4.7')
+  const [xaiSaving, setXaiSaving] = useState(false)
   const [show, setShow] = useState(false)
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -54,6 +57,7 @@ export function ConnectionTab() {
       setCompatibleModel(settings.compatibleModel ?? 'gpt-4o-mini')
       setAnthropicModel(settings.anthropicModel ?? 'claude-sonnet-4-5')
       setGeminiModel(settings.geminiModel ?? 'gemini-2.5-flash')
+      setXaiModel(settings.xaiModel ?? 'grok-4.7')
     }
   }, [settings?.compatibleBaseUrl, settings?.compatibleModel, settings?.anthropicModel, settings?.geminiModel])
   useEffect(() => window.abyss.local.onDownloadProgress(progress => {
@@ -179,6 +183,8 @@ export function ConnectionTab() {
 
   const saveGeminiProvider = async () => { setGeminiSaving(true); try { setSettingsView(await window.abyss.key.setGemini({ key: geminiKey, model: geminiModel })); setGeminiKey(''); toast('ok', 'Gemini connected. New chats will use Gemini.') } catch (cause) { toast('error', cause instanceof Error ? cause.message : String(cause)) } finally { setGeminiSaving(false) } }
   const clearGeminiProvider = async () => { try { setSettingsView(await window.abyss.key.clearGemini()); setGeminiKey(''); toast('ok', 'Gemini disconnected.') } catch (cause) { toast('error', cause instanceof Error ? cause.message : String(cause)) } }
+  const saveXaiProvider = async () => { setXaiSaving(true); try { setSettingsView(await window.abyss.key.setXai({ key: xaiKey, model: xaiModel })); setXaiKey(''); toast('ok', 'Grok connected. New chats will use xAI.') } catch (cause) { toast('error', cause instanceof Error ? cause.message : String(cause)) } finally { setXaiSaving(false) } }
+  const clearXaiProvider = async () => { try { setSettingsView(await window.abyss.key.clearXai()); setXaiKey(''); toast('ok', 'xAI disconnected.') } catch (cause) { toast('error', cause instanceof Error ? cause.message : String(cause)) } }
   const showForm = editing
 
   return (
@@ -342,7 +348,19 @@ export function ConnectionTab() {
         <div className="flex items-center justify-between gap-3">
           <div className="rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-5">
         <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0"><p className="m-0 text-[13.5px] font-semibold text-fg">Google Gemini · Native API</p><p className="m-0 mt-1 text-[12px] text-fg-3">Direct Gemini streaming API with image input and function calling.</p></div>
+          <div className="rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0"><p className="m-0 text-[13.5px] font-semibold text-fg">xAI Grok · API</p><p className="m-0 mt-1 text-[12px] text-fg-3">Grok models through xAI’s OpenAI-compatible Chat Completions endpoint.</p></div>
+          {settings.providerMode === "xai" && settings.connected ? <Badge tone="ok">Active · {settings.keyHint ? "••••" + settings.keyHint : "Connected"}</Badge> : <Badge tone="neutral">Not active</Badge>}
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="text-[11px] text-fg-3">Grok model identifier<input value={xaiModel} onChange={e => setXaiModel(e.target.value)} placeholder="grok-4.7" spellCheck={false} className="mt-1 h-10 w-full rounded-lg border border-line-2 bg-canvas px-3 text-[12px] text-fg outline-none focus:border-accent" /></label>
+          <label className="text-[11px] text-fg-3">xAI API key<input type="password" value={xaiKey} onChange={e => setXaiKey(e.target.value)} placeholder="xai-..." autoComplete="off" spellCheck={false} className="mt-1 h-10 w-full rounded-lg border border-line-2 bg-canvas px-3 font-mono text-[12px] text-fg outline-none focus:border-accent" /></label>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2"><Button variant="primary" disabled={!xaiKey.trim() || !xaiModel.trim() || xaiSaving} onClick={() => void saveXaiProvider()}>{xaiSaving ? <><Spinner size={13} /> Saving</> : "Save and use Grok"}</Button>{settings.providerMode === "xai" && settings.connected && <Button variant="danger" onClick={() => void clearXaiProvider()}>Disconnect xAI</Button>}</div>
+        <p className="m-0 mt-2 text-[10.5px] text-fg-4">Uses xAI API access at api.x.ai. Usage and billing are managed by xAI; the key is encrypted locally.</p>
+      </div>
+      <div className="min-w-0"><p className="m-0 text-[13.5px] font-semibold text-fg">Google Gemini · Native API</p><p className="m-0 mt-1 text-[12px] text-fg-3">Direct Gemini streaming API with image input and function calling.</p></div>
           {settings.providerMode === "gemini" && settings.connected ? <Badge tone="ok">Active · {settings.keyHint ? "••••" + settings.keyHint : "Connected"}</Badge> : <Badge tone="neutral">Not active</Badge>}
         </div>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">

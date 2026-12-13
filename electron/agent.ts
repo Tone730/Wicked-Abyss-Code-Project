@@ -50,16 +50,17 @@ async function streamAgentProvider(apiKey: string, req: MessageRequest, signal: 
     if (!credential) throw new ApiError('Connect Anthropic in Settings → Connection.', 'AUTH')
     return streamAnthropicMessage(credential, { ...req, model: settings.anthropicModel ?? 'claude-sonnet-4-5' }, signal, handlers)
   }
-  if (settings.providerMode !== 'openai-compatible') return streamMessage(apiKey, req, signal, handlers)
-  const credential = getProviderCredential('openai-compatible')
-  if (!credential) throw new ApiError('Connect an OpenAI-compatible provider in Settings → Connection.', 'AUTH')
+  if (settings.providerMode !== 'openai-compatible' && settings.providerMode !== 'xai') return streamMessage(apiKey, req, signal, handlers)
+  const isXai = settings.providerMode === 'xai'
+  const credential = getProviderCredential(isXai ? 'xai' : 'openai-compatible')
+  if (!credential) throw new ApiError(isXai ? 'Connect xAI Grok in Settings → Connection.' : 'Connect an OpenAI-compatible provider in Settings → Connection.', 'AUTH')
   let textStarted = false
   return streamCompatibleChat({
-    baseUrl: settings.compatibleBaseUrl ?? 'https://api.openai.com/v1',
+    baseUrl: isXai ? 'https://api.x.ai/v1' : settings.compatibleBaseUrl ?? 'https://api.openai.com/v1',
     apiKey: credential,
     signal,
     request: {
-      model: settings.compatibleModel ?? 'gpt-4o-mini',
+      model: isXai ? settings.xaiModel ?? 'grok-4.7' : settings.compatibleModel ?? 'gpt-4o-mini',
       system: req.system,
       messages: req.messages,
       tools: req.tools,
@@ -527,7 +528,7 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
   const chat = chats.load(chatId)
   if (!chat) throw new Error(tr('No se encontró el chat.', 'Chat not found.'))
   const settings = getSettings()
-  const apiKey = (settings.providerMode === 'openai-compatible' ? getProviderCredential('openai-compatible') : settings.providerMode === 'anthropic' ? getProviderCredential('anthropic') : settings.providerMode === 'gemini' ? getProviderCredential('gemini') : getApiKey()) ?? ''
+  const apiKey = (settings.providerMode === 'openai-compatible' ? getProviderCredential('openai-compatible') : settings.providerMode === 'anthropic' ? getProviderCredential('anthropic') : settings.providerMode === 'gemini' ? getProviderCredential('gemini') : settings.providerMode === 'xai' ? getProviderCredential('xai') : getApiKey()) ?? ''
 
   if (!chats.isSaved(chat.id)) chat.workspace = workspaceOf(settings)
   fs.mkdirSync(chat.workspace, { recursive: true })
@@ -545,7 +546,7 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
     chats.save(chat)
     return
   }
-  if (input.attachments.some(a => a.kind === 'image') && settings.providerMode !== 'openai-compatible' && settings.providerMode !== 'anthropic' && settings.providerMode !== 'gemini' && !supportsVision(settings.model)) {
+  if (input.attachments.some(a => a.kind === 'image') && settings.providerMode !== 'openai-compatible' && settings.providerMode !== 'anthropic' && settings.providerMode !== 'gemini' && settings.providerMode !== 'xai' && !supportsVision(settings.model)) {
     addNotice(chat, emit, {
       type: 'error',
       afterIndex: turnStart,

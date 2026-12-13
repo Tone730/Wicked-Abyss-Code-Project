@@ -36,11 +36,12 @@ export interface Settings {
   libraryPath: string | null
   skills: SkillEntry[]
   localTune: LocalTune | null
-  providerMode?: 'deepseek' | 'openai-compatible' | 'anthropic' | 'gemini'
+  providerMode?: 'deepseek' | 'openai-compatible' | 'anthropic' | 'gemini' | 'xai'
   compatibleBaseUrl?: string
   compatibleModel?: string
   anthropicModel?: string
   geminiModel?: string
+  xaiModel?: string
 }
 
 export interface SettingsView extends Settings {
