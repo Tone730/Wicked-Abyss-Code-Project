@@ -6,7 +6,7 @@ export interface IdaMcpServerConfig {
 }
 
 export function officialIdaMcpServerConfig(agent = 'wicked-ai'): IdaMcpServerConfig {
-  const safeAgent = agent.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-').slice(0, 48) || 'wicked-ai'
+  const safeAgent = agent.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'wicked-ai'
   return {
     command: 'uvx',
     args: ['--exclude-newer=1s', 'ida-mcp', 'stdio', `--agent=${safeAgent}`],
