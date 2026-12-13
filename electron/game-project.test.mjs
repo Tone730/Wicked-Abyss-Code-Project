@@ -267,12 +267,12 @@ client_scripts {
   assert.ok(audit.findings.some(item => item.message.includes('Missing fx_version')))
   assert.ok(audit.findings.some(item => item.message.includes('Missing game target')))
   assert.ok(audit.findings.some(item => item.message.includes('unclosed table brace')))
-  const wrong = auditFiveMManifest("fx_version 'cerulean'\\ngame 'minecraft'\\n")
+  const wrong = auditFiveMManifest("fx_version 'cerulean'\ngame 'minecraft'\n")
   assert.ok(wrong.findings.some(item => item.message.includes('Unsupported game target')))
 })
 
 test('Lua comment stripping preserves comment markers inside quoted strings', () => {
-  const cleaned = stripLuaComments("files { 'html/https://example.test/a.css' } -- hidden\\n--[[ client_script 'fake.lua' ]]")
+  const cleaned = stripLuaComments("files { 'html/https://example.test/a.css' } -- hidden\n--[[ client_script 'fake.lua' ]]")
   assert.ok(cleaned.includes('https://example.test/a.css'))
   assert.ok(!cleaned.includes('fake.lua'))
 })
