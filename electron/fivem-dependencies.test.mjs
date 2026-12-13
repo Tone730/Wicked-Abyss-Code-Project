@@ -26,9 +26,9 @@ test('reports missing dependencies and ignores Lua comments', () => {
 
 test('reports ambiguous dependencies instead of silently choosing duplicate resources', () => {
   const graph = analyzeFiveMResourceGraph([
-    { path: 'one/shared', manifest: "fx_version 'cerulean'\\n" },
-    { path: 'two/shared', manifest: "fx_version 'cerulean'\\n" },
-    { path: 'shop', manifest: "dependency 'shared'\\n" },
+    { path: 'one/shared', manifest: "fx_version 'cerulean'\n" },
+    { path: 'two/shared', manifest: "fx_version 'cerulean'\n" },
+    { path: 'shop', manifest: "dependency 'shared'\n" },
   ])
   assert.deepEqual(graph.duplicateNames, ['shared'])
   assert.deepEqual(graph.ambiguousDependencies, [{ resource: 'shop', dependency: 'shared', candidates: ['one/shared', 'two/shared'] }])
@@ -36,14 +36,16 @@ test('reports ambiguous dependencies instead of silently choosing duplicate reso
   assert.deepEqual(graph.cycles, [])
 })
 
-test('detects dependency cycles using resource paths as identities', () => {
+test('detects cycles by resource identity despite unrelated duplicate names', () => {
   const graph = analyzeFiveMResourceGraph([
-    { path: 'one/shared', manifest: "dependency 'other'\\n" },
-    { path: 'two/shared', manifest: "fx_version 'cerulean'\\n" },
-    { path: 'other', manifest: "dependency 'one/shared'\\n" },
+    { path: 'one/duplicate', manifest: "fx_version 'cerulean'\\n" },
+    { path: 'two/duplicate', manifest: "fx_version 'cerulean'\\n" },
+    { path: 'a', manifest: "dependency 'b'\\n" },
+    { path: 'b', manifest: "dependency 'a'\\n" },
   ])
+  assert.deepEqual(graph.duplicateNames, ['duplicate'])
   assert.equal(graph.cycles.length, 1)
-  assert.deepEqual(graph.cycles[0], ['shared', 'other', 'shared'])
+  assert.deepEqual(graph.cycles[0], ['a', 'b', 'a'])
 })
 
 test('caps the number of analyzed resources', () => {
