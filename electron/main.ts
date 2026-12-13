@@ -236,10 +236,16 @@ function registerIpc(): void {
       if (error instanceof ApiError && error.code === 'AUTH') return { ok: false, error: error.message }
     }
     setApiKey(key)
+    updateSettings({ providerMode: 'deepseek' })
     return { ok: true, settings: settingsView() }
   })
   handle('key:clear', () => {
-    setApiKey(null)
+    if (getSettings().providerMode === 'openai-compatible') {
+      setProviderCredential('openai-compatible', null)
+      updateSettings({ providerMode: 'deepseek' })
+    } else {
+      setApiKey(null)
+    }
     discoveredModels = []
     return settingsView()
   })
