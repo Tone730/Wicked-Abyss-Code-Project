@@ -16,6 +16,12 @@ description: Build and validate Roblox Studio experiences with current Creator D
 - Preserve existing project conventions and user assets. Never overwrite a place or publish an experience without explicit approval.
 - Separate static code checks, Rojo mapping checks, Studio playtests, multiplayer tests, and published-experience verification in reports.
 
+## Wicked AI static audit
+- Run audit_roblox_project before proposing security changes when a local project is available.
+- Treat RemoteEvent/RemoteFunction, DataStore, loadstring, and HTTP findings as review prompts, not proof of a vulnerability.
+- Inspect the complete handler and helper call graph; verify all client payloads on the server and preserve existing architecture.
+- Use project inspection and manifest validation to check Rojo mappings and referenced files before editing.
+
 ## Luau and architecture
 - Prefer `--!strict`, exported types, narrow interfaces, explicit ownership, and small service/controller modules.
 - Keep server authority for currency, inventory, rewards, purchases, progression, permissions, damage, and persistent state.
