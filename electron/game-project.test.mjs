@@ -240,7 +240,7 @@ test('Mach-O metadata inspection reports truncated load commands without throwin
 })
 
 
-import { auditFiveMManifest, stripLuaComments } from '../shared/game-project.ts'
+import { auditFiveMManifest, auditFiveMServerEvents, stripLuaComments } from '../shared/game-project.ts'
 
 test('FiveM static audit ignores commented declarations and reports duplicate declarations', () => {
   const audit = auditFiveMManifest(`
@@ -283,4 +283,31 @@ test('FiveM manifest path collection ignores commented-out script declarations',
     cfx: "fx_version 'cerulean'\ngame 'gta5'\n-- client_script 'ghost.lua'\nclient_script 'real.lua'\n",
   })
   assert.deepEqual(result.references, ['real.lua'])
+})
+
+
+test('FiveM server event review flags unguarded remote economy events for human review', () => {
+  const report = auditFiveMServerEvents(`
+RegisterNetEvent('shop:buy')
+AddEventHandler('shop:buy', function(item, price)
+  Player.Functions.AddMoney('cash', price)
+end)
+`)
+  assert.equal(report.events.length, 1)
+  assert.equal(report.events[0].name, 'shop:buy')
+  assert.ok(report.findings.some(item => item.message.includes('permission or caller-validation guard')))
+  assert.ok(report.findings.some(item => item.message.includes('economy, inventory')))
+})
+
+test('FiveM server event review recognizes obvious authorization guards and ignores comments', () => {
+  const report = auditFiveMServerEvents(`
+-- RegisterNetEvent('comment:fake')
+RegisterNetEvent('admin:grant')
+if IsPlayerAceAllowed(source, 'admin') then
+  print('authorized')
+end
+`)
+  assert.equal(report.events.length, 1)
+  assert.equal(report.events[0].name, 'admin:grant')
+  assert.equal(report.findings.length, 0)
 })
