@@ -6,7 +6,7 @@ description: Create complete maintainable FiveM and RedM resources with fxmanife
 # FiveM Resource Authoring
 
 ## Before implementation
-- Inspect existing conventions, target gta5/rdr3, fx_version, runtime versions, dependencies, and artifact expectations.
+- Inspect existing conventions, target gta5/rdr3, fx_version, runtime versions, dependencies, and artifact expectations. For an existing resource/server tree, run `detect_fivem_framework` first and review its evidence paths before selecting adapters. Treat confidence as a heuristic, not proof.
 - Choose the smallest appropriate runtime: Lua, JS, or C#. Do not mix runtimes without reason.
 - Keep standalone domain logic separate from optional ESX, QBCore, Qbox, and custom-framework adapters.
 
@@ -24,4 +24,4 @@ Use clear boundaries: fxmanifest.lua; shared constants/config/schema; client inp
 8. Test pure business logic and run the available project validator.
 9. Test install/start/stop, missing dependencies, reconnect, and invalid event data on an isolated local server.
 
-Framework compatibility must be implemented as real modules with explicit detection and tested exports/events. If a framework is absent, remain in documented standalone mode or fail clearly. Never label an unimplemented adapter supported.
+Framework compatibility must be implemented as real modules with explicit detection and tested exports/events. `detect_fivem_framework` recognizes common Qbox, QBCore, ESX, ox_core, VORP, and RSG markers from local source/manifests; mixed frameworks, renamed exports, and wrappers require manual confirmation. If a framework is absent, remain in documented standalone mode or fail clearly. Never label an unimplemented adapter supported.
