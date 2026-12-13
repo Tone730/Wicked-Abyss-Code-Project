@@ -1281,6 +1281,8 @@ export interface DotNetMetadataReport {
   typeReferences: Array<{ name: string; namespace: string }>
   typeDefinitions: Array<{ name: string; namespace: string; flags: number; extendsToken: number; fieldList: number; methodList: number }>
   methodDefinitions: Array<{ name: string; rva: number; implementationFlags: number; flags: number; signatureBlobIndex: number }>
+  assemblyIdentity: { name: string; version: string; culture: string; flags: number; hashAlgorithm: number; publicKeyBlobIndex: number } | null
+  assemblyReferences: Array<{ name: string; version: string; culture: string; flags: number; publicKeyOrTokenBlobIndex: number; hashBlobIndex: number }>
   issues: string[]
   limitations: string[]
 }
@@ -1305,10 +1307,10 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const report: DotNetMetadataReport = {
     isManaged: false, runtimeVersion: null, metadataVersion: null, clrFlags: null, metadataFlags: null,
-    entryPointToken: null, streams: [], heapSizes: null, tableRowCounts: [], typeReferences: [], typeDefinitions: [], methodDefinitions: [], issues: [],
+    entryPointToken: null, streams: [], heapSizes: null, tableRowCounts: [], typeReferences: [], typeDefinitions: [], methodDefinitions: [], assemblyIdentity: null, assemblyReferences: [], issues: [],
     limitations: [
       'Static CLR metadata-root inspection only. Method bodies, IL semantics, type signatures, attributes, resources, strong-name validity, ReadyToRun/native code, and runtime behavior are not analyzed.',
-      'Selected TypeRef, TypeDef, and MethodDef rows are decoded with bounded heap/index reads; other metadata tables, signatures, method bodies, IL, and full assembly-reference resolution are not decoded.',
+      'Selected TypeRef, TypeDef, MethodDef, Assembly, and AssemblyRef rows are decoded with bounded heap/index reads; signatures, method bodies, IL, and other metadata tables are not decoded.'
     ],
   }
   const issue = (message: string) => { if (report.issues.length < 24) report.issues.push(message) }
@@ -1423,23 +1425,69 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
   const blobWidth = report.heapSizes.blob ? 4 : 2
   const tableWidth = (index: number) => (counts.get(index) ?? 0) < 0x10000 ? 2 : 4
   const codedWidth = (indexes: number[], tagBits: number) => Math.max(0, ...indexes.map(index => counts.get(index) ?? 0)) < (1 << (16 - tagBits)) ? 2 : 4
+  const coded = (name: string) => {
+    const definitions: Record<string, [number[], number]> = {
+      ResolutionScope: [[0, 26, 35, 1], 2], TypeDefOrRef: [[2, 1, 27], 2],
+      MemberRefParent: [[2, 1, 26, 6, 27], 3], HasConstant: [[4, 8, 23], 2],
+      HasCustomAttribute: [[6, 4, 1, 2, 8, 9, 10, 0, 14, 23, 20, 17, 26, 27, 32, 35, 38, 39, 40, 41, 42, 44, 43], 5],
+      CustomAttributeType: [[6, 10], 3], HasFieldMarshal: [[4, 8], 1],
+      HasDeclSecurity: [[2, 6, 32], 2], HasSemantics: [[20, 23], 1],
+      MethodDefOrRef: [[6, 10], 1], MemberForwarded: [[4, 6], 1],
+    }
+    const [indexes, bits] = definitions[name]
+    return codedWidth(indexes, bits)
+  }
   const rowSizes = new Map<number, number>([
     [0, 2 + stringWidth + guidWidth * 3],
-    [1, codedWidth([0, 26, 35, 1], 2) + stringWidth * 2],
-    [2, 4 + stringWidth * 2 + codedWidth([2, 1, 27], 2) + tableWidth(4) + tableWidth(6)],
+    [1, coded('ResolutionScope') + stringWidth * 2],
+    [2, 4 + stringWidth * 2 + coded('TypeDefOrRef') + tableWidth(4) + tableWidth(6)],
     [3, tableWidth(4)],
     [4, 2 + stringWidth + blobWidth],
     [5, tableWidth(6)],
     [6, 8 + stringWidth + blobWidth + tableWidth(8)],
+    [7, tableWidth(8)],
+    [8, 4 + stringWidth],
+    [9, tableWidth(2) + coded('TypeDefOrRef')],
+    [10, coded('MemberRefParent') + stringWidth + blobWidth],
+    [11, 2 + coded('HasConstant') + blobWidth],
+    [12, coded('HasCustomAttribute') + coded('CustomAttributeType') + blobWidth],
+    [13, coded('HasFieldMarshal') + blobWidth],
+    [14, 2 + coded('HasDeclSecurity') + blobWidth],
+    [15, 6 + tableWidth(2)],
+    [16, 4 + tableWidth(4)],
+    [17, blobWidth],
+    [18, tableWidth(2) + tableWidth(20)],
+    [19, tableWidth(20)],
+    [20, 2 + stringWidth + coded('TypeDefOrRef')],
+    [21, tableWidth(2) + tableWidth(23)],
+    [22, tableWidth(23)],
+    [23, 2 + stringWidth + blobWidth],
+    [24, 2 + tableWidth(6) + coded('HasSemantics')],
+    [25, tableWidth(2) + coded('MethodDefOrRef') * 2],
+    [26, stringWidth],
+    [27, blobWidth],
+    [28, 2 + coded('MemberForwarded') + stringWidth + tableWidth(26)],
+    [29, 4 + tableWidth(4)],
+    [30, 8],
+    [31, 4],
+    [32, 16 + blobWidth + stringWidth * 2],
+    [33, 4],
+    [34, 12],
+    [35, 12 + blobWidth * 2 + stringWidth * 2],
   ])
   const starts = new Map<number, number>()
   let dataCursor = rowCursor
   let rowLayoutValid = true
-  for (let index = 0; index <= 6; index++) {
+  for (let index = 0; index <= 35; index++) {
     starts.set(index, dataCursor)
     const rows = counts.get(index) ?? 0
     const rowSize = rowSizes.get(index) ?? 0
-    if (rows > 0 && rowSize > 0 && rows > Math.floor((tableEnd - dataCursor) / rowSize)) {
+    if (rows > 0 && rowSize === 0) {
+      issue('CLR metadata table ' + (DOTNET_TABLE_NAMES[index] ?? index) + ' has no supported row layout.')
+      rowLayoutValid = false
+      break
+    }
+    if (rows > 0 && rows > Math.floor((tableEnd - dataCursor) / rowSize)) {
       issue('CLR metadata table ' + (DOTNET_TABLE_NAMES[index] ?? index) + ' rows exceed the tables-stream bounds.')
       rowLayoutValid = false
       break
@@ -1514,6 +1562,45 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
     if ((counts.get(1) ?? 0) > refCount || (counts.get(2) ?? 0) > typeCount || (counts.get(6) ?? 0) > methodCount) {
       issue('CLR metadata row decoding reached the 128-item per-table reporting limit.')
     }
+    const readVersion = (at: number) => [0, 2, 4, 6].map(offset => b.readUInt16LE(at + offset)).join('.')
+    const assemblyCount = counts.get(32) ?? 0
+    if (assemblyCount > 0) {
+      const at = starts.get(32) ?? tableEnd
+      const nameIndex = readHeapIndex(at + 16 + blobWidth, stringWidth)
+      const cultureIndex = nameIndex === null ? null : readHeapIndex(at + 16 + blobWidth + stringWidth, stringWidth)
+      const publicKeyBlobIndex = readHeapIndex(at + 16, blobWidth)
+      const name = nameIndex === null ? null : readString(nameIndex)
+      const culture = cultureIndex === null ? null : readString(cultureIndex)
+      if (name === null || culture === null || publicKeyBlobIndex === null) {
+        issue('Assembly identity row contains an invalid heap index.')
+      } else {
+        report.assemblyIdentity = {
+          name, version: readVersion(at), culture, flags: b.readUInt32LE(at + 12),
+          hashAlgorithm: b.readUInt32LE(at), publicKeyBlobIndex,
+        }
+      }
+    }
+    const assemblyRefCount = Math.min(counts.get(35) ?? 0, 128)
+    const assemblyRefStart = starts.get(35) ?? tableEnd
+    const assemblyRefSize = rowSizes.get(35) ?? 0
+    for (let index = 0; index < assemblyRefCount; index++) {
+      const at = assemblyRefStart + index * assemblyRefSize
+      const publicKeyOrTokenBlobIndex = readHeapIndex(at + 12, blobWidth)
+      const nameIndex = readHeapIndex(at + 12 + blobWidth, stringWidth)
+      const cultureIndex = nameIndex === null ? null : readHeapIndex(at + 12 + blobWidth + stringWidth, stringWidth)
+      const hashBlobIndex = cultureIndex === null ? null : readHeapIndex(at + 12 + blobWidth + stringWidth * 2, blobWidth)
+      const name = nameIndex === null ? null : readString(nameIndex)
+      const culture = cultureIndex === null ? null : readString(cultureIndex)
+      if (name === null || culture === null || publicKeyOrTokenBlobIndex === null || hashBlobIndex === null) {
+        issue('AssemblyRef row contains an invalid heap index.')
+        break
+      }
+      report.assemblyReferences.push({
+        name, version: readVersion(at), culture, flags: b.readUInt32LE(at + 8),
+        publicKeyOrTokenBlobIndex, hashBlobIndex,
+      })
+    }
+    if ((counts.get(35) ?? 0) > assemblyRefCount) issue('CLR AssemblyRef decoding reached the 128-item reporting limit.')
   }
   if (!blobHeap && (counts.get(6) ?? 0) > 0) issue('CLR metadata has MethodDef rows but no #Blob heap was identified.')
   return report
