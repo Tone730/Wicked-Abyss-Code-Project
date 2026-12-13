@@ -36,7 +36,7 @@ test('persists case metadata and a readable report without raw capture bytes', a
     assert.equal(record.packetCount, 25)
     assert.match(report, /Observed routine DNS and TLS metadata/)
     assert.match(report, /No packet payloads or original PCAP/)
-    assert.deepEqual((await fs.readdir(folder)).sort(), ['case.json', 'report.md'])
+    assert.deepEqual((await fs.readdir(folder)).sort(), ['case.json', 'integrity.json', 'report.md'])
     assert.equal((await listNetworkCases(userData)).length, 1)
   })
 })
