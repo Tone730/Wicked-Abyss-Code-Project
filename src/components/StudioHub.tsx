@@ -512,6 +512,8 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [nextSteps, setNextSteps] = useState(() => readSavedInvestigationNotes().nextSteps)
   const [dataSource, setDataSource] = useState('No real capture loaded yet')
   const [captureProvenance, setCaptureProvenance] = useState<{ fileName: string; importedAt: string; sha256: string; sizeBytes: number; modifiedAt: string } | null>(null)
+  const [savingCase, setSavingCase] = useState(false)
+  const [savedCases, setSavedCases] = useState<{ id: string; title: string; createdAt: string; packetCount: number; sha256: string | null }[]>([])
   const [includeDnsNames, setIncludeDnsNames] = useState(false)
   const [dnsDataAvailable, setDnsDataAvailable] = useState(false)
   const [alertFilter, setAlertFilter] = useState<'all' | 'unreviewed' | 'Review' | 'Info' | 'Context'>('all')
@@ -665,6 +667,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   useEffect(() => {
     void refresh()
     void window.abyss.netcapture.status().then(status => setRunning(status.running)).catch(() => undefined)
+    void window.abyss.netcapture.listCases().then(setSavedCases).catch(() => undefined)
   }, [])
 
   // Keep analyst notes available when the user leaves and reopens the lab.
@@ -798,6 +801,65 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
     anchor.click()
     URL.revokeObjectURL(url)
     setMessage('Investigation summary exported. Notes remain in this screen only.')
+  }
+
+  const saveInvestigationCase = async () => {
+    if (!packets.length || savingCase) return
+    setSavingCase(true)
+    setError('')
+    setMessage('')
+    try {
+      const summary = [
+        'Data source: ' + dataSource,
+        'Capture state at save: ' + (running ? 'Active snapshot' : 'Stopped'),
+        'Packet metadata records in current sample: ' + packets.length,
+        'Records matching current filters: ' + filteredPackets.length,
+        'Unique endpoints: ' + peerCount,
+        'Metadata frame bytes: ' + totalBytes,
+        'DNS-labeled packets: ' + dnsPacketCount,
+        'TLS/SSL-labeled packets: ' + tlsPacketCount,
+        'HTTP-labeled packets: ' + httpPacketCount,
+        'Investigation alerts: ' + investigationAlerts.length + ' (' + reviewedAlertCount + ' reviewed, ' + unreviewedAlertCount + ' unreviewed)',
+        ...investigationAlerts.map(alert => '- [' + alert.severity + '] ' + alert.title + ': ' + alert.evidence + ' — ' + alert.rationale),
+        'Top protocols: ' + (topProtocols.map(([name, count]) => name + ' (' + count + ')').join(', ') || 'none'),
+        'Top destination ports: ' + (topPorts.map(([port, count]) => port + ' (' + count + ')').join(', ') || 'none'),
+        'DNS fields retained: ' + (dnsDataAvailable ? 'Yes, analyst opt-in enabled' : 'No'),
+        'Limitations: metadata-only evidence; alerts are leads, not proof of malicious activity; connection groups are directional summaries.',
+      ].join('\n')
+      const timeline = evidenceTimeline.map(event =>
+        event.time + ' | ' + event.source + ':' + event.sourcePort + ' -> ' + event.destination + ':' + event.destinationPort +
+        ' | ' + event.protocol + ' | ' + event.bytes + ' bytes' +
+        (event.dnsDomain ? ' | DNS: ' + event.dnsDomain + ' -> ' + event.dnsAnswerIp : '')
+      ).join('\n')
+      const result = await window.abyss.netcapture.saveCase({
+        id: 'net-' + crypto.randomUUID().replace(/-/g, '').slice(0, 16),
+        title: caseTitle.trim() || 'Network investigation',
+        sourceFileName: captureProvenance?.fileName || (running ? 'Live capture snapshot' : 'Network metadata sample'),
+        ...(captureProvenance ? {
+          sourceSha256: captureProvenance.sha256,
+          sourceSizeBytes: captureProvenance.sizeBytes,
+          sourceModifiedAt: captureProvenance.modifiedAt,
+          importedAt: captureProvenance.importedAt,
+        } : {}),
+        packetCount: packets.length,
+        summary,
+        timeline,
+        analystNotes: [
+          'Observations:',
+          caseNotes.trim() || '(No analyst observations entered)',
+          '',
+          'Recommended follow-up:',
+          nextSteps.trim() || '(No follow-up entered)',
+        ].join('\n'),
+      })
+      const cases = await window.abyss.netcapture.listCases()
+      setSavedCases(cases)
+      setMessage('Saved "' + result.title + '" as a persistent investigation case. Case ID: ' + result.id + '. The original capture was not copied or modified.')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setSavingCase(false)
+    }
   }
 
   const importCapture = async () => {
@@ -1059,10 +1121,15 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
         <label className="mb-1 block text-[10px] text-fg-3" htmlFor="wicked-case-next-steps">Follow-up actions</label>
         <textarea id="wicked-case-next-steps" value={nextSteps} onChange={event => setNextSteps(event.target.value)} maxLength={4000} rows={3} placeholder="List authorized checks, owners to contact, and what evidence is still needed…" className="w-full resize-y rounded-lg border border-line bg-panel px-3 py-2 text-xs text-fg placeholder:text-fg-3" />
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={exportCaseReport} className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white hover:brightness-110">Export case summary (.txt)</button>
+          <button type="button" onClick={() => void saveInvestigationCase()} disabled={!packets.length || savingCase} className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white hover:brightness-110 disabled:opacity-40">{savingCase ? 'Saving case…' : 'Save persistent case'}</button>
+          <button type="button" onClick={exportCaseReport} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-fg-2 hover:bg-hover">Export case summary (.txt)</button>
           <button type="button" onClick={() => { setCaseTitle('Network investigation'); setCaseNotes(''); setNextSteps('') }} disabled={!caseNotes && !nextSteps && caseTitle === 'Network investigation'} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Clear notes</button>
         </div>
-        <p className="mb-0 mt-2 text-[10px] leading-relaxed text-fg-3">Notes are saved locally in this app profile and remain available when you reopen the lab. Export a case summary to create a separate report file. Clearing notes removes the saved note text.</p>
+        <p className="mb-0 mt-2 text-[10px] leading-relaxed text-fg-3">Notes are saved locally in this app profile. Persistent cases store a snapshot of packet metadata, provenance, timeline, and notes under the app data folder; raw PCAP/PCAPNG files and packet payloads are never copied.</p>
+        <div className="mt-3 rounded-lg border border-line bg-panel p-3">
+          <div className="mb-2 flex items-center justify-between gap-2"><h5 className="m-0 text-[11px] font-semibold text-fg">Saved investigation cases</h5><span className="text-[10px] text-fg-3">{savedCases.length} saved</span></div>
+          {savedCases.length ? <div className="grid gap-2">{savedCases.slice(0, 8).map(item => <div key={item.id} className="rounded-md border border-line px-2 py-2"><p className="m-0 text-[11px] font-medium text-fg">{item.title}</p><p className="mb-0 mt-1 break-all font-mono text-[9px] text-fg-3">{item.id} · {item.packetCount} packet records · {item.sha256 ? 'SHA-256 recorded' : 'no file hash (live/sample)'}</p></div>)}</div> : <p className="m-0 text-[10px] text-fg-3">Saved cases will appear here after you save an investigation.</p>}
+        </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" onClick={clearCaptureResults} disabled={running || busy || packets.length === 0} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 disabled:opacity-40">Clear results</button>
