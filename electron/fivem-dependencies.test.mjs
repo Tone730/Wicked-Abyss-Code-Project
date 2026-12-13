@@ -38,10 +38,10 @@ test('reports ambiguous dependencies instead of silently choosing duplicate reso
 
 test('detects cycles by resource identity despite unrelated duplicate names', () => {
   const graph = analyzeFiveMResourceGraph([
-    { path: 'one/duplicate', manifest: "fx_version 'cerulean'\\n" },
-    { path: 'two/duplicate', manifest: "fx_version 'cerulean'\\n" },
-    { path: 'a', manifest: "dependency 'b'\\n" },
-    { path: 'b', manifest: "dependency 'a'\\n" },
+    { path: 'one/duplicate', manifest: "fx_version 'cerulean'\n" },
+    { path: 'two/duplicate', manifest: "fx_version 'cerulean'\n" },
+    { path: 'a', manifest: "dependency 'b'\n" },
+    { path: 'b', manifest: "dependency 'a'\n" },
   ])
   assert.deepEqual(graph.duplicateNames, ['duplicate'])
   assert.equal(graph.cycles.length, 1)
