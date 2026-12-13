@@ -599,15 +599,15 @@ function makeFatMachO({ wide = false, little = false, overlap = false, truncated
   const stride = wide ? 32 : 20
   const firstOffset = 8 + stride * 2
   const secondOffset = overlap ? firstOffset + 8 : firstOffset + 28
-  const total = truncated ? firstOffset + 4 : secondOffset + 28
+  const total = truncated ? firstOffset + 4 : secondOffset + 32
   const bytes = Buffer.alloc(total)
   const write32 = little ? 'writeUInt32LE' : 'writeUInt32BE'
   const write64 = little ? 'writeBigUInt64LE' : 'writeBigUInt64BE'
   bytes.writeUInt32BE(wide ? (little ? 0xbfbafeca : 0xcafebabf) : (little ? 0xbebafeca : 0xcafebabe), 0)
   bytes[write32](2, 4)
   const entries = [
-    { cpu: 0x01000007, offset: firstOffset, size: 28 },
-    { cpu: 0x0100000c, offset: secondOffset, size: 28 },
+    { cpu: 0x01000007, offset: firstOffset, size: 32 },
+    { cpu: 0x0100000c, offset: secondOffset, size: 32 },
   ]
   entries.forEach((entry, index) => {
     const at = 8 + index * stride
@@ -621,7 +621,7 @@ function makeFatMachO({ wide = false, little = false, overlap = false, truncated
     }
   })
   for (const offset of [firstOffset, secondOffset]) {
-    if (offset + 28 > bytes.length) continue
+    if (offset + 32 > bytes.length) continue
     bytes.writeUInt32BE(0xfeedfacf, offset)
     bytes.writeUInt32BE(0x01000007, offset + 4)
     bytes.writeUInt32BE(2, offset + 12)
