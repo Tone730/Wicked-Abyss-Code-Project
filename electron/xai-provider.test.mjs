@@ -4,7 +4,7 @@ import { streamXaiChat, XAI_API_BASE_URL, DEFAULT_XAI_MODEL } from './xai-provid
 
 test('pins Grok requests to official xAI API origin with bearer auth', async () => {
   let captured
-  const chunks = 'data: {"choices":[{"delta":{"content":"Grok ready"}}]}\\n\\n' + 'data: [DONE]\\n\\n'
+  const chunks = 'data: {"choices":[{"delta":{"content":"Grok ready"}}]}\n\n' + 'data: [DONE]\n\n'
   const result = await streamXaiChat({
     apiKey: 'xai-test-key-123456789',
     request: { model: DEFAULT_XAI_MODEL, system: 'system', messages: [{ role: 'user', content: [{ type: 'text', text: 'hello' }] }], maxTokens: 80 },

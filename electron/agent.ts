@@ -38,6 +38,17 @@ import { findTool, isInside, runTool, TOOLS, type Tool, type ToolKind } from './
 
 type Emit = (event: AgentEvent) => void
 
+/** Resolve the model actually sent to the active provider; provider-specific model IDs must also drive context sizing and chat metadata. */
+function activeModelId(settings: Settings): string {
+  switch (settings.providerMode) {
+    case 'openai-compatible': return settings.compatibleModel ?? 'gpt-4o-mini'
+    case 'anthropic': return settings.anthropicModel ?? 'claude-sonnet-4-5'
+    case 'gemini': return settings.geminiModel ?? 'gemini-2.5-flash'
+    case 'xai': return settings.xaiModel ?? 'grok-4.7'
+    default: return settings.model
+  }
+}
+
 async function streamAgentProvider(apiKey: string, req: MessageRequest, signal: AbortSignal, handlers: StreamHandlers = {}): Promise<MessageResult> {
   const settings = getSettings()
   if (settings.providerMode === 'gemini') {
@@ -336,14 +347,15 @@ async function executeTool(
 
 async function callModel(chat: Chat, run: Run, emit: Emit, apiKey: string, system: string, tools: Tool[], tight = false): Promise<MessageResult> {
   const settings = getSettings()
-  const window = modelWindow(settings.model)
+  const modelId = activeModelId(settings)
+  const window = modelWindow(modelId)
   const partial: ContentBlock[] = []
   emit({ type: 'stream-start', chatId: chat.id })
   try {
     return await streamAgentProvider(apiKey, {
-      model: settings.model,
+      model: modelId,
       system,
-      messages: toWire(fitHistory(chat.messages, window.budgetChars, tight), settings.model),
+      messages: toWire(fitHistory(chat.messages, window.budgetChars, tight), modelId),
       tools: tools.map(t => t.schema),
       effort: settings.effort,
       maxTokens: window.maxTokens,
@@ -364,7 +376,7 @@ async function callModel(chat: Chat, run: Run, emit: Emit, apiKey: string, syste
     const kept = partial.filter((b): b is TextBlock => b?.type === 'text' && b.text.trim().length > 0)
     if (kept.length > 0) {
       emit({ type: 'stream-end', chatId: chat.id })
-      pushMessage(chat, emit, { role: 'assistant', content: kept, meta: { model: settings.model, stopped: true } })
+      pushMessage(chat, emit, { role: 'assistant', content: kept, meta: { model: modelId, stopped: true } })
     }
     throw error
   } finally {
@@ -400,16 +412,17 @@ async function runSubagent(plugin: Plugin, chat: Chat, run: Run, emit: Emit, api
   }
 
   for (let step = 0; step < MAX_SUBAGENT_STEPS; step++) {
-    const window = modelWindow(settings.model)
+    const modelId = activeModelId(settings)
+    const window = modelWindow(modelId)
     const result = await streamAgentProvider(apiKey, {
-      model: settings.model,
+      model: modelId,
       system,
-      messages: toWire(fitHistory(scratch.messages, window.budgetChars, false), settings.model),
+      messages: toWire(fitHistory(scratch.messages, window.budgetChars, false), modelId),
       tools: tools.map(t => t.schema),
       effort: settings.effort === 'max' ? 'max' : 'high',
       maxTokens: Math.min(window.maxTokens, 8_000),
     }, run.controller.signal)
-    scratch.messages.push({ role: 'assistant', content: result.content, meta: { model: settings.model } })
+    scratch.messages.push({ role: 'assistant', content: result.content, meta: { model: modelId } })
     const uses = result.content.filter((b): b is ToolUseBlock => b.type === 'tool_use')
     if (uses.length === 0 || result.stopReason !== 'tool_use') {
       return parseReviewerVerdict(lastText(scratch.messages.at(-1)), steps, tr('El subagente no dio un veredicto válido al final del informe.', 'The subagent did not provide a valid verdict at the end of its report.'))
