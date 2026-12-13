@@ -18,16 +18,19 @@ export function routeModels(models: ModelCapability[], request: RoutingRequest):
     if (!model.configured) continue
     if (request.required.some(feature => !model.features.includes(feature))) continue
     if (request.minimumContextTokens && (model.contextTokens ?? 0) < request.minimumContextTokens) continue
-    if (request.privacy === 'local-only' && model.provider !== 'local') continue
-    if (request.budget === 'free-only' && model.provider !== 'local' &&
+    if (request.privacy === 'local-only' && !(model.provider === 'local' && model.source === 'local-runtime')) continue
+    if (request.budget === 'free-only' && !(model.provider === 'local' && model.source === 'local-runtime') &&
       ((model.estimatedInputCostPerMillion ?? Number.POSITIVE_INFINITY) > 0 ||
        (model.estimatedOutputCostPerMillion ?? Number.POSITIVE_INFINITY) > 0)) continue
     let score = 100
     const reasons = ['Supports all required capabilities', 'Configured and available']
-    if (model.provider === 'local') {
+    if (model.provider === 'local' && model.source === 'local-runtime') {
       score += request.privacy === 'prefer-local' ? 35 : 10
       if (request.budget === 'prefer-low-cost' || request.budget === 'free-only') score += 30
       reasons.push('Local execution; prompts remain on this device')
+    } else if (model.provider === 'local') {
+      score -= 5
+      reasons.push('Configured as local, but local execution has not been verified by the runtime')
     } else if (request.privacy === 'prefer-local') {
       score -= 25
       reasons.push('Remote provider; data leaves this device')
