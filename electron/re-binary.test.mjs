@@ -1049,11 +1049,11 @@ function makeManagedPe({ invalidMetadata = false, badStream = false, badTables =
   bytes[tables + 4] = 2
   bytes[tables + 5] = 0
   bytes[tables + 6] = 0
-  bytes.writeBigUInt64LE((1n << 0n) | (1n << 2n) | (1n << 6n) | (1n << 32n) | (1n << 35n), tables + 8)
+  bytes.writeBigUInt64LE((1n << 0n) | (1n << 2n) | (1n << 4n) | (1n << 6n) | (1n << 32n) | (1n << 35n), tables + 8)
   bytes.writeBigUInt64LE(0n, tables + 16)
-  ;[1, 3, 7, 1, 2].forEach((count, index) => bytes.writeUInt32LE(count, tables + 24 + index * 4))
-  if (badTables) bytes.writeUInt32LE(0xffffffff, tables + 40)
-  const strings = Buffer.from('\0Example\0Demo\0Main\0Run\0Worker\0DemoAssembly\0System.Runtime\0mscorlib\0', 'binary')
+  ;[1, 3, 3, 7, 1, 2].forEach((count, index) => bytes.writeUInt32LE(count, tables + 24 + index * 4))
+  if (badTables) bytes.writeUInt32LE(0xffffffff, tables + 44)
+  const strings = Buffer.from('\0Example\0Demo\0Main\0Run\0Worker\0DemoAssembly\0System.Runtime\0mscorlib\0counter\0displayName\0enabled\0', 'binary')
   strings.copy(bytes, root + 0x200)
   let row = tables + 44
   // Module: generation, name, and three GUID heap indexes.
@@ -1061,14 +1061,21 @@ function makeManagedPe({ invalidMetadata = false, badStream = false, badTables =
   bytes.writeUInt16LE(1, row + 2)
   row += 10
   // TypeDef rows: flags, name, namespace, extends, field-list, method-list.
-  for (const [nameIndex, methodList] of [[1, 1], [14, 3], [23, 5]]) {
+  for (const [nameIndex, methodList, fieldList] of [[1, 1, 1], [14, 3, 2], [23, 5, 4]]) {
     bytes.writeUInt32LE(0x00100001, row)
     bytes.writeUInt16LE(nameIndex, row + 4)
     bytes.writeUInt16LE(9, row + 6)
     bytes.writeUInt16LE(0, row + 8)
-    bytes.writeUInt16LE(1, row + 10)
+    bytes.writeUInt16LE(fieldList, row + 10)
     bytes.writeUInt16LE(methodList, row + 12)
     row += 14
+  }
+  // Field rows: flags, name, and signature blob index.
+  for (const name of ['counter', 'displayName', 'enabled']) {
+    bytes.writeUInt16LE(1, row)
+    bytes.writeUInt16LE(strings.indexOf(Buffer.from(name + '\0', 'binary')), row + 2)
+    bytes.writeUInt16LE(0, row + 4)
+    row += 6
   }
   // MethodDef rows: RVA, implementation flags, method flags, name, signature, params.
   for (let index = 0; index < 7; index++) {
@@ -1113,11 +1120,15 @@ test('inspects CLR metadata root, streams, and managed table row counts without 
   assert.deepEqual(report.tableRowCounts, [
     { table: 'Module', index: 0, rows: 1 },
     { table: 'TypeDef', index: 2, rows: 3 },
+    { table: 'Field', index: 4, rows: 3 },
     { table: 'MethodDef', index: 6, rows: 7 },
     { table: 'Assembly', index: 32, rows: 1 },
     { table: 'AssemblyRef', index: 35, rows: 2 },
   ])
   assert.deepEqual(report.typeDefinitions.map(item => item.name), ['Example', 'Main', 'Worker'])
+  assert.deepEqual(report.fieldDefinitions.map(item => item.name), ['counter', 'displayName', 'enabled'])
+  assert.deepEqual(report.fieldDefinitions.map(item => item.token), [0x04000001, 0x04000002, 0x04000003])
+  assert.deepEqual(report.fieldDefinitions.map(item => item.declaringType), ['Demo.Example', 'Demo.Main', 'Demo.Worker'])
   assert.deepEqual(report.typeDefinitions.map(item => item.token), [0x02000001, 0x02000002, 0x02000003])
   assert.deepEqual(report.typeDefinitions.map(item => item.namespace), ['Demo', 'Demo', 'Demo'])
   assert.deepEqual(report.methodDefinitions.map(item => item.name), ['Main', 'Run', 'Worker', 'Main', 'Run', 'Worker', 'Main'])
