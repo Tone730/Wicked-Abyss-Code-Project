@@ -26,6 +26,8 @@ export class ApiError extends Error {
 export interface WireMessage {
   role: 'user' | 'assistant'
   content: ContentBlock[]
+  /** Provider-native assistant output context; ignored by providers that do not use it. */
+  providerOutputItems?: Record<string, unknown>[]
 }
 
 export interface ToolSchema {
@@ -52,6 +54,8 @@ export interface MessageResult {
   content: ContentBlock[]
   stopReason: 'end_turn' | 'tool_use' | 'max_tokens' | 'stop_sequence' | string
   usage: { input: number; output: number }
+  /** Provider-native assistant output context to persist with this message. */
+  providerOutputItems?: Record<string, unknown>[]
 }
 
 function friendly(status: number, raw: string): ApiError {
