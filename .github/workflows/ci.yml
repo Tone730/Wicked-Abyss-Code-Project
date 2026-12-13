@@ -67,6 +67,8 @@ jobs:
 
       - name: Run reverse-engineering case workflow tests
         run: pnpm test:re-case
+      - name: Run persistent network investigation case tests
+        run: pnpm test:network-case
       - name: Run static binary string extraction tests
         run: pnpm test:re-strings
 
