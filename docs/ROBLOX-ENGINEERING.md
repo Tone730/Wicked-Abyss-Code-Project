@@ -23,3 +23,9 @@ These skills do not themselves connect to Roblox Studio. Studio MCP must be expl
 
 ## Security baseline
 Server-authoritative state, validated remotes, bounded persistence, package/plugin provenance, and explicit approval for destructive or publishing operations are mandatory. A static scan cannot prove a Roblox experience secure.
+
+
+## Remote contract analysis — implemented
+- `audit_roblox_remote_contracts` scans bounded local Luau files and matches common literal `Instance.new('RemoteEvent'/'RemoteFunction')` declarations with `WaitForChild` / `FindFirstChild` references and remote operation call sites.
+- Reports unmatched client/server operations and duplicate literal declarations.
+- Static heuristic only: dynamic names, indirect aliases, module-returned remotes, and full Luau control flow are not resolved. This is a review aid, not a proof of correctness or security. No scripts are executed and no live Roblox place is accessed.

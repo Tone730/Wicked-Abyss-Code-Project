@@ -28,6 +28,7 @@ import { analyzeHarToOpenApi } from '../shared/har-openapi'
 import { validateOpenApiDocument } from '../shared/openapi-validation'
 import { analyzeProjectInventory, formatProjectInventory } from '../shared/project-inventory'
 import { discoverRobloxToolchain } from '../shared/roblox-toolchain'
+import { analyzeRobloxRemoteContracts } from '../shared/roblox-remotes'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -1728,6 +1729,46 @@ const validateGameProject: Tool = {
   },
 }
 
+
+
+const auditRobloxRemoteContractsTool: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'audit_roblox_remote_contracts',
+    description: 'Match literal Roblox RemoteEvent/RemoteFunction declarations, client sends, server handlers, and response listeners across a local Luau project. Reports unmatched contracts and duplicate declarations. Read-only static heuristic; does not execute scripts or connect to Roblox.',
+    input_schema: { type: 'object', properties: { path: { type: 'string', description: 'Roblox/Rojo project folder inside the current workspace.' } }, required: ['path'], additionalProperties: false },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const root = resolvePath(str(input, 'path'), ctx.workspace)
+    if (!isInside(root, ctx.workspace)) throw new ToolError('Roblox remote analysis must stay inside the current workspace.')
+    const stat = await fs.promises.stat(root).catch(() => null)
+    if (!stat?.isDirectory()) throw new ToolError('Roblox project folder not found.')
+    const rootReal = await fs.promises.realpath(root)
+    const files = await fg(['**/*.lua', '**/*.luau'], { cwd: root, ignore: IGNORE, onlyFiles: true, dot: true, suppressErrors: true, followSymbolicLinks: false, unique: true })
+    const inputs: Array<{ path: string; source: string }> = []
+    for (const file of files.slice(0, 80)) {
+      const absolute = path.resolve(root, file)
+      if (!isInside(absolute, root)) continue
+      const real = await fs.promises.realpath(absolute).catch(() => null)
+      if (!real || !isInside(real, rootReal)) continue
+      const info = await fs.promises.stat(real).catch(() => null)
+      if (!info?.isFile() || info.size > 256 * 1024) continue
+      inputs.push({ path: file, source: await fs.promises.readFile(real, 'utf8').catch(() => '') })
+    }
+    const contracts = analyzeRobloxRemoteContracts(inputs)
+    const findings = contracts.flatMap(item => item.findings.map(f => \`- [\${f.severity.toUpperCase()}] \${item.name}: \${f.message}\`))
+    return { text: [
+      \`Project: \${root}\`,
+      \`Luau files scanned: \${inputs.length}/\${Math.min(files.length, 80)} (maximum 80 files, 256 KiB each)\`,
+      \`Literal remote contracts found: \${contracts.length}\`,
+      ...contracts.map(item => \`- \${item.name}\${item.kind ? \` (\${item.kind})\` : ''}: \${item.declarations.length} declaration(s), \${item.operations.length} operation(s)\`),
+      findings.length ? \`Contract review findings:\\n\${findings.join('\\n')}\` : 'No unmatched or duplicate literal remote contracts detected.',
+      files.length > 80 ? 'File scan capped at 80 files.' : '',
+      'Static heuristic only: dynamic instance names, indirect aliases, module-returned remotes, metatables, and control flow may not be resolved. Findings require manual review; no scripts are executed and no Roblox service is contacted.',
+    ].filter(Boolean).join('\\n') }
+  },
+}
 
 const auditRobloxProject: Tool = {
   kind: 'read',
@@ -3759,7 +3800,7 @@ const inspectProjectInventory: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, auditRobloxProject, auditFiveMNuiProject, analyzeFiveMResourceGraphTool, detectFiveMFrameworkTool, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, discoverRobloxToolchainTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, captureReToolInventory, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, auditRobloxProject, auditRobloxRemoteContractsTool, auditFiveMNuiProject, analyzeFiveMResourceGraphTool, detectFiveMFrameworkTool, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, discoverRobloxToolchainTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, captureReToolInventory, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,

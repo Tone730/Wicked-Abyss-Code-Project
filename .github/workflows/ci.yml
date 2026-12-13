@@ -66,6 +66,8 @@ jobs:
         run: pnpm test:game-project
       - name: Run Roblox toolchain discovery tests
         run: pnpm test:roblox-toolchain
+      - name: Run Roblox remote contract tests
+        run: pnpm test:roblox-remotes
       - name: Run FiveM resource dependency graph tests
         run: pnpm test:fivem-dependencies
 
