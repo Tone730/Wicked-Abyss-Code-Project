@@ -35,6 +35,10 @@ Building the CitizenFX source tree is a separate, heavyweight contributor workfl
 5. Use only a disposable local server for runtime validation.
 6. Report implemented, statically validated, and runtime-tested capabilities separately.
 
+## Dedicated NUI bridge audit
+
+The read-only `audit_fivem_nui` tool scans a bounded set of Lua/JavaScript/TypeScript source files for NUI callback response coverage, browser bridge endpoint names, and explicit `nui_callback_strict_mode` configuration. It does not contact FXServer or execute resource code. Findings are heuristic and require full-handler review.
+
 ## Static server-event review
 
 The game-project validator now performs an additional bounded, read-only pass over `.lua` files listed by `server_script` and `server_scripts` in `fxmanifest.lua`, expanding safe wildcard patterns (up to 40 resolved files, each capped at 256 KiB). It identifies literal `RegisterNetEvent` and `RegisterServerEvent` registrations and emits human-review prompts when nearby code does not show a recognizable authorization/caller-validation guard. It also highlights nearby economy, inventory, job, weapon, and player-state operations so reviewers can check that client-supplied values are validated and player identity comes from the server-side event source.
