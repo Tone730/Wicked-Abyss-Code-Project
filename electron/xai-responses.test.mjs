@@ -120,3 +120,26 @@ test('redacts credentials echoed inside streaming error events', async () => {
     return true
   })
 })
+
+test('keeps stored response items immediately before their matching function outputs', () => {
+  const rawOutput = [
+    { type: 'reasoning', id: 'rs_roundtrip', summary: [] },
+    { type: 'function_call', call_id: 'call_roundtrip', name: 'inspect', arguments: '{"path":"src"}' },
+  ]
+  const persistedAssistant = JSON.parse(JSON.stringify({
+    role: 'assistant',
+    content: [{ type: 'tool_use', id: 'call_roundtrip', name: 'inspect', input: { path: 'src' } }],
+    providerOutputItems: rawOutput,
+  }))
+  const request = toXaiResponsesRequest({
+    model: 'grok-4.7', system: '', maxTokens: 100,
+    messages: [
+      persistedAssistant,
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'call_roundtrip', content: [{ type: 'text', text: 'inspection complete' }] }] },
+    ],
+  })
+  assert.deepEqual(request.input, [
+    ...rawOutput,
+    { type: 'function_call_output', call_id: 'call_roundtrip', output: 'inspection complete' },
+  ])
+})
