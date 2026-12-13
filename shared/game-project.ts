@@ -268,7 +268,7 @@ export function auditRobloxScripts(source: string, file?: string): RobloxScriptA
       if (!hasValidation) add(index + 1, 'roblox.remote.validation', 'Remote server handler has no obvious argument/type/range validation nearby; validate every client-supplied value on the server.')
       if (sensitive) add(index + 1, 'roblox.remote.sensitive', 'Remote handler appears to touch persistence, rewards, moderation, movement, or player state; verify server authority, ownership, permissions, and replay/rate limits.')
     }
-    const ds = line.match(/\b(?:\w+Store|DataStoreService|OrderedDataStore)\s*[:.]\s*(SetAsync|UpdateAsync|IncrementAsync|GetAsync|RemoveAsync)\s*\(/)
+    const ds = line.match(/\b(?:\w+Store|DataStoreService|OrderedDataStore)\s*[:.]\s*(SetAsync|UpdateAsync|IncrementAsync|GetAsync|RemoveAsync)\s*\(/i)
     if (ds) {
       datastoreCalls.push({ method: ds[1]!, line: index + 1 })
       const context = lines.slice(Math.max(0, index - 8), Math.min(lines.length, index + 5)).join('\n')
