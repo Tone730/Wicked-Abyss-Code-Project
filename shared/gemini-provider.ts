@@ -13,7 +13,7 @@ export function toGeminiRequest(request: GeminiRequest): Record<string, unknown>
    else if(block.type==='tool_use') parts.push({functionCall:{name:block.name,args:block.input}})
    else if(block.type==='tool_result') {
     const prior=request.messages.flatMap(m=>m.content).find((item):item is Extract<ContentBlock,{type:'tool_use'}>=>item.type==='tool_use'&&item.id===block.tool_use_id)
-    if(prior){const responseText=block.content.filter((item):item is Extract<ContentBlock,{type:'text'}>=>item.type==='text').map(item=>item.text).join('\\n');parts.push({functionResponse:{name:prior.name,response:{content:responseText,isError:Boolean(block.is_error)}}})}
+    if(prior){const responseText=block.content.filter((item):item is Extract<ContentBlock,{type:'text'}>=>item.type==='text').map(item=>item.text).join('\n');parts.push({functionResponse:{name:prior.name,response:{content:responseText,isError:Boolean(block.is_error)}}})}
    }
   }
   if(!parts.length) continue
@@ -27,7 +27,7 @@ export async function consumeGeminiStream(stream:ReadableStream<Uint8Array>,onTe
  const reader=stream.getReader(),decoder=new TextDecoder();let buffer='',text='',finishReason='end_turn',input=0,output=0,stopped=false
  const calls=new Map<number,{name:string;args:unknown}>()
  const processFrame=(frame:string)=>{
-  const data=frame.split(/\\r?\\n/u).filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trimStart()).join('\\n')
+  const data=frame.split(/\r?\n/u).filter(line=>line.startsWith('data:')).map(line=>line.slice(5).trimStart()).join('\n')
   if(!data||data==='[DONE]'){if(data==='[DONE]')stopped=true;return}
   let chunk:Chunk;try{chunk=JSON.parse(data) as Chunk}catch{throw new Error('Gemini returned malformed streaming data.')}
   input=chunk.usageMetadata?.promptTokenCount??input;output=chunk.usageMetadata?.candidatesTokenCount??output
@@ -37,11 +37,11 @@ export async function consumeGeminiStream(stream:ReadableStream<Uint8Array>,onTe
  }
  try{
   while(!stopped){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});let match:RegExpExecArray|null
-   while((match=/\\r?\\n\\r?\\n/u.exec(buffer))){const frame=buffer.slice(0,match.index);buffer=buffer.slice(match.index+match[0].length);processFrame(frame);if(stopped)break}
+   while((match=/\r?\n\r?\n/u.exec(buffer))){const frame=buffer.slice(0,match.index);buffer=buffer.slice(match.index+match[0].length);processFrame(frame);if(stopped)break}
   }
   buffer+=decoder.decode();if(!stopped&&buffer.trim())processFrame(buffer)
  }finally{reader.releaseLock()}
  const content:ContentBlock[]=[];if(text)content.push({type:'text',text});let index=0
- for(const call of calls.values()){let args:Record<string,unknown>={};if(call.args&&typeof call.args==='object'&&!Array.isArray(call.args))args=call.args as Record<string,unknown>;else if(typeof call.args==='string'){try{const parsed:unknown=JSON.parse(call.args);if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))args=parsed as Record<string,unknown>;else args={__invalid_json:call.args}}catch{args={__invalid_json:call.args}}}content.push({type:'tool_use',id:'gemini-call-'+index++,name:call.name,input:args})}
+ for(const call of calls.values()){let args:Record<string,unknown>={};if(call.args&&typeof call.args==='object'&&!Array.isArray(call.args))args=call.args as Record<string,unknown>;else if(typeof call.args==='string'){try{const parsed:unknown=JSON.parse(call.args);if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))args=parsed as Record<string,unknown>;else args={__invalid_json:call.args}}catch{args={__invalid_json:call.args}}}content.push({type:'tool_use',id:'gemini-call-'+Date.now()+'-'+index++,name:call.name,input:args})}
  return {content,stopReason:calls.size?'tool_use':finishReason,usage:{input,output}}
 }
