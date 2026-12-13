@@ -29,7 +29,7 @@ import { buildPluginAutoprompt, quickPrompt } from './prompts'
 import { hardenSession, hardenWindow, isAllowedExternal, refuseDebugLaunch } from './security'
 import { getApiKey, getSettings, setApiKey, settingsView, updateSettings, workspaceOf } from './settings'
 import { stopAllBackground } from './tools'
-import { isCaptureRunning, listCaptureInterfaces, readCaptureFile, startMetadataCapture, stopMetadataCapture } from './netcapture'
+import { hashCaptureFile, isCaptureRunning, listCaptureInterfaces, readCaptureFile, startMetadataCapture, stopMetadataCapture } from './netcapture'
 import { checkForUpdate, installUpdate } from './update'
 
 // Automated tests of the unpackaged app: isolated profile, and a window that
@@ -573,7 +573,14 @@ function registerIpc(): void {
     // The native dialog yields control to the event loop. Re-check after it
     // closes so a capture started while the picker was open cannot overlap an import.
     if (isCaptureRunning()) throw new Error('A live packet capture started while the file picker was open. Stop it before importing a saved capture.')
-    return { fileName: path.basename(result.filePaths[0]), packets: await readCaptureFile(result.filePaths[0], includeDnsNames === true) }
+    const capturePath = result.filePaths[0]
+    const before = await hashCaptureFile(capturePath)
+    const packets = await readCaptureFile(capturePath, includeDnsNames === true)
+    const after = await hashCaptureFile(capturePath)
+    if (before.sha256 !== after.sha256 || before.sizeBytes !== after.sizeBytes || before.modifiedAt !== after.modifiedAt) {
+      throw new Error('The capture file changed while it was being imported. No evidence report was created; import a stable copy.')
+    }
+    return { fileName: path.basename(capturePath), packets, provenance: after, importedAt: new Date().toISOString() }
   })
   handle('netcapture:start', (interfaceId: string, includeDnsNames: boolean) => {
     if (!mainWindow) throw new Error('The application window is unavailable.')
