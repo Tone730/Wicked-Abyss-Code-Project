@@ -61,7 +61,13 @@ test("activation failures are recorded and can be retried", async () => {
     if (attempts === 1) throw new Error("temporary failure");
     return () => {};
   }));
-  await assert.rejects(runtime.enable("retryable"), /temporary failure/);
+  let activationError;
+  try {
+    await runtime.enable("retryable");
+  } catch (error) {
+    activationError = error;
+  }
+  assert.match(activationError?.message ?? "", /temporary failure/);
   assert.equal(runtime.get("retryable").status, "failed");
   assert.match(runtime.get("retryable").error, /temporary failure/);
   await runtime.enable("retryable");
