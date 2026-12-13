@@ -39,6 +39,7 @@ export interface Settings {
   providerMode?: 'deepseek' | 'openai-compatible' | 'anthropic'
   compatibleBaseUrl?: string
   compatibleModel?: string
+  anthropicModel?: string
 }
 
 export interface SettingsView extends Settings {

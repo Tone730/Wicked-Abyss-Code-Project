@@ -183,7 +183,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'providerMode', 'compatibleBaseUrl', 'compatibleModel']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'providerMode', 'compatibleBaseUrl', 'compatibleModel', 'anthropicModel']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -271,7 +271,7 @@ function registerIpc(): void {
     if (key.length < 16 || key.length > 4096 || /[\\x00-\\x1f\\x7f]/u.test(key)) throw new Error('Anthropic API key must contain 16–4096 printable characters.')
     if (!/^[a-zA-Z0-9._:-]{1,200}$/u.test(model)) throw new Error('Enter a valid Anthropic model identifier.')
     setProviderCredential('anthropic', key)
-    updateSettings({ providerMode: 'anthropic', compatibleModel: model })
+    updateSettings({ providerMode: 'anthropic', anthropicModel: model })
     return settingsView()
   })
   handle('anthropic:key:clear', () => {
