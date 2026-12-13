@@ -249,5 +249,10 @@ export async function streamXaiResponses(options: XaiResponsesTransportOptions):
     throw new Error(`xAI Responses request failed (${response.status}).${detail ? ` ${detail}` : ''}`)
   }
   if (!response.body) throw new Error('xAI Responses response did not include a streaming body.')
-  return consumeXaiResponsesStream(response.body, options.onTextDelta)
+  try {
+    return await consumeXaiResponsesStream(response.body, options.onTextDelta)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    throw new Error(message.replaceAll(options.apiKey, '[redacted]'))
+  }
 }
