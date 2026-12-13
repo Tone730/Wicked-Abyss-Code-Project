@@ -2638,11 +2638,16 @@ const inspectBinaryHeaderTool: Tool = {
     try {
       const stat = await handle.stat()
       if (!stat.isFile()) throw new ToolError('Binary inspection requires a regular file.')
-      header = Buffer.alloc(Math.min(1024 * 1024, stat.size))
-      if (header.length) {
-        const read = await handle.read(header, 0, header.length, 0)
-        header = header.subarray(0, read.bytesRead)
+      const maxAnalysisBytes = 256 * 1024 * 1024
+      if (stat.size > maxAnalysisBytes) throw new ToolError('Binary inspection is limited to files up to 256 MiB so parsers can safely resolve bounded offsets and architecture slices.')
+      header = Buffer.alloc(stat.size)
+      let bytesRead = 0
+      while (bytesRead < header.length) {
+        const read = await handle.read(header, bytesRead, Math.min(1024 * 1024, header.length - bytesRead), bytesRead)
+        if (!read.bytesRead) break
+        bytesRead += read.bytesRead
       }
+      header = header.subarray(0, bytesRead)
     } finally { await handle.close() }
     const report = inspectBinaryHeader(header)
     const directories = report.format === 'PE' ? inspectPeDirectories(header) : null
@@ -2669,6 +2674,13 @@ const inspectBinaryHeaderTool: Tool = {
         ...elf.limitations.map(item => 'ELF limitation: ' + item),
       ] : []),
       ...(machO ? [
+        `Mach-O architecture slices (${machO.slices.length}): ${machO.slices.map(slice => slice.architecture + ' (' + slice.metadata.fileType + ', ' + slice.size + ' bytes at offset ' + slice.offset + ')').join('; ') || 'thin binary or none found'}`,
+        ...machO.slices.flatMap(slice => [
+          `  ${slice.architecture} linked dylibs (${slice.metadata.dylibs.length}): ${slice.metadata.dylibs.join(', ') || 'none found'}`,
+          `  ${slice.architecture} UUID: ${slice.metadata.uuid ?? 'not present'}`,
+          `  ${slice.architecture} symbols: ${slice.metadata.symbols.length}`,
+          ...slice.metadata.issues.map(item => '  ' + slice.architecture + ' note: ' + item),
+        ]),
         `Mach-O load commands (${machO.commands.length}): ${machO.commands.join(', ') || 'none found'}`,
         `Linked dylibs (${machO.dylibs.length}): ${machO.dylibs.join(', ') || 'none found'}`,
         `Mach-O runtime search paths (${machO.rpaths.length}): ${machO.rpaths.join(', ') || 'none found'}`,
