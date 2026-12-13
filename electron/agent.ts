@@ -193,7 +193,7 @@ function toWire(messages: StoredMessage[], model: string): WireMessage[] {
       return true
     })
     if (message.role === 'assistant' && content.every(b => b.type === 'thinking')) content = []
-    if (content.length === 0) continue
+    if (content.length === 0 && !message.providerOutputItems?.length) continue
     const last = out.at(-1)
     if (last && last.role === message.role) {
       last.content.push(...content)
