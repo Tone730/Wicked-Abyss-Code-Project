@@ -311,3 +311,61 @@ end
   assert.equal(report.events[0].name, 'admin:grant')
   assert.equal(report.findings.length, 0)
 })
+
+
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { findTool, runTool } from './tools.ts'
+
+test('FiveM validator resolves wildcard and NUI references inside the resource', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-fivem-audit-'))
+  try {
+    await fs.mkdir(path.join(root, 'html'), { recursive: true })
+    await fs.mkdir(path.join(root, 'server'), { recursive: true })
+    await fs.writeFile(path.join(root, 'fxmanifest.lua'), [
+      "fx_version 'cerulean'",
+      "game 'gta5'",
+      "server_scripts { 'server/*.lua' }",
+      "ui_page 'html/index.html'",
+      "files { 'html/index.html', 'html/*.css' }",
+    ].join('\\n'))
+    await fs.writeFile(path.join(root, 'server', 'main.lua'), "print('server')\\n")
+    await fs.writeFile(path.join(root, 'html', 'index.html'), '<main></main>')
+    await fs.writeFile(path.join(root, 'html', 'app.css'), 'body {}')
+    const tool = findTool('validate_game_project')
+    assert.ok(tool)
+    const result = await runTool(tool, { path: root, engine: 'fivem' }, {
+      workspace: root, signal: new AbortController().signal, onOutput() {},
+    })
+    assert.equal(result.isError, undefined)
+    assert.match(result.text, /Manifest references checked: 4/)
+    assert.match(result.text, /Manifest references and local paths passed/)
+  } finally {
+    await fs.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('FiveM validator refuses server-script symlinks that escape the resource', async t => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-fivem-link-'))
+  const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-fivem-outside-'))
+  try {
+    await fs.writeFile(path.join(outside, 'outside.lua'), "RegisterNetEvent('outside:event')\\n")
+    await fs.symlink(path.join(outside, 'outside.lua'), path.join(root, 'linked.lua'))
+    await fs.writeFile(path.join(root, 'fxmanifest.lua'), [
+      "fx_version 'cerulean'",
+      "game 'gta5'",
+      "server_script 'linked.lua'",
+    ].join('\\n'))
+    const tool = findTool('validate_game_project')
+    assert.ok(tool)
+    const result = await runTool(tool, { path: root, engine: 'fivem' }, {
+      workspace: root, signal: new AbortController().signal, onOutput() {},
+    })
+    assert.match(result.text, /symbolic link|resolves outside project folder/i)
+    assert.doesNotMatch(result.text, /outside:event/)
+  } finally {
+    await fs.rm(root, { recursive: true, force: true })
+    await fs.rm(outside, { recursive: true, force: true })
+  }
+})
