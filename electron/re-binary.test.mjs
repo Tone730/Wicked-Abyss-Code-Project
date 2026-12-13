@@ -106,6 +106,91 @@ function makeElf64WithExtendedSectionNumbering() {
   return bytes
 }
 
+function makeElf32WithExtendedSectionNumbering() {
+  const bytes = Buffer.alloc(384)
+  bytes.set([0x7f, 0x45, 0x4c, 0x46, 1, 1, 1])
+  bytes.writeUInt16LE(1, 16)
+  bytes.writeUInt16LE(3, 18)
+  bytes.writeUInt32LE(1, 20)
+  bytes.writeUInt32LE(128, 32)
+  bytes.writeUInt16LE(52, 40)
+  bytes.writeUInt16LE(40, 46)
+  bytes.writeUInt16LE(0, 48)
+  bytes.writeUInt16LE(0xffff, 50)
+  // ELF32 section header zero: sh_size is the real count, sh_link the name table.
+  bytes.writeUInt32LE(2, 128 + 20)
+  bytes.writeUInt32LE(1, 128 + 24)
+  const names = Buffer.from('\\0.shstrtab\\0')
+  names.copy(bytes, 256)
+  const section = 168
+  bytes.writeUInt32LE(1, section)
+  bytes.writeUInt32LE(3, section + 4)
+  bytes.writeUInt32LE(256, section + 16)
+  bytes.writeUInt32LE(names.length, section + 20)
+  return bytes
+}
+
+function makeSectionlessElf32WithExtendedProgramCount() {
+  const bytes = Buffer.alloc(1024)
+  bytes.set([0x7f, 0x45, 0x4c, 0x46, 1, 1, 1])
+  bytes.writeUInt16LE(3, 16)
+  bytes.writeUInt16LE(3, 18)
+  bytes.writeUInt32LE(1, 20)
+  bytes.writeUInt32LE(52, 28)
+  bytes.writeUInt32LE(128, 32)
+  bytes.writeUInt16LE(52, 40)
+  bytes.writeUInt16LE(32, 42)
+  bytes.writeUInt16LE(0xffff, 44) // PN_XNUM: true count is in section header zero.
+  bytes.writeUInt16LE(40, 46)
+  bytes.writeUInt16LE(0, 48)
+  bytes.writeUInt16LE(0, 50)
+  // Section header zero stores sh_info = 2 program headers.
+  bytes.writeUInt32LE(2, 128 + 28)
+  // PT_LOAD maps the complete file at 0x8048000.
+  bytes.writeUInt32LE(1, 52)
+  bytes.writeUInt32LE(0, 56)
+  bytes.writeUInt32LE(0x8048000, 60)
+  bytes.writeUInt32LE(0, 64)
+  bytes.writeUInt32LE(1024, 68)
+  bytes.writeUInt32LE(1024, 72)
+  // PT_DYNAMIC maps the dynamic table.
+  bytes.writeUInt32LE(2, 84)
+  bytes.writeUInt32LE(0x180, 88)
+  bytes.writeUInt32LE(0x8048180, 92)
+  bytes.writeUInt32LE(0, 96)
+  bytes.writeUInt32LE(40, 100)
+  bytes.writeUInt32LE(40, 104)
+  const strings = Buffer.from('\\0libelf32-extended.so\\0')
+  strings.copy(bytes, 0x200)
+  const dynamic = [[5, 0x8048200], [10, strings.length], [1, 1], [0, 0]]
+  dynamic.forEach(([tag, value], index) => {
+    bytes.writeUInt32LE(tag, 0x180 + index * 8)
+    bytes.writeUInt32LE(value, 0x184 + index * 8)
+  })
+  return bytes
+}
+
+test('resolves ELF32 extended section count and section-name string-table index', () => {
+  const report = inspectElfMetadata(makeElf32WithExtendedSectionNumbering())
+  assert.deepEqual(report.sections, ['.shstrtab'])
+  assert.deepEqual(report.issues, [])
+})
+
+test('resolves ELF32 PN_XNUM and recovers dependencies from sectionless program headers', () => {
+  const report = inspectElfMetadata(makeSectionlessElf32WithExtendedProgramCount())
+  assert.deepEqual(report.dependencies, ['libelf32-extended.so'])
+  assert.equal(report.sections.length, 0)
+  assert.ok(report.limitations.some(item => item.includes('Section headers were unavailable')))
+  assert.deepEqual(report.issues, [])
+})
+
+test('rejects an extended ELF program-header count when the table exceeds the input', () => {
+  const bytes = makeSectionlessElf32WithExtendedProgramCount()
+  bytes.writeUInt32LE(0xffffffff, 128 + 28)
+  const report = inspectElfMetadata(bytes)
+  assert.ok(report.issues.some(issue => issue.includes('program-header table is unavailable or outside the bounded input')))
+})
+
 test('resolves ELF extended section count and section-name string-table index', () => {
   const report = inspectElfMetadata(makeElf64WithExtendedSectionNumbering())
   assert.deepEqual(report.sections, ['.shstrtab'])
