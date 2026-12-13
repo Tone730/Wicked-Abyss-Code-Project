@@ -1280,7 +1280,7 @@ export interface DotNetMetadataReport {
   tableRowCounts: Array<{ table: string; index: number; rows: number }>
   typeReferences: Array<{ name: string; namespace: string }>
   typeDefinitions: Array<{ name: string; namespace: string; flags: number; extendsToken: number; fieldList: number; methodList: number }>
-  methodDefinitions: Array<{ name: string; rva: number; implementationFlags: number; flags: number; signatureBlobIndex: number }>
+  methodDefinitions: Array<{ name: string; rva: number; implementationFlags: number; flags: number; signatureBlobIndex: number; signature: { callingConvention: string; genericParameterCount: number; parameterCount: number; returnType: string; parameterTypes: string[]; complete: boolean } | null }>
   assemblyIdentity: { name: string; version: string; culture: string; flags: number; hashAlgorithm: number; publicKeyBlobIndex: number } | null
   assemblyReferences: Array<{ name: string; version: string; culture: string; flags: number; publicKeyOrTokenBlobIndex: number; hashBlobIndex: number }>
   issues: string[]
@@ -1310,7 +1310,7 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
     entryPointToken: null, streams: [], heapSizes: null, tableRowCounts: [], typeReferences: [], typeDefinitions: [], methodDefinitions: [], assemblyIdentity: null, assemblyReferences: [], issues: [],
     limitations: [
       'Static CLR metadata-root inspection only. Method bodies, IL semantics, type signatures, attributes, resources, strong-name validity, ReadyToRun/native code, and runtime behavior are not analyzed.',
-      'Selected TypeRef, TypeDef, MethodDef, Assembly, and AssemblyRef rows are decoded with bounded heap/index reads; signatures, method bodies, IL, and other metadata tables are not decoded.'
+      'Selected TypeRef, TypeDef, MethodDef, Assembly, and AssemblyRef rows are decoded. Method signatures are parsed only for bounded common element types; method bodies, IL, custom attributes, resources, and other metadata tables are not decoded.'
     ],
   }
   const issue = (message: string) => { if (report.issues.length < 24) report.issues.push(message) }
@@ -1509,6 +1509,89 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
     if (at < rowCursor || at + width > tableEnd) return null
     return width === 4 ? b.readUInt32LE(at) : b.readUInt16LE(at)
   }
+  const readCompressedUInt = (data: Buffer, offset: number): { value: number; next: number } | null => {
+    if (offset >= data.length) return null
+    const first = data[offset]!
+    if ((first & 0x80) === 0) return { value: first, next: offset + 1 }
+    if ((first & 0xc0) === 0x80 && offset + 2 <= data.length) {
+      return { value: ((first & 0x3f) << 8) | data[offset + 1]!, next: offset + 2 }
+    }
+    if ((first & 0xe0) === 0xc0 && offset + 4 <= data.length) {
+      return { value: ((first & 0x1f) * 0x1000000) + (data[offset + 1]! << 16) + (data[offset + 2]! << 8) + data[offset + 3]!, next: offset + 4 }
+    }
+    return null
+  }
+  const parseMethodSignature = (blobIndex: number) => {
+    if (!blobHeap || blobIndex <= 0 || blobIndex >= blobHeap.size) return null
+    const heapStart = root + blobHeap.offset
+    const heapEnd = heapStart + blobHeap.size
+    const lengthInfo = readCompressedUInt(b, heapStart + blobIndex)
+    if (!lengthInfo || lengthInfo.value > 256 || lengthInfo.next + lengthInfo.value > heapEnd) return null
+    const data = b.subarray(lengthInfo.next, lengthInfo.next + lengthInfo.value)
+    if (data.length < 3) return null
+    let cursor = 0
+    const convention = data[cursor++]!
+    const conventionNames: Record<number, string> = {
+      0: 'default', 1: 'cdecl', 2: 'stdcall', 3: 'thiscall', 4: 'fastcall',
+      5: 'vararg', 9: 'property', 11: 'unmanaged', 12: 'generic-instance',
+    }
+    const genericParameterCount = (convention & 0x10) !== 0 ? (readCompressedUInt(data, cursor)?.value ?? -1) : 0
+    if ((convention & 0x10) !== 0) {
+      const generic = readCompressedUInt(data, cursor)
+      if (!generic) return null
+      cursor = generic.next
+    }
+    const countInfo = readCompressedUInt(data, cursor)
+    if (!countInfo || countInfo.value > 64) return null
+    cursor = countInfo.next
+    const parseType = (): string | null => {
+      if (cursor >= data.length) return null
+      let element = data[cursor++]!
+      while (element === 0x1f || element === 0x20) {
+        const modifier = readCompressedUInt(data, cursor)
+        if (!modifier) return null
+        cursor = modifier.next
+        if (cursor >= data.length) return null
+        element = data[cursor++]!
+      }
+      const types: Record<number, string> = {
+        0x01: 'void', 0x02: 'bool', 0x03: 'char', 0x04: 'int8', 0x05: 'uint8',
+        0x06: 'int16', 0x07: 'uint16', 0x08: 'int32', 0x09: 'uint32',
+        0x0a: 'int64', 0x0b: 'uint64', 0x0c: 'float32', 0x0d: 'float64',
+        0x0e: 'string', 0x16: 'typedref', 0x18: 'native-int', 0x19: 'native-uint',
+        0x1c: 'object', 0x1d: 'array', 0x1e: 'generic-type-parameter',
+      }
+      if (types[element]) return types[element]!
+      if (element === 0x0f || element === 0x10 || element === 0x1b || element === 0x1c) return 'element-0x' + element.toString(16)
+      if (element === 0x11 || element === 0x12) {
+        const token = readCompressedUInt(data, cursor)
+        if (!token) return null
+        cursor = token.next
+        return (element === 0x11 ? 'valuetype' : 'class') + '(coded-token:0x' + token.value.toString(16) + ')'
+      }
+      if (element === 0x13 || element === 0x1e) {
+        const number = readCompressedUInt(data, cursor)
+        if (!number) return null
+        cursor = number.next
+        return (element === 0x13 ? 'type-var-' : 'method-var-') + number.value
+      }
+      return 'element-0x' + element.toString(16)
+    }
+    const returnType = parseType()
+    if (!returnType) return null
+    const parameterTypes: string[] = []
+    while (parameterTypes.length < countInfo.value && cursor < data.length) {
+      if (data[cursor] === 0x41) { cursor++; continue } // sentinel in vararg signatures
+      const type = parseType()
+      if (!type) return null
+      parameterTypes.push(type)
+    }
+    return {
+      callingConvention: conventionNames[convention & 0x0f] ?? 'unknown-0x' + (convention & 0x0f).toString(16),
+      genericParameterCount, parameterCount: countInfo.value, returnType, parameterTypes,
+      complete: parameterTypes.length === countInfo.value && cursor === data.length,
+    }
+  }
   if (rowLayoutValid) {
     const refCount = Math.min(counts.get(1) ?? 0, 128)
     const refStart = starts.get(1) ?? rowCursor
@@ -1559,6 +1642,7 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
       report.methodDefinitions.push({
         name, rva: b.readUInt32LE(at), implementationFlags: b.readUInt16LE(at + 4),
         flags: b.readUInt16LE(at + 6), signatureBlobIndex,
+        signature: parseMethodSignature(signatureBlobIndex),
       })
     }
     if ((counts.get(1) ?? 0) > refCount || (counts.get(2) ?? 0) > typeCount || (counts.get(6) ?? 0) > methodCount) {
