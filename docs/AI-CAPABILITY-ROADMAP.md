@@ -156,7 +156,12 @@ Official Cfx.re docs and CitizenFX source are primary references. Treat forum po
 
 ## Implementation status
 
-- Existing project capabilities are described in the repository's tool catalog and the corresponding docs.
+- The trusted host-plugin lifecycle foundation is implemented with manifest/capability validation, activation/deactivation, disposal, failure recovery, and lifecycle tests. It does not execute arbitrary third-party JavaScript or grant persistent permissions.
+- The bounded DAG workflow scheduler is implemented and tested, including dependency outputs, concurrency limits, failure isolation, cancellation, and ordered events.
+- The main agent's tool-call batches now use the scheduler. Independent read-only calls may run concurrently (maximum four); writes and command execution wait for earlier reads and mutations, and later reads wait for the preceding mutation. The existing centralized approval gate and cancellation checks remain authoritative.
+- The Windows x64 installer build is part of CI for this branch; only a completed artifact upload establishes a new downloadable installer.
+- Reviewer subagents still execute tool calls sequentially and retain their stricter read/exec allowlist and fresh approval for every execution action. Parallel reviewer scheduling and explicit per-agent permission profiles remain future work.
+- Existing project capabilities are described in the repository's tool catalog and the corresponding docs. Verify each capability against implementation and tests before advertising it.
 - Dedicated Roblox and FiveM NUI static audit tools are being added in this development cycle.
 - Provider-independent adapter and agent-runtime layers are a roadmap; do not represent them as complete until code, tests, and user-facing settings exist.
 - The current primary model path is not yet a universal multi-provider adapter. Avoid claiming OpenAI/Anthropic/Gemini/xAI support until each adapter is implemented and tested.
