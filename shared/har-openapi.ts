@@ -77,7 +77,7 @@ export function analyzeHarToOpenApi(input: unknown, title = 'Captured API'): Har
   if (hosts.size > 1) warnings.add('Capture contains multiple origins; each origin is listed as a separate server.')
   if (skipped) warnings.add(String(skipped) + ' malformed or unsupported entries were skipped.')
   const sortedPaths: Record<string, Record<string, unknown>> = {}
-  for (const key of Object.keys(paths).sort()) sortedPaths[key] = Object.fromEntries(Object.entries(paths[key]).sort(([a], [b]) => a.localeCompare(b)))
+  for (const key of Object.keys(paths).sort()) sortedPaths[key] = Object.fromEntries(Object.entries(paths[key] ?? {}).sort(([a], [b]) => a.localeCompare(b)))
   return {
     spec: { openapi: '3.0.3', info: { title: title.trim().slice(0, 120) || 'Captured API', version: '0.1.0', description: 'Conservative draft generated from HAR metadata. No credentials, request bodies, or response samples are included. Review before use.' }, servers: [...hosts].sort().map(url => ({ url })), paths: sortedPaths, tags: [] },
     entriesRead: entries.length, operations: Object.values(sortedPaths).reduce((n, item) => n + Object.keys(item).length, 0), skipped, hosts: [...hosts].sort(), warnings: [...warnings],
