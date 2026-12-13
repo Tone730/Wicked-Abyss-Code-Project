@@ -74,7 +74,9 @@ Keep capability labels aligned with shipped code and passing tests; do not descr
 
 ### 4. Defensive Security Studio
 - Static and dynamic malware analysis workflows in isolated environments.
-- PCAP/network traffic inspection, protocol summaries, and detection-rule authoring.
+- PCAP/PCAPNG metadata inspection, protocol summaries, optional DNS annotations, and chronological evidence timelines.
+- Imported capture SHA-256 provenance with streaming hashing, file metadata, before/after import integrity checks, and provenance-aware investigation reports.
+- Live capture remains metadata-only; payload collection and dynamic sample execution are not part of this workflow.
 - Indicators of compromise, YARA/Sigma workflow support, and case reporting.
 - Clear isolation warnings and safe sample handling.
 - No automatic execution of unknown samples on the host.
