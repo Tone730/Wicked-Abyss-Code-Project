@@ -12,6 +12,10 @@
 | [Binary Ninja](https://binary.ninja/) | Commercial binary analysis platform and API | Check license/edition and SDK compatibility before integration |
 | [crackmes.one](https://crackmes.one/) | Intentionally vulnerable reverse-engineering practice challenges | Training only; verify challenge terms and isolate samples |
 
+## Training challenges
+
+[crackmes.one](https://crackmes.one/) is a purpose-built reverse-engineering challenge community. Its FAQ explicitly prohibits commercial software cracking, DRM circumvention, game cheats/trainers, and real malware, and recommends isolated VMs with snapshots and networking disabled for challenge execution. Wicked AI may use it as a human-selected educational reference, but does not automatically download or execute challenge files. Review challenge descriptions and rules first; preserve hashes and analyze statically before any authorized isolated run. See the [FAQ](https://www.crackmes.one/faq) and [submission rules](https://crackmes.one/upload/crackmerules).
+
 ## Integration roadmap
 1. Static PE/ELF/Mach-O identification, hashing, imports, sections, resources, signatures, and strings.
 2. Structured case evidence and reproducible analysis notes.
