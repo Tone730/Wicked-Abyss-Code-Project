@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { consumeCompatibleChatStream, fromCompatibleChatResponse, normalizeCompatibleBaseUrl, toCompatibleChatRequest } from '../shared/provider-compat.ts'
+import { streamCompatibleChat } from './provider-compat.ts'
 
 test('compatible endpoint URL validation rejects insecure remote URLs and embedded secrets', () => {
   assert.equal(normalizeCompatibleBaseUrl('https://api.example.test/v1/'), 'https://api.example.test/v1')
@@ -78,4 +79,32 @@ test('stream parser handles split SSE frames, text deltas, tool argument fragmen
   ])
   assert.equal(result.stopReason, 'tool_use')
   assert.deepEqual(result.usage, { input: 9, output: 4 })
+})
+
+test('HTTP transport posts a compatible streaming request and forwards abort signal', async () => {
+  let captured
+  const encoder = new TextEncoder()
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\\n\\ndata: [DONE]\\n\\n'))
+      controller.close()
+    },
+  })
+  const controller = new AbortController()
+  const result = await streamCompatibleChat({
+    baseUrl: 'https://provider.example.test/v1/',
+    apiKey: 'secret-token',
+    signal: controller.signal,
+    request: { model: 'test-model', system: 'Be safe', messages: [{ role: 'user', content: [{ type: 'text', text: 'hello' }] }], maxTokens: 50 },
+    fetchImpl: async (url, init) => {
+      captured = { url, init }
+      return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } })
+    },
+  })
+  assert.equal(captured.url, 'https://provider.example.test/v1/chat/completions')
+  assert.equal(captured.init.method, 'POST')
+  assert.equal(captured.init.headers.authorization, 'Bearer secret-token')
+  assert.equal(captured.init.signal, controller.signal)
+  assert.equal(JSON.parse(captured.init.body).model, 'test-model')
+  assert.deepEqual(result.content, [{ type: 'text', text: 'ok' }])
 })
