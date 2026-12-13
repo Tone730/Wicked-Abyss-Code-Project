@@ -1040,7 +1040,7 @@ function makeManagedPe({ invalidMetadata = false, badStream = false, badTables =
     bytes.write(name + '\0', cursor + 8, 'ascii')
     cursor += 8 + Math.ceil((name.length + 1) / 4) * 4
   }
-  stream('#~', badStream ? 0x2ff : 0x80, 256)
+  stream('#~', badStream ? 0x2ff : 0x80, 288)
   stream('#Strings', 0x200, 96)
   stream('#Blob', 0x260, 16)
   Buffer.from([0, 3, 0, 0, 1, 4, 0, 1, 1, 8, 5, 0, 1, 1, 0x1d, 8]).copy(bytes, root + 0x260)
