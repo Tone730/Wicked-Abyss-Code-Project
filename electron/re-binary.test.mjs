@@ -46,6 +46,62 @@ test('identifies ELF byte order and architecture from a bounded header', () => {
   }
 })
 
+function makeElf64WithGnuNotes() {
+  const bytes = Buffer.alloc(768)
+  bytes.set([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1])
+  bytes.writeUInt16LE(1, 16)
+  bytes.writeUInt16LE(62, 18)
+  bytes.writeUInt32LE(1, 20)
+  bytes.writeBigUInt64LE(64n, 40)
+  bytes.writeUInt16LE(64, 52)
+  bytes.writeUInt16LE(64, 58)
+  bytes.writeUInt16LE(3, 60)
+  bytes.writeUInt16LE(1, 62)
+  const names = Buffer.from('\0.shstrtab\0.note.gnu.build-id\0')
+  names.copy(bytes, 256)
+  const section = 128
+  bytes.writeUInt32LE(1, section) // .shstrtab
+  bytes.writeUInt32LE(3, section + 4)
+  bytes.writeBigUInt64LE(256n, section + 24)
+  bytes.writeBigUInt64LE(BigInt(names.length), section + 32)
+  const noteSection = 192
+  bytes.writeUInt32LE(11, noteSection) // .note.gnu.build-id
+  bytes.writeUInt32LE(7, noteSection + 4) // SHT_NOTE
+  bytes.writeBigUInt64LE(320n, noteSection + 24)
+  bytes.writeBigUInt64LE(60n, noteSection + 32)
+  // GNU build-id note: 4-byte owner, 20-byte identifier.
+  bytes.writeUInt32LE(4, 320)
+  bytes.writeUInt32LE(20, 324)
+  bytes.writeUInt32LE(3, 328)
+  bytes.write('GNU\0', 332, 'ascii')
+  Buffer.from('00112233445566778899aabbccddeeff00112233', 'hex').copy(bytes, 336)
+  // GNU ABI tag note: Linux 6.8.1.
+  bytes.writeUInt32LE(4, 356)
+  bytes.writeUInt32LE(16, 360)
+  bytes.writeUInt32LE(1, 364)
+  bytes.write('GNU\0', 368, 'ascii')
+  bytes.writeUInt32LE(0, 372)
+  bytes.writeUInt32LE(6, 376)
+  bytes.writeUInt32LE(8, 380)
+  bytes.writeUInt32LE(1, 384)
+  return bytes
+}
+
+test('extracts GNU ELF build ID and ABI tag from bounded SHT_NOTE metadata', () => {
+  const report = inspectElfMetadata(makeElf64WithGnuNotes())
+  assert.deepEqual(report.buildIds, ['00112233445566778899aabbccddeeff00112233'])
+  assert.deepEqual(report.abiTags, [{ os: 'Linux', major: 6, minor: 8, patch: 1 }])
+  assert.deepEqual(report.issues, [])
+})
+
+test('rejects truncated ELF note records without reading beyond the section', () => {
+  const bytes = makeElf64WithGnuNotes()
+  bytes.writeUInt32LE(0xffffffff, 320)
+  const report = inspectElfMetadata(bytes)
+  assert.ok(report.issues.some(issue => issue.includes('malformed or out-of-range note')))
+  assert.deepEqual(report.buildIds, [])
+})
+
 function makeElf64WithDynamicMetadata() {
   const bytes = Buffer.alloc(1024)
   bytes.set([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1])

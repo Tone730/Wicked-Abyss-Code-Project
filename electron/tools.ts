@@ -2666,6 +2666,8 @@ const inspectBinaryHeaderTool: Tool = {
         `ELF sections (${elf.sections.length}): ${elf.sections.join(', ') || 'none found'}`,
         `ELF shared-library dependencies (${elf.dependencies.length}): ${elf.dependencies.join(', ') || 'none found'}`,
         `ELF SONAME: ${elf.soname ?? 'not identified'}`,
+        `ELF GNU build IDs (${elf.buildIds.length}): ${elf.buildIds.join(', ') || 'not present'}`,
+        `ELF GNU ABI tags (${elf.abiTags.length}): ${elf.abiTags.map(tag => tag.os + ' ' + tag.major + '.' + tag.minor + '.' + tag.patch).join('; ') || 'not present'}`,
         `ELF RPATH entries (${elf.rpaths.length}): ${elf.rpaths.join(', ') || 'none found'}`,
         `ELF RUNPATH entries (${elf.runpaths.length}): ${elf.runpaths.join(', ') || 'none found'}`,
         `ELF symbols (${elf.symbols.length}): ${elf.symbols.map(symbol => `${symbol.name} [${symbol.binding} ${symbol.type}${symbol.defined ? '' : ', undefined'}]`).join(', ') || 'none found'}`,

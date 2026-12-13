@@ -547,8 +547,7 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
         1: 'CURSOR', 2: 'BITMAP', 3: 'ICON', 4: 'MENU', 5: 'DIALOG',
         6: 'STRING', 7: 'FONTDIR', 8: 'FONT', 9: 'ACCELERATOR', 10: 'RCDATA',
         11: 'MESSAGETABLE', 12: 'GROUP_CURSOR', 14: 'GROUP_ICON', 16: 'VERSION',
-         Manifest: 24,
-      } as Record<number, string>
+      }
       typeNames[24] = 'MANIFEST'
       const readResourceName = (raw: number): string | null => {
         if ((raw & 0x80000000) === 0) return String(raw & 0xffff)
@@ -681,6 +680,8 @@ export interface ElfMetadataReport {
   sections: string[]
   dependencies: string[]
   soname: string | null
+  buildIds: string[]
+  abiTags: Array<{ os: string; major: number; minor: number; patch: number }>
   rpaths: string[]
   runpaths: string[]
   symbols: Array<{ name: string; binding: string; type: string; defined: boolean }>
@@ -693,7 +694,7 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   maxItems = boundedItemLimit(maxItems)
   const report: ElfMetadataReport = {
-    isElf: false, sections: [], dependencies: [], soname: null, rpaths: [], runpaths: [], symbols: [], issues: [],
+    isElf: false, sections: [], dependencies: [], soname: null, buildIds: [], abiTags: [], rpaths: [], runpaths: [], symbols: [], issues: [],
     limitations: ['Static ELF section, symbol, and DT_NEEDED dependency metadata only; relocations, symbol versioning, DWARF, signatures, and runtime behavior are not analyzed. Stripped binaries may not contain a regular symbol table.'],
   }
   const issue = (message: string) => { if (report.issues.length < 32) report.issues.push(message) }
@@ -898,6 +899,50 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
       issue(`Dynamic section ${index} has no DT_NULL terminator.`)
     } else if (Math.floor(table.size / stride) > count) {
       issue('Dynamic dependency scan stopped at the configured item limit.')
+    }
+  }
+  // GNU build IDs and ABI tags provide useful static identity/provenance
+  // hints. Notes are metadata only; they are not treated as trusted signatures.
+  const abiNames: Record<number, string> = { 0: 'Linux', 1: 'GNU Hurd', 2: 'Solaris', 3: 'FreeBSD', 6: 'NetBSD' }
+  for (let index = 0; index < sections.length; index++) {
+    const section = sections[index]
+    if (!section || section.type !== 7) continue // SHT_NOTE
+    if (section.offset < 0 || section.offset + section.size > b.length) {
+      issue(`ELF note section ${index} is outside available file data.`)
+      continue
+    }
+    const end = section.offset + section.size
+    let at = section.offset
+    let noteCount = 0
+    while (at + 12 <= end && noteCount < maxItems) {
+      const nameSize = u32(at)
+      const descSize = u32(at + 4)
+      const noteType = u32(at + 8)
+      const nameStart = at + 12
+      const descStart = nameStart + Math.ceil(nameSize / 4) * 4
+      const next = descStart + Math.ceil(descSize / 4) * 4
+      if (nameSize > 4096 || descSize > 65536 || descStart > end || next > end || next <= at) {
+        issue(`ELF note section ${index} contains a malformed or out-of-range note.`)
+        break
+      }
+      const owner = nameSize ? b.toString('ascii', nameStart, nameStart + nameSize).replace(/\\0+$/, '') : ''
+      if (owner === 'GNU' && noteType === 3 && descSize > 0 && report.buildIds.length < maxItems) {
+        report.buildIds.push(b.subarray(descStart, descStart + descSize).toString('hex'))
+      } else if (owner === 'GNU' && noteType === 1 && descSize >= 16 && report.abiTags.length < maxItems) {
+        const os = u32(descStart)
+        report.abiTags.push({
+          os: abiNames[os] ?? `unknown (${os})`,
+          major: u32(descStart + 4),
+          minor: u32(descStart + 8),
+          patch: u32(descStart + 12),
+        })
+      }
+      noteCount++
+      at = next
+    }
+    if (at < end && noteCount >= maxItems) issue('ELF note scan stopped at the configured item limit.')
+    else if (at < end && end - at < 12) {
+      if (b.subarray(at, end).some(value => value !== 0)) issue(`ELF note section ${index} has trailing truncated data.`)
     }
   }
   const bindings: Record<number, string> = { 0: 'local', 1: 'global', 2: 'weak', 10: 'GNU-unique' }
