@@ -88,6 +88,8 @@ jobs:
         run: pnpm test:har-openapi
       - name: Verify offline OpenAPI structural validation
         run: pnpm test:openapi-validation
+      - name: Run read-only project inventory tests
+        run: pnpm test:project-inventory
       - name: Build renderer and Electron bundles
         run: pnpm build
   windows-installer:

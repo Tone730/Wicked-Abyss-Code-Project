@@ -26,7 +26,7 @@
     "test:reviewer-verdict": "node --experimental-strip-types --test electron/reviewer-verdict.test.mjs",
     "test:netcapture": "node --experimental-strip-types --test electron/netcapture.test.mjs src/studios/networkEvidence.test.mjs",
     "test:local-model": "node --experimental-strip-types --test electron/local-model-utils.test.mjs",
-    "test": "npm run test:reviewer-verdict && npm run test:reviewer-paths && npm run test:netcapture && npm run test:local-model && npm run test:model-library && npm run test:skills && npm run test:video-ascii && npm run test:subtitles && npm run test:game-assets && npm run test:game-project && npm run test:media-tools && npm run test:ascii-render && npm run test:re-case && npm run test:re-strings && npm run test:re-binary && npm run test:re-reconstruction && npm run test:studio-catalog && npm run test:ida-mcp-config && npm run test:api-anything && npm run test:har-openapi && npm run test:openapi-validation",
+    "test": "npm run test:reviewer-verdict && npm run test:reviewer-paths && npm run test:netcapture && npm run test:local-model && npm run test:model-library && npm run test:skills && npm run test:video-ascii && npm run test:subtitles && npm run test:game-assets && npm run test:game-project && npm run test:media-tools && npm run test:ascii-render && npm run test:re-case && npm run test:re-strings && npm run test:re-binary && npm run test:re-reconstruction && npm run test:studio-catalog && npm run test:ida-mcp-config && npm run test:api-anything && npm run test:har-openapi && npm run test:openapi-validation && npm run test:project-inventory",
     "test:model-library": "node --experimental-strip-types --test electron/model-library.test.mjs",
     "test:skills": "node --test electron/skills-catalog.test.mjs",
     "test:video-ascii": "node --experimental-strip-types --test electron/video-ascii.test.mjs",
@@ -46,7 +46,8 @@
     "test:ida-mcp-config": "node --experimental-strip-types --test electron/ida-mcp-config.test.mjs",
     "test:api-anything": "node --experimental-strip-types --test electron/api-anything-config.test.mjs",
     "test:har-openapi": "node --experimental-strip-types --test electron/har-openapi.test.mjs",
-    "test:openapi-validation": "node --experimental-strip-types --test electron/openapi-validation.test.mjs"
+    "test:openapi-validation": "node --experimental-strip-types --test electron/openapi-validation.test.mjs",
+    "test:project-inventory": "node --experimental-strip-types --test electron/project-inventory.test.mjs"
   },
   "dependencies": {
     "eventsource-parser": "4.1.2",
