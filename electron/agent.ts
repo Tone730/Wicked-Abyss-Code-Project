@@ -520,7 +520,7 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
   const chat = chats.load(chatId)
   if (!chat) throw new Error(tr('No se encontró el chat.', 'Chat not found.'))
   const settings = getSettings()
-  const apiKey = (settings.providerMode === 'openai-compatible' ? getProviderCredential('openai-compatible') : getApiKey()) ?? ''
+  const apiKey = (settings.providerMode === 'openai-compatible' ? getProviderCredential('openai-compatible') : settings.providerMode === 'anthropic' ? getProviderCredential('anthropic') : getApiKey()) ?? ''
 
   if (!chats.isSaved(chat.id)) chat.workspace = workspaceOf(settings)
   fs.mkdirSync(chat.workspace, { recursive: true })
