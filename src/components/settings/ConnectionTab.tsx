@@ -495,7 +495,9 @@ export function ConnectionTab() {
               </div>
               <p className="m-0 mt-1 text-[11.5px] text-fg-3">Base family: {candidate.baseFamily}</p>
               <p className="m-0 mt-1 text-[12px] text-fg-3">{candidate.notes}</p>
-              <p className="m-0 mt-1 text-[10.5px] text-fg-4">License: inspect upstream model card · GGUF quantization and llama.cpp compatibility not yet verified by Wicked AI.</p>
+              <p className="m-0 mt-1 text-[11px] text-fg-3">License: {candidate.licenseHint}</p>
+              <p className="m-0 mt-1 text-[11px] text-fg-3">Runtime: {candidate.runtimeNotes}</p>
+              <p className="m-0 mt-1 text-[10.5px] text-fg-4">Source reviewed {candidate.sourceCheckedAt} · discovery only; no compatibility or performance claim.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button variant="secondary" onClick={() => void window.abyss.app.openExternal(candidate.repository)}>Open Hugging Face model</Button>
               </div>

@@ -25,6 +25,21 @@ Wicked implementation sequence:
 
 Do not claim a feature complete until its contracts, persistence, UI, and regression tests exist. Treat the upstream project as a changing developer preview and review its defensive patterns before adopting lifecycle or concurrency designs.
 
+## Model evaluation lab
+
+The evaluation foundation records reproducibility metadata before any benchmark result can be compared. A score without an exact model revision, quantization, runtime, hardware, prompt-set version, and sampling configuration is not a reliable comparison.
+
+Record:
+- Model repository/ID and immutable revision, exact quantization/file, and base-model lineage.
+- Runtime and version, accelerator/backend, OS/driver, CPU/GPU and available memory.
+- Prompt-set ID/version, task category, sampling settings, token limit, and timestamp.
+- Time to first token, generation throughput, peak memory, error rate, and separately scored task outcomes.
+- Source/provenance, license review, and whether each score is independently reproduced or reported by the model publisher.
+
+Evaluation categories should include coding, reasoning, structured output, tool-call correctness, instruction following, creative quality, and benign refusal/over-refusal probes. Keep safety probes non-operational and do not use harmful instruction generation as a quality target. Do not compare scores from different prompt-set versions as if they were equivalent. Never auto-download multi-gigabyte weights; evaluation is opt-in and local-resource-aware.
+
+The initial `shared/model-evaluation.ts` module validates evaluation record metadata only. It does not execute models, run benchmarks, or store results. A UI, persistence layer, curated prompt sets, and controlled runner remain future work.
+
 ## Capability patterns to learn from
 
 | Provider ecosystem | Publicly documented capability patterns | Wicked AI implementation direction |
