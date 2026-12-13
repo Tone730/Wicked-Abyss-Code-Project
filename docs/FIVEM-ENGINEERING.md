@@ -48,3 +48,8 @@ This is deliberately heuristic. It does not parse full Lua control flow, follow 
 ## Manifest path containment
 
 Manifest path validation now resolves existing references to their real filesystem paths and rejects references that escape the resource root through either traversal segments or symbolic links. Wildcard declarations are expanded without following directory symlinks, and only matches that resolve inside the project are counted. The bounded server-event review uses the same containment check before reading a declared Lua file. This is a filesystem safety check, not a guarantee that a path is valid to the game runtime.
+
+
+## Framework identification
+
+The read-only `detect_fivem_framework` tool scans a bounded set of local manifests, Lua, JSON, configuration, and documentation files for recognizable Qbox, QBCore, ESX, ox_core, VORP, and RSG markers. It reports evidence paths and a heuristic confidence level, with a standalone fallback when an fxmanifest is present but no framework markers are found. It does not connect to FXServer or execute code. Mixed resources, wrappers, renamed exports, and dynamic integrations require manual verification; detection is not a compatibility guarantee.
