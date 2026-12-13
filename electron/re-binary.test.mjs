@@ -120,7 +120,7 @@ function makeElf32WithExtendedSectionNumbering() {
   // ELF32 section header zero: sh_size is the real count, sh_link the name table.
   bytes.writeUInt32LE(2, 128 + 20)
   bytes.writeUInt32LE(1, 128 + 24)
-  const names = Buffer.from('\\0.shstrtab\\0')
+  const names = Buffer.concat([Buffer.from([0]), Buffer.from('.shstrtab'), Buffer.from([0])])
   names.copy(bytes, 256)
   const section = 168
   bytes.writeUInt32LE(1, section)
@@ -160,7 +160,7 @@ function makeSectionlessElf32WithExtendedProgramCount() {
   bytes.writeUInt32LE(0, 96)
   bytes.writeUInt32LE(40, 100)
   bytes.writeUInt32LE(40, 104)
-  const strings = Buffer.from('\\0libelf32-extended.so\\0')
+  const strings = Buffer.concat([Buffer.from([0]), Buffer.from('libelf32-extended.so'), Buffer.from([0])])
   strings.copy(bytes, 0x200)
   const dynamic = [[5, 0x8048200], [10, strings.length], [1, 1], [0, 0]]
   dynamic.forEach(([tag, value], index) => {
