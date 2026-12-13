@@ -543,3 +543,29 @@ test('reports standalone only when an fxmanifest exists and no framework markers
   ])
   assert.deepEqual(detectFiveMFrameworks([{ path: 'README.md', source: 'plain project' }]), [])
 })
+
+
+test('FiveM framework detector ignores framework markers in Lua comments', () => {
+  const report = detectFiveMFrameworks([
+    { path: 'fxmanifest.lua', source: `fx_version 'cerulean'
+game 'gta5'
+-- dependency 'qbx_core'
+-- local core = exports['qb-core']:GetCoreObject()
+--[[
+local ESX = exports['es_extended']:getSharedObject()
+local player = Ox.GetPlayer(source)
+VORPcore.getUser(source)
+RSGCore = {}
+]]` },
+  ])
+  assert.deepEqual(report, [{
+    framework: 'standalone',
+    confidence: 'low',
+    evidence: ['fxmanifest.lua present; no recognized framework markers found'],
+  }])
+  const active = detectFiveMFrameworks([
+    { path: 'server/main.lua', source: `-- local QBCore = exports['qb-core']:GetCoreObject()
+local ESX = exports['es_extended']:getSharedObject()` },
+  ])
+  assert.deepEqual(active.map(item => item.framework), ['ESX'])
+})
