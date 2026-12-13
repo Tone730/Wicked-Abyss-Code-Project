@@ -156,6 +156,20 @@ export function ChatView() {
           {chat?.mode === 'build-plugin' && <WidgetAdd size={16} className="shrink-0 text-accent-light" />}
           <h1 className="m-0 truncate text-[13.5px] font-medium text-fg-2">{title}</h1>
         </div>
+        {chat?.taskProgress && chat.messages.length > 0 && (
+          <span
+            title={chat.taskProgress.checkpoint}
+            className={cx(
+              'hidden max-w-[220px] truncate rounded-full border px-2.5 py-1 text-[10.5px] font-medium sm:inline-flex',
+              chat.taskProgress.status === 'running' ? 'border-accent/40 bg-accent/10 text-accent-light'
+                : chat.taskProgress.status === 'failed' ? 'border-red-500/30 bg-red-500/10 text-red-300'
+                  : 'border-line-2 bg-elevated text-fg-3',
+            )}
+          >
+            {chat.taskProgress.status === 'running' ? 'Working · ' : chat.taskProgress.status === 'paused' ? 'Paused · ' : chat.taskProgress.status === 'failed' ? 'Needs attention · ' : 'Completed · '}
+            {chat.taskProgress.stepsCompleted} steps
+          </span>
+        )}
         <WorkspaceChip />
         <BrowserButton />
         <WindowControls />
