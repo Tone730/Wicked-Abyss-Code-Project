@@ -32,6 +32,7 @@ export interface WorkflowRunResult {
   readonly outputs: Readonly<Record<string, unknown>>;
   readonly errors: Readonly<Record<string, string>>;
   readonly events: readonly WorkflowEvent[];
+  readonly observerErrors: readonly string[];
 }
 
 function validateTasks(tasks: readonly WorkflowTask[]): Map<string, WorkflowTask> {
@@ -91,12 +92,18 @@ export async function runAgentWorkflow(
   const outputs: Record<string, unknown> = Object.create(null);
   const errors: Record<string, string> = Object.create(null);
   const events: WorkflowEvent[] = [];
+  const observerErrors: string[] = [];
   const active = new Map<string, Promise<void>>();
 
   const emit = (taskId: string, type: WorkflowEventType, message?: string) => {
     const event = Object.freeze({ sequence: events.length + 1, taskId, type, ...(message ? { message } : {}) });
     events.push(event);
-    options.onEvent?.(event);
+    try {
+      options.onEvent?.(event);
+    } catch (error) {
+      // Observability callbacks must never change task outcomes or break cleanup.
+      observerErrors.push(error instanceof Error ? error.message : String(error));
+    }
   };
 
   const settleSkipped = (task: WorkflowTask, reason: string) => {
@@ -197,5 +204,6 @@ export async function runAgentWorkflow(
     outputs: Object.freeze(outputs),
     errors: Object.freeze(errors),
     events: Object.freeze(events),
+    observerErrors: Object.freeze(observerErrors),
   });
 }

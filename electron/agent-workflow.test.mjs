@@ -80,3 +80,15 @@ test("emits stable, ordered workflow event sequence", async () => {
   assert.deepEqual(seen.map(event => event.sequence), [1, 2]);
   assert.deepEqual(seen.map(event => event.type), ["task-started", "task-succeeded"]);
 });
+
+
+test("isolates event observer failures from task execution", async () => {
+  const result = await runAgentWorkflow([{ id: "safe", run: () => "completed" }], {
+    onEvent: () => { throw new Error("observer unavailable"); },
+  });
+  assert.equal(result.status, "succeeded");
+  assert.equal(result.outputs.safe, "completed");
+  assert.equal(result.tasks.safe, "succeeded");
+  assert.equal(result.observerErrors.length, 2);
+  assert.ok(result.observerErrors.every(message => message === "observer unavailable"));
+});
