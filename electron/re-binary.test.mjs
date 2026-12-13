@@ -615,7 +615,37 @@ test('reports declared PE mitigation flags and writable-executable sections', ()
   assert.equal(report.mitigations.find(item => item.name === 'DEP / NX compatibility')?.enabled, true)
   assert.equal(report.mitigations.find(item => item.name === 'Control Flow Guard')?.enabled, true)
   assert.deepEqual(report.writableExecutableSections, ['.rdata'])
+  assert.equal(report.authenticode.status, 'not-present')
   assert.ok(report.limitations.some(item => item.includes('not verified')))
+})
+
+test('inspects bounded PE Authenticode certificate-table records without claiming trust', () => {
+  const bytes = makePeWithImports()
+  const pe = 0x80, optional = pe + 24
+  const directory = optional + 96
+  bytes.writeUInt32LE(16, optional + 92)
+  bytes.writeUInt32LE(0x580, directory + 4 * 8)
+  bytes.writeUInt32LE(16, directory + 4 * 8 + 4)
+  bytes.writeUInt32LE(16, 0x580)
+  bytes.writeUInt16LE(0x0200, 0x584)
+  bytes.writeUInt16LE(2, 0x586)
+  const report = inspectPeSecurityPosture(bytes)
+  assert.equal(report.authenticode.status, 'present')
+  assert.equal(report.authenticode.offset, 0x580)
+  assert.deepEqual(report.authenticode.records, [{ length: 16, revision: 0x0200, type: 2 }])
+  assert.ok(report.limitations.some(item => item.includes('signature trust')))
+})
+
+test('rejects malformed PE Authenticode certificate-table ranges and records', () => {
+  const bytes = makePeWithImports()
+  const pe = 0x80, optional = pe + 24, directory = optional + 96
+  bytes.writeUInt32LE(16, optional + 92)
+  bytes.writeUInt32LE(0x5f8, directory + 4 * 8)
+  bytes.writeUInt32LE(16, directory + 4 * 8 + 4)
+  assert.equal(inspectPeSecurityPosture(bytes).authenticode.status, 'invalid')
+  bytes.writeUInt32LE(0x580, directory + 4 * 8)
+  bytes.writeUInt32LE(16, 0x580)
+  assert.equal(inspectPeSecurityPosture(bytes).authenticode.status, 'invalid')
 })
 
 test('handles truncated and non-PE inputs in PE security posture inspection', () => {

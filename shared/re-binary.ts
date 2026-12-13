@@ -78,6 +78,7 @@ export interface PeSecurityPostureReport {
   mitigations: Array<{ name: string; enabled: boolean | null; detail: string }>
   sections: Array<{ name: string; readable: boolean; writable: boolean; executable: boolean; rawSize: number; virtualSize: number }>
   writableExecutableSections: string[]
+  authenticode: { status: 'present' | 'not-present' | 'invalid'; offset: number | null; size: number; records: Array<{ length: number; revision: number; type: number }> }
   issues: string[]
   limitations: string[]
 }
@@ -87,7 +88,7 @@ export function inspectPeSecurityPosture(bytes: Uint8Array): PeSecurityPostureRe
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const report: PeSecurityPostureReport = {
     isPe: false, subsystem: null, dllCharacteristics: null, mitigations: [], sections: [],
-    writableExecutableSections: [], issues: [],
+    writableExecutableSections: [], authenticode: { status: 'not-present', offset: null, size: 0, records: [] }, issues: [],
     limitations: ['Mitigation flags describe PE declarations only. Actual process policy, OS support, runtime memory protections, exploitability, and signature trust are not verified.'],
   }
   const issue = (value: string) => { if (report.issues.length < 24) report.issues.push(value) }
@@ -116,6 +117,43 @@ export function inspectPeSecurityPosture(bytes: Uint8Array): PeSecurityPostureRe
     ['Terminal Server aware', 0x8000, 'Image declares Terminal Services awareness.'],
   ] as const
   report.mitigations = entries.map(([name, mask, detail]) => ({ name, enabled: (flags & mask) !== 0, detail }))
+  // IMAGE_DIRECTORY_ENTRY_SECURITY is unusual: its address is a file offset,
+  // not an RVA. Inspect only bounded WIN_CERTIFICATE headers; never claim trust.
+  const directoryBase = optional + (magic === 0x20b ? 112 : 96)
+  const numberOffset = optional + (magic === 0x20b ? 108 : 92)
+  if (numberOffset + 4 <= optional + optionalSize && b.readUInt32LE(numberOffset) > 4 &&
+      directoryBase + 5 * 8 <= optional + optionalSize) {
+    const certOffset = b.readUInt32LE(directoryBase + 4 * 8)
+    const certSize = b.readUInt32LE(directoryBase + 4 * 8 + 4)
+    if (certOffset || certSize) {
+      report.authenticode.offset = certOffset
+      report.authenticode.size = certSize
+      if (!certOffset || certSize < 8 || certOffset > b.length || certSize > b.length - certOffset) {
+        report.authenticode.status = 'invalid'
+        issue('Authenticode certificate-table file range is invalid or truncated.')
+      } else {
+        let cursor = certOffset
+        const end = certOffset + certSize
+        let valid = true
+        while (cursor < end && report.authenticode.records.length < 32) {
+          if (end - cursor < 8) { valid = false; break }
+          const length = b.readUInt32LE(cursor)
+          const revision = b.readUInt16LE(cursor + 4)
+          const type = b.readUInt16LE(cursor + 6)
+          if (length < 8 || length > end - cursor) { valid = false; break }
+          report.authenticode.records.push({ length, revision, type })
+          const aligned = Math.ceil(length / 8) * 8
+          if (aligned > end - cursor) {
+            if (cursor + length === end) cursor = end
+            else { valid = false; break }
+          } else cursor += aligned
+        }
+        if (cursor !== end || report.authenticode.records.length === 32 && cursor < end) valid = false
+        report.authenticode.status = valid ? 'present' : 'invalid'
+        if (!valid) issue('Authenticode certificate-table records are malformed, incomplete, or exceed the inspection limit.')
+      }
+    }
+  }
   const table = optional + optionalSize
   if (sectionCount > 4096 || table > b.length || sectionCount * 40 > b.length - table) {
     issue('Section table is truncated or exceeds the parser limit.')
