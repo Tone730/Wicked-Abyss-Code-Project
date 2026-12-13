@@ -120,7 +120,7 @@ export function formatXaiUrlCitations(outputItems: Record<string, unknown>[]): s
         if (url.protocol !== 'https:') continue
         const href = url.toString().replaceAll('(', '%28').replaceAll(')', '%29').replaceAll(' ', '%20')
         const rawTitle = typeof annotation.title === 'string' ? annotation.title : url.hostname
-        const title = rawTitle.replace(/[\\[\\]\\\\\\r\\n]/gu, ' ').replace(/\\s+/gu, ' ').trim().slice(0, 180) || url.hostname
+        const title = rawTitle.replace(/[\[\]\\\r\n]/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, 180) || url.hostname
         if (!citations.has(href)) citations.set(href, title)
         if (citations.size >= 12) break
       }
