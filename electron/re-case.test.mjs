@@ -219,3 +219,33 @@ test('blocks dossier generation when case source provenance no longer matches', 
     await assert.rejects(fs.access(path.join(workspace, '.wicked/re-cases/sample-analysis/analysis.md')))
   })
 })
+
+
+test('captures a bounded reverse-engineering tool inventory in the case metadata', async () => {
+  await withWorkspace(async workspace => {
+    await invoke('create_re_case', {
+      id: 'tool-inventory', title: 'Tool inventory', source_path: 'sample.bin', summary: 'Record analysis environment.',
+    }, workspace)
+    const sourceBefore = await fs.readFile(path.join(workspace, 'sample.bin'))
+    const result = await invoke('capture_re_tool_inventory', { id: 'tool-inventory' }, workspace)
+    assert.match(result.text, /Captured reverse-engineering tool inventory/)
+    assert.match(result.text, /Executable presence only/)
+    const metadata = JSON.parse(await fs.readFile(path.join(workspace, '.wicked/re-cases/tool-inventory/case.json'), 'utf8'))
+    assert.equal(metadata.toolInventory.length, 1)
+    const snapshot = metadata.toolInventory[0]
+    assert.equal(snapshot.detectionOnly, true)
+    assert.ok(Number.isFinite(Date.parse(snapshot.capturedAt)))
+    assert.deepEqual(snapshot.tools.map(item => item.id), ['dnspyex', 'detect-it-easy', 'x64dbg', 'system-informer', 'binary-ninja', 'ghidra', 'ida'])
+    assert.ok(snapshot.tools.every(item => Array.isArray(item.limitations)))
+    assert.match(snapshot.safety, /No tool was launched/)
+    assert.deepEqual(await fs.readFile(path.join(workspace, 'sample.bin')), sourceBefore)
+  })
+})
+
+test('refuses to capture an inventory for a missing case', async () => {
+  await withWorkspace(async workspace => {
+    const result = await invoke('capture_re_tool_inventory', { id: 'missing-case' }, workspace)
+    assert.equal(result.isError, true)
+    assert.match(result.text, /case not found/i)
+  })
+})
