@@ -1060,6 +1060,7 @@ test('inspects CLR metadata root, streams, and managed table row counts without 
   assert.equal(report.runtimeVersion, '2.5')
   assert.equal(report.metadataVersion, 'v4.0.30319')
   assert.equal(report.entryPointToken, 0x06000001)
+  assert.equal(report.clrFlags, 1)
   assert.equal(report.metadataFlags, 0)
   assert.deepEqual(report.streams.map(stream => stream.name), ['#~', '#Strings', '#Blob'])
   assert.deepEqual(report.tableRowCounts, [
