@@ -293,7 +293,7 @@ export function auditRobloxScripts(source: string, file?: string): RobloxScriptA
       if (mutatesSensitiveState && acceptsNumericInput && !hasNumericBounds) {
         add(index + 1, 'roblox.remote.numeric-bounds', 'Sensitive remote logic references a numeric value but has no obvious range bound; reject NaN, negative, fractional, and out-of-policy values before applying rewards or state changes.')
       }
-      const hasRateLimit = /\\b(?:cooldown|rate[_-]?limit|lastRequest|lastAction|os\\.clock\\s*\\(|tick\\s*\\(|time\\s*\\()\\b/i.test(context)
+      const hasRateLimit = /\\b(?:cooldowns?|rate[_-]?limit|lastRequest|lastAction)\\b|(?:os\\.clock|tick|time)\\s*\\(/i.test(context)
       if (mutatesSensitiveState && !hasRateLimit) {
         add(index + 1, 'roblox.remote.rate-limit', 'Sensitive remote handler has no obvious per-player cooldown or rate-limit marker nearby; review spam, replay, and duplicate-action protections.')
       }
