@@ -27,4 +27,13 @@ test('defensive security studio describes available evidence workflow and explic
   assert.match(studio.launchPrompt, /YARA\/Sigma authoring.*unavailable/)
 })
 
-test('reverse engineering studio does not claim IDA launch or scripting integration before verification', () => { const studio = STUDIOS.find(item => item.id === 'reverse-engineering'); assert.ok(studio); assert.match(studio.launchPrompt, /read-only discovery helpers/); assert.match(studio.capabilities.join(' '), /launch and scripting adapters not yet verified/); })
+test('reverse engineering studio does not claim IDA launch or scripting integration before verification', () => { const studio = STUDIOS.find(item => item.id === 'reverse-engineering'); assert.ok(studio); assert.match(studio.launchPrompt, /read-only discovery helpers/); assert.match(studio.capabilities.join(' '), /opt-in official Hex-Rays IDA MCP connector preset/); })
+
+test('IDA MCP capability is described as opt-in and not a connected live adapter', () => {
+  const studio = STUDIOS.find(item => item.id === 'reverse-engineering')
+  assert.ok(studio)
+  assert.match(studio.capabilities.join(' '), /opt-in official Hex-Rays IDA MCP connector preset/)
+  assert.match(studio.capabilities.join(' '), /live analysis adapter requires user prerequisites/)
+  assert.match(studio.launchPrompt, /explicit opt-in/)
+  assert.match(studio.launchPrompt, /mcp_test succeeds/)
+})

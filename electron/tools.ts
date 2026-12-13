@@ -3191,7 +3191,7 @@ export const TOOLS: Tool[] = [
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
   remember, forget, listKnowledgeTool, usageStats, exportTraining,
-  mcpAdd, mcpList, mcpRemove, mcpTest, mcpTools, mcpCall,
+  mcpAdd, setupIdaMcp, mcpList, mcpRemove, mcpTest, mcpTools, mcpCall,
 ]
 
 export function findTool(name: string): Tool | undefined {
