@@ -1266,3 +1266,145 @@ export function inspectMachOMetadata(bytes: Uint8Array, maxItems = 256): MachOMe
   }
   return report
 }
+
+
+export interface DotNetMetadataReport {
+  isManaged: boolean
+  runtimeVersion: string | null
+  metadataVersion: string | null
+  metadataFlags: number | null
+  entryPointToken: number | null
+  streams: Array<{ name: string; offset: number; size: number }>
+  heapSizes: { strings: boolean; guid: boolean; blob: boolean } | null
+  tableRowCounts: Array<{ table: string; index: number; rows: number }>
+  issues: string[]
+  limitations: string[]
+}
+
+const DOTNET_TABLE_NAMES: Record<number, string> = {
+  0: 'Module', 1: 'TypeRef', 2: 'TypeDef', 3: 'FieldPtr', 4: 'Field', 5: 'MethodPtr',
+  6: 'MethodDef', 7: 'ParamPtr', 8: 'Param', 9: 'InterfaceImpl', 10: 'MemberRef',
+  11: 'Constant', 12: 'CustomAttribute', 13: 'FieldMarshal', 14: 'DeclSecurity',
+  15: 'ClassLayout', 16: 'FieldLayout', 17: 'StandAloneSig', 18: 'EventMap',
+  19: 'EventPtr', 20: 'Event', 21: 'PropertyMap', 22: 'PropertyPtr', 23: 'Property',
+  24: 'MethodSemantics', 25: 'MethodImpl', 26: 'ModuleRef', 27: 'TypeSpec',
+  28: 'ImplMap', 29: 'FieldRVA', 30: 'ENCLog', 31: 'ENCMap', 32: 'Assembly',
+  33: 'AssemblyProcessor', 34: 'AssemblyOS', 35: 'AssemblyRef', 36: 'AssemblyRefProcessor',
+  37: 'AssemblyRefOS', 38: 'File', 39: 'ExportedType', 40: 'ManifestResource',
+  41: 'NestedClass', 42: 'GenericParam', 43: 'MethodSpec', 44: 'GenericParamConstraint',
+  48: 'Document', 49: 'MethodDebugInformation', 50: 'LocalScope', 51: 'LocalVariable',
+  52: 'LocalConstant', 53: 'ImportScope', 54: 'StateMachineMethod', 55: 'CustomDebugInformation',
+}
+
+/** Inspect CLR/CLI metadata roots and table indexes from a PE image without loading managed code. */
+export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const report: DotNetMetadataReport = {
+    isManaged: false, runtimeVersion: null, metadataVersion: null, metadataFlags: null,
+    entryPointToken: null, streams: [], heapSizes: null, tableRowCounts: [], issues: [],
+    limitations: [
+      'Static CLR metadata-root inspection only. Method bodies, IL semantics, type signatures, attributes, resources, strong-name validity, ReadyToRun/native code, and runtime behavior are not analyzed.',
+      'Metadata table row counts are reported without decoding row schemas or resolving assembly/type references.',
+    ],
+  }
+  const issue = (message: string) => { if (report.issues.length < 24) report.issues.push(message) }
+  if (b.length < 64 || b[0] !== 0x4d || b[1] !== 0x5a) return report
+  const pe = b.readUInt32LE(0x3c)
+  if (pe > b.length - 24 || b.toString('binary', pe, pe + 4) !== 'PE\0\0') return report
+  const sectionCount = b.readUInt16LE(pe + 6)
+  const optionalSize = b.readUInt16LE(pe + 20)
+  const optional = pe + 24
+  if (optionalSize < 96 || optional > b.length - optionalSize) { issue('PE optional header is truncated.'); return report }
+  const magic = b.readUInt16LE(optional)
+  const is64 = magic === 0x20b
+  if (!is64 && magic !== 0x10b) { issue('Unsupported PE optional-header format.'); return report }
+  const directoryBase = optional + (is64 ? 112 : 96)
+  const numberOffset = optional + (is64 ? 108 : 92)
+  if (numberOffset + 4 > optional + optionalSize) { issue('PE data-directory count is unavailable.'); return report }
+  if (b.readUInt32LE(numberOffset) <= 14 || directoryBase + 15 * 8 > optional + optionalSize) return report
+  const clrRva = b.readUInt32LE(directoryBase + 14 * 8)
+  const clrSize = b.readUInt32LE(directoryBase + 14 * 8 + 4)
+  if (!clrRva && !clrSize) return report
+  report.isManaged = true
+  if (!clrRva || clrSize < 0x48) { issue('CLR data-directory entry is incomplete or smaller than the standard header.'); return report }
+  const sectionTable = optional + optionalSize
+  if (sectionCount > 4096 || sectionTable > b.length || sectionCount * 40 > b.length - sectionTable) {
+    issue('PE section table is truncated or exceeds parser limits.')
+    return report
+  }
+  const sizeOfHeaders = b.readUInt32LE(optional + 60)
+  const sections = Array.from({ length: sectionCount }, (_, index) => {
+    const at = sectionTable + index * 40
+    return { va: b.readUInt32LE(at + 12), virtualSize: b.readUInt32LE(at + 8), rawSize: b.readUInt32LE(at + 16), raw: b.readUInt32LE(at + 20) }
+  })
+  const mapRva = (rva: number, size: number): number | null => {
+    if (!Number.isSafeInteger(rva) || !Number.isSafeInteger(size) || rva < 0 || size < 0) return null
+    if (rva < sizeOfHeaders && size <= sizeOfHeaders - rva && rva <= b.length && size <= b.length - rva) return rva
+    const matches = sections.filter(section => {
+      const span = Math.max(section.virtualSize, section.rawSize)
+      return rva >= section.va && rva - section.va < span
+    })
+    if (matches.length !== 1) return null
+    const section = matches[0]!
+    const delta = rva - section.va
+    if (delta > section.rawSize || size > section.rawSize - delta) return null
+    const offset = section.raw + delta
+    return offset <= b.length && size <= b.length - offset ? offset : null
+  }
+  const clr = mapRva(clrRva, Math.min(clrSize, 0x48))
+  if (clr === null) { issue('CLR header RVA does not map unambiguously to available file data.'); return report }
+  const cb = b.readUInt32LE(clr)
+  if (cb < 0x48 || cb > clrSize || cb > b.length - clr) { issue('CLR header size is invalid or truncated.'); return report }
+  const metadataRva = b.readUInt32LE(clr + 8)
+  const metadataSize = b.readUInt32LE(clr + 12)
+  const flags = b.readUInt32LE(clr + 16)
+  report.metadataFlags = flags
+  report.entryPointToken = b.readUInt32LE(clr + 20)
+  if (!metadataRva || metadataSize < 20 || metadataSize > b.length) { issue('CLR metadata directory is absent or outside supported bounds.'); return report }
+  const root = mapRva(metadataRva, metadataSize)
+  if (root === null) { issue('CLR metadata RVA does not map unambiguously to available file data.'); return report }
+  if (b.readUInt32LE(root) !== 0x424a5342) { issue('CLR metadata root signature is not BSJB.'); return report }
+  const major = b.readUInt16LE(root + 4), minor = b.readUInt16LE(root + 6)
+  const versionLength = b.readUInt32LE(root + 12)
+  if (versionLength > 1024 || versionLength > metadataSize - 16) { issue('CLR metadata version string exceeds its bounded region.'); return report }
+  const versionEnd = root + 16 + versionLength
+  const versionBytes = b.subarray(root + 16, versionEnd)
+  const nul = versionBytes.indexOf(0)
+  report.runtimeVersion = b.toString('ascii', root + 4, root + 8) + ' (metadata header); version ' + b.toString('utf8', root + 16, nul >= 0 ? root + 16 + nul : versionEnd).replace(/[\x00-\x1f]/g, '')
+  report.metadataVersion = b.toString('utf8', root + 16, nul >= 0 ? root + 16 + nul : versionEnd).replace(/[\x00-\x1f]/g, '')
+  let cursor = root + 16 + Math.ceil(versionLength / 4) * 4
+  if (cursor > root + metadataSize - 4) { issue('CLR metadata stream header is truncated.'); return report }
+  report.metadataFlags = b.readUInt16LE(cursor)
+  const streamCount = b.readUInt16LE(cursor + 2)
+  cursor += 4
+  if (streamCount > 32) { issue('CLR metadata declares more than 32 streams.'); return report }
+  for (let index = 0; index < streamCount; index++) {
+    if (cursor + 9 > root + metadataSize) { issue('CLR metadata stream header is truncated.'); break }
+    const offset = b.readUInt32LE(cursor), size = b.readUInt32LE(cursor + 4)
+    const nameStart = cursor + 8
+    const nameEnd = b.indexOf(0, nameStart)
+    if (nameEnd < nameStart || nameEnd >= Math.min(nameStart + 32, root + metadataSize)) { issue('CLR metadata stream name is invalid or too long.'); break }
+    const name = b.toString('ascii', nameStart, nameEnd)
+    const headerSize = Math.ceil((nameEnd - nameStart + 1) / 4) * 4
+    cursor = nameStart + headerSize
+    if (offset > metadataSize || size > metadataSize - offset) { issue('CLR metadata stream ' + name + ' exceeds metadata-root bounds.'); continue }
+    report.streams.push({ name, offset, size })
+  }
+  const tables = report.streams.find(stream => stream.name === '#~' || stream.name === '#-')
+  if (!tables) { issue('CLR metadata has no #~ or #- tables stream.'); return report }
+  if (tables.size < 24) { issue('CLR metadata tables stream is truncated.'); return report }
+  const tableAt = root + tables.offset
+  const heapFlags = b[tableAt + 6] ?? 0
+  report.heapSizes = { strings: (heapFlags & 1) !== 0, guid: (heapFlags & 2) !== 0, blob: (heapFlags & 4) !== 0 }
+  const valid = b.readBigUInt64LE(tableAt + 8)
+  let rowCursor = tableAt + 24
+  for (let index = 0; index < 64; index++) {
+    if ((valid & (1n << BigInt(index))) === 0n) continue
+    if (rowCursor + 4 > tableAt + tables.offset + tables.size) { issue('CLR metadata row-count array is truncated.'); break }
+    const rows = b.readUInt32LE(rowCursor)
+    rowCursor += 4
+    report.tableRowCounts.push({ table: DOTNET_TABLE_NAMES[index] ?? 'Table' + index, index, rows })
+  }
+  if (rowCursor > tableAt + tables.offset + tables.size) issue('CLR metadata tables header exceeds its stream bounds.')
+  return report
+}
