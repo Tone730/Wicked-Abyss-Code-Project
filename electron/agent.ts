@@ -536,8 +536,10 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
     let fixRounds = 0
     let changed = false
     let tight = false
+    let stepLimitReached = false
     for (let step = 0; ; step++) {
       if (step >= MAX_STEPS) {
+        stepLimitReached = true
         addNotice(chat, emit, {
           type: 'error',
           afterIndex: chat.messages.length - 1,
@@ -662,9 +664,10 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
       changed = false
     }
     if (chat.taskProgress) {
-      chat.taskProgress.status = run.controller.signal.aborted ? 'paused' : 'completed'
+      chat.taskProgress.status = run.controller.signal.aborted || stepLimitReached ? 'paused' : 'completed'
       chat.taskProgress.updatedAt = Date.now()
       if (chat.taskProgress.status === 'completed') chat.taskProgress.checkpoint = 'Agent turn completed.'
+      else if (stepLimitReached) chat.taskProgress.checkpoint = 'Step limit reached; continue in this conversation to resume from preserved history.'
       chats.save(chat)
     }
   } catch (error) {
