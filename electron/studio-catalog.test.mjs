@@ -48,3 +48,11 @@ test('API Engineering studio is experimental and accurately separates bundled gu
   assert.match(studio.launchPrompt, /Treat captures as secrets/)
   assert.match(studio.launchPrompt, /do not claim optional CLIs are installed/)
 })
+
+test('API Engineering advertises native offline HAR conversion with explicit redaction', () => {
+  const studio = STUDIOS.find(item => item.id === 'api-engineering')
+  assert.ok(studio)
+  assert.match(studio.capabilities.join(' '), /Native offline HAR-to-OpenAPI/)
+  assert.match(studio.launchPrompt, /har_to_openapi/)
+  assert.match(studio.launchPrompt, /without replaying requests/)
+})

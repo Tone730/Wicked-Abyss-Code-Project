@@ -23,6 +23,7 @@ import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, pars
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
 import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjLod, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, parseMtlTexturePath, inspectTextureImage, transformObjUvs, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 import { inspectGameProjectManifest } from '../shared/game-project'
+import { analyzeHarToOpenApi } from '../shared/har-openapi'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -3185,8 +3186,59 @@ const listNetworkInvestigationCases: Tool = {
   },
 }
 
+
+const harToOpenApi: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'har_to_openapi',
+    description: 'Convert a local HAR 1.2 capture into a conservative OpenAPI 3.0.3 draft inside the current workspace. Metadata only: never replays requests or copies cookies, authorization values, request bodies, or response samples. Review the draft before generating clients or making calls.',
+    input_schema: { type: 'object', properties: {
+      har_path: { type: 'string', description: 'Path to a HAR file inside the current workspace.' },
+      output_path: { type: 'string', description: 'New JSON output path inside the workspace, e.g. api/openapi.draft.json.' },
+      title: { type: 'string', description: 'Optional API title.' },
+      overwrite: { type: 'boolean', description: 'Set true only when intentionally replacing an existing draft.' },
+    }, required: ['har_path', 'output_path'], additionalProperties: false },
+  },
+  paths: (input, workspace) => [resolvePath(str(input, 'har_path'), workspace), resolvePath(str(input, 'output_path'), workspace)],
+  async run(input, ctx) {
+    const sourcePath = resolvePath(str(input, 'har_path'), ctx.workspace)
+    const outputPath = resolvePath(str(input, 'output_path'), ctx.workspace)
+    const workspaceReal = await fs.promises.realpath(ctx.workspace)
+    if (!isInside(sourcePath, ctx.workspace) || !isInside(outputPath, ctx.workspace)) throw new ToolError('HAR input and OpenAPI output must stay inside the current workspace.')
+    const sourceReal = await fs.promises.realpath(sourcePath)
+    if (!isInside(sourceReal, workspaceReal)) throw new ToolError('HAR input resolves outside the workspace.')
+    const sourceStat = await fs.promises.stat(sourceReal)
+    if (!sourceStat.isFile() || sourceStat.size > 25 * 1024 * 1024) throw new ToolError('HAR input must be a regular file no larger than 25 MiB.')
+    const raw = await fs.promises.readFile(sourceReal, 'utf8')
+    let parsed: unknown
+    try { parsed = JSON.parse(raw) } catch { throw new ToolError('HAR file is not valid JSON.') }
+    let analysis
+    try { analysis = analyzeHarToOpenApi(parsed, str(input, 'title', false) || path.basename(sourcePath, path.extname(sourcePath))) }
+    catch (error) { throw new ToolError(error instanceof Error ? error.message : String(error)) }
+    const parent = path.dirname(outputPath)
+    if (!isInside(parent, ctx.workspace)) throw new ToolError('OpenAPI output directory must stay inside the workspace.')
+    await fs.promises.mkdir(parent, { recursive: true })
+    const parentReal = await fs.promises.realpath(parent)
+    if (!isInside(parentReal, workspaceReal)) throw new ToolError('OpenAPI output directory resolves outside the workspace.')
+    const existing = await fs.promises.lstat(outputPath).catch(() => null)
+    if (existing?.isSymbolicLink() || (existing && !existing.isFile())) throw new ToolError('OpenAPI output must be a regular file, not a symlink or directory.')
+    const overwrite = input.overwrite === true
+    await writeTextAtomically(outputPath, JSON.stringify(analysis.spec, null, 2) + '\\n', overwrite)
+    return { text: [
+      'OpenAPI draft generated: ' + outputPath,
+      'HAR entries read: ' + analysis.entriesRead,
+      'Operations: ' + analysis.operations,
+      'Origins: ' + (analysis.hosts.join(', ') || 'none'),
+      'Skipped entries: ' + analysis.skipped,
+      ...analysis.warnings.map(warning => 'Warning: ' + warning),
+      'Security: no request replay; credentials, cookies, request bodies, and response samples are not exported.',
+      'Next: inspect and complete schemas, auth, pagination, error responses, and write-operation approval before using this draft.',
+    ].join('\\n') }
+  },
+}
+
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, saveNetworkInvestigationCase, listNetworkInvestigationCases,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
