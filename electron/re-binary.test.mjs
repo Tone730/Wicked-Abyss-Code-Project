@@ -999,7 +999,7 @@ function makeManagedPe({ invalidMetadata = false, badStream = false } = {}) {
   const section = optional + optionalSize, raw = 0x200
   bytes.write('MZ', 0, 'ascii')
   bytes.writeUInt32LE(pe, 0x3c)
-  bytes.write('PE\\0\\0', pe, 'binary')
+  bytes.write('PE\0\0', pe, 'binary')
   bytes.writeUInt16LE(0x014c, pe + 4)
   bytes.writeUInt16LE(1, pe + 6)
   bytes.writeUInt16LE(optionalSize, pe + 20)
@@ -1027,7 +1027,7 @@ function makeManagedPe({ invalidMetadata = false, badStream = false } = {}) {
   bytes.writeUInt16LE(1, root + 4)
   bytes.writeUInt16LE(1, root + 6)
   bytes.writeUInt32LE(0, root + 8)
-  const version = Buffer.from('v4.0.30319\\0\\0')
+  const version = Buffer.from('v4.0.30319\0\0')
   bytes.writeUInt32LE(version.length, root + 12)
   version.copy(bytes, root + 16)
   let cursor = root + 16 + Math.ceil(version.length / 4) * 4
@@ -1037,7 +1037,7 @@ function makeManagedPe({ invalidMetadata = false, badStream = false } = {}) {
   const stream = (name, offset, size) => {
     bytes.writeUInt32LE(offset, cursor)
     bytes.writeUInt32LE(size, cursor + 4)
-    bytes.write(name + '\\0', cursor + 8, 'ascii')
+    bytes.write(name + '\0', cursor + 8, 'ascii')
     cursor += 8 + Math.ceil((name.length + 1) / 4) * 4
   }
   stream('#~', badStream ? 0x1ff : 0x80, 44)
