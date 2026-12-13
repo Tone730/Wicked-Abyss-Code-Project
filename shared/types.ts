@@ -151,6 +151,7 @@ export type ApprovalDecision = 'allow' | 'allow-chat' | 'deny'
 
 export type AgentEvent =
   | { type: 'busy'; chatId: string; busy: boolean }
+  | { type: 'task-progress'; chatId: string; progress: TaskProgress }
   | { type: 'message'; chatId: string; index: number; message: StoredMessage }
   | { type: 'stream-start'; chatId: string }
   | { type: 'stream-block'; chatId: string; index: number; block: ContentBlock }
