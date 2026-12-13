@@ -69,6 +69,8 @@ jobs:
 
       - name: Run capability-aware provider routing tests
         run: pnpm test:provider-routing
+      - name: Run xAI Grok provider tests
+        run: pnpm test:xai-provider
       - name: Run native Gemini provider tests
         run: pnpm test:gemini-provider
       - name: Run OpenAI-compatible provider mapping tests

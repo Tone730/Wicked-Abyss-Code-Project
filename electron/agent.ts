@@ -22,6 +22,7 @@ import { startTaskProgress, advanceTaskProgress, finishTaskProgress } from '../s
 import { ApiError, streamAnthropicMessage, streamMessage, type MessageRequest, type MessageResult, type StreamHandlers, type WireMessage } from './deepseek'
 import { streamCompatibleChat } from './provider-compat'
 import { streamGemini } from './gemini-provider'
+import { streamXaiChat, DEFAULT_XAI_MODEL } from './xai-provider'
 import { getProviderCredential } from './provider-credentials'
 import { tr } from './i18n'
 import { isLocal } from './local'
@@ -55,12 +56,13 @@ async function streamAgentProvider(apiKey: string, req: MessageRequest, signal: 
   const credential = getProviderCredential(isXai ? 'xai' : 'openai-compatible')
   if (!credential) throw new ApiError(isXai ? 'Connect xAI Grok in Settings → Connection.' : 'Connect an OpenAI-compatible provider in Settings → Connection.', 'AUTH')
   let textStarted = false
+  if (isXai) return streamXaiChat({ apiKey: credential, signal, request: { model: settings.xaiModel ?? DEFAULT_XAI_MODEL, system: req.system, messages: req.messages, tools: req.tools, maxTokens: req.maxTokens }, onTextDelta(delta) { if (!textStarted) { textStarted = true; handlers.onBlockStart?.(0, { type: 'text', text: '' }) } handlers.onDelta?.(0, delta) } })
   return streamCompatibleChat({
-    baseUrl: isXai ? 'https://api.x.ai/v1' : settings.compatibleBaseUrl ?? 'https://api.openai.com/v1',
+    baseUrl: settings.compatibleBaseUrl ?? 'https://api.openai.com/v1',
     apiKey: credential,
     signal,
     request: {
-      model: isXai ? settings.xaiModel ?? 'grok-4.7' : settings.compatibleModel ?? 'gpt-4o-mini',
+      model: settings.compatibleModel ?? 'gpt-4o-mini',
       system: req.system,
       messages: req.messages,
       tools: req.tools,

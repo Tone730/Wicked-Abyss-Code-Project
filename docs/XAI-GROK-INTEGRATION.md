@@ -1,0 +1,26 @@
+# xAI Grok integration
+
+Wicked AI includes a dedicated xAI connection profile. It stores the xAI key in the existing encrypted provider credential vault and routes requests to the fixed official API origin, `https://api.x.ai/v1`.
+
+## Current implementation
+
+- Uses xAI's OpenAI-compatible Chat Completions endpoint at `/chat/completions`.
+- Default model identifier: `grok-4.7`; model IDs can be changed in Connection settings.
+- Reuses the tested OpenAI-compatible streaming, tool-call, abort, and credential-redaction transport.
+- The xAI origin is fixed in the adapter; the UI cannot redirect the xAI bearer key to a custom endpoint.
+- Image messages are passed through the common compatible request mapper.
+- Keys are encrypted by the app's OS-backed credential vault and never sent to the renderer.
+
+## Not yet implemented
+
+The separate xAI Responses API is not yet the active transport. Consequently this profile does not yet expose Responses-specific events or built-in live web/X search tools. Image/video generation, voice/realtime, and file/collection endpoints are also separate capabilities and are not implied by connecting a Grok chat model.
+
+## Verification
+
+The adapter has mock-transport tests for the official endpoint, bearer authorization, model mapping, response streaming, and invalid model rejection. A real xAI account/key is required for an end-to-end provider test; no live account request is performed by CI.
+
+## References
+
+- [xAI API quickstart](https://docs.grok.com/developers/quickstart)
+- [xAI API overview](https://docs.grok.com/overview)
+- [Grok API chat and tool calling](https://grok.com/product/api/chat)
