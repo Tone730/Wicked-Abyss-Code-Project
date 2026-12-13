@@ -61,6 +61,10 @@ The read-only `detect_fivem_framework` tool scans a bounded set of local manifes
 - Static analysis only: it does not resolve dynamic dependencies, server.cfg ordering, runtime exports, conditional manifest logic, or actual server availability. It never connects to a FiveM/RedM server or changes files.
 
 
+## Event source lifetime review
+
+The server-event audit also flags a handler that appears to read the global `source` after a `Wait(...)` or `await` yield. FiveM documents that the global event source is only guaranteed during the initial event call; capture it into a local variable before yielding and use that captured value afterward. This is a bounded text heuristic, not full Lua control-flow analysis, so inspect the complete handler.
+
 ## Sensitive event input and abuse review
 
 The FiveM server-event heuristic additionally flags state-changing event contexts that appear to use client-provided numeric values without an obvious conversion/range check, and sensitive mutations without a recognizable cooldown/rate-limit marker. These are review prompts only: the scanner does not infer the full handler boundary or Lua control flow, and framework wrappers or helper functions can hide protections. Confirm checks on every execution path, enforce server-derived identity and authoritative prices/inventory, and add idempotency where repeated requests could duplicate effects.

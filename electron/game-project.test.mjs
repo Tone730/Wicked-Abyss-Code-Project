@@ -328,6 +328,27 @@ end)
   assert.ok(!report.findings.some(item => item.message.includes('cooldown or rate-limit')))
 })
 
+test('FiveM event review flags global source reads after a yield', () => {
+  const unsafe = auditFiveMServerEvents(`
+RegisterNetEvent('player:lookup')
+AddEventHandler('player:lookup', function()
+  Wait(100)
+  local playerName = GetPlayerName(source)
+end)
+`)
+  assert.ok(unsafe.findings.some(item => item.message.includes('global source after Wait/await')))
+
+  const safe = auditFiveMServerEvents(`
+RegisterNetEvent('player:lookup')
+AddEventHandler('player:lookup', function()
+  local playerSource = source
+  Wait(100)
+  local playerName = GetPlayerName(playerSource)
+end)
+`)
+  assert.ok(!safe.findings.some(item => item.message.includes('global source after Wait/await')))
+})
+
 test('FiveM server event review recognizes obvious authorization guards and ignores comments', () => {
   const report = auditFiveMServerEvents(`
 -- RegisterNetEvent('comment:fake')
