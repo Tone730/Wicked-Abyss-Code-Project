@@ -23,6 +23,9 @@ export function ConnectionTab() {
   const [anthropicKey, setAnthropicKey] = useState('')
   const [anthropicModel, setAnthropicModel] = useState('claude-sonnet-4-5')
   const [anthropicSaving, setAnthropicSaving] = useState(false)
+  const [geminiKey, setGeminiKey] = useState('')
+  const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash')
+  const [geminiSaving, setGeminiSaving] = useState(false)
   const [show, setShow] = useState(false)
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -50,8 +53,9 @@ export function ConnectionTab() {
       setCompatibleBaseUrl(settings.compatibleBaseUrl ?? 'https://api.openai.com/v1')
       setCompatibleModel(settings.compatibleModel ?? 'gpt-4o-mini')
       setAnthropicModel(settings.anthropicModel ?? 'claude-sonnet-4-5')
+      setGeminiModel(settings.geminiModel ?? 'gemini-2.5-flash')
     }
-  }, [settings?.compatibleBaseUrl, settings?.compatibleModel])
+  }, [settings?.compatibleBaseUrl, settings?.compatibleModel, settings?.anthropicModel, settings?.geminiModel])
   useEffect(() => window.abyss.local.onDownloadProgress(progress => {
     setDownloadProgress(current => ({ ...current, [progress.modelId]: progress }))
   }), [])
@@ -173,6 +177,8 @@ export function ConnectionTab() {
     catch (cause) { toast('error', cause instanceof Error ? cause.message : String(cause)) }
   }
 
+  const saveGeminiProvider = async () => { setGeminiSaving(true); try { setSettingsView(await window.abyss.key.setGemini({ key: geminiKey, model: geminiModel })); setGeminiKey(''); toast('ok', 'Gemini connected. New chats will use Gemini.') } catch (cause) { toast('error', cause instanceof Error ? cause.message : String(cause)) } finally { setGeminiSaving(false) } }
+  const clearGeminiProvider = async () => { try { setSettingsView(await window.abyss.key.clearGemini()); setGeminiKey(''); toast('ok', 'Gemini disconnected.') } catch (cause) { toast('error', cause instanceof Error ? cause.message : String(cause)) } }
   const showForm = editing
 
   return (
@@ -334,7 +340,19 @@ export function ConnectionTab() {
 
       <div className="rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-5">
         <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0"><p className="m-0 text-[13.5px] font-semibold text-fg">Anthropic Claude · Native API</p><p className="m-0 mt-1 text-[12px] text-fg-3">Direct Claude Messages API connection with streaming and native tool calls.</p></div>
+          <div className="rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0"><p className="m-0 text-[13.5px] font-semibold text-fg">Google Gemini · Native API</p><p className="m-0 mt-1 text-[12px] text-fg-3">Direct Gemini streaming API with image input and function calling.</p></div>
+          {settings.providerMode === "gemini" && settings.connected ? <Badge tone="ok">Active · {settings.keyHint ? "••••" + settings.keyHint : "Connected"}</Badge> : <Badge tone="neutral">Not active</Badge>}
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="text-[11px] text-fg-3">Gemini model identifier<input value={geminiModel} onChange={e => setGeminiModel(e.target.value)} placeholder="gemini-2.5-flash" spellCheck={false} className="mt-1 h-10 w-full rounded-lg border border-line-2 bg-canvas px-3 text-[12px] text-fg outline-none focus:border-accent" /></label>
+          <label className="text-[11px] text-fg-3">Google AI API key<input type="password" value={geminiKey} onChange={e => setGeminiKey(e.target.value)} placeholder="AIza..." autoComplete="off" spellCheck={false} className="mt-1 h-10 w-full rounded-lg border border-line-2 bg-canvas px-3 font-mono text-[12px] text-fg outline-none focus:border-accent" /></label>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2"><Button variant="primary" disabled={!geminiKey.trim() || !geminiModel.trim() || geminiSaving} onClick={() => void saveGeminiProvider()}>{geminiSaving ? <><Spinner size={13} /> Saving</> : "Save and use Gemini"}</Button>{settings.providerMode === "gemini" && settings.connected && <Button variant="danger" onClick={() => void clearGeminiProvider()}>Disconnect Gemini</Button>}</div>
+        <p className="m-0 mt-2 text-[10.5px] text-fg-4">The API key is encrypted with your operating system account. Google AI API access and billing are managed by Google.</p>
+      </div>
+      <div className="min-w-0"><p className="m-0 text-[13.5px] font-semibold text-fg">Anthropic Claude · Native API</p><p className="m-0 mt-1 text-[12px] text-fg-3">Direct Claude Messages API connection with streaming and native tool calls.</p></div>
           {settings.providerMode === 'anthropic' && settings.connected ? <Badge tone="ok">Active · {settings.keyHint ? '••••' + settings.keyHint : 'Connected'}</Badge> : <Badge tone="neutral">Not active</Badge>}
         </div>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
