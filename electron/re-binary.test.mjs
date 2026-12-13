@@ -1043,7 +1043,7 @@ function makeManagedPe({ invalidMetadata = false, badStream = false, badTables =
   stream('#~', badStream ? 0x2ff : 0x80, 256)
   stream('#Strings', 0x200, 96)
   stream('#Blob', 0x260, 16)
-  Buffer.from([0, 3, 0, 0, 1, 4, 0, 1, 1, 8]).copy(bytes, root + 0x260)
+  Buffer.from([0, 3, 0, 0, 1, 4, 0, 1, 1, 8, 5, 0, 1, 1, 0x1d, 8]).copy(bytes, root + 0x260)
   const tables = root + 0x80
   bytes.writeUInt32LE(0, tables)
   bytes[tables + 4] = 2
@@ -1076,7 +1076,7 @@ function makeManagedPe({ invalidMetadata = false, badStream = false, badTables =
     bytes.writeUInt16LE(0, row + 4)
     bytes.writeUInt16LE(6, row + 6)
     bytes.writeUInt16LE([14, 19, 23][index % 3], row + 8)
-    bytes.writeUInt16LE(badSignature && index === 0 ? 0xffff : (index === 1 ? 5 : 1), row + 10)
+    bytes.writeUInt16LE(badSignature && index === 0 ? 0xffff : (index === 1 ? 5 : (index === 2 ? 10 : 1)), row + 10)
     bytes.writeUInt16LE(1, row + 12)
     row += 14
   }
@@ -1123,6 +1123,7 @@ test('inspects CLR metadata root, streams, and managed table row counts without 
   assert.equal(report.methodDefinitions[0].rva, 0x2000)
   assert.deepEqual(report.methodDefinitions[0].signature, { callingConvention: 'default', genericParameterCount: 0, parameterCount: 0, returnType: 'void', parameterTypes: [], complete: true })
   assert.deepEqual(report.methodDefinitions[1].signature, { callingConvention: 'default', genericParameterCount: 0, parameterCount: 1, returnType: 'void', parameterTypes: ['int32'], complete: true })
+  assert.deepEqual(report.methodDefinitions[2].signature?.parameterTypes, ['int32[]'])
   assert.deepEqual(report.assemblyIdentity, { name: 'DemoAssembly', version: '1.2.3.4', culture: '', flags: 0, hashAlgorithm: 0x8004, publicKeyBlobIndex: 0 })
   assert.deepEqual(report.assemblyReferences.map(item => [item.name, item.version]), [['System.Runtime', '8.0.0.0'], ['mscorlib', '4.0.0.0']])
   assert.equal(report.issues.length, 0)
