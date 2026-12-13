@@ -776,8 +776,21 @@ export function inspectMachOMetadata(bytes: Uint8Array, maxItems = 256): MachOMe
         continue
       }
       const offset = Number(offsetValue), size = Number(sizeValue)
+      const alignment = read32(at + (fat.wide ? 24 : 16))
+      if (alignment > (fat.wide ? 63 : 31)) {
+        issue(`Fat Mach-O slice ${index} declares an unsupported alignment exponent.`)
+        continue
+      }
+      if (fat.wide && read32(at + 28) !== 0) {
+        issue(`Fat Mach-O slice ${index} has a nonzero reserved field.`)
+        continue
+      }
       if (size < 4 || offset < 8 + count * stride || offset > b.length || size > b.length - offset) {
         issue(`Fat Mach-O slice ${index} is outside available file data.`)
+        continue
+      }
+      if (BigInt(offset) % (1n << BigInt(alignment)) !== 0n) {
+        issue(`Fat Mach-O slice ${index} does not satisfy its declared alignment.`)
         continue
       }
       const end = offset + size
@@ -785,8 +798,20 @@ export function inspectMachOMetadata(bytes: Uint8Array, maxItems = 256): MachOMe
         issue(`Fat Mach-O slice ${index} overlaps another architecture slice.`)
         continue
       }
+      const sliceBytes = b.subarray(offset, end)
+      const sliceMagic = sliceBytes.length >= 4 ? sliceBytes.readUInt32BE(0) : 0
+      const thinLittle = sliceMagic === 0xcefaedfe || sliceMagic === 0xcffaedfe
+      if (![0xfeedface, 0xcefaedfe, 0xfeedfacf, 0xcffaedfe].includes(sliceMagic) || sliceBytes.length < 8) {
+        issue(`Fat Mach-O slice ${index} does not contain a supported thin Mach-O image.`)
+        continue
+      }
+      const thinCpu = thinLittle ? sliceBytes.readUInt32LE(4) : sliceBytes.readUInt32BE(4)
+      if (thinCpu !== cpu) {
+        issue(`Fat Mach-O slice ${index} CPU type does not match its architecture-table entry.`)
+        continue
+      }
       ranges.push({ start: offset, end })
-      const metadata = inspectMachOMetadata(b.subarray(offset, end), maxItems)
+      const metadata = inspectMachOMetadata(sliceBytes, maxItems)
       if (!metadata.isMachO || metadata.fileType === 'universal/fat Mach-O container') {
         issue(`Fat Mach-O slice ${index} does not contain a supported thin Mach-O image.`)
         continue
