@@ -31,6 +31,12 @@ Do not claim a feature complete until its contracts, persistence, UI, and regres
 
 This is a lifecycle foundation only. It does not load arbitrary user JavaScript, execute plugin code in the Electron main process, persist permission grants, or provide a renderer-facing plugin manager. User-authored extensions must remain isolated behind a separate sandbox and approval boundary. The registry must be integrated with the tool dispatcher and durable permission store before third-party plugins are enabled in production.
 
+## Multi-agent workflow scheduler foundation
+
+`shared/agent-workflow.ts` adds a deterministic DAG scheduler for named agent phases and bounded parallel branches. It validates dependencies and cycles, passes dependency outputs to downstream tasks, records ordered lifecycle events, continues independent branches after a failure, skips blocked dependents, and propagates cancellation through an `AbortSignal`. Concurrency is bounded to 1–32 tasks.
+
+This is an orchestration primitive, not yet a persistent multi-agent product workflow: task definitions are supplied by the host, event history is in-memory, and no agent model calls or tools are started by this module. Production integration still needs durable session events, per-agent tool scopes, explicit approval gates, and recovery across app restarts.
+
 ## Model evaluation lab
 
 The evaluation foundation records reproducibility metadata before any benchmark result can be compared. A score without an exact model revision, quantization, runtime, hardware, prompt-set version, and sampling configuration is not a reliable comparison.

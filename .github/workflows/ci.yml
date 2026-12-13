@@ -56,6 +56,8 @@ jobs:
         run: pnpm test:model-evaluation
       - name: Run trusted plugin lifecycle tests
         run: pnpm test:plugin-runtime
+      - name: Run multi-agent workflow scheduler tests
+        run: pnpm test:agent-workflow
       - name: Run bundled creative skills catalogue tests
         run: pnpm test:skills
       - name: Run video-to-ASCII conversion tests
