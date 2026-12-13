@@ -153,7 +153,7 @@ export function auditFiveMManifest(source: string): FiveMManifestAudit {
     declarations.set(name, values)
   }
   const valueOf = (name: string) => {
-    const line = code.split(/\r?\n/).find(entry => new RegExp('^\s*' + name + '\s+', 'i').test(entry))
+    const line = code.split(/\r?\n/).find(entry => entry.trimStart().toLowerCase().startsWith(name + ' '))
     const match = line?.match(/^\s*[a-z_][a-z0-9_]*\s+(['"])(.*?)\1/i)
     return match?.[2]?.toLowerCase() ?? null
   }
