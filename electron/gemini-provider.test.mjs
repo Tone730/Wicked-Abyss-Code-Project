@@ -14,14 +14,14 @@ test('maps multimodal content and function call responses',()=>{
  assert.equal(request.tools[0].functionDeclarations[0].name,'read_file')
 })
 test('parses text, function calls, usage and finish reason from SSE',async()=>{
- const seen=[],payload='data: {"candidates":[{"content":{"parts":[{"text":"hello "}]}}]}\\n\\n'+'data: {"candidates":[{"content":{"parts":[{"text":"world"},{"functionCall":{"name":"search","args":{"q":"x"}}}]}}],"usageMetadata":{"promptTokenCount":4,"candidatesTokenCount":5}}\\n\\n'+'data: {"candidates":[{"finishReason":"STOP"}]}\\n\\n'
+ const seen=[],payload='data: {"candidates":[{"content":{"parts":[{"text":"hello "}]}}]}\n\n'+'data: {"candidates":[{"content":{"parts":[{"text":"world"},{"functionCall":{"name":"search","args":{"q":"x"}}}]}}],"usageMetadata":{"promptTokenCount":4,"candidatesTokenCount":5}}\n\n'+'data: {"candidates":[{"finishReason":"STOP"}]}\n\n'
  const bytes=new TextEncoder().encode(payload),stream=new ReadableStream({start(c){c.enqueue(bytes.slice(0,27));c.enqueue(bytes.slice(27));c.close()}})
  const result=await consumeGeminiStream(stream,value=>seen.push(value))
  assert.equal(seen.join(''),'hello world');assert.equal(result.content[1].name,'search');assert.deepEqual(result.content[1].input,{q:'x'});assert.deepEqual(result.usage,{input:4,output:5});assert.equal(result.stopReason,'tool_use')
 })
 test('keeps API key in header and redacts errors',async()=>{
  let captured
- const result=await streamGemini({apiKey:'secret-gemini-key',request:{model:'gemini-2.5-flash',system:'s',messages:[{role:'user',content:[{type:'text',text:'hi'}]}],maxTokens:20},fetchImpl:async(url,init)=>{captured={url:String(url),init};return new Response('data: {"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}\\n\\n',{status:200})}})
+ const result=await streamGemini({apiKey:'secret-gemini-key',request:{model:'gemini-2.5-flash',system:'s',messages:[{role:'user',content:[{type:'text',text:'hi'}]}],maxTokens:20},fetchImpl:async(url,init)=>{captured={url:String(url),init};return new Response('data: {"candidates":[{"content":{"parts":[{"text":"ok"}]}}]}\n\n',{status:200})}})
  assert.equal(captured.init.headers['x-goog-api-key'],'secret-gemini-key');assert.equal(new URL(captured.url).searchParams.has('key'),false);assert.equal(captured.init.redirect,'error');assert.equal(result.content[0].text,'ok')
  await assert.rejects(()=>streamGemini({apiKey:'secret-gemini-key',request:{model:'gemini-2.5-flash',system:'',messages:[],maxTokens:20},fetchImpl:async()=>new Response('bad secret-gemini-key',{status:401})}),error=>!error.message.includes('secret-gemini-key')&&error.message.includes('[redacted]'))
 })
