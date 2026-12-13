@@ -17,6 +17,11 @@ Use for FiveM resources, NUI, HUDs, menus, inventory screens, character creators
 7. Ensure manifest paths, files, dependencies, and assets are correct. Include README setup/configuration and clear framework compatibility.
 8. Run static checks and available Lua/JS tests. If FiveM runtime is unavailable, state that in-game behavior remains unverified.
 
+## Wicked AI static audit
+- Run audit_fivem_nui for local resource projects to check callback replies, browser bridge endpoint matching, and strict-mode configuration.
+- Run validate_game_project to check fxmanifest declarations, referenced paths, and existing server-event review.
+- Findings are heuristics. Follow each callback and event through the full resource and framework authorization path before deciding it is vulnerable.
+
 ## Quality rules
 - No fake framework support, placeholder callbacks, dead buttons, or invented exports.
 - Use stable message names and document payload shapes.
