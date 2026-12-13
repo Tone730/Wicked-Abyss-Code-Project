@@ -65,7 +65,7 @@ export interface ModelInfo {
 export interface TextBlock { type: 'text'; text: string }
 export interface ThinkingBlock { type: 'thinking'; thinking: string; signature?: string }
 export interface ImageBlock { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }
-export interface ToolUseBlock { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
+export interface ToolUseBlock { type: 'tool_use'; id: string; name: string; input: Record<string, unknown>; providerSignature?: string }
 export interface ToolResultBlock {
   type: 'tool_result'
   tool_use_id: string
