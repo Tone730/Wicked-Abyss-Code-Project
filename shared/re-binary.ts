@@ -1358,6 +1358,7 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
   const metadataRva = b.readUInt32LE(clr + 8)
   const metadataSize = b.readUInt32LE(clr + 12)
   const flags = b.readUInt32LE(clr + 16)
+  report.runtimeVersion = b.readUInt16LE(clr + 4) + '.' + b.readUInt16LE(clr + 6)
   report.metadataFlags = flags
   report.entryPointToken = b.readUInt32LE(clr + 20)
   if (!metadataRva || metadataSize < 20 || metadataSize > b.length) { issue('CLR metadata directory is absent or outside supported bounds.'); return report }
