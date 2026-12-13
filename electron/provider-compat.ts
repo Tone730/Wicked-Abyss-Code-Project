@@ -37,6 +37,7 @@ export async function streamCompatibleChat(options: CompatibleTransportOptions) 
     let detail = ''
     try {
       detail = (await response.text()).slice(0, 1200)
+      if (options.apiKey) detail = detail.replaceAll(options.apiKey, '[redacted]')
     } catch {
       detail = ''
     }
