@@ -70,6 +70,8 @@ jobs:
         run: pnpm test:roblox-remotes
       - name: Run FiveM resource dependency graph tests
         run: pnpm test:fivem-dependencies
+      - name: Run FiveM server configuration audit tests
+        run: pnpm test:fivem-config
 
       - name: Run capability-aware provider routing tests
         run: pnpm test:provider-routing
