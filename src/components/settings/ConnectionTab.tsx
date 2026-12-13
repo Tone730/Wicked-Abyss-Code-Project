@@ -49,6 +49,7 @@ export function ConnectionTab() {
     if (settings) {
       setCompatibleBaseUrl(settings.compatibleBaseUrl ?? 'https://api.openai.com/v1')
       setCompatibleModel(settings.compatibleModel ?? 'gpt-4o-mini')
+      setAnthropicModel(settings.anthropicModel ?? 'claude-sonnet-4-5')
     }
   }, [settings?.compatibleBaseUrl, settings?.compatibleModel])
   useEffect(() => window.abyss.local.onDownloadProgress(progress => {
