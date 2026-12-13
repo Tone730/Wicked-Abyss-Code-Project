@@ -118,7 +118,9 @@ export class PluginRuntime {
     const context = this.createContext(id, entry.capabilities, controller.signal);
     const activation = (async () => {
       try {
-        const result = await entry.definition.activate(context);
+        // Defer invocation so entry.activation is assigned before a synchronous
+        // throw can reach the cleanup finally block.
+        const result = await Promise.resolve().then(() => entry.definition.activate(context));
         const disposer = typeof result === "function" ? result : undefined;
         if (controller.signal.aborted || this.shuttingDown) {
           await disposer?.();
