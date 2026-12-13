@@ -519,6 +519,15 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
   runs.set(chat.id, run)
   emit({ type: 'busy', chatId: chat.id, busy: true })
   const needsTitle = !chat.title
+  const taskStartedAt = Date.now()
+  chat.taskProgress = {
+    status: 'running',
+    startedAt: taskStartedAt,
+    updatedAt: taskStartedAt,
+    stepsCompleted: 0,
+    checkpoint: 'Turn accepted; planning and execution in progress.',
+  }
+  chats.save(chat)
 
   try {
     const plugins = activePlugins()
@@ -566,6 +575,20 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
         }
       }
       pushMessage(chat, emit, { role: 'assistant', content: result.content, meta: { model: getSettings().model } })
+      if (chat.taskProgress) {
+        chat.taskProgress.stepsCompleted++
+        const checkpointText = result.content
+          .filter((block): block is TextBlock => block.type === 'text')
+          .map(block => block.text.trim())
+          .filter(Boolean)
+          .join(' ')
+        const toolNames = result.content.filter((block): block is ToolUseBlock => block.type === 'tool_use').map(block => block.name)
+        chat.taskProgress.checkpoint = (toolNames.length
+          ? `Requested tools: ${toolNames.join(', ')}.`
+          : checkpointText || 'Model step completed; awaiting next decision.').slice(0, 500)
+        chat.taskProgress.updatedAt = Date.now()
+        chats.save(chat)
+      }
 
       const uses = result.content.filter((b): b is ToolUseBlock => b.type === 'tool_use')
       if (uses.length > 0 && result.stopReason === 'tool_use') {
@@ -638,8 +661,20 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
       fixRounds++
       changed = false
     }
+    if (chat.taskProgress) {
+      chat.taskProgress.status = run.controller.signal.aborted ? 'paused' : 'completed'
+      chat.taskProgress.updatedAt = Date.now()
+      if (chat.taskProgress.status === 'completed') chat.taskProgress.checkpoint = 'Agent turn completed.'
+      chats.save(chat)
+    }
   } catch (error) {
     const aborted = run.controller.signal.aborted || (error instanceof ApiError && error.code === 'ABORTED')
+    if (chat.taskProgress) {
+      chat.taskProgress.status = aborted ? 'paused' : 'failed'
+      chat.taskProgress.updatedAt = Date.now()
+      chat.taskProgress.checkpoint = aborted ? 'Execution stopped; conversation history is preserved for continuation.' : 'Execution failed; inspect the error notice and continue from the saved conversation.'
+      chats.save(chat)
+    }
     if (!aborted) {
       const message = error instanceof Error ? error.message : String(error)
       addNotice(chat, emit, { type: 'error', afterIndex: chat.messages.length - 1, message })
