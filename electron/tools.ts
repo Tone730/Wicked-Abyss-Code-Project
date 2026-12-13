@@ -1741,7 +1741,7 @@ const auditRobloxProject: Tool = {
     if (!rootStat?.isDirectory()) throw new ToolError(`Roblox project folder not found: ${root}`)
     const rootReal = await fs.promises.realpath(root).catch(() => root)
     const files = await fg(['**/*.lua', '**/*.luau'], { cwd: root, ignore: IGNORE, onlyFiles: true, dot: true, suppressErrors: true, followSymbolicLinks: false, unique: true })
-    const findings: Array<{ file: string; severity: string; line: number; rule: string; message: string }> = []
+    const findings: Array<{ file?: string; severity: string; line: number; rule: string; message: string }> = []
     let handlers = 0
     let datastoreCalls = 0
     let scanned = 0
