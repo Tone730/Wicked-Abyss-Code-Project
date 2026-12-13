@@ -1,4 +1,6 @@
 import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import fs from 'node:fs'
 import { promisify } from 'node:util'
 
 const execFileAsync = promisify(execFile)
@@ -78,6 +80,42 @@ function packetFieldArgs(includeDnsNames: boolean): string[] {
     '-e', '_ws.col.Protocol', '-e', 'frame.len',
     ...(includeDnsNames ? ['-e', 'dns.qry.name', '-e', 'dns.a', '-e', 'dns.aaaa'] : []),
   ]
+}
+
+export interface CaptureFileProvenance {
+  sha256: string
+  sizeBytes: number
+  modifiedAt: string
+}
+
+/** Hash a saved capture incrementally without loading the evidence file into memory. */
+export async function hashCaptureFile(filePath: string): Promise<CaptureFileProvenance> {
+  const handle = await fs.promises.open(filePath, 'r').catch(() => null)
+  if (!handle) throw new Error('Capture file could not be opened for provenance hashing.')
+  try {
+    const before = await handle.stat()
+    if (!before.isFile()) throw new Error('Capture provenance requires a regular file.')
+    const hash = createHash('sha256')
+    const chunk = Buffer.allocUnsafe(1024 * 1024)
+    let position = 0
+    while (position < before.size) {
+      const read = await handle.read(chunk, 0, Math.min(chunk.length, before.size - position), position)
+      if (!read.bytesRead) throw new Error('Capture file changed or ended unexpectedly while hashing.')
+      hash.update(chunk.subarray(0, read.bytesRead))
+      position += read.bytesRead
+    }
+    const after = await handle.stat()
+    if (after.size !== before.size || after.mtimeMs !== before.mtimeMs) {
+      throw new Error('Capture file changed while its provenance hash was being calculated.')
+    }
+    return {
+      sha256: hash.digest('hex'),
+      sizeBytes: after.size,
+      modifiedAt: after.mtime.toISOString(),
+    }
+  } finally {
+    await handle.close()
+  }
 }
 
 export async function listCaptureInterfaces(): Promise<CaptureInterface[]> {
