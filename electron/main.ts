@@ -28,6 +28,8 @@ import {
 import { buildPluginAutoprompt, quickPrompt } from './prompts'
 import { hardenSession, hardenWindow, isAllowedExternal, refuseDebugLaunch } from './security'
 import { getApiKey, getSettings, setApiKey, settingsView, updateSettings, workspaceOf } from './settings'
+import { setProviderCredential } from './provider-credentials'
+import { normalizeCompatibleBaseUrl } from '../shared/provider-compat'
 import { stopAllBackground } from './tools'
 import { hashCaptureFile, isCaptureRunning, listCaptureInterfaces, readCaptureFile, startMetadataCapture, stopMetadataCapture } from './netcapture'
 import { appendNetworkCaseNote, exportNetworkCasePackage, listNetworkCases, readNetworkCase, saveNetworkCase, verifyNetworkCase } from './network-case-store'
@@ -181,7 +183,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'providerMode', 'compatibleBaseUrl', 'compatibleModel']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -239,6 +241,21 @@ function registerIpc(): void {
   handle('key:clear', () => {
     setApiKey(null)
     discoveredModels = []
+    return settingsView()
+  })
+  handle('compatible:key:set', (raw: { key?: string; baseUrl?: string; model?: string }) => {
+    const key = typeof raw?.key === 'string' ? raw.key.trim() : ''
+    const model = typeof raw?.model === 'string' ? raw.model.trim() : ''
+    if (key.length < 8 || key.length > 4096 || /[\x00-\x1f\x7f]/u.test(key)) throw new Error('API key must contain 8–4096 printable characters.')
+    if (!/^[a-zA-Z0-9._:/-]{1,200}$/u.test(model)) throw new Error('Enter a valid model identifier.')
+    const baseUrl = normalizeCompatibleBaseUrl(String(raw?.baseUrl ?? ''))
+    setProviderCredential('openai-compatible', key)
+    updateSettings({ providerMode: 'openai-compatible', compatibleBaseUrl: baseUrl, compatibleModel: model })
+    return settingsView()
+  })
+  handle('compatible:key:clear', () => {
+    setProviderCredential('openai-compatible', null)
+    updateSettings({ providerMode: 'deepseek' })
     return settingsView()
   })
   handle('models:list', () => refreshModels())

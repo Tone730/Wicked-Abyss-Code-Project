@@ -19,7 +19,9 @@ import type {
 import { fitHistory, modelWindow } from './compact'
 import * as chats from './chats'
 import { startTaskProgress, advanceTaskProgress, finishTaskProgress } from '../shared/agent-progress'
-import { ApiError, quickText, streamMessage, type MessageResult, type WireMessage } from './deepseek'
+import { ApiError, streamMessage, type MessageRequest, type MessageResult, type StreamHandlers, type WireMessage } from './deepseek'
+import { streamCompatibleChat } from './provider-compat'
+import { getProviderCredential } from './provider-credentials'
 import { tr } from './i18n'
 import { isLocal } from './local'
 import { supportsVision } from './models'
@@ -33,6 +35,33 @@ import { bump, recordChat } from './store'
 import { findTool, isInside, runTool, TOOLS, type Tool, type ToolKind } from './tools'
 
 type Emit = (event: AgentEvent) => void
+
+async function streamAgentProvider(apiKey: string, req: MessageRequest, signal: AbortSignal, handlers: StreamHandlers = {}): Promise<MessageResult> {
+  const settings = getSettings()
+  if (settings.providerMode !== 'openai-compatible') return streamMessage(apiKey, req, signal, handlers)
+  const credential = getProviderCredential('openai-compatible')
+  if (!credential) throw new ApiError('Connect an OpenAI-compatible provider in Settings → Connection.', 'AUTH')
+  let textStarted = false
+  return streamCompatibleChat({
+    baseUrl: settings.compatibleBaseUrl ?? 'https://api.openai.com/v1',
+    apiKey: credential,
+    signal,
+    request: {
+      model: settings.compatibleModel ?? 'gpt-4o-mini',
+      system: req.system,
+      messages: req.messages,
+      tools: req.tools,
+      maxTokens: req.maxTokens,
+    },
+    onTextDelta(delta) {
+      if (!textStarted) {
+        textStarted = true
+        handlers.onBlockStart?.(0, { type: 'text', text: '' })
+      }
+      handlers.onDelta?.(0, delta)
+    },
+  })
+}
 
 const MAX_STEPS = 80
 const MAX_SUBAGENT_STEPS = 30
@@ -296,7 +325,7 @@ async function callModel(chat: Chat, run: Run, emit: Emit, apiKey: string, syste
   const partial: ContentBlock[] = []
   emit({ type: 'stream-start', chatId: chat.id })
   try {
-    return await streamMessage(apiKey, {
+    return await streamAgentProvider(apiKey, {
       model: settings.model,
       system,
       messages: toWire(fitHistory(chat.messages, window.budgetChars, tight), settings.model),
@@ -357,7 +386,7 @@ async function runSubagent(plugin: Plugin, chat: Chat, run: Run, emit: Emit, api
 
   for (let step = 0; step < MAX_SUBAGENT_STEPS; step++) {
     const window = modelWindow(settings.model)
-    const result = await streamMessage(apiKey, {
+    const result = await streamAgentProvider(apiKey, {
       model: settings.model,
       system,
       messages: toWire(fitHistory(scratch.messages, window.budgetChars, false), settings.model),
@@ -467,7 +496,8 @@ async function makeTitle(chat: Chat, emit: Emit, apiKey: string): Promise<void> 
   const fallback = first.replace(/\s+/g, ' ').slice(0, 48) || tr('Nuevo chat', 'New chat')
   let title = fallback
   try {
-    const generated = await quickText(apiKey, getSettings().model, TITLE_SYSTEM, first.slice(0, 1_500), AbortSignal.timeout(20_000))
+    const titleResult = await streamAgentProvider(apiKey, { model: getSettings().model, system: TITLE_SYSTEM, messages: [{ role: 'user', content: [{ type: 'text', text: first.slice(0, 1_500) }] }], effort: 'off', maxTokens: 60 }, AbortSignal.timeout(20_000))
+    const generated = titleResult.content.filter((b): b is TextBlock => b.type === 'text').map(b => b.text).join('').trim()
     const clean = generated.replace(/^["'«]|["'».]$/g, '').split('\n')[0]!.trim()
     if (clean && clean.length <= 80) title = clean
   } catch {
@@ -485,7 +515,7 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
   const chat = chats.load(chatId)
   if (!chat) throw new Error(tr('No se encontró el chat.', 'Chat not found.'))
   const settings = getSettings()
-  const apiKey = getApiKey() ?? ''
+  const apiKey = (settings.providerMode === 'openai-compatible' ? getProviderCredential('openai-compatible') : getApiKey()) ?? ''
 
   if (!chats.isSaved(chat.id)) chat.workspace = workspaceOf(settings)
   fs.mkdirSync(chat.workspace, { recursive: true })
@@ -503,7 +533,7 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
     chats.save(chat)
     return
   }
-  if (input.attachments.some(a => a.kind === 'image') && !supportsVision(settings.model)) {
+  if (input.attachments.some(a => a.kind === 'image') && settings.providerMode !== 'openai-compatible' && !supportsVision(settings.model)) {
     addNotice(chat, emit, {
       type: 'error',
       afterIndex: turnStart,

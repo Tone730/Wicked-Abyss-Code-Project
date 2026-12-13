@@ -54,6 +54,8 @@ const api = {
   key: {
     set: (key: string) => invoke<{ ok: boolean; error?: string; settings?: SettingsView }>('key:set', key),
     clear: () => invoke<SettingsView>('key:clear'),
+    setCompatible: (config: { key: string; baseUrl: string; model: string }) => invoke<SettingsView>('compatible:key:set', config),
+    clearCompatible: () => invoke<SettingsView>('compatible:key:clear'),
   },
   models: {
     list: () => invoke<ModelInfo[]>('models:list'),

@@ -16,6 +16,10 @@ export function ConnectionTab() {
   const toast = useApp(s => s.toast)
   const [editing, setEditing] = useState(false)
   const [key, setKey] = useState('')
+  const [compatibleKey, setCompatibleKey] = useState('')
+  const [compatibleBaseUrl, setCompatibleBaseUrl] = useState('https://api.openai.com/v1')
+  const [compatibleModel, setCompatibleModel] = useState('gpt-4o-mini')
+  const [compatibleSaving, setCompatibleSaving] = useState(false)
   const [show, setShow] = useState(false)
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -38,6 +42,12 @@ export function ConnectionTab() {
     }
   }
   useEffect(() => { void checkLocal() }, [])
+  useEffect(() => {
+    if (settings) {
+      setCompatibleBaseUrl(settings.compatibleBaseUrl ?? 'https://api.openai.com/v1')
+      setCompatibleModel(settings.compatibleModel ?? 'gpt-4o-mini')
+    }
+  }, [settings?.compatibleBaseUrl, settings?.compatibleModel])
   useEffect(() => window.abyss.local.onDownloadProgress(progress => {
     setDownloadProgress(current => ({ ...current, [progress.modelId]: progress }))
   }), [])
@@ -118,6 +128,29 @@ export function ConnectionTab() {
       setSettingsView(await window.abyss.key.clear())
       setEditing(false)
       setError(null)
+    } catch (cause) {
+      toast('error', cause instanceof Error ? cause.message : String(cause))
+    }
+  }
+
+  const saveCompatibleProvider = async () => {
+    setCompatibleSaving(true)
+    try {
+      const view = await window.abyss.key.setCompatible({ key: compatibleKey, baseUrl: compatibleBaseUrl, model: compatibleModel })
+      setSettingsView(view)
+      setCompatibleKey('')
+      toast('ok', 'OpenAI-compatible provider saved. New chats will use this provider.')
+    } catch (cause) {
+      toast('error', cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setCompatibleSaving(false)
+    }
+  }
+  const clearCompatibleProvider = async () => {
+    try {
+      setSettingsView(await window.abyss.key.clearCompatible())
+      setCompatibleKey('')
+      toast('ok', 'OpenAI-compatible provider disconnected.')
     } catch (cause) {
       toast('error', cause instanceof Error ? cause.message : String(cause))
     }
@@ -206,6 +239,31 @@ export function ConnectionTab() {
         </AnimatePresence>
       </div>
 
+      <div className="rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="m-0 text-[13.5px] font-semibold text-fg">OpenAI-compatible providers</p>
+            <p className="m-0 mt-1 text-[12px] text-fg-3">Connect compatible services and self-hosted endpoints. Remote URLs must use HTTPS; localhost may use HTTP.</p>
+          </div>
+          {settings.providerMode === "openai-compatible" && settings.connected ? <Badge tone="ok">Active · {settings.keyHint ? "••••" + settings.keyHint : "Connected"}</Badge> : <Badge tone="neutral">Not active</Badge>}
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="text-[11px] text-fg-3">Base URL
+            <input value={compatibleBaseUrl} onChange={e => setCompatibleBaseUrl(e.target.value)} placeholder="https://api.openai.com/v1" spellCheck={false} className="mt-1 h-10 w-full rounded-lg border border-line-2 bg-canvas px-3 text-[12px] text-fg outline-none focus:border-accent" />
+          </label>
+          <label className="text-[11px] text-fg-3">Model identifier
+            <input value={compatibleModel} onChange={e => setCompatibleModel(e.target.value)} placeholder="gpt-4o-mini" spellCheck={false} className="mt-1 h-10 w-full rounded-lg border border-line-2 bg-canvas px-3 text-[12px] text-fg outline-none focus:border-accent" />
+          </label>
+          <label className="text-[11px] text-fg-3 sm:col-span-2">API key
+            <input type="password" value={compatibleKey} onChange={e => setCompatibleKey(e.target.value)} placeholder="Paste provider API key" autoComplete="off" spellCheck={false} className="mt-1 h-10 w-full rounded-lg border border-line-2 bg-canvas px-3 font-mono text-[12px] text-fg outline-none focus:border-accent" />
+          </label>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button variant="primary" disabled={!compatibleKey.trim() || !compatibleBaseUrl.trim() || !compatibleModel.trim() || compatibleSaving} onClick={() => void saveCompatibleProvider()}>{compatibleSaving ? <><Spinner size={13} /> Saving</> : "Save and use provider"}</Button>
+          {settings.providerMode === "openai-compatible" && settings.connected && <Button variant="danger" onClick={() => void clearCompatibleProvider()}>Disconnect compatible provider</Button>}
+        </div>
+        <p className="m-0 mt-2 text-[10.5px] text-fg-4">Credentials are encrypted with your operating system account and never sent to the renderer after saving. This adapter supports the Chat Completions-compatible API shape; provider-specific features may differ.</p>
+      </div>
       <div className="rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-5">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">

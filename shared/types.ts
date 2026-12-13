@@ -36,10 +36,13 @@ export interface Settings {
   libraryPath: string | null
   skills: SkillEntry[]
   localTune: LocalTune | null
+  providerMode?: 'deepseek' | 'openai-compatible'
+  compatibleBaseUrl?: string
+  compatibleModel?: string
 }
 
 export interface SettingsView extends Settings {
-  /** Whether an AbyssCode API key is stored. The key itself never reaches the interface. */
+  /** Whether the active remote provider has a stored credential. The key itself never reaches the interface. */
   connected: boolean
   /** Last four characters of the stored key, for display. */
   keyHint: string | null
