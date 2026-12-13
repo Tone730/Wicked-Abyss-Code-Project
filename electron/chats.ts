@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Chat, ChatMode, ChatSummary } from '../shared/types'
+import { recoverInterruptedTask } from '../shared/agent-progress'
 import { ensureDir, userPath, writeFileAtomic } from './paths'
 
 const DIR = () => ensureDir(userPath('chats'))
@@ -60,9 +61,7 @@ export function load(id: string): Chat | null {
     // A process crash/restart can leave a persisted task marked as running.
     // Convert that stale lease into a resumable pause; conversation history remains intact.
     if (chat.taskProgress?.status === 'running') {
-      chat.taskProgress.status = 'paused'
-      chat.taskProgress.updatedAt = Date.now()
-      chat.taskProgress.checkpoint = 'The previous application session ended before this turn completed. Continue in this conversation; saved messages and tool results are preserved.'
+      chat.taskProgress = recoverInterruptedTask(chat.taskProgress)
       writeFileAtomic(fileOf(id), JSON.stringify(chat))
     }
     cache.set(id, chat)
