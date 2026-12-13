@@ -22,7 +22,7 @@ import { webFetch, webSearch } from './web'
 import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, parseFfmpegShowInfoTimestamp, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
 import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjLod, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, parseMtlTexturePath, inspectTextureImage, transformObjUvs, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
-import { inspectGameProjectManifest } from '../shared/game-project'
+import { auditFiveMManifest, inspectGameProjectManifest } from '../shared/game-project'
 import { analyzeHarToOpenApi } from '../shared/har-openapi'
 import { validateOpenApiDocument } from '../shared/openapi-validation'
 import { analyzeProjectInventory, formatProjectInventory } from '../shared/project-inventory'
@@ -1655,13 +1655,18 @@ const validateGameProject: Tool = {
       return Boolean(found)
     }
     for (const ref of parsed.references) await exists(ref)
+    const fivemAudit = cfx !== undefined && (engine === 'fivem' || engine === 'redm') ? auditFiveMManifest(cfx) : null
+    const manifestFindings = fivemAudit?.findings ?? []
     return { text: [
       `Project: ${root}`,
       `Engine: ${engine.toUpperCase()}`,
       `Manifest references checked: ${checked.length}`,
-      issues.length ? `Issues ( ${issues.length} ):\n- ${issues.join('\n- ')}` : 'Manifest structure and referenced local paths passed these basic checks.',
-      'This validator does not run Roblox Studio, Rojo, FiveM, or RedM; validate in the target engine before release.',
-    ].join('\n') }
+      fivemAudit ? `FiveM manifest: fx_version=${fivemAudit.fxVersion ?? 'missing'}, game=${fivemAudit.game ?? 'missing'}` : '',
+      fivemAudit ? `Manifest directives: ${fivemAudit.directives.join(', ') || 'none'}` : '',
+      issues.length ? `Path/manifest issues ( ${issues.length} ):\n- ${issues.join('\n- ')}` : 'Manifest references and local paths passed these checks.',
+      manifestFindings.length ? `Static manifest findings:\n- ${manifestFindings.map(item => `[${item.severity.toUpperCase()}] ${item.message}`).join('\n- ')}` : fivemAudit ? 'Static FiveM manifest checks passed.' : '',
+      'Static inspection only: this does not execute Lua, resolve runtime exports, validate game natives, launch FXServer, or guarantee in-game compatibility.',
+    ].filter(Boolean).join('\n') }
   },
 }
 
