@@ -82,6 +82,8 @@ export type UserMessageKind = 'normal' | 'quick' | 'autoprompt' | 'verifier'
 export interface StoredMessage {
   role: 'user' | 'assistant'
   content: ContentBlock[]
+  /** Provider-native assistant output to replay verbatim on follow-up turns (currently xAI Responses). */
+  providerOutputItems?: Record<string, unknown>[]
   /** Interface-only data; stripped before the request is sent. */
   meta?: {
     kind?: UserMessageKind
