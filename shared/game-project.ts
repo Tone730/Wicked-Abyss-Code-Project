@@ -187,3 +187,47 @@ export function auditFiveMManifest(source: string): FiveMManifestAudit {
   }
   return { findings, fxVersion, game, directives: [...directiveNames].sort() }
 }
+
+
+export interface FiveMEventAudit {
+  events: Array<{ name: string; line: number; registration: string }>
+  findings: Array<{ severity: 'review'; event: string; line: number; message: string }>
+}
+
+/**
+ * Heuristic review of remotely triggerable server events. Findings are prompts
+ * for human review, not proof of an exploitable vulnerability.
+ */
+export function auditFiveMServerEvents(source: string): FiveMEventAudit {
+  const code = stripLuaComments(source)
+  const lines = code.split(/\r?\n/)
+  const events: FiveMEventAudit['events'] = []
+  const findings: FiveMEventAudit['findings'] = []
+  const registration = /\b(RegisterNetEvent|RegisterServerEvent)\s*\(\s*(['"])([^'"]+)\2\s*\)/g
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]!
+    for (const match of line.matchAll(registration)) {
+      const name = match[3]!
+      events.push({ name, line: index + 1, registration: match[1]! })
+      const context = lines.slice(index, Math.min(lines.length, index + 35)).join('\n')
+      const hasGuard = /\b(IsPlayerAceAllowed|IsPlayerAceAllowed|HasPermission|hasPermission|getGroup|IsPlayerBanned|isAdmin|isModerator|isWhitelisted|IsPlayerAceAllowed)\b|(?:source|src)\s*==?\s*(?:0|nil)|\bassert\s*\(/i.test(context)
+      if (!hasGuard) {
+        findings.push({
+          severity: 'review',
+          event: name,
+          line: index + 1,
+          message: 'No obvious permission or caller-validation guard appears near this remote event registration; verify authorization inside the server-side handler.',
+        })
+      }
+      if (/\b(AddMoney|RemoveMoney|AddItem|RemoveItem|SetJob|GiveWeapon|RemoveWeapon|Bank|Withdraw|Deposit|SetPlayerData)\b/i.test(context)) {
+        findings.push({
+          severity: 'review',
+          event: name,
+          line: index + 1,
+          message: 'This event context appears to touch economy, inventory, job, weapon, or player state; validate all client-supplied values and derive identity from the server-side source.',
+        })
+      }
+    }
+  }
+  return { events, findings }
+}
