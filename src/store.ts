@@ -256,6 +256,9 @@ export const useApp = create<AppState>((set, get) => {
           patchLive(id, () => (event.busy ? { busy: true } : { busy: false, draft: null, approvals: [], verifier: null, running: {} }))
           if (!event.busy) void window.abyss.chats.list().then(chats => set({ chats }))
           break
+        case 'task-progress':
+          patchChat(id, () => ({ taskProgress: event.progress }))
+          break
         case 'message':
           patchChat(id, chat => {
             const messages = chat.messages.slice()
