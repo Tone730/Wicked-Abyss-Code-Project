@@ -495,16 +495,26 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
   if (b.length < headerSize) { issue('ELF header is truncated before section-table metadata.'); return report }
   const shoff = is64 ? u64(40) : u32(32)
   const shentsize = u16(is64 ? 58 : 46)
-  const shnum = u16(is64 ? 60 : 48)
-  const shstrndx = u16(is64 ? 62 : 50)
+  let shnum = u16(is64 ? 60 : 48)
+  let shstrndx = u16(is64 ? 62 : 50)
   const minimumEntry = is64 ? 64 : 40
+  const phoff = is64 ? u64(32) : u32(28)
+  const phentsize = u16(is64 ? 54 : 42)
+  let phnum = u16(is64 ? 56 : 44)
+  // ELF extended numbering stores real counts and indices in section header zero.
+  if (shoff !== null && shoff > 0 && shentsize >= minimumEntry && shoff + shentsize <= b.length
+      && (shnum === 0 || shstrndx === 0xffff || phnum === 0xffff)) {
+    const zero = shoff
+    const extendedSections = is64 ? u64(zero + 32) : u32(zero + 20)
+    const extendedPhnum = u32(zero + (is64 ? 44 : 28))
+    const extendedNames = u32(zero + (is64 ? 40 : 24))
+    if (shnum === 0 && extendedSections !== null) shnum = extendedSections
+    if (phnum === 0xffff) phnum = extendedPhnum
+    if (shstrndx === 0xffff) shstrndx = extendedNames
+  }
   // Section headers are optional in ELF. Recover dynamic dependencies from
   // PT_DYNAMIC + PT_LOAD when section headers were removed or omitted.
   if (shnum === 0) {
-    const phoff = is64 ? u64(32) : u32(28)
-    const phentsize = u16(is64 ? 54 : 42)
-    const phnum = u16(is64 ? 56 : 44)
-    const minimumProgramEntry = is64 ? 56 : 32
     if (phoff === null || phentsize < minimumProgramEntry || phnum === 0 || phnum > Math.min(maxItems, 512) || phoff + phentsize * phnum > b.length) {
       issue('ELF section headers are absent and the program-header table is unavailable or outside the bounded input.')
       return report
@@ -580,8 +590,8 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
     report.limitations.push('Section headers were unavailable; dynamic dependencies and loader paths were recovered from bounded PT_DYNAMIC/PT_LOAD segments. Section names and symbol tables are therefore unavailable.')
     return report
   }
-  if (shoff === null || shentsize < minimumEntry) {
-    issue('ELF section table is absent, unsupported, or uses extended numbering.')
+  if (shoff === null || shoff === 0 || shentsize < minimumEntry) {
+    issue('ELF section table is absent or uses an unsupported entry size.')
     return report
   }
   if (shnum > Math.min(maxItems, 512) || shoff + shentsize * shnum > b.length) {
