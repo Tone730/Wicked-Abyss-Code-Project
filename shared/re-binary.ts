@@ -1280,6 +1280,7 @@ export interface DotNetMetadataReport {
   tableRowCounts: Array<{ table: string; index: number; rows: number }>
   typeReferences: Array<{ name: string; namespace: string }>
   typeDefinitions: Array<{ token: number; name: string; namespace: string; flags: number; extendsToken: number; fieldList: number; methodList: number }>
+  fieldDefinitions: Array<{ token: number; name: string; declaringType: string | null; flags: number; signatureBlobIndex: number }>
   methodDefinitions: Array<{ token: number; name: string; declaringType: string | null; rva: number; implementationFlags: number; flags: number; signatureBlobIndex: number; signature: { callingConvention: string; genericParameterCount: number; parameterCount: number; returnType: string; parameterTypes: string[]; complete: boolean } | null }>
   assemblyIdentity: { name: string; version: string; culture: string; flags: number; hashAlgorithm: number; publicKeyBlobIndex: number } | null
   assemblyReferences: Array<{ name: string; version: string; culture: string; flags: number; publicKeyOrTokenBlobIndex: number; hashBlobIndex: number }>
@@ -1307,10 +1308,10 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const report: DotNetMetadataReport = {
     isManaged: false, runtimeVersion: null, metadataVersion: null, clrFlags: null, metadataFlags: null,
-    entryPointToken: null, streams: [], heapSizes: null, tableRowCounts: [], typeReferences: [], typeDefinitions: [], methodDefinitions: [], assemblyIdentity: null, assemblyReferences: [], issues: [],
+    entryPointToken: null, streams: [], heapSizes: null, tableRowCounts: [], typeReferences: [], typeDefinitions: [], fieldDefinitions: [], methodDefinitions: [], assemblyIdentity: null, assemblyReferences: [], issues: [],
     limitations: [
       'Static CLR metadata inspection only. Method bodies, IL semantics, full type resolution, attributes, resources, strong-name validity, ReadyToRun/native code, and runtime behavior are not analyzed.',
-      'Selected TypeRef, TypeDef, MethodDef, Assembly, and AssemblyRef rows are decoded. Method signatures are parsed only for bounded common element types; method bodies, IL, custom attributes, resources, and other metadata tables are not decoded.'
+      'Selected TypeRef, TypeDef, Field, MethodDef, Assembly, and AssemblyRef rows are decoded. Method signatures are parsed only for bounded common element types; method bodies, IL, custom attributes, resources, and other metadata tables are not decoded.'
     ],
   }
   const issue = (message: string) => { if (report.issues.length < 24) report.issues.push(message) }
@@ -1674,6 +1675,42 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
       }
       report.typeDefinitions.push({ token: 0x02000000 | (index + 1), name, namespace, flags: b.readUInt32LE(at), extendsToken, fieldList, methodList })
     }
+    const fieldCount = Math.min(counts.get(4) ?? 0, 128)
+    const fieldStart = starts.get(4) ?? rowCursor
+    const fieldSize = rowSizes.get(4) ?? 0
+    for (let index = 0; index < fieldCount; index++) {
+      const at = fieldStart + index * fieldSize
+      const nameIndex = readHeapIndex(at + 2, stringWidth)
+      const signatureBlobIndex = readHeapIndex(at + 2 + stringWidth, blobWidth)
+      const name = nameIndex === null ? null : readString(nameIndex)
+      if (name === null || signatureBlobIndex === null) {
+        issue('Field row contains an invalid heap index.')
+        break
+      }
+      report.fieldDefinitions.push({ token: 0x04000000 | (index + 1), name, declaringType: null, flags: b.readUInt16LE(at), signatureBlobIndex })
+    }
+    if ((counts.get(3) ?? 0) === 0 && report.typeDefinitions.length > 0 && report.fieldDefinitions.length > 0) {
+      const fieldRows = counts.get(4) ?? 0
+      for (let typeIndex = 0; typeIndex < report.typeDefinitions.length; typeIndex++) {
+        const current = report.typeDefinitions[typeIndex]!
+        const first = current.fieldList
+        const next = typeIndex + 1 < report.typeDefinitions.length
+          ? report.typeDefinitions[typeIndex + 1]!.fieldList
+          : fieldRows + 1
+        if (first < 1 || first > fieldRows + 1 || next < first || next > fieldRows + 1) {
+          issue('TypeDef FieldList indexes are invalid; declaring-type links were not assigned for this metadata table.')
+          continue
+        }
+        const typeName = [current.namespace, current.name].filter(Boolean).join('.')
+        for (let fieldIndex = first; fieldIndex < next; fieldIndex++) {
+          const field = report.fieldDefinitions[fieldIndex - 1]
+          if (field) field.declaringType = typeName
+        }
+      }
+    } else if ((counts.get(3) ?? 0) > 0) {
+      issue('FieldPtr indirection is present; declaring-type links for fields are omitted rather than guessed.')
+    }
+    if ((counts.get(4) ?? 0) > fieldCount) issue('CLR Field decoding reached the 128-item reporting limit.')
     const methodCount = Math.min(counts.get(6) ?? 0, 128)
     const methodStart = starts.get(6) ?? rowCursor
     const methodSize = rowSizes.get(6) ?? 0
