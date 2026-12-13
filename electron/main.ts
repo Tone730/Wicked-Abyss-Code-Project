@@ -30,7 +30,7 @@ import { hardenSession, hardenWindow, isAllowedExternal, refuseDebugLaunch } fro
 import { getApiKey, getSettings, setApiKey, settingsView, updateSettings, workspaceOf } from './settings'
 import { stopAllBackground } from './tools'
 import { hashCaptureFile, isCaptureRunning, listCaptureInterfaces, readCaptureFile, startMetadataCapture, stopMetadataCapture } from './netcapture'
-import { listNetworkCases, saveNetworkCase } from './network-case-store'
+import { appendNetworkCaseNote, exportNetworkCasePackage, listNetworkCases, readNetworkCase, saveNetworkCase, verifyNetworkCase } from './network-case-store'
 import { checkForUpdate, installUpdate } from './update'
 
 // Automated tests of the unpackaged app: isolated profile, and a window that
