@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fromCompatibleChatResponse, normalizeCompatibleBaseUrl, toCompatibleChatRequest } from '../shared/provider-compat.ts'
+import { consumeCompatibleChatStream, fromCompatibleChatResponse, normalizeCompatibleBaseUrl, toCompatibleChatRequest } from '../shared/provider-compat.ts'
 
 test('compatible endpoint URL validation rejects insecure remote URLs and embedded secrets', () => {
   assert.equal(normalizeCompatibleBaseUrl('https://api.example.test/v1/'), 'https://api.example.test/v1')
@@ -51,4 +51,31 @@ test('malformed tool arguments are surfaced as invalid JSON rather than executed
     choices: [{ message: { tool_calls: [{ id: 'x', function: { name: 'danger', arguments: '{bad' } }] } }],
   })
   assert.deepEqual(result.content[0], { type: 'tool_use', id: 'x', name: 'danger', input: { __invalid_json: '{bad' } })
+})
+
+test('stream parser handles split SSE frames, text deltas, tool argument fragments, usage, and DONE', async () => {
+  const frames = [
+    'data: {"choices":[{"delta":{"content":"Hel"}}]}\n\n',
+    'data: {"choices":[{"delta":{"content":"lo","tool_calls":[{"index":0,"id":"call-3","function":{"name":"lookup","arguments":"{\\"q\\""}}]}}]}\n\n',
+    'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":":\\"docs\\"}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":9,"completion_tokens":4}}\n\n',
+    'data: [DONE]\n\n',
+  ]
+  const bytes = new TextEncoder().encode(frames.join(''))
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(bytes.slice(0, 19))
+      controller.enqueue(bytes.slice(19, 83))
+      controller.enqueue(bytes.slice(83))
+      controller.close()
+    },
+  })
+  const deltas = []
+  const result = await consumeCompatibleChatStream(stream, delta => deltas.push(delta))
+  assert.deepEqual(deltas, ['Hel', 'lo'])
+  assert.deepEqual(result.content, [
+    { type: 'text', text: 'Hello' },
+    { type: 'tool_use', id: 'call-3', name: 'lookup', input: { q: 'docs' } },
+  ])
+  assert.equal(result.stopReason, 'tool_use')
+  assert.deepEqual(result.usage, { input: 9, output: 4 })
 })
