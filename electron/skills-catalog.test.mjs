@@ -36,6 +36,7 @@ const expected = [
   'world-building',
   'media-production-pipeline',
   'api-anything',
+  'reverse-api-engineer',
 ]
 
 test('bundled specialist skills exist, have valid frontmatter, and contain actionable workflows', () => {
@@ -65,4 +66,17 @@ test('API Anything is discoverable in the bundled skill routing and remains webs
   const implementation = fs.readFileSync(path.join(process.cwd(), 'electron', 'skills.ts'), 'utf8')
   assert.match(implementation, /load api-anything/i)
   assert.match(implementation, /no convierte arbitrariamente ejecutables o binarios en APIs/i)
+})
+
+
+test('Reverse API Engineer skill is bundled with capture privacy and generated-code verification guidance', () => {
+  const dir = path.join(root, 'reverse-api-engineer')
+  const skill = fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8')
+  assert.match(skill, /--dry-run/)
+  assert.match(skill, /Verify the client/)
+  assert.match(skill, /Captures can contain cookies and tokens/)
+  assert.ok(fs.existsSync(path.join(dir, 'references', 'sessions.md')))
+  assert.ok(fs.existsSync(path.join(dir, 'references', 'setup.md')))
+  assert.ok(fs.existsSync(path.join(dir, 'references', 'troubleshooting.md')))
+  assert.ok(fs.existsSync(path.join(dir, 'LICENSE')))
 })
