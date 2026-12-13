@@ -154,3 +154,41 @@ test('provider-hosted web and X search are disabled unless explicitly enabled', 
     { type: 'x_search' },
   ])
 })
+
+test('surfaces only provider-supplied HTTPS URL citations in the final answer', async () => {
+  const body = `data: ${JSON.stringify({
+    type: 'response.completed',
+    response: {
+      output: [{
+        type: 'message',
+        content: [{
+          type: 'output_text',
+          text: 'The answer.',
+          annotations: [
+            { type: 'url_citation', url: 'https://docs.example.com/page', title: 'Official docs' },
+            { type: 'url_citation', url: 'https://docs.example.com/page', title: 'Duplicate' },
+            { type: 'url_citation', url: 'javascript:alert(1)', title: 'Unsafe' },
+            { type: 'url_citation', url: 'https://news.example.com/story?q=a(b)', title: 'News [source]' },
+          ],
+        }],
+      }],
+      usage: { input_tokens: 2, output_tokens: 3 },
+    },
+  })}\\n\\n`
+  const result = await consumeXaiResponsesStream(streamOf(body))
+  const answer = result.content.find(block => block.type === 'text')?.text ?? ''
+  assert.match(answer, /The answer\\.\\n\\nSources/u)
+  assert.match(answer, /\\[Official docs\\]\\(https:\\/\\/docs\\.example\\.com\\/page\\)/u)
+  assert.match(answer, /news\\.example\\.com\\/story\\?q=a%28b%29/u)
+  assert.doesNotMatch(answer, /javascript:/u)
+  assert.doesNotMatch(answer, /Duplicate/u)
+})
+
+test('does not add a sources section when the response has no URL citation annotations', async () => {
+  const body = `data: ${JSON.stringify({
+    type: 'response.completed',
+    response: { output: [{ type: 'message', content: [{ type: 'output_text', text: 'Plain answer.' }] }] },
+  })}\\n\\n`
+  const result = await consumeXaiResponsesStream(streamOf(body))
+  assert.equal(result.content.find(block => block.type === 'text')?.text, 'Plain answer.')
+})

@@ -104,6 +104,34 @@ function parseObject(value: unknown): Record<string, unknown> | null {
   return value as Record<string, unknown>
 }
 
+/** Extract only provider-supplied HTTPS citations; never infer or invent source URLs. */
+export function formatXaiUrlCitations(outputItems: Record<string, unknown>[]): string {
+  const citations = new Map<string, string>()
+  for (const item of outputItems) {
+    if (item.type !== 'message' || !Array.isArray(item.content)) continue
+    for (const rawContent of item.content) {
+      const content = parseObject(rawContent)
+      if (!Array.isArray(content?.annotations)) continue
+      for (const rawAnnotation of content.annotations) {
+        const annotation = parseObject(rawAnnotation)
+        if (annotation?.type !== 'url_citation' || typeof annotation.url !== 'string') continue
+        let url: URL
+        try { url = new URL(annotation.url) } catch { continue }
+        if (url.protocol !== 'https:') continue
+        const href = url.toString().replaceAll('(', '%28').replaceAll(')', '%29').replaceAll(' ', '%20')
+        const rawTitle = typeof annotation.title === 'string' ? annotation.title : url.hostname
+        const title = rawTitle.replace(/[\\[\\]\\\\\\r\\n]/gu, ' ').replace(/\\s+/gu, ' ').trim().slice(0, 180) || url.hostname
+        if (!citations.has(href)) citations.set(href, title)
+        if (citations.size >= 12) break
+      }
+      if (citations.size >= 12) break
+    }
+    if (citations.size >= 12) break
+  }
+  if (citations.size === 0) return ''
+  return '\\n\\nSources\\n' + [...citations].map(([url, title]) => `- [${title}](${url})`).join('\\n')
+}
+
 /** Consume xAI Responses SSE. Raw output items are returned for exact follow-up context replay. */
 export async function consumeXaiResponsesStream(
   stream: ReadableStream<Uint8Array>,

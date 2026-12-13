@@ -7,7 +7,7 @@ Wicked AI includes a dedicated xAI connection profile. It stores the xAI key in 
 - The active xAI agent transport uses the official Responses API at `/responses` through `electron/xai-responses.ts`.
 - Default model identifier: `grok-4.7`; model IDs can be changed in Connection settings.
 - Maps text and image input, function tools, and function outputs.
-- Streams response text and function-call arguments, and collects usage and provider output items.
+- Streams response text and function-call arguments, and collects usage and provider output items.\n- Extracts provider-supplied URL citation annotations from completed responses and appends a deduplicated, HTTPS-only Sources list to the answer; it never invents citation URLs.
 - Persists raw `response.output` items in chat history and replays them in later requests so provider-specific context and tool-call/result ordering are retained.
 - The xAI origin is fixed in the adapter; the UI cannot redirect the xAI bearer key to a custom endpoint.
 - Keys are encrypted by the app's OS-backed credential vault and never sent to the renderer.
@@ -24,7 +24,7 @@ Connecting a Grok chat model does not imply that image/video generation, voice/r
 
 ## Verification
 
-Run the isolated transport tests with `pnpm test:xai-responses`. Tests use mocked HTTP/SSE responses and cover input mapping, images, function tools and outputs, streaming, usage, output-item persistence/replay, endpoint and redirect handling, and credential redaction. CI also type-checks and builds the renderer and Electron bundles and packages the Windows x64 installer.
+Run the isolated transport tests with `pnpm test:xai-responses`. Tests use mocked HTTP/SSE responses and cover input mapping, images, function tools and outputs, streaming, usage, output-item persistence/replay, HTTPS citation extraction and filtering, endpoint and redirect handling, and credential redaction. CI also type-checks and builds the renderer and Electron bundles and packages the Windows x64 installer.
 
 A real xAI account/key is required for an end-to-end provider test; no live account request is performed by CI. Tests do not validate live account access, current model availability, or billing.
 
