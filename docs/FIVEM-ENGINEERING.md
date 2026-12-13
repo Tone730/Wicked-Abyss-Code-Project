@@ -1,0 +1,36 @@
+# FiveM / CitizenFX Engineering Pack
+
+Wicked AI includes specialist workflows for building resources and tooling around FiveM and RedM. Primary sources: [CitizenFX/FiveM source](https://github.com/citizenfx/fivem), [FiveM documentation](https://docs.fivem.net/), [scripting manual](https://docs.fivem.net/docs/scripting-manual/), [native reference](https://docs.fivem.net/natives/), and [CitizenFX server data](https://github.com/citizenfx/cfx-server-data).
+
+## Bundled skills
+- fivem-development: resource engineering, manifests, server/client trust boundaries.
+- fivem-resource-authoring: complete resource layout, runtimes, framework adapters.
+- fivem-native-engineering: native lookup and Lua/JS/C# runtime-aware implementation.
+- fivem-nui: NUI contracts, lifecycle, focus, responsive UI.
+- fivem-resource-security: event abuse, permissions, injection, persistence, performance.
+- fivem-server-operations: artifact/config/resource readiness and txAdmin practices.
+- fivem-clothing-assets: authorized clothing/ped asset inspection, rigging, texture and packaging workflow.
+
+## Architecture notes
+CitizenFX is more than a script collection. Its documented layout includes native framework code under code/, supporting projects under ext/, runtime data under data/, and vendored dependencies. Components include resource-system code, Lua and V8 scripting runtimes, Mono/.NET support, NUI, networking, server implementation, and GTA-specific components. Use these as architecture-reading entry points, not as permission to treat private implementation details as stable public APIs.
+
+Official native code-generation tooling can emit Lua, JavaScript, C#, TypeScript declarations, JSON and Markdown from native declarations. Prefer the published native reference and generated declarations over guessed signatures.
+
+## Current Wicked AI capabilities and limitations
+- Existing game project tools inspect FiveM/RedM fxmanifest.lua declarations and validate referenced resource files.
+- Existing game-asset tools inspect and transform supported OBJ meshes, UVs, materials, topology, bounds, LODs, collision proxies, and common texture headers.
+- Skills guide native lookup, secure resource architecture, NUI, and clothing asset production.
+- This pack does not install FXServer, connect to a server, compile CitizenFX, or provide a verified YDD/YTD/YMT compiler.
+- A generic mesh preview or OBJ/GLB export is not a compiled GTA streaming asset. In-game verification needs a supported conversion pipeline and isolated local FiveM test.
+- No user VPS is used or modified by these workflows.
+
+## CitizenFX source build
+Building the CitizenFX source tree is a separate, heavyweight contributor workflow with Visual Studio, .NET, Python, MSYS2, Node/Yarn, submodules, generated bindings, and game-specific build steps. Inspect and explain prerequisites before attempting such a build; do not launch a full framework build merely to create a resource.
+
+## Safe workflow
+1. Identify resource, NUI, native/API, server operations, or clothing asset task.
+2. Load matching skills and inspect the local project before editing.
+3. Preserve originals and record asset provenance/licenses.
+4. Validate manifests and referenced paths; test pure logic.
+5. Use only a disposable local server for runtime validation.
+6. Report implemented, statically validated, and runtime-tested capabilities separately.
