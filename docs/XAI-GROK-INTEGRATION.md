@@ -4,29 +4,29 @@ Wicked AI includes a dedicated xAI connection profile. It stores the xAI key in 
 
 ## Current implementation
 
-- Uses xAI's OpenAI-compatible Chat Completions endpoint at `/chat/completions`.
+- The active xAI agent transport uses the official Responses API at `/responses` through `electron/xai-responses.ts`.
 - Default model identifier: `grok-4.7`; model IDs can be changed in Connection settings.
-- Reuses the tested OpenAI-compatible streaming, tool-call, abort, and credential-redaction transport.
+- Maps text and image input, function tools, and function outputs.
+- Streams response text and function-call arguments, and collects usage and provider output items.
+- Persists raw `response.output` items in chat history and replays them in later requests so provider-specific context and tool-call/result ordering are retained.
 - The xAI origin is fixed in the adapter; the UI cannot redirect the xAI bearer key to a custom endpoint.
-- Image messages are passed through the common compatible request mapper.
 - Keys are encrypted by the app's OS-backed credential vault and never sent to the renderer.
 
-## Not yet implemented
+The older OpenAI-compatible xAI Chat Completions adapter remains as legacy code/tests; it is not the active xAI agent route.
 
-The separate xAI Responses API is not yet the active transport. Consequently this profile does not yet expose Responses-specific events or built-in live web/X search tools. Image/video generation, voice/realtime, and file/collection endpoints are also separate capabilities and are not implied by connecting a Grok chat model.
+## Provider-hosted search tools
 
+The Responses adapter supports xAI-hosted `web_search` and `x_search` tools as explicit transport options. Both are disabled by default. They are not yet exposed as user-facing settings, and the app does not silently enable them. Enabling provider-hosted search may incur additional xAI usage charges.
 
-## Responses API (active xAI chat transport)
+## Separate capabilities
 
-A separate adapter now exists in `electron/xai-responses.ts` for the official `/responses` endpoint. It maps text and image input, function tools and tool outputs, streams response text and function-call arguments, collects usage, and retains raw response output items. Provider-hosted `web_search` and `x_search` are opt-in at the transport boundary because they can incur additional usage charges.
-
-**The live xAI agent route now uses this Responses adapter.** Assistant messages persist the exact raw `response.output` items in the chat JSON and replay them verbatim on later turns, including across tool-call/result cycles. The stored items are provider-specific context; the visible message content remains the normal Wicked AI content blocks. Provider-hosted search tools are still disabled by default and are not yet exposed as user settings. No live xAI account request is made in tests.
-
-Run the isolated transport tests with `pnpm test:xai-responses`. The tests use mocked HTTP/SSE responses and do not validate live account access, current model availability, or billing.
+Connecting a Grok chat model does not imply that image/video generation, voice/realtime, or file/collection endpoints are implemented. Those are separate capabilities and require their own integrations.
 
 ## Verification
 
-The adapter has mock-transport tests for the official endpoint, bearer authorization, model mapping, response streaming, and invalid model rejection. A real xAI account/key is required for an end-to-end provider test; no live account request is performed by CI.
+Run the isolated transport tests with `pnpm test:xai-responses`. Tests use mocked HTTP/SSE responses and cover input mapping, images, function tools and outputs, streaming, usage, output-item persistence/replay, endpoint and redirect handling, and credential redaction. CI also type-checks and builds the renderer and Electron bundles and packages the Windows x64 installer.
+
+A real xAI account/key is required for an end-to-end provider test; no live account request is performed by CI. Tests do not validate live account access, current model availability, or billing.
 
 ## References
 
