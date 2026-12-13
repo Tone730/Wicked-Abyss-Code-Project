@@ -132,7 +132,7 @@ test('reads PE import DLL and export names from bounded section data', () => {
   b.writeUInt32LE(0x1040, opt + 120); b.writeUInt32LE(40, opt + 124)
   const section = 0x188
   b.writeUInt32LE(0x400, section + 8); b.writeUInt32LE(0x1000, section + 12)
-  b.writeUInt32LE(0x400, section + 16); b.writeUInt32LE(0x200, section + 20)
+  b.writeUInt32LE(0x300, section + 16); b.writeUInt32LE(0x200, section + 20)
 
   // Export directory: one named function at ordinal base 1.
   const exp = 0x200
