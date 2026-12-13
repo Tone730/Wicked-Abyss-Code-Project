@@ -27,6 +27,8 @@ const api = {
   netcapture: {
     listInterfaces: () => invoke<{ id: string; name: string }[]>('netcapture:list'),
     status: () => invoke<{ running: boolean }>('netcapture:status'),
+    saveCase: (input: { id: string; title: string; sourceFileName: string; sourceSha256?: string; sourceSizeBytes?: number; sourceModifiedAt?: string; importedAt?: string; packetCount: number; summary: string; timeline: string; analystNotes: string }) => invoke<{ id: string; title: string; createdAt: string; reportPath: string }>('netcapture:save-case', input),
+    listCases: () => invoke<{ id: string; title: string; createdAt: string; packetCount: number; sha256: string | null }[]>('netcapture:list-cases'),
     importFile: (includeDnsNames: boolean) => invoke<{ fileName: string; importedAt: string; provenance: { sha256: string; sizeBytes: number; modifiedAt: string }; packets: { time: string; source: string; destination: string; protocol: string; sourcePort: string; destinationPort: string; length: string; dnsQueryName?: string; dnsAnswerIp?: string }[] } | null>('netcapture:import', includeDnsNames),
     start: (interfaceId: string, includeDnsNames: boolean) => invoke<{ running: boolean }>('netcapture:start', interfaceId, includeDnsNames),
     stop: () => invoke<{ running: boolean }>('netcapture:stop'),
