@@ -23,6 +23,15 @@
 4. User-approved isolated dynamic-analysis recipes with snapshots and network isolation.
 5. Optional Binary Ninja plugin/API adapter only after licensing and SDK validation.
 
+
+## Implemented static inspection
+
+The current reconstruction dossier can statically inspect PE, ELF, and Mach-O headers and selected metadata. For PE files it reports bounded import/export names, delay imports, resources as directory metadata, TLS callback RVAs, CodeView/PDB identity records, section permissions, declared mitigation flags, and certificate-table structure. Certificate-table presence is not signature validation or publisher trust.
+
+For managed PE files, the dossier additionally inspects the CLR header and metadata root: CLR runtime header version, metadata version string, entry-point token, CLR flags, metadata streams, heap-width flags, and bounded row counts for metadata tables such as TypeDef, MethodDef, Assembly, and AssemblyRef. This identifies useful .NET structure without loading the assembly or invoking IL. It does not yet decode table rows into assembly references, type/member names, signatures, attributes, or IL.
+
+All parsing is bounded and read-only. Malformed RVAs, stream offsets, truncated tables, and ambiguous section mappings are reported as issues rather than treated as valid metadata. These reports are observations, not malware verdicts or proof of safe behavior.
+
 ## Boundaries
 - No DRM/license/activation bypass, commercial software cracking, stolen keys, anti-cheat evasion, or access-control circumvention.
 - No automatic download or execution of binaries from challenge or file-sharing sites.
