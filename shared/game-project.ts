@@ -263,7 +263,7 @@ export function auditRobloxScripts(source: string, file?: string): RobloxScriptA
       const name = line.match(/([A-Za-z_][\w.]*)\s*\.\s*OnServer(?:Event|Invoke)/)?.[1] ?? 'unnamed remote'
       remoteHandlers.push({ name, line: index + 1, kind })
       const context = lines.slice(index, Math.min(lines.length, index + 36)).join('\n')
-      const hasValidation = /\btypeof\s*\(|\btype\s*\(|math\.clamp|math\.floor|math\.max|math\.min|\bIsA\s*\(|\bGetRankInGroup\s*\(|\bUserId\b|\bassert\s*\(/i.test(context)
+      const hasValidation = /\btypeof\s*\(|\btype\s*\(|math\.clamp|math\.floor|math\.max|math\.min|\bIsA\s*\(|\bGetRankInGroup\s*\(|\bassert\s*\(/i.test(context)
       const sensitive = /\b(?:SetAsync|UpdateAsync|IncrementAsync|FireAllClients|Kick|TakeDamage|AddItem|RemoveItem|Coins|Cash|Money|Currency|Purchase|Reward|Admin|Ban|Teleport)\b/i.test(context)
       if (!hasValidation) add(index + 1, 'roblox.remote.validation', 'Remote server handler has no obvious argument/type/range validation nearby; validate every client-supplied value on the server.')
       if (sensitive) add(index + 1, 'roblox.remote.sensitive', 'Remote handler appears to touch persistence, rewards, moderation, movement, or player state; verify server authority, ownership, permissions, and replay/rate limits.')
