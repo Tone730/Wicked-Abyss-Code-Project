@@ -66,6 +66,7 @@ export function inspectGameProjectManifest(
 }
 
 
+
 export interface FiveMManifestFinding {
   severity: 'error' | 'warning'
   message: string
@@ -87,7 +88,7 @@ export function stripLuaComments(source: string): string {
     const char = source[index]!
     const next = source[index + 1] ?? ''
     if (state === 'line') {
-      if (char === '\\n') { output += char; state = 'code' } else output += ' '
+      if (char === '\n') { output += char; state = 'code' } else output += ' '
       index++
       continue
     }
@@ -97,14 +98,14 @@ export function stripLuaComments(source: string): string {
         index += longEnd.length
         state = 'code'
       } else {
-        output += char === '\\n' ? '\\n' : ' '
+        output += char === '\n' ? '\n' : ' '
         index++
       }
       continue
     }
     if (state === 'single' || state === 'double') {
       output += char
-      if (char === '\\\\') {
+      if (char === '\\') {
         if (index + 1 < source.length) output += source[++index]
       } else if ((state === 'single' && char === "'") || (state === 'double' && char === '"')) state = 'code'
       index++
@@ -117,7 +118,7 @@ export function stripLuaComments(source: string): string {
       continue
     }
     if (char === '-' && next === '-') {
-      const longOpen = source.slice(index + 2).match(/^\\[(=*)\\[/)
+      const longOpen = source.slice(index + 2).match(/^\[(=*)\[/)
       if (longOpen) {
         longEnd = ']' + longOpen[1] + ']'
         const length = 2 + longOpen[0].length
@@ -143,7 +144,7 @@ export function auditFiveMManifest(source: string): FiveMManifestAudit {
   const findings: FiveMManifestFinding[] = []
   const directiveNames = new Set<string>()
   const declarations = new Map<string, string[]>()
-  const declarationPattern = /^\\s*([a-z_][a-z0-9_]*)\\s*(?:\\(([^)]*)\\))?\\s*(.*)$/gim
+  const declarationPattern = /^\s*([a-z_][a-z0-9_]*)\s*(?:\(([^)]*)\))?\s*(.*)$/gim
   for (const match of code.matchAll(declarationPattern)) {
     const name = match[1]!.toLowerCase()
     directiveNames.add(name)
@@ -152,7 +153,8 @@ export function auditFiveMManifest(source: string): FiveMManifestAudit {
     declarations.set(name, values)
   }
   const valueOf = (name: string) => {
-    const match = code.match(new RegExp('(?:^|\\\\n)\\\\s*' + name + '\\\\s+([\\\\'"])(.*?)\\\\1', 'im'))
+    const line = code.split(/\r?\n/).find(entry => new RegExp('^\s*' + name + '\s+', 'i').test(entry))
+    const match = line?.match(/^\s*[a-z_][a-z0-9_]*\s+(['"])(.*?)\1/i)
     return match?.[2]?.toLowerCase() ?? null
   }
   const fxVersion = valueOf('fx_version')
@@ -168,7 +170,7 @@ export function auditFiveMManifest(source: string): FiveMManifestAudit {
   for (let i = 0; i < code.length; i++) {
     const char = code[i]!
     if (quote) {
-      if (char === '\\\\') i++
+      if (char === '\\') i++
       else if (char === quote) quote = null
     } else if (char === "'" || char === '"') quote = char
     else if (char === '{') depth++
