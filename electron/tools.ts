@@ -1683,7 +1683,7 @@ const validateGameProject: Tool = {
       fivemAudit ? `Manifest directives: ${fivemAudit.directives.join(', ') || 'none'}` : '',
       issues.length ? `Path/manifest issues ( ${issues.length} ):\n- ${issues.join('\n- ')}` : 'Manifest references and local paths passed these checks.',
       manifestFindings.length ? `Static manifest findings:\n- ${manifestFindings.map(item => `[${item.severity.toUpperCase()}] ${item.message}`).join('\n- ')}` : fivemAudit ? 'Static FiveM manifest checks passed.' : '',
-      serverEventReports.length ? \`Server event security review:\n\${serverEventReports.map(report => \`- \${report.file}: \${report.events} remote event(s)\${report.findings.length ? '\\n' + report.findings.map(item => \`  [REVIEW] line \${item.line} \${item.event}: \${item.message}\`).join('\\n') : '; no obvious heuristic warnings'}\`).join('\\n')}\` : fivemAudit ? 'No server-side remote event registrations found in declared Lua server scripts (or no bounded server script could be read).' : '',
+      serverEventReports.length ? 'Server event security review:\n' + serverEventReports.map(report => '- ' + report.file + ': ' + report.events + ' remote event(s)' + (report.findings.length ? '\n' + report.findings.map(item => '  [REVIEW] line ' + item.line + ' ' + item.event + ': ' + item.message).join('\n') : '; no obvious heuristic warnings')).join('\n') : fivemAudit ? 'No server-side remote event registrations found in declared Lua server scripts (or no bounded server script could be read).' : '',
       'Static inspection only: this does not execute Lua, resolve runtime exports, validate game natives, launch FXServer, or guarantee in-game compatibility.',
     ].filter(Boolean).join('\n') }
   },
