@@ -329,8 +329,8 @@ test('FiveM validator resolves wildcard and NUI references inside the resource',
       "server_scripts { 'server/*.lua' }",
       "ui_page 'html/index.html'",
       "files { 'html/index.html', 'html/*.css' }",
-    ].join('\\n'))
-    await fs.writeFile(path.join(root, 'server', 'main.lua'), "RegisterNetEvent('shop:buy')\\nAddMoney('cash', 5)\\n")
+    ].join('\n'))
+    await fs.writeFile(path.join(root, 'server', 'main.lua'), "RegisterNetEvent('shop:buy')\nAddMoney('cash', 5)\n")
     await fs.writeFile(path.join(root, 'html', 'index.html'), '<main></main>')
     await fs.writeFile(path.join(root, 'html', 'app.css'), 'body {}')
     const tool = findTool('validate_game_project')
@@ -350,13 +350,13 @@ test('FiveM validator refuses server-script symlinks that escape the resource', 
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-fivem-link-'))
   const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-fivem-outside-'))
   try {
-    await fs.writeFile(path.join(outside, 'outside.lua'), "RegisterNetEvent('outside:event')\\n")
+    await fs.writeFile(path.join(outside, 'outside.lua'), "RegisterNetEvent('outside:event')\n")
     await fs.symlink(path.join(outside, 'outside.lua'), path.join(root, 'linked.lua'))
     await fs.writeFile(path.join(root, 'fxmanifest.lua'), [
       "fx_version 'cerulean'",
       "game 'gta5'",
       "server_script 'linked.lua'",
-    ].join('\\n'))
+    ].join('\n'))
     const tool = findTool('validate_game_project')
     assert.ok(tool)
     const result = await runTool(tool, { path: root, engine: 'fivem' }, {
