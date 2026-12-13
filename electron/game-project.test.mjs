@@ -418,7 +418,7 @@ ui_page 'html/index.html'
 })
 
 test('FiveM NUI audit finds unmatched browser bridge endpoints', () => {
-  const report = auditFiveMNui("fetch('https://${GetParentResourceName()}/loadInventory', { method: 'POST' })", 'html/app.js', `
+  const report = auditFiveMNui("RegisterNUICallback('loadProfile', function(data, cb) cb({ ok = true }) end)\\nfetch('https://${GetParentResourceName()}/loadInventory', { method: 'POST' })", 'html/app.js', `
 fx_version 'cerulean'
 game 'gta5'
 ui_page 'html/index.html'
