@@ -56,3 +56,13 @@ test('specialist skill names are unique', () => {
   })
   assert.equal(new Set(names).size, names.length)
 })
+
+
+test('API Anything is discoverable in the bundled skill routing and remains website-scoped', () => {
+  const skill = fs.readFileSync(path.join(root, 'api-anything', 'SKILL.md'), 'utf8')
+  assert.match(skill, /turn a site into an API/i)
+  assert.match(skill, /Writes only on request/)
+  const implementation = fs.readFileSync(path.join(process.cwd(), 'electron', 'skills.ts'), 'utf8')
+  assert.match(implementation, /load api-anything/i)
+  assert.match(implementation, /does not convert arbitrary executables or binaries into APIs/i)
+})
