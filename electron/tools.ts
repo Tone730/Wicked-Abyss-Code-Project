@@ -26,6 +26,7 @@ import { auditFiveMManifest, auditFiveMServerEvents, auditFiveMNui, auditRobloxS
 import { analyzeHarToOpenApi } from '../shared/har-openapi'
 import { validateOpenApiDocument } from '../shared/openapi-validation'
 import { analyzeProjectInventory, formatProjectInventory } from '../shared/project-inventory'
+import { discoverRobloxToolchain } from '../shared/roblox-toolchain'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -3240,6 +3241,53 @@ const captureReToolInventory: Tool = {
   },
 }
 
+const discoverRobloxToolchainTool: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'discover_roblox_toolchain',
+    description: 'Read-only, bounded discovery of Rojo, Rokit, Wally, Lune, Selene, StyLua, Luau Language Server, darklua, Tarmac, rbx-merge, pesde, and Argon. Checks configured roots, PATH, and common locations; never launches or installs tools.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  paths: () => [],
+  async run() {
+    const env = process.env
+    const envKeys = {
+      rojo: 'ROJO_HOME', rokit: 'ROKIT_HOME', wally: 'WALLY_HOME', lune: 'LUNE_HOME',
+      selene: 'SELENE_HOME', stylua: 'STYLUA_HOME', 'luau-lsp': 'LUAU_LSP_HOME',
+      darklua: 'DARKLUA_HOME', tarmac: 'TARMAC_HOME', 'rbx-merge': 'RBX_MERGE_HOME',
+      pesde: 'PESDE_HOME', argon: 'ARGON_HOME',
+    } as const
+    const roots = Object.fromEntries(Object.entries(envKeys).map(([id, key]) => [id, env[key]]))
+    const commonRoots = [
+      '/opt', '/usr/local/bin', '/usr/local',
+      env.ProgramFiles ?? '', env['ProgramFiles(x86)'] ?? '',
+      env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'Programs') : '',
+      env.HOME ? path.join(env.HOME, '.rokit', 'bin') : '',
+      env.HOME ? path.join(env.HOME, '.cargo', 'bin') : '',
+      env.HOME ? path.join(env.HOME, 'bin') : '',
+      '/Applications',
+    ].filter(Boolean)
+    const reports = discoverRobloxToolchain({
+      platform: process.platform,
+      roots,
+      pathEntries: (env.PATH ?? '').split(path.delimiter),
+      commonRoots,
+      exists: file => { try { return fs.statSync(file).isFile() } catch { return false } },
+    })
+    return { text: [
+      'Roblox/Luau toolchain discovery (read-only):',
+      ...reports.flatMap(report => [
+        `## ${report.label}: ${report.installed ? 'possible installation found' : 'not detected'}`,
+        `Directory: ${report.installationDirectory ?? 'not identified'}`,
+        `Executable: ${report.executable ?? 'not found'}`,
+        ...report.evidence.map(item => '- ' + item),
+        ...report.limitations.map(item => 'Note: ' + item),
+      ]),
+      'No executable was launched, no package was installed, and no Roblox Studio or account connection was made.',
+    ].join('\\n') }
+  },
+}
+
 const discoverReverseEngineeringToolsTool: Tool = {
   kind: 'read',
   schema: {
@@ -3620,7 +3668,7 @@ const inspectProjectInventory: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, auditRobloxProject, auditFiveMNuiProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, captureReToolInventory, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, auditRobloxProject, auditFiveMNuiProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, discoverRobloxToolchainTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, captureReToolInventory, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
