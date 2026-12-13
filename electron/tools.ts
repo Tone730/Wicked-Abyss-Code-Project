@@ -1638,21 +1638,47 @@ const validateGameProject: Tool = {
     const parsed = inspectGameProjectManifest(requested as 'auto' | 'roblox' | 'fivem' | 'redm', { rojo, cfx })
     const engine = parsed.engine
     const issues = [...parsed.issues]
-    const checked: string[] = []
+    const checked = new Set<string>()
+    const rootReal = await fs.promises.realpath(root).catch(() => root)
+    const resolveSafeReference = async (relative: string): Promise<string | null> => {
+      const target = path.resolve(root, relative)
+      if (!isInside(target, root)) {
+        issues.push(`Path escapes project folder: ${relative}`)
+        return null
+      }
+      const real = await fs.promises.realpath(target).catch(() => null)
+      if (!real) return null
+      if (!isInside(real, rootReal)) {
+        issues.push(`Referenced path resolves outside project folder (symbolic link): ${relative}`)
+        return null
+      }
+      return real
+    }
     const exists = async (relative: string) => {
       if (relative.startsWith('@')) return true
-      const target = path.resolve(root, relative)
-      if (!isInside(target, root)) { issues.push(`Path escapes project folder: ${relative}`); return false }
       if (/[?*[{]/.test(relative)) {
-        const matches = await fg(relative.replace(/\\/g, '/'), { cwd: root, onlyFiles: true, ignore: IGNORE, suppressErrors: true })
-        if (!matches.length) issues.push(`No files match manifest pattern: ${relative}`)
-        else checked.push(...matches)
-        return matches.length > 0
+        const matches = await fg(relative.replace(/\\\\/g, '/'), {
+          cwd: root, onlyFiles: true, ignore: IGNORE, suppressErrors: true,
+          followSymbolicLinks: false, unique: true,
+        })
+        let safeMatches = 0
+        for (const match of matches) {
+          const real = await resolveSafeReference(match)
+          if (real) { checked.add(match); safeMatches++ }
+        }
+        if (!safeMatches) issues.push(`No safe files match manifest pattern: ${relative}`)
+        return safeMatches > 0
       }
-      const found = await fs.promises.stat(target).catch(() => null)
-      if (!found) issues.push(`Referenced file or folder is missing: ${relative}`)
-      else checked.push(relative)
-      return Boolean(found)
+      const real = await resolveSafeReference(relative)
+      if (!real) {
+        const target = path.resolve(root, relative)
+        const found = await fs.promises.lstat(target).catch(() => null)
+        if (found?.isSymbolicLink()) issues.push(`Referenced path is missing or resolves outside project folder: ${relative}`)
+        else issues.push(`Referenced file or folder is missing: ${relative}`)
+        return false
+      }
+      checked.add(relative)
+      return true
     }
     for (const ref of parsed.references) await exists(ref)
     const fivemAudit = cfx !== undefined && (engine === 'fivem' || engine === 'redm') ? auditFiveMManifest(cfx) : null
@@ -1667,9 +1693,10 @@ const validateGameProject: Tool = {
       }
       for (const file of [...serverFiles].slice(0, 40)) {
         if (/[?*[{]/.test(file) || !isInside(path.resolve(root, file), root)) continue
-        const target = path.resolve(root, file)
+        const target = await resolveSafeReference(file)
+        if (!target) continue
         const info = await fs.promises.stat(target).catch(() => null)
-        if (!info?.isFile() || info.size > 256 * 1024 || !/\.lua$/i.test(file)) continue
+        if (!info?.isFile() || info.size > 256 * 1024 || !/\\.lua$/i.test(file)) continue
         const source = await fs.promises.readFile(target, 'utf8').catch(() => '')
         const report = auditFiveMServerEvents(source)
         if (report.events.length) serverEventReports.push({ file, events: report.events.length, findings: report.findings })
@@ -1678,7 +1705,7 @@ const validateGameProject: Tool = {
     return { text: [
       `Project: ${root}`,
       `Engine: ${engine.toUpperCase()}`,
-      `Manifest references checked: ${checked.length}`,
+      `Manifest references checked: ${checked.size}`,
       fivemAudit ? `FiveM manifest: fx_version=${fivemAudit.fxVersion ?? 'missing'}, game=${fivemAudit.game ?? 'missing'}` : '',
       fivemAudit ? `Manifest directives: ${fivemAudit.directives.join(', ') || 'none'}` : '',
       issues.length ? `Path/manifest issues ( ${issues.length} ):\n- ${issues.join('\n- ')}` : 'Manifest references and local paths passed these checks.',
