@@ -80,6 +80,10 @@ jobs:
         run: pnpm test:re-tools
       - name: Verify studio catalog capability claims
         run: pnpm test:studio-catalog
+      - name: Verify IDA MCP connector profile
+        run: pnpm test:ida-mcp-config
+      - name: Verify API Anything connector and bundled skill
+        run: pnpm test:api-anything
       - name: Build renderer and Electron bundles
         run: pnpm build
   windows-installer:
