@@ -20,7 +20,7 @@ test('pins Grok requests to official xAI API origin with bearer auth', async () 
 })
 
 test('rejects invalid Grok model identifiers before network access', async () => {
-  await assert.rejects(() => streamXaiChat({
+  await assert.rejects(async () => streamXaiChat({
     apiKey: 'xai-test-key-123456789',
     request: { model: '../other-host', system: '', messages: [], maxTokens: 32 },
     fetchImpl: async () => { throw new Error('network should not be called') },
