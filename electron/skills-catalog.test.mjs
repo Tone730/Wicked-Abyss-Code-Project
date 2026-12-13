@@ -64,5 +64,5 @@ test('API Anything is discoverable in the bundled skill routing and remains webs
   assert.match(skill, /Writes only on request/)
   const implementation = fs.readFileSync(path.join(process.cwd(), 'electron', 'skills.ts'), 'utf8')
   assert.match(implementation, /load api-anything/i)
-  assert.match(implementation, /does not convert arbitrary executables or binaries into APIs/i)
+  assert.match(implementation, /no convierte arbitrariamente ejecutables o binarios en APIs/i)
 })
