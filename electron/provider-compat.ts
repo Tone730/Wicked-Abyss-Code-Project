@@ -32,6 +32,8 @@ export async function streamCompatibleChat(options: CompatibleTransportOptions) 
     headers,
     body: JSON.stringify(toCompatibleChatRequest(options.request)),
     signal: options.signal,
+    // Never forward the provider credential to a redirect target.
+    redirect: 'error',
   })
   if (!response.ok) {
     let detail = ''

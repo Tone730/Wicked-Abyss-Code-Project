@@ -105,6 +105,7 @@ test('HTTP transport posts a compatible streaming request and forwards abort sig
   assert.equal(captured.init.method, 'POST')
   assert.equal(captured.init.headers.authorization, 'Bearer secret-token')
   assert.equal(captured.init.signal, controller.signal)
+  assert.equal(captured.init.redirect, 'error')
   assert.equal(JSON.parse(captured.init.body).model, 'test-model')
   assert.deepEqual(result.content, [{ type: 'text', text: 'ok' }])
 })
