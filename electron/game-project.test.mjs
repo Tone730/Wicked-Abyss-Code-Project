@@ -340,7 +340,8 @@ test('FiveM validator resolves wildcard and NUI references inside the resource',
     })
     assert.equal(result.isError, undefined)
     assert.match(result.text, /Manifest references checked: 3/)
-    assert.match(result.text, /Manifest references and local paths passed/)\n    assert.match(result.text, /shop:buy/)
+    assert.match(result.text, /Manifest references and local paths passed/)
+    assert.match(result.text, /shop:buy/)
   } finally {
     await fs.rm(root, { recursive: true, force: true })
   }
