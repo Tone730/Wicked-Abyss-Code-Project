@@ -71,6 +71,69 @@ export function inspectBinaryHeader(bytes: Uint8Array): BinaryHeaderReport {
 }
 
 
+export interface PeSecurityPostureReport {
+  isPe: boolean
+  subsystem: string | null
+  dllCharacteristics: number | null
+  mitigations: Array<{ name: string; enabled: boolean | null; detail: string }>
+  sections: Array<{ name: string; readable: boolean; writable: boolean; executable: boolean; rawSize: number; virtualSize: number }>
+  writableExecutableSections: string[]
+  issues: string[]
+  limitations: string[]
+}
+
+/** Report declared PE loader mitigations and section permissions; this is static metadata, not a runtime exploitability verdict. */
+export function inspectPeSecurityPosture(bytes: Uint8Array): PeSecurityPostureReport {
+  const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+  const report: PeSecurityPostureReport = {
+    isPe: false, subsystem: null, dllCharacteristics: null, mitigations: [], sections: [],
+    writableExecutableSections: [], issues: [],
+    limitations: ['Mitigation flags describe PE declarations only. Actual process policy, OS support, runtime memory protections, exploitability, and signature trust are not verified.'],
+  }
+  const issue = (value: string) => { if (report.issues.length < 24) report.issues.push(value) }
+  if (b.length < 64 || b[0] !== 0x4d || b[1] !== 0x5a) return report
+  const pe = b.readUInt32LE(0x3c)
+  if (pe > b.length - 24 || b.toString('binary', pe, pe + 4) !== 'PE\0\0') return report
+  report.isPe = true
+  const sectionCount = b.readUInt16LE(pe + 6)
+  const optionalSize = b.readUInt16LE(pe + 20)
+  const optional = pe + 24
+  if (optionalSize < 70 || optional > b.length - optionalSize) { issue('Optional header is truncated before subsystem and DLL characteristics.'); return report }
+  const magic = b.readUInt16LE(optional)
+  if (magic !== 0x10b && magic !== 0x20b) { issue('Unsupported PE optional-header magic.'); return report }
+  const subsystemValue = b.readUInt16LE(optional + 68)
+  const subsystems: Record<number, string> = { 1: 'native', 2: 'Windows GUI', 3: 'Windows console', 5: 'OS/2 console', 7: 'POSIX console', 9: 'Windows CE GUI', 10: 'EFI application', 11: 'EFI boot service driver', 12: 'EFI runtime driver', 13: 'EFI ROM', 14: 'Xbox', 16: 'Windows boot application' }
+  report.subsystem = subsystems[subsystemValue] ?? `unknown (${subsystemValue})`
+  const flags = b.readUInt16LE(optional + 70)
+  report.dllCharacteristics = flags
+  const entries = [
+    ['ASLR / dynamic base', 0x0040, 'Image may be relocated by the loader.'],
+    ['DEP / NX compatibility', 0x0100, 'Image declares compatibility with non-executable data pages.'],
+    ['High-entropy ASLR', 0x0020, 'Image declares support for high-entropy 64-bit address randomization.'],
+    ['Control Flow Guard', 0x4000, 'Image declares Guard CF compatibility.'],
+    ['Force integrity', 0x0080, 'Loader requests code-integrity checks for image pages.'],
+    ['AppContainer', 0x1000, 'Image declares AppContainer compatibility.'],
+    ['Terminal Server aware', 0x8000, 'Image declares Terminal Services awareness.'],
+  ] as const
+  report.mitigations = entries.map(([name, mask, detail]) => ({ name, enabled: (flags & mask) !== 0, detail }))
+  const table = optional + optionalSize
+  if (sectionCount > 4096 || table > b.length || sectionCount * 40 > b.length - table) {
+    issue('Section table is truncated or exceeds the parser limit.')
+    return report
+  }
+  const chars = { execute: 0x20000000, read: 0x40000000, write: 0x80000000 }
+  for (let i = 0; i < sectionCount; i++) {
+    const at = table + i * 40
+    const name = b.toString('ascii', at, at + 8).replace(/\0.*$/, '') || `section-${i}`
+    const virtualSize = b.readUInt32LE(at + 8), rawSize = b.readUInt32LE(at + 16)
+    const characteristics = b.readUInt32LE(at + 36)
+    const section = { name, readable: (characteristics & chars.read) !== 0, writable: (characteristics & chars.write) !== 0, executable: (characteristics & chars.execute) !== 0, rawSize, virtualSize }
+    report.sections.push(section)
+    if (section.writable && section.executable) report.writableExecutableSections.push(name)
+  }
+  return report
+}
+
 export interface PeDirectoryReport {
   boundImports: Array<{ library: string; timestamp: number; forwarders: Array<{ library: string; timestamp: number }> }>
   tls: { rawDataSize: number; zeroFillSize: number; characteristics: number; callbackRvas: number[] } | null

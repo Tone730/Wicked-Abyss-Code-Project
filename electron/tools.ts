@@ -2615,7 +2615,7 @@ const analyzeReCase: Tool = {
 }
 
 import { discoverGhidra } from '../shared/re-tools'
-import { inspectBinaryHeader, inspectPeDirectories, inspectElfMetadata, inspectMachOMetadata } from '../shared/re-binary'
+import { inspectBinaryHeader, inspectPeDirectories, inspectPeSecurityPosture, inspectElfMetadata, inspectMachOMetadata } from '../shared/re-binary'
 import { extractBinaryStrings } from '../shared/re-strings'
 
 const inspectBinaryHeaderTool: Tool = {
@@ -2651,6 +2651,7 @@ const inspectBinaryHeaderTool: Tool = {
     } finally { await handle.close() }
     const report = inspectBinaryHeader(header)
     const directories = report.format === 'PE' ? inspectPeDirectories(header) : null
+    const peSecurity = report.format === 'PE' ? inspectPeSecurityPosture(header) : null
     const elf = report.format === 'ELF' ? inspectElfMetadata(header) : null
     const machO = report.format === 'Mach-O' ? inspectMachOMetadata(header) : null
     return { text: [
@@ -2691,6 +2692,14 @@ const inspectBinaryHeaderTool: Tool = {
         `Mach-O defined external symbols (${machO.symbols.filter(symbol => symbol.external && (symbol.type & 0x0e) !== 0).length}): ${machO.symbols.filter(symbol => symbol.external && (symbol.type & 0x0e) !== 0).map(symbol => symbol.name).join(', ') || 'none found'}`,
         ...machO.issues.map(item => 'Mach-O note: ' + item),
         ...machO.limitations.map(item => 'Mach-O limitation: ' + item),
+      ] : []),
+      ...(peSecurity ? [
+        `PE subsystem: ${peSecurity.subsystem ?? 'unknown'}`,
+        `Declared PE mitigations: ${peSecurity.mitigations.map(item => item.name + ': ' + (item.enabled ? 'enabled' : 'not declared')).join('; ')}`,
+        `Writable + executable PE sections: ${peSecurity.writableExecutableSections.join(', ') || 'none identified'}`,
+        `PE section permissions: ${peSecurity.sections.map(item => item.name + ' [R=' + item.readable + ' W=' + item.writable + ' X=' + item.executable + ']').join('; ')}`,
+        ...peSecurity.issues.map(item => 'PE security note: ' + item),
+        ...peSecurity.limitations.map(item => 'PE security limitation: ' + item),
       ] : []),
       ...(directories ? [
         `Imported DLLs (${directories.imports.length}): ${directories.imports.join(', ') || 'none found'}`,
@@ -2795,6 +2804,7 @@ const buildReconstructionDossier: Tool = {
     const hash = createHash('sha256').update(bytes).digest('hex')
     const header = inspectBinaryHeader(bytes)
     const pe = header.format === 'PE' ? inspectPeDirectories(bytes) : null
+    const peSecurity = header.format === 'PE' ? inspectPeSecurityPosture(bytes) : null
     const elf = header.format === 'ELF' ? inspectElfMetadata(bytes) : null
     const mach = header.format === 'Mach-O' ? inspectMachOMetadata(bytes) : null
     const strings = extractBinaryStrings(bytes, { minLength: 4, maxResults: input.max_strings === undefined ? 100 : Number(input.max_strings) })
@@ -2814,6 +2824,16 @@ const buildReconstructionDossier: Tool = {
       ...(header.details.length ? header.details.map(item => '- ' + item) : ['- No additional header details.']),
       '',
       '## Dependencies and exported interfaces',
+      ...(peSecurity ? [
+        '## PE security posture observations',
+        '- Subsystem: ' + (peSecurity.subsystem ?? 'unknown'),
+        '- Declared loader mitigations: ' + peSecurity.mitigations.map(item => item.name + ': ' + (item.enabled === null ? 'unknown' : item.enabled ? 'enabled' : 'not declared')).join('; '),
+        '- Writable + executable sections: ' + (peSecurity.writableExecutableSections.join(', ') || 'none identified'),
+        '- Section permissions: ' + peSecurity.sections.map(item => item.name + ' [R=' + item.readable + ' W=' + item.writable + ' X=' + item.executable + ']').join('; '),
+        ...peSecurity.issues.map(item => '- PE security parser note: ' + item),
+        ...peSecurity.limitations.map(item => '- PE security limitation: ' + item),
+        '',
+      ] : []),
       ...(pe ? [
         '- Imported DLLs: ' + (pe.imports.join(', ') || 'none found'),
         '- Imported functions: ' + (pe.importedFunctions.map(item => item.library + '!' + item.name).join(', ') || 'none found'),

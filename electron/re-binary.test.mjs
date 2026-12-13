@@ -3,6 +3,7 @@ import test from 'node:test'
 import {
   inspectBinaryHeader,
   inspectPeDirectories,
+  inspectPeSecurityPosture,
   inspectElfMetadata,
   inspectMachOMetadata,
 } from '../shared/re-binary.ts'
@@ -600,6 +601,30 @@ function makePeWithBoundImports({ malformedName = false } = {}) {
   bytes.write('API-MS-WIN-CORE.dll\0', raw + 0x1a8, 'ascii')
   return bytes
 }
+
+test('reports declared PE mitigation flags and writable-executable sections', () => {
+  const bytes = makePeWithImports()
+  const pe = 0x80, optional = pe + 24, section = optional + 224
+  bytes.writeUInt16LE(3, optional + 68)
+  bytes.writeUInt16LE(0x4160, optional + 70) // ASLR, DEP, high-entropy ASLR, CFG
+  bytes.writeUInt32LE(0xe0000020, section + 36) // readable, writable, executable code section
+  const report = inspectPeSecurityPosture(bytes)
+  assert.equal(report.isPe, true)
+  assert.equal(report.subsystem, 'Windows console')
+  assert.equal(report.mitigations.find(item => item.name === 'ASLR / dynamic base')?.enabled, true)
+  assert.equal(report.mitigations.find(item => item.name === 'DEP / NX compatibility')?.enabled, true)
+  assert.equal(report.mitigations.find(item => item.name === 'Control Flow Guard')?.enabled, true)
+  assert.deepEqual(report.writableExecutableSections, ['.text'])
+  assert.ok(report.limitations.some(item => item.includes('not verified')))
+})
+
+test('handles truncated and non-PE inputs in PE security posture inspection', () => {
+  assert.equal(inspectPeSecurityPosture(Buffer.from('not a PE')).isPe, false)
+  const bytes = Buffer.alloc(80)
+  bytes.write('MZ', 0)
+  bytes.writeUInt32LE(0x70, 0x3c)
+  assert.equal(inspectPeSecurityPosture(bytes).isPe, false)
+})
 
 test('extracts PE bound-import timestamps and forwarded module references', () => {
   const report = inspectPeDirectories(makePeWithBoundImports())
