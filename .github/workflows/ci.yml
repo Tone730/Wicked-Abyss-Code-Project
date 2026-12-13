@@ -54,6 +54,8 @@ jobs:
         run: pnpm test:model-discovery
       - name: Run model evaluation record validation tests
         run: pnpm test:model-evaluation
+      - name: Run trusted plugin lifecycle tests
+        run: pnpm test:plugin-runtime
       - name: Run bundled creative skills catalogue tests
         run: pnpm test:skills
       - name: Run video-to-ASCII conversion tests

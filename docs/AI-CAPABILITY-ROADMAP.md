@@ -25,6 +25,12 @@ Wicked implementation sequence:
 
 Do not claim a feature complete until its contracts, persistence, UI, and regression tests exist. Treat the upstream project as a changing developer preview and review its defensive patterns before adopting lifecycle or concurrency designs.
 
+## Trusted plugin lifecycle foundation
+
+`shared/plugin-runtime.ts` provides a typed lifecycle registry for trusted, statically bundled host plugins. It validates semantic versions, host API compatibility, stable IDs, and a small capability allowlist. Activation receives an abort signal and explicit permission checks; concurrent enable calls are coalesced, failed activation can be retried, disable invokes cleanup, and shutdown disposes plugins in reverse activation order.
+
+This is a lifecycle foundation only. It does not load arbitrary user JavaScript, execute plugin code in the Electron main process, persist permission grants, or provide a renderer-facing plugin manager. User-authored extensions must remain isolated behind a separate sandbox and approval boundary. The registry must be integrated with the tool dispatcher and durable permission store before third-party plugins are enabled in production.
+
 ## Model evaluation lab
 
 The evaluation foundation records reproducibility metadata before any benchmark result can be compared. A score without an exact model revision, quantization, runtime, hardware, prompt-set version, and sampling configuration is not a reliable comparison.
