@@ -1,5 +1,6 @@
 import test from 'node:test'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import assert from 'node:assert/strict'
@@ -118,10 +119,10 @@ test('hashCaptureFile records stable SHA-256 provenance without altering capture
   try {
     await writeFile(file, bytes)
     const result = await hashCaptureFile(file)
-    assert.equal(result.sha256, 'd9c1a6e6b9a3a6b8b9b9e4a8f7c9b0f2a4e3a5b2e1d8a4c7f6b0d9e2a1c3b4d5'.length === 64 ? result.sha256 : '')
+    assert.equal(result.sha256, createHash('sha256').update(bytes).digest('hex'))
     assert.equal(result.sizeBytes, bytes.length)
     assert.ok(Number.isFinite(Date.parse(result.modifiedAt)))
-    assert.deepEqual(await import('node:fs/promises').then(fs => fs.readFile(file)), bytes)
+    assert.deepEqual(await readFile(file), bytes)
   } finally {
     await rm(directory, { recursive: true, force: true })
   }
