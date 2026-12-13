@@ -140,7 +140,7 @@ export function inspectPeSecurityPosture(bytes: Uint8Array): PeSecurityPostureRe
           const length = b.readUInt32LE(cursor)
           const revision = b.readUInt16LE(cursor + 4)
           const type = b.readUInt16LE(cursor + 6)
-          if (length < 8 || length > end - cursor) { valid = false; break }
+          if (length < 8 || length > end - cursor || (revision !== 0x0100 && revision !== 0x0200) || (type !== 1 && type !== 2)) { valid = false; break }
           report.authenticode.records.push({ length, revision, type })
           const aligned = Math.ceil(length / 8) * 8
           if (aligned > end - cursor) {
