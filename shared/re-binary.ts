@@ -709,6 +709,7 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
 export interface MachOMetadataReport {
   isMachO: boolean
   fileType: string | null
+  slices: Array<{ architecture: string; offset: number; size: number; metadata: MachOMetadataReport }>
   commands: string[]
   dylibs: string[]
   rpaths: string[]
@@ -724,12 +725,65 @@ export function inspectMachOMetadata(bytes: Uint8Array, maxItems = 256): MachOMe
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   maxItems = boundedItemLimit(maxItems)
   const report: MachOMetadataReport = {
-    isMachO: false, fileType: null, commands: [], dylibs: [], rpaths: [], uuid: null, buildVersion: null, symbols: [], issues: [],
-    limitations: ['Static thin Mach-O load-command and symbol-table metadata only; fat slices, chained fixups, code signatures, Objective-C runtime data, and execution behavior are not analyzed.'],
+    isMachO: false, fileType: null, slices: [], commands: [], dylibs: [], rpaths: [], uuid: null, buildVersion: null, symbols: [], issues: [],
+    limitations: ['Static Mach-O metadata only; chained fixups, code signatures, Objective-C runtime data, and execution behavior are not analyzed.'],
   }
   const issue = (message: string) => { if (report.issues.length < 32) report.issues.push(message) }
   if (b.length < 4) return report
   const magic = b.readUInt32BE(0)
+  const fatFormats: Record<number, { little: boolean; wide: boolean }> = {
+    0xcafebabe: { little: false, wide: false }, 0xbebafeca: { little: true, wide: false },
+    0xcafebabf: { little: false, wide: true }, 0xbfbafeca: { little: true, wide: true },
+  }
+  const fat = fatFormats[magic]
+  if (fat) {
+    report.isMachO = true
+    report.fileType = 'universal/fat Mach-O container'
+    report.limitations.push('Architecture slices are parsed independently; container-level signing and runtime behavior are not analyzed.')
+    if (b.length < 8) { issue('Fat Mach-O header is truncated.'); return report }
+    const read32 = (at: number) => fat.little ? b.readUInt32LE(at) : b.readUInt32BE(at)
+    const count = read32(4)
+    const stride = fat.wide ? 32 : 20
+    if (count > maxItems) { issue('Fat Mach-O architecture count exceeds the configured scan limit.'); return report }
+    if (8 + count * stride > b.length) { issue('Fat Mach-O architecture table is truncated.'); return report }
+    const cpuNames: Record<number, string> = {
+      7: 'x86', 0x01000007: 'x86-64', 12: 'ARM', 0x0100000c: 'ARM64',
+      18: 'PowerPC', 0x01000012: 'PowerPC64',
+    }
+    const ranges: Array<{ start: number; end: number }> = []
+    for (let index = 0; index < count; index++) {
+      const at = 8 + index * stride
+      const cpu = read32(at) >>> 0
+      const offsetValue = fat.wide
+        ? (fat.little ? b.readBigUInt64LE(at + 8) : b.readBigUInt64BE(at + 8))
+        : BigInt(read32(at + 8))
+      const sizeValue = fat.wide
+        ? (fat.little ? b.readBigUInt64LE(at + 16) : b.readBigUInt64BE(at + 16))
+        : BigInt(read32(at + 12))
+      if (offsetValue > BigInt(Number.MAX_SAFE_INTEGER) || sizeValue > BigInt(Number.MAX_SAFE_INTEGER)) {
+        issue(`Fat Mach-O slice ${index} has an unsafe offset or size.`)
+        continue
+      }
+      const offset = Number(offsetValue), size = Number(sizeValue)
+      if (size < 4 || offset < 8 + count * stride || offset > b.length || size > b.length - offset) {
+        issue(`Fat Mach-O slice ${index} is outside available file data.`)
+        continue
+      }
+      const end = offset + size
+      if (ranges.some(range => offset < range.end && end > range.start)) {
+        issue(`Fat Mach-O slice ${index} overlaps another architecture slice.`)
+        continue
+      }
+      ranges.push({ start: offset, end })
+      const metadata = inspectMachOMetadata(b.subarray(offset, end), maxItems)
+      if (!metadata.isMachO || metadata.fileType === 'universal/fat Mach-O container') {
+        issue(`Fat Mach-O slice ${index} does not contain a supported thin Mach-O image.`)
+        continue
+      }
+      report.slices.push({ architecture: cpuNames[cpu] ?? `unknown (cputype 0x${cpu.toString(16)})`, offset, size, metadata })
+    }
+    return report
+  }
   const formats: Record<number, { is64: boolean; little: boolean }> = {
     0xfeedface: { is64: false, little: false }, 0xcefaedfe: { is64: false, little: true },
     0xfeedfacf: { is64: true, little: false }, 0xcffaedfe: { is64: true, little: true },
