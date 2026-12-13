@@ -94,6 +94,20 @@ test('extracts GNU ELF build ID and ABI tag from bounded SHT_NOTE metadata', () 
   assert.deepEqual(report.issues, [])
 })
 
+test('extracts GNU build IDs from PT_NOTE program headers and deduplicates SHT_NOTE', () => {
+  const bytes = makeElf64WithGnuNotes()
+  bytes.writeBigUInt64LE(64n, 32) // e_phoff
+  bytes.writeUInt16LE(56, 54) // e_phentsize
+  bytes.writeUInt16LE(1, 56) // e_phnum
+  bytes.writeUInt32LE(4, 64) // PT_NOTE
+  bytes.writeBigUInt64LE(320n, 72) // p_offset
+  bytes.writeBigUInt64LE(68n, 96) // p_filesz
+  const report = inspectElfMetadata(bytes)
+  assert.deepEqual(report.buildIds, ['00112233445566778899aabbccddeeff00112233'])
+  assert.deepEqual(report.abiTags, [{ os: 'Linux', major: 6, minor: 8, patch: 1 }])
+  assert.deepEqual(report.issues, [])
+})
+
 test('rejects truncated ELF note records without reading beyond the section', () => {
   const bytes = makeElf64WithGnuNotes()
   bytes.writeUInt32LE(0xffffffff, 320)
