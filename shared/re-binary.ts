@@ -1372,7 +1372,6 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
   const versionEnd = root + 16 + versionLength
   const versionBytes = b.subarray(root + 16, versionEnd)
   const nul = versionBytes.indexOf(0)
-  report.runtimeVersion = b.toString('ascii', root + 4, root + 8) + ' (metadata header); version ' + b.toString('utf8', root + 16, nul >= 0 ? root + 16 + nul : versionEnd).replace(/[\x00-\x1f]/g, '')
   report.metadataVersion = b.toString('utf8', root + 16, nul >= 0 ? root + 16 + nul : versionEnd).replace(/[\x00-\x1f]/g, '')
   let cursor = root + 16 + Math.ceil(versionLength / 4) * 4
   if (cursor > root + metadataSize - 4) { issue('CLR metadata stream header is truncated.'); return report }
