@@ -1055,7 +1055,7 @@ function makeManagedPe({ invalidMetadata = false, badStream = false, badTables =
   if (badTables) bytes.writeUInt32LE(0xffffffff, tables + 44)
   const strings = Buffer.from('\0Example\0Demo\0Main\0Run\0Worker\0DemoAssembly\0System.Runtime\0mscorlib\0counter\0displayName\0enabled\0', 'binary')
   strings.copy(bytes, root + 0x200)
-  let row = tables + 44
+  let row = tables + 48
   // Module: generation, name, and three GUID heap indexes.
   bytes.writeUInt16LE(0, row)
   bytes.writeUInt16LE(1, row + 2)
