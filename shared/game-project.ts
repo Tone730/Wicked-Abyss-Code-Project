@@ -321,3 +321,39 @@ export function auditFiveMNui(source: string, file?: string, manifest = ''): Fiv
   }
   return { callbacks, fetchEndpoints, findings }
 }
+
+
+export interface FiveMFrameworkEvidence {
+  framework: 'QBCore' | 'Qbox' | 'ESX' | 'ox_core' | 'VORP' | 'RSG' | 'standalone'
+  confidence: 'high' | 'medium' | 'low'
+  evidence: string[]
+}
+
+/** Identify common FiveM/RedM frameworks from bounded local project text and paths. */
+export function detectFiveMFrameworks(files: Array<{ path: string; source?: string }>): FiveMFrameworkEvidence[] {
+  const definitions: Array<{ framework: FiveMFrameworkEvidence['framework']; patterns: RegExp[] }> = [
+    { framework: 'Qbox', patterns: [/\bqbx_core\b/i, /\bqbox\b/i, /exports\s*\.\s*qbx_core/i] },
+    { framework: 'QBCore', patterns: [/\bqb-core\b/i, /\bQBCore\b/, /exports\s*\[?['"]qb-core['"]\]?/i] },
+    { framework: 'ESX', patterns: [/\bes_extended\b/i, /\bESX\.GetPlayerFromId\b/, /\bESX\.RegisterServerCallback\b/] },
+    { framework: 'ox_core', patterns: [/\box_core\b/i, /\bOx\.GetPlayer\b/, /exports\s*\.\s*ox_core/i] },
+    { framework: 'VORP', patterns: [/\bvorp_core\b/i, /\bVORPcore\b/i, /\bvorp_inventory\b/i] },
+    { framework: 'RSG', patterns: [/\brsg-core\b/i, /\bRSGCore\b/, /\brsg_inventory\b/i] },
+  ]
+  const results: FiveMFrameworkEvidence[] = []
+  for (const definition of definitions) {
+    const evidence = new Set<string>()
+    for (const file of files) {
+      const text = file.path + '\n' + (file.source ?? '')
+      if (definition.patterns.some(pattern => pattern.test(text))) evidence.add(file.path)
+    }
+    if (evidence.size) results.push({
+      framework: definition.framework,
+      confidence: evidence.size >= 2 ? 'high' : 'medium',
+      evidence: [...evidence].slice(0, 12),
+    })
+  }
+  if (!results.length && files.some(file => /(^|\/)fxmanifest\.lua$/i.test(file.path))) {
+    results.push({ framework: 'standalone', confidence: 'low', evidence: ['fxmanifest.lua present; no recognized framework markers found'] })
+  }
+  return results.sort((a, b) => (b.confidence === 'high' ? 2 : 1) - (a.confidence === 'high' ? 2 : 1) || a.framework.localeCompare(b.framework))
+}
