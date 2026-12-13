@@ -781,7 +781,7 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
         issue(`ELF note region ${label} contains a malformed or out-of-range note.`)
         break
       }
-      const owner = nameSize ? b.toString('ascii', nameStart, nameStart + nameSize).replace(/\\0+$/, '') : ''
+      const owner = nameSize ? b.toString('ascii', nameStart, nameStart + nameSize).replace(/\0+$/, '') : ''
       const dedupe = `${owner}:${noteType}:${b.subarray(descStart, descStart + descSize).toString('hex')}`
       if (!seenNotes.has(dedupe)) {
         seenNotes.add(dedupe)
