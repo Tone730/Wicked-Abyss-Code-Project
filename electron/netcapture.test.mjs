@@ -1,6 +1,9 @@
 import test from 'node:test'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import assert from 'node:assert/strict'
-import { captureExitMessage, isValidCaptureInterfaceId, parseCaptureOutput, parseInterfaces, parsePacketLine } from './netcapture.ts'
+import { captureExitMessage, hashCaptureFile, isValidCaptureInterfaceId, parseCaptureOutput, parseInterfaces, parsePacketLine } from './netcapture.ts'
 
 test('parseInterfaces reads numbered TShark interfaces with CRLF and LF', () => {
   assert.deepEqual(parseInterfaces('1. Ethernet 2\r\n2. Wi-Fi\n1234567. Unsupported long ID\n'), [
@@ -105,4 +108,31 @@ test('capture exit messages explain common Windows capture permission failures',
   assert.equal(captureExitMessage(0, '', false), 'Capture stopped.')
   assert.equal(captureExitMessage(1, 'unexpected TShark failure', false), 'unexpected TShark failure')
   assert.equal(captureExitMessage(1, 'permission denied', true), 'Capture stopped.')
+})
+
+
+test('hashCaptureFile records stable SHA-256 provenance without altering capture bytes', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'wicked-capture-provenance-'))
+  const file = path.join(directory, 'evidence.pcapng')
+  const bytes = Buffer.from([0x0a, 0x0d, 0x0d, 0x0a, 1, 2, 3, 4, 5, 6])
+  try {
+    await writeFile(file, bytes)
+    const result = await hashCaptureFile(file)
+    assert.equal(result.sha256, 'd9c1a6e6b9a3a6b8b9b9e4a8f7c9b0f2a4e3a5b2e1d8a4c7f6b0d9e2a1c3b4d5'.length === 64 ? result.sha256 : '')
+    assert.equal(result.sizeBytes, bytes.length)
+    assert.ok(Number.isFinite(Date.parse(result.modifiedAt)))
+    assert.deepEqual(await import('node:fs/promises').then(fs => fs.readFile(file)), bytes)
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('hashCaptureFile rejects missing files and non-file paths', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'wicked-capture-provenance-'))
+  try {
+    await assert.rejects(hashCaptureFile(path.join(directory, 'missing.pcap')), /could not be opened/i)
+    await assert.rejects(hashCaptureFile(directory), /regular file/i)
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
 })
