@@ -993,7 +993,7 @@ test('rejects truncated, out-of-range, and overlapping universal Mach-O slices',
 })
 
 
-function makeManagedPe({ invalidMetadata = false, badStream = false } = {}) {
+function makeManagedPe({ invalidMetadata = false, badStream = false, badTables = false } = {}) {
   const bytes = Buffer.alloc(0x1000)
   const pe = 0x80, optionalSize = 224, optional = pe + 24
   const section = optional + optionalSize, raw = 0x200
@@ -1051,6 +1051,7 @@ function makeManagedPe({ invalidMetadata = false, badStream = false } = {}) {
   bytes.writeBigUInt64LE((1n << 0n) | (1n << 2n) | (1n << 6n) | (1n << 32n) | (1n << 35n), tables + 8)
   bytes.writeBigUInt64LE(0n, tables + 16)
   ;[1, 3, 7, 1, 2].forEach((count, index) => bytes.writeUInt32LE(count, tables + 24 + index * 4))
+  if (badTables) bytes.writeUInt32LE(0xffffffff, tables + 40)
   const strings = Buffer.from('\0Example\0Demo\0Main\0Run\0Worker\0DemoAssembly\0System.Runtime\0mscorlib\0', 'binary')
   strings.copy(bytes, root + 0x200)
   let row = tables + 44
@@ -1132,6 +1133,12 @@ test('rejects invalid CLR metadata RVAs and stream ranges without throwing', () 
   const badStream = inspectDotNetMetadata(makeManagedPe({ badStream: true }))
   assert.equal(badStream.isManaged, true)
   assert.ok(badStream.issues.some(issue => issue.includes('exceeds metadata-root bounds')))
+})
+
+test('rejects CLR table row counts that exceed the metadata stream bounds', () => {
+  const report = inspectDotNetMetadata(makeManagedPe({ badTables: true }))
+  assert.equal(report.isManaged, true)
+  assert.ok(report.issues.some(issue => issue.includes('AssemblyRef rows exceed the tables-stream bounds')))
 })
 
 test('does not classify a native PE without a CLR data directory as managed', () => {
