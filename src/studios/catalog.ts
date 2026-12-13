@@ -44,9 +44,11 @@ export const STUDIOS: StudioDefinition[] = [
       'OBJ mesh generation, validation, cleanup, and transforms',
       'UV, material, LOD, bounds, and topology analysis',
       'Collision proxy generation and texture-header inspection',
-      'Roblox Luau, FiveM NUI, Blender, and game-asset skill guides',
+      'FiveM resource authoring, native engineering, NUI, server operations, and resource security skills',
+      'FiveM clothing/ped asset provenance, rigging, texture, and packaging workflow',
+      'Roblox Luau, RedM, Blender, and game-asset skill guides',
     ],
-    launchPrompt: 'Open the Wicked AI Game Development & Modding workspace. Start by inspecting the selected local project and identifying whether it targets Roblox, FiveM, or RedM. Use the existing manifest validator and game-asset pipeline where applicable. For 3D assets, validate OBJ geometry, UVs, materials, topology, bounds, LODs, and collision proxies before export. Clearly distinguish generated/validated files from assets that still require Blender, Roblox Studio, or a game runtime for final verification. Do not claim Ghidra, game runtimes, or external tools are installed unless detected. Keep work offline and authorized; do not implement multiplayer cheats, anti-cheat bypasses, or stealth/evasion functionality.',
+    launchPrompt: 'Open the Wicked AI Game Development & Modding workspace. Start by inspecting the selected local project and identifying whether it targets Roblox, FiveM, or RedM. For FiveM/RedM load the matching resource-authoring, native-engineering, NUI, resource-security, and server-operations skills; for clothing/peds also load fivem-clothing-assets and game-character-rigging. Use the existing manifest validator and game-asset pipeline where applicable. Inspect fxmanifest.lua references and verify event trust boundaries. For 3D assets, validate OBJ geometry, UVs, materials, topology, bounds, LODs, and collision proxies before export. Clearly distinguish generated/validated files from assets that still require Blender, Roblox Studio, or a game runtime for final verification. Do not claim Ghidra, game runtimes, or external tools are installed unless detected. Keep work offline and authorized; do not implement multiplayer cheats, anti-cheat bypasses, or stealth/evasion functionality.',
   },
   {
     id: 'osint',
