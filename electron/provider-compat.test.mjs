@@ -118,7 +118,7 @@ test('HTTP transport redacts credentials from provider error bodies', async () =
       fetchImpl: async () => new Response('invalid token do-not-leak-this-token', { status: 401 }),
     }),
     error => {
-      assert.match(error.message, /\\[redacted\\]/)
+      assert.match(error.message, /\[redacted\]/)
       assert.doesNotMatch(error.message, /do-not-leak-this-token/)
       return true
     },
