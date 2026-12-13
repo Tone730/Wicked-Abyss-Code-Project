@@ -38,6 +38,7 @@ Build original, interoperable equivalents of useful AI assistant capabilities ac
 - Evaluation harnesses, model routing, usage/cost accounting and regression tracking.
 
 ## Provider integration
+The shared `provider-routing.ts` module defines a capability contract and deterministic routing policy. Populate it only from provider metadata, explicit user configuration, or local runtime reports; never infer feature support from a provider brand. Hard requirements (modalities, context floor, local-only privacy, and free-only policy) filter candidates before preferences rank them. Cost-based ranking is skipped or penalized when price metadata is missing; never invent prices.
 Use official provider documentation as the source of truth. Implement one adapter at a time behind the same contract. Record exact supported endpoints, model IDs, modalities, context windows, tool schemas, region limits, costs, and terms. Test with mocked responses and opt-in integration tests. Do not infer provider support from an OpenAI-compatible URL alone.
 
 ## Security and reliability
