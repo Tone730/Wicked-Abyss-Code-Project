@@ -98,6 +98,14 @@ export type ChatNotice =
   | { type: 'verifier'; afterIndex: number; name: string; verdict: 'ok' | 'fix' | 'error'; report: string; steps: VerifierStep[] }
   | { type: 'error'; afterIndex: number; message: string }
 
+export interface TaskProgress {
+  status: 'running' | 'completed' | 'paused' | 'failed'
+  startedAt: number
+  updatedAt: number
+  stepsCompleted: number
+  checkpoint: string
+}
+
 export interface Chat {
   id: string
   title: string
@@ -108,6 +116,8 @@ export interface Chat {
   messages: StoredMessage[]
   toolMeta: Record<string, ToolRunMeta>
   notices: ChatNotice[]
+  /** Durable execution checkpoint for the latest agent turn. */
+  taskProgress?: TaskProgress
 }
 
 export interface ChatSummary {
