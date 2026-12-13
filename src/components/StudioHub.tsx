@@ -511,6 +511,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [caseNotes, setCaseNotes] = useState(() => readSavedInvestigationNotes().observations)
   const [nextSteps, setNextSteps] = useState(() => readSavedInvestigationNotes().nextSteps)
   const [dataSource, setDataSource] = useState('No real capture loaded yet')
+  const [captureProvenance, setCaptureProvenance] = useState<{ fileName: string; importedAt: string; sha256: string; sizeBytes: number; modifiedAt: string } | null>(null)
   const [includeDnsNames, setIncludeDnsNames] = useState(false)
   const [dnsDataAvailable, setDnsDataAvailable] = useState(false)
   const [alertFilter, setAlertFilter] = useState<'all' | 'unreviewed' | 'Review' | 'Info' | 'Context'>('all')
@@ -723,6 +724,12 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       'Case: ' + (caseTitle.trim() || 'Untitled investigation'),
       'Generated: ' + new Date().toISOString(),
       'Data source: ' + dataSource,
+      ...(captureProvenance ? [
+        'Source file SHA-256: ' + captureProvenance.sha256,
+        'Source file size: ' + captureProvenance.sizeBytes + ' bytes',
+        'Source file modified: ' + captureProvenance.modifiedAt,
+        'Capture imported: ' + captureProvenance.importedAt,
+      ] : ['Source file SHA-256: unavailable (live capture or no saved capture imported)']),
       'Capture state: ' + (running ? 'Active' : 'Stopped'),
       'Records in current sample: ' + packets.length,
       'Records matching current filters: ' + filteredPackets.length,
@@ -804,6 +811,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       setSelectedPacket(null)
       setSearchText('')
       setProtocolFilter('all')
+      setCaptureProvenance({ fileName: result.fileName, importedAt: result.importedAt, ...result.provenance })
       setDataSource('Imported PCAP/PCAPNG: ' + result.fileName)
       setMessage(result.packets.length
         ? `Imported ${result.fileName}: ${result.packets.length} real packet metadata records read (up to 500); the latest 150 are retained in this live sample.`
@@ -833,6 +841,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       setSelectedPacket(null)
       setSearchText('')
       setProtocolFilter('all')
+      setCaptureProvenance(null)
       setDataSource('Live local interface: ' + (interfaces.find(item => item.id === selected)?.name || selected))
       setRunning(!earlyStopMessage)
       if (earlyStopMessage) setMessage(earlyStopMessage)
@@ -864,6 +873,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
     setReviewedAlertIds([])
     setSearchText('')
     setProtocolFilter('all')
+    setCaptureProvenance(null)
     setDataSource('No real capture loaded yet')
     setMessage('Current packet sample, alert reviews, and filters cleared.')
     setError('')
@@ -875,6 +885,11 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
       <p className="m-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-light">Wicked AI · Local lab</p>
       <h3 className="mb-1 mt-1 text-lg font-semibold text-fg">Live network traffic</h3>
       <p className="mb-3 rounded-lg border border-line bg-primary px-3 py-2 text-[10px] text-fg-2">Data source: <span className="font-semibold text-fg">{dataSource}</span></p>
+      {captureProvenance && <div className="mb-3 rounded-xl border border-line bg-primary p-3">
+        <div className="mb-2 flex items-center justify-between gap-2"><h4 className="m-0 text-xs font-semibold text-fg">Imported evidence provenance</h4><span className="rounded-full border border-emerald-500/30 px-2 py-0.5 text-[9px] text-emerald-300">SHA-256 recorded</span></div>
+        <p className="m-0 break-all font-mono text-[10px] leading-relaxed text-fg-2">{captureProvenance.sha256}</p>
+        <p className="mb-0 mt-2 text-[10px] text-fg-3">{captureProvenance.fileName} · {captureProvenance.sizeBytes.toLocaleString()} bytes · imported {new Date(captureProvenance.importedAt).toLocaleString()}</p>
+      </div>}
       <p className="mb-3 text-xs leading-relaxed text-fg-3">Reads actual packet metadata from a network interface or imported capture. Packet payloads are not collected. Only capture networks and devices you own or are authorized to monitor.</p>
       <label className="mb-4 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-[11px] leading-relaxed text-fg-2">
         <input type="checkbox" checked={includeDnsNames} disabled={running || busy} onChange={event => { setIncludeDnsNames(event.target.checked); if (!event.target.checked) { setDnsDataAvailable(false); setPackets(current => current.map(packet => { const { dnsQueryName: _dns, dnsAnswerIp: _answer, ...safePacket } = packet; return safePacket })); setSelectedPacket(current => { if (!current) return null; const { dnsQueryName: _dns, dnsAnswerIp: _answer, ...safePacket } = current; return safePacket }) } }} className="mt-0.5 accent-current" />
