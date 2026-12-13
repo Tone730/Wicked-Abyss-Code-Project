@@ -33,7 +33,12 @@ export function auditFiveMServerConfig(source: string, installedResources?: Iter
     const line = lines[i]!.trim()
     const match = line.match(/^([a-z_][a-z0-9_]*)\s+(?:"([^"]*)"|'([^']*)'|(\S+))/i)
     if (!match) continue
-    const command = match[1]!.toLowerCase(), value = match[2] ?? match[3] ?? match[4] ?? '', lineNo = i + 1
+    let command = match[1]!.toLowerCase(), value = match[2] ?? match[3] ?? match[4] ?? ''
+    const lineNo = i + 1
+    if (command === 'set' || command === 'setr' || command === 'sets') {
+      const setting = line.match(/^set(?:r|s)?\\s+([a-z_][a-z0-9_]*)\\s+(?:\"([^\"]*)\"|'([^']*)'|(\\S+))/i)
+      if (setting) { command = setting[1]!.toLowerCase(); value = setting[2] ?? setting[3] ?? setting[4] ?? '' }
+    }
     const locations = singleton.get(command) ?? []
     locations.push(lineNo); singleton.set(command, locations)
     if (command === 'ensure' || command === 'start') {
