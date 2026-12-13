@@ -282,7 +282,7 @@ function registerIpc(): void {
   handle('gemini:key:set', (raw: { key?: string; model?: string }) => {
     const key = typeof raw?.key === 'string' ? raw.key.trim() : ''
     const model = typeof raw?.model === 'string' ? raw.model.trim() : ''
-    if (key.length < 16 || key.length > 4096 || /[\\x00-\\x1f\\x7f]/u.test(key)) throw new Error('Gemini API key must contain 16–4096 printable characters.')
+    if (key.length < 16 || key.length > 4096 || /[\x00-\x1f\x7f]/u.test(key)) throw new Error('Gemini API key must contain 16–4096 printable characters.')
     if (!/^[a-zA-Z0-9._-]{1,200}$/u.test(model)) throw new Error('Enter a valid Gemini model identifier.')
     setProviderCredential('gemini', key)
     updateSettings({ providerMode: 'gemini', geminiModel: model })
