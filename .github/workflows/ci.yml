@@ -64,6 +64,8 @@ jobs:
         run: pnpm test:game-assets
       - name: Run game project scaffold and manifest validation tests
         run: pnpm test:game-project
+      - name: Run Roblox toolchain discovery tests
+        run: pnpm test:roblox-toolchain
 
       - name: Run reverse-engineering case workflow tests
         run: pnpm test:re-case
