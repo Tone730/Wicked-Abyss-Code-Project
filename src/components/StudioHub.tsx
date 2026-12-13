@@ -514,6 +514,10 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const [captureProvenance, setCaptureProvenance] = useState<{ fileName: string; importedAt: string; sha256: string; sizeBytes: number; modifiedAt: string } | null>(null)
   const [savingCase, setSavingCase] = useState(false)
   const [savedCases, setSavedCases] = useState<{ id: string; title: string; createdAt: string; packetCount: number; sha256: string | null }[]>([])
+  const [caseDetail, setCaseDetail] = useState<{ id: string; title: string; createdAt: string; packetCount: number; source: { fileName: string; sha256: string | null; sizeBytes: number | null }; summary: string; timeline: string; analystNotes: string; report: string } | null>(null)
+  const [caseNoteDraft, setCaseNoteDraft] = useState('')
+  const [caseActionBusy, setCaseActionBusy] = useState(false)
+  const [caseVerification, setCaseVerification] = useState<{ id: string; valid: boolean; checks: { name: string; valid: boolean; entries?: number; detail?: string }[] } | null>(null)
   const [includeDnsNames, setIncludeDnsNames] = useState(false)
   const [dnsDataAvailable, setDnsDataAvailable] = useState(false)
   const [alertFilter, setAlertFilter] = useState<'all' | 'unreviewed' | 'Review' | 'Info' | 'Context'>('all')
@@ -862,6 +866,49 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
     }
   }
 
+  const openSavedCase = async (id: string) => {
+    setCaseActionBusy(true); setError(''); setCaseVerification(null)
+    try { setCaseDetail(await window.abyss.netcapture.readCase(id)); setCaseNoteDraft('') }
+    catch (e) { setError(e instanceof Error ? e.message : String(e)) }
+    finally { setCaseActionBusy(false) }
+  }
+
+  const appendSavedCaseNote = async () => {
+    if (!caseDetail || !caseNoteDraft.trim() || caseActionBusy) return
+    setCaseActionBusy(true); setError('')
+    try {
+      const result = await window.abyss.netcapture.appendCaseNote(caseDetail.id, caseNoteDraft)
+      setCaseDetail(current => current ? { ...current, analystNotes: result.analystNotes, report: result.report } : current)
+      setCaseNoteDraft('')
+      setCaseVerification(null)
+      setMessage('Dated analyst note appended to ' + caseDetail.id + '.')
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
+    finally { setCaseActionBusy(false) }
+  }
+
+  const verifySavedCase = async (id: string) => {
+    setCaseActionBusy(true); setError('')
+    try {
+      const result = await window.abyss.netcapture.verifyCase(id)
+      setCaseVerification(result)
+      setMessage(result.valid ? 'Saved case integrity checks passed.' : 'Saved case integrity verification found a problem or a legacy case without a manifest.')
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
+    finally { setCaseActionBusy(false) }
+  }
+
+  const exportSavedCase = async (id: string) => {
+    setCaseActionBusy(true); setError('')
+    try {
+      const result = await window.abyss.netcapture.exportCase(id)
+      const url = URL.createObjectURL(new Blob([result.content], { type: 'application/json;charset=utf-8' }))
+      const anchor = document.createElement('a')
+      anchor.href = url; anchor.download = result.fileName; anchor.click()
+      URL.revokeObjectURL(url)
+      setMessage('Exported complete metadata-only case package: ' + result.fileName)
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
+    finally { setCaseActionBusy(false) }
+  }
+
   const importCapture = async () => {
     setBusy(true); setError(''); setMessage('')
     try {
@@ -1128,7 +1175,9 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
         <p className="mb-0 mt-2 text-[10px] leading-relaxed text-fg-3">Notes are saved locally in this app profile. Persistent cases store a snapshot of packet metadata, provenance, timeline, and notes under the app data folder; raw PCAP/PCAPNG files and packet payloads are never copied.</p>
         <div className="mt-3 rounded-lg border border-line bg-panel p-3">
           <div className="mb-2 flex items-center justify-between gap-2"><h5 className="m-0 text-[11px] font-semibold text-fg">Saved investigation cases</h5><span className="text-[10px] text-fg-3">{savedCases.length} saved</span></div>
-          {savedCases.length ? <div className="grid gap-2">{savedCases.slice(0, 8).map(item => <div key={item.id} className="rounded-md border border-line px-2 py-2"><p className="m-0 text-[11px] font-medium text-fg">{item.title}</p><p className="mb-0 mt-1 break-all font-mono text-[9px] text-fg-3">{item.id} · {item.packetCount} packet records · {item.sha256 ? 'SHA-256 recorded' : 'no file hash (live/sample)'}</p></div>)}</div> : <p className="m-0 text-[10px] text-fg-3">Saved cases will appear here after you save an investigation.</p>}
+          {savedCases.length ? <div className="grid gap-2">{savedCases.slice(0, 8).map(item => <div key={item.id} className="rounded-md border border-line px-2 py-2"><p className="m-0 text-[11px] font-medium text-fg">{item.title}</p><p className="mb-2 mt-1 break-all font-mono text-[9px] text-fg-3">{item.id} · {item.packetCount} packet records · {item.sha256 ? 'source SHA-256 recorded' : 'no source hash (live/sample)'}</p><div className="flex flex-wrap gap-1.5"><button type="button" disabled={caseActionBusy} onClick={() => void openSavedCase(item.id)} className="rounded-md border border-line px-2 py-1 text-[9px] text-fg-2 disabled:opacity-40">Open report</button><button type="button" disabled={caseActionBusy} onClick={() => void verifySavedCase(item.id)} className="rounded-md border border-line px-2 py-1 text-[9px] text-fg-2 disabled:opacity-40">Verify integrity</button><button type="button" disabled={caseActionBusy} onClick={() => void exportSavedCase(item.id)} className="rounded-md border border-line px-2 py-1 text-[9px] text-fg-2 disabled:opacity-40">Export package</button></div></div>)}</div> : <p className="m-0 text-[10px] text-fg-3">Saved cases will appear here after you save an investigation.</p>}
+          {caseDetail && <div className="mt-3 rounded-lg border border-accent/30 bg-primary p-3"><div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h6 className="m-0 text-[11px] font-semibold text-fg">Case: {caseDetail.title}</h6><button type="button" onClick={() => setCaseDetail(null)} className="text-[10px] text-fg-3">Close</button></div><p className="mb-2 text-[9px] text-fg-3">{caseDetail.id} · Created {new Date(caseDetail.createdAt).toLocaleString()} · {caseDetail.source.fileName}</p><pre className="max-h-56 overflow-auto whitespace-pre-wrap rounded-md bg-panel p-2 text-[9px] leading-relaxed text-fg-2">{caseDetail.report}</pre><label className="mb-1 mt-3 block text-[10px] text-fg-3" htmlFor="saved-case-note">Append dated analyst note</label><textarea id="saved-case-note" value={caseNoteDraft} onChange={event => setCaseNoteDraft(event.target.value)} maxLength={8000} rows={2} placeholder="Add a new observation without replacing earlier notes…" className="w-full rounded-md border border-line bg-panel px-2 py-2 text-[10px] text-fg" /><button type="button" disabled={caseActionBusy || !caseNoteDraft.trim()} onClick={() => void appendSavedCaseNote()} className="mt-2 rounded-md bg-accent px-3 py-1.5 text-[10px] font-semibold text-white disabled:opacity-40">Append note</button></div>}
+          {caseVerification && <div className="mt-3 rounded-lg border border-line p-2"><p className="m-0 text-[10px] font-semibold text-fg">{caseVerification.valid ? 'Integrity checks passed' : 'Integrity check needs attention'}</p>{caseVerification.checks.map(check => <p key={check.name} className="mb-0 mt-1 text-[9px] text-fg-3">{check.valid ? '✓' : '!' } {check.name}{check.entries !== undefined ? ' · ' + check.entries + ' entries' : ''}{check.detail ? ' — ' + check.detail : ''}</p>)}</div>}
         </div>
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
