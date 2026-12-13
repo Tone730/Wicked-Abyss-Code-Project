@@ -58,6 +58,8 @@ const api = {
     clearCompatible: () => invoke<SettingsView>('compatible:key:clear'),
     setAnthropic: (config: { key: string; model: string }) => invoke<SettingsView>('anthropic:key:set', config),
     clearAnthropic: () => invoke<SettingsView>('anthropic:key:clear'),
+    setGemini: (config: { key: string; model: string }) => invoke<SettingsView>('gemini:key:set', config),
+    clearGemini: () => invoke<SettingsView>('gemini:key:clear'),
   },
   models: {
     list: () => invoke<ModelInfo[]>('models:list'),
