@@ -33,3 +33,25 @@ test('ignores commented remote calls and reports duplicate declarations', () => 
   assert.ok(item?.findings.some(x => x.message.includes('Multiple literal declarations')))
   assert.equal(item?.operations.length, 2)
 })
+
+test('flags RemoteEvent and RemoteFunction API mismatches', () => {
+  const eventMismatch = analyzeRobloxRemoteContracts([
+    { path: 'server/events.server.lua', source: "local r = Instance.new('RemoteEvent')\\nr.Name = 'WrongEventApi'\\nr.OnServerInvoke = function() return true end\\n" },
+    { path: 'client/events.client.lua', source: "local r = ReplicatedStorage:WaitForChild('WrongEventApi')\\nr:InvokeServer()\\n" },
+  ])
+  assert.ok(eventMismatch[0]?.findings.some(x => x.message.includes('RemoteEvent-only') || x.message.includes('RemoteFunction-only')))
+
+  const functionMismatch = analyzeRobloxRemoteContracts([
+    { path: 'server/functions.server.lua', source: "local r = Instance.new('RemoteFunction')\\nr.Name = 'WrongFunctionApi'\\nr.OnServerEvent:Connect(function() end)\\n" },
+    { path: 'client/functions.client.lua', source: "local r = ReplicatedStorage:WaitForChild('WrongFunctionApi')\\nr:FireServer()\\n" },
+  ])
+  assert.ok(functionMismatch[0]?.findings.some(x => x.message.includes('RemoteFunction is used with RemoteEvent-only APIs')))
+})
+
+test('reports conflicting declaration kinds for the same literal remote name', () => {
+  const result = analyzeRobloxRemoteContracts([
+    { path: 'server/a.lua', source: "local a = Instance.new('RemoteEvent')\\na.Name = 'SharedName'\\n" },
+    { path: 'server/b.lua', source: "local b = Instance.new('RemoteFunction')\\nb.Name = 'SharedName'\\n" },
+  ])
+  assert.ok(result[0]?.findings.some(x => x.message.includes('declared as both RemoteEvent and RemoteFunction')))
+})

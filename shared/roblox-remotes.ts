@@ -53,6 +53,18 @@ export function analyzeRobloxRemoteContracts(files: RobloxRemoteSourceFile[]): R
   }
   for (const item of contracts.values()) {
     const has = (...names: RobloxRemoteOperation[]) => item.operations.some(op => names.includes(op.operation))
+    const eventOperations: RobloxRemoteOperation[] = ['OnServerEvent', 'FireServer', 'OnClientEvent', 'FireClient', 'FireAllClients']
+    const functionOperations: RobloxRemoteOperation[] = ['OnServerInvoke', 'InvokeServer', 'OnClientInvoke', 'InvokeClient']
+    const declaredKinds = [...new Set(item.declarations.map(declaration => declaration.kind))]
+    if (declaredKinds.length > 1) {
+      item.findings.push({ severity: 'warning', message: 'The same literal remote name is declared as both RemoteEvent and RemoteFunction; verify the client and server agree on one instance type.' })
+    }
+    if (item.kind === 'RemoteEvent' && item.operations.some(operation => functionOperations.includes(operation.operation))) {
+      item.findings.push({ severity: 'review', message: 'RemoteEvent is used with RemoteFunction-only APIs (OnServerInvoke, InvokeServer, OnClientInvoke, or InvokeClient).' })
+    }
+    if (item.kind === 'RemoteFunction' && item.operations.some(operation => eventOperations.includes(operation.operation))) {
+      item.findings.push({ severity: 'review', message: 'RemoteFunction is used with RemoteEvent-only APIs (OnServerEvent, FireServer, OnClientEvent, FireClient, or FireAllClients).' })
+    }
     if (has('FireServer','InvokeServer') && !has('OnServerEvent','OnServerInvoke')) item.findings.push({ severity:'review', message:'Client sends to this remote, but no matching server listener was found in the scanned files.' })
     if (has('FireClient','FireAllClients','InvokeClient') && !has('OnClientEvent','OnClientInvoke')) item.findings.push({ severity:'review', message:'Server sends to this remote, but no matching client listener was found in the scanned files.' })
     if (has('OnServerEvent','OnServerInvoke') && !has('FireServer','InvokeServer')) item.findings.push({ severity:'warning', message:'Server listener found without a matching client send in the scanned files; the client may be dynamically generated or omitted.' })
