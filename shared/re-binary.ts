@@ -761,6 +761,53 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
     if (phnum === 0xffff) phnum = extendedPhnum
     if (shstrndx === 0xffff) shstrndx = extendedNames
   }
+  // GNU notes can live in PT_NOTE even when section headers are stripped.
+  const abiNames: Record<number, string> = { 0: 'Linux', 1: 'GNU Hurd', 2: 'Solaris', 3: 'FreeBSD', 6: 'NetBSD' }
+  const seenNotes = new Set<string>()
+  const parseNoteRegion = (offset: number, size: number, label: string) => {
+    if (offset < 0 || size < 0 || offset > b.length || size > b.length - offset) {
+      issue(`ELF note region ${label} is outside available file data.`)
+      return
+    }
+    const end = offset + size
+    let at = offset
+    let noteCount = 0
+    while (at + 12 <= end && noteCount < maxItems) {
+      const nameSize = u32(at), descSize = u32(at + 4), noteType = u32(at + 8)
+      const nameStart = at + 12
+      const descStart = nameStart + Math.ceil(nameSize / 4) * 4
+      const next = descStart + Math.ceil(descSize / 4) * 4
+      if (nameSize > 4096 || descSize > 65536 || descStart > end || next > end || next <= at) {
+        issue(`ELF note region ${label} contains a malformed or out-of-range note.`)
+        break
+      }
+      const owner = nameSize ? b.toString('ascii', nameStart, nameStart + nameSize).replace(/\\0+$/, '') : ''
+      const dedupe = `${owner}:${noteType}:${b.subarray(descStart, descStart + descSize).toString('hex')}`
+      if (!seenNotes.has(dedupe)) {
+        seenNotes.add(dedupe)
+        if (owner === 'GNU' && noteType === 3 && descSize > 0 && report.buildIds.length < maxItems) {
+          report.buildIds.push(b.subarray(descStart, descStart + descSize).toString('hex'))
+        } else if (owner === 'GNU' && noteType === 1 && descSize >= 16 && report.abiTags.length < maxItems) {
+          const os = u32(descStart)
+          report.abiTags.push({ os: abiNames[os] ?? `unknown (${os})`, major: u32(descStart + 4), minor: u32(descStart + 8), patch: u32(descStart + 12) })
+        }
+      }
+      noteCount++
+      at = next
+    }
+    if (at < end && noteCount >= maxItems) issue('ELF note scan stopped at the configured item limit.')
+    else if (at < end && end - at < 12 && b.subarray(at, end).some(value => value !== 0)) issue(`ELF note region ${label} has trailing truncated data.`)
+  }
+  if (phoff !== null && phoff > 0 && phentsize >= (is64 ? 56 : 32) && phnum > 0 && phnum <= Math.min(maxItems, 512) && phoff + phentsize * phnum <= b.length) {
+    for (let index = 0; index < phnum; index++) {
+      const at = phoff + index * phentsize
+      if (u32(at) !== 4) continue // PT_NOTE
+      const offset = is64 ? u64(at + 8) : u32(at + 4)
+      const size = is64 ? u64(at + 32) : u32(at + 16)
+      if (offset === null || size === null) issue(`ELF PT_NOTE segment ${index} has an unsafe offset or size.`)
+      else parseNoteRegion(offset, size, `PT_NOTE segment ${index}`)
+    }
+  }
   // Section headers are optional in ELF. Recover dynamic dependencies from
   // PT_DYNAMIC + PT_LOAD when section headers were removed or omitted.
   if (shnum === 0) {
@@ -928,49 +975,10 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
       issue('Dynamic dependency scan stopped at the configured item limit.')
     }
   }
-  // GNU build IDs and ABI tags provide useful static identity/provenance
-  // hints. Notes are metadata only; they are not treated as trusted signatures.
-  const abiNames: Record<number, string> = { 0: 'Linux', 1: 'GNU Hurd', 2: 'Solaris', 3: 'FreeBSD', 6: 'NetBSD' }
+  // SHT_NOTE complements PT_NOTE; deduplication prevents duplicate identity hints.
   for (let index = 0; index < sections.length; index++) {
     const section = sections[index]
-    if (!section || section.type !== 7) continue // SHT_NOTE
-    if (section.offset < 0 || section.offset + section.size > b.length) {
-      issue(`ELF note section ${index} is outside available file data.`)
-      continue
-    }
-    const end = section.offset + section.size
-    let at = section.offset
-    let noteCount = 0
-    while (at + 12 <= end && noteCount < maxItems) {
-      const nameSize = u32(at)
-      const descSize = u32(at + 4)
-      const noteType = u32(at + 8)
-      const nameStart = at + 12
-      const descStart = nameStart + Math.ceil(nameSize / 4) * 4
-      const next = descStart + Math.ceil(descSize / 4) * 4
-      if (nameSize > 4096 || descSize > 65536 || descStart > end || next > end || next <= at) {
-        issue(`ELF note section ${index} contains a malformed or out-of-range note.`)
-        break
-      }
-      const owner = nameSize ? b.toString('ascii', nameStart, nameStart + nameSize).replace(/\0+$/, '') : ''
-      if (owner === 'GNU' && noteType === 3 && descSize > 0 && report.buildIds.length < maxItems) {
-        report.buildIds.push(b.subarray(descStart, descStart + descSize).toString('hex'))
-      } else if (owner === 'GNU' && noteType === 1 && descSize >= 16 && report.abiTags.length < maxItems) {
-        const os = u32(descStart)
-        report.abiTags.push({
-          os: abiNames[os] ?? `unknown (${os})`,
-          major: u32(descStart + 4),
-          minor: u32(descStart + 8),
-          patch: u32(descStart + 12),
-        })
-      }
-      noteCount++
-      at = next
-    }
-    if (at < end && noteCount >= maxItems) issue('ELF note scan stopped at the configured item limit.')
-    else if (at < end && end - at < 12) {
-      if (b.subarray(at, end).some(value => value !== 0)) issue(`ELF note section ${index} has trailing truncated data.`)
-    }
+    if (section?.type === 7) parseNoteRegion(section.offset, section.size, `section ${index}`)
   }
   const bindings: Record<number, string> = { 0: 'local', 1: 'global', 2: 'weak', 10: 'GNU-unique' }
   const types: Record<number, string> = { 0: 'notype', 1: 'object', 2: 'function', 3: 'section', 4: 'file', 5: 'common', 6: 'TLS', 10: 'IFUNC' }
