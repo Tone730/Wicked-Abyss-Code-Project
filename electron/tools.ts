@@ -1822,6 +1822,49 @@ const auditFiveMNuiProject: Tool = {
   },
 }
 
+
+const detectFiveMFrameworkTool: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'detect_fivem_framework',
+    description: 'Identify likely FiveM/RedM frameworks (Qbox, QBCore, ESX, ox_core, VORP, RSG, or standalone) from bounded local file paths and source markers. Read-only; does not connect to a server or execute resource code.',
+    input_schema: { type: 'object', properties: { path: { type: 'string', description: 'Resource or server project folder, relative to workspace or absolute.' } }, required: ['path'], additionalProperties: false },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const root = resolvePath(str(input, 'path'), ctx.workspace)
+    if (!isInside(root, ctx.workspace)) throw new ToolError('Framework scan must stay inside the current workspace.')
+    const rootStat = await fs.promises.stat(root).catch(() => null)
+    if (!rootStat?.isDirectory()) throw new ToolError(`FiveM project folder not found: ${root}`)
+    const rootReal = await fs.promises.realpath(root)
+    const candidates = await fg(['**/fxmanifest.lua', '**/*.lua', '**/*.json', '**/*.cfg', '**/*.md'], {
+      cwd: root, onlyFiles: true, dot: true, ignore: [...IGNORE, '**/cache/**', '**/logs/**', '**/server-data/**'],
+      followSymbolicLinks: false, suppressErrors: true, unique: true,
+    })
+    const scanned: Array<{ path: string; source?: string }> = []
+    for (const relative of candidates.slice(0, 200)) {
+      const absolute = path.resolve(root, relative)
+      if (!isInside(absolute, root)) continue
+      const real = await fs.promises.realpath(absolute).catch(() => null)
+      if (!real || !isInside(real, rootReal)) continue
+      const stat = await fs.promises.stat(real).catch(() => null)
+      if (!stat?.isFile() || stat.size > 256 * 1024) continue
+      const source = await fs.promises.readFile(real, 'utf8').catch(() => '')
+      scanned.push({ path: relative, source })
+    }
+    const report = detectFiveMFrameworks(scanned)
+    return { text: [
+      `Project: ${root}`,
+      `Files inspected: ${scanned.length}/${Math.min(candidates.length, 200)} (maximum 200 files, 256 KiB each)`,
+      report.length ? 'Framework signals:' : 'No known framework markers detected.',
+      ...report.map(item => `- ${item.framework} (${item.confidence} confidence): ${item.evidence.join(', ')}`),
+      candidates.length > 200 ? 'Scan capped at 200 files.' : '',
+      'Detection is heuristic: mixed-framework resources, renamed exports, wrappers, and dynamically loaded integrations may be missed. Verify dependencies and runtime exports before generating framework-specific code.',
+      'Read-only: no server connection, script execution, installation, or resource modification.',
+    ].filter(Boolean).join('\\n') }
+  },
+}
+
 const scaffoldGameProject: Tool = {
   kind: 'write',
   schema: {
@@ -3668,7 +3711,7 @@ const inspectProjectInventory: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, auditRobloxProject, auditFiveMNuiProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, discoverRobloxToolchainTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, captureReToolInventory, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, auditRobloxProject, auditFiveMNuiProject, detectFiveMFrameworkTool, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, discoverRobloxToolchainTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, captureReToolInventory, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
