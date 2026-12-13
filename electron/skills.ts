@@ -161,7 +161,7 @@ export const readSkill: Tool = {
   schema: {
     name: 'read_skill',
     description:
-      'Load one installed skill before a task it covers. For website API calls, load api-anything; for typed clients from captured traffic, load reverse-api-engineer; for HAR-to-OpenAPI, load traffic-to-openapi; for SDK generation, load openapi-client-generation; for local authenticated MCP-to-REST bridging, load mcp-openapi-bridge. Follow each skill's preflight, verification, privacy and authorization steps. Never expose captured cookies, tokens or HAR data. ' +
+      'Load one installed skill before a task it covers. For website API calls, load api-anything; for typed clients from captured traffic, load reverse-api-engineer; for HAR-to-OpenAPI, load traffic-to-openapi; for SDK generation, load openapi-client-generation; for local authenticated MCP-to-REST bridging, load mcp-openapi-bridge. Follow the selected skill preflight, verification, privacy and authorization steps. Never expose captured cookies, tokens or HAR data. ' +
       'Pass the skill name exactly.',
     input_schema: {
       type: 'object',
