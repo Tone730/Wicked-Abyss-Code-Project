@@ -6,7 +6,7 @@ description: Inspect authorized .NET executables and libraries using metadata, I
 # .NET Assembly Analysis
 
 - Begin with Wicked AI's read-only `build_reconstruction_dossier` to capture SHA-256 provenance, PE/CLR identification, CLR runtime and metadata versions, entry-point token, metadata streams, heap-width flags, and bounded metadata-table row counts before opening an assembly in dnSpyEx or compatible tooling.
-- Treat the built-in CLR report as structural triage only: it does not decode table rows into type/member names, signatures, attributes, assembly-reference identities, or IL. Use a compatible .NET metadata/decompiler tool for those deeper authorized inspections.
+- Treat the built-in CLR report as structural triage: it decodes bounded TypeRef, TypeDef, and MethodDef names/selected flags/RVAs, plus Assembly identity/version and AssemblyRef dependency names/versions. It does not decode signatures, attributes, method bodies, or IL. Use a compatible .NET metadata/decompiler tool for those deeper authorized inspections.
 - Record SHA-256, target framework, runtime metadata, architecture, assembly identity, references, resources, and strong-name/signature state.
 - Inspect metadata and IL before trusting decompiler output. Decompiled C# is an approximation and may differ substantially from original source.
 - Follow entry points, exported/public APIs, event handlers, serialization boundaries, reflection, dynamic loading, and native interop.
