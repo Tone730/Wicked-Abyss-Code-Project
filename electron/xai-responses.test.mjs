@@ -107,3 +107,16 @@ test('rejects malformed model IDs before contacting xAI', async () => {
     fetchImpl: async () => { throw new Error('network should not be called') },
   }), /valid Grok model/u)
 })
+
+test('redacts credentials echoed inside streaming error events', async () => {
+  const body = `data: ${JSON.stringify({ type: 'response.failed', error: { message: 'invalid xai-stream-secret' } })}\n\n`
+  await assert.rejects(() => streamXaiResponses({
+    apiKey: 'xai-stream-secret',
+    request: { model: 'grok-4.7', system: '', messages: [], maxTokens: 32 },
+    fetchImpl: async () => new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+  }), error => {
+    assert.match(error.message, /\\[redacted\\]/u)
+    assert.doesNotMatch(error.message, /xai-stream-secret/u)
+    return true
+  })
+})
