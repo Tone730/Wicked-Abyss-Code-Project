@@ -276,3 +276,11 @@ test('Lua comment stripping preserves comment markers inside quoted strings', ()
   assert.ok(cleaned.includes('https://example.test/a.css'))
   assert.ok(!cleaned.includes('fake.lua'))
 })
+
+
+test('FiveM manifest path collection ignores commented-out script declarations', () => {
+  const result = inspectGameProjectManifest('fivem', {
+    cfx: "fx_version 'cerulean'\\ngame 'gta5'\\n-- client_script 'ghost.lua'\\nclient_script 'real.lua'\\n",
+  })
+  assert.deepEqual(result.references, ['real.lua'])
+})
