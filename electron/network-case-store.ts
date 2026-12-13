@@ -98,7 +98,7 @@ export async function saveNetworkCase(userDataPath: string, input: NetworkCaseIn
     if (!inside(finalDirectory, realRoot)) throw new Error('Network case directory resolves outside app data.')
     await fs.writeFile(path.join(finalDirectory, 'case.json'), JSON.stringify(record, null, 2) + '\n', { encoding: 'utf8', flag: 'wx' })
     await fs.writeFile(path.join(finalDirectory, 'report.md'), report, { encoding: 'utf8', flag: 'wx' })
-    await writeIntegrity(finalDirectory, JSON.stringify(record, null, 2) + '\\n', report, '')
+    await writeIntegrity(finalDirectory, JSON.stringify(record, null, 2) + '\n', report, '')
   } catch (error) {
     await fs.rm(directory, { recursive: true, force: true }).catch(() => {})
     throw error
@@ -166,8 +166,8 @@ export async function appendNetworkCaseNote(userDataPath: string, id: string, no
   await fs.appendFile(notesPath, JSON.stringify(entry) + '\\n', { encoding: 'utf8', flag: 'a' })
   const updatedNotes = (record.analystNotes || '') + (record.analystNotes ? '\\n\\n' : '') + '[' + entry.addedAt + '] ' + entry.note
   record.analystNotes = updatedNotes
-  const updatedReport = report.replace(/(## Analyst notes and follow-up\\n\\n)[\\s\\S]*?(\\n\\n## Handling scope)/, (_match, before, after) => before + updatedNotes + after)
-  const metadataText = JSON.stringify(record, null, 2) + '\\n'
+  const updatedReport = report.replace(/(## Analyst notes and follow-up\n\n)[\s\S]*?(\n\n## Handling scope)/, (_match, before, after) => before + updatedNotes + after)
+  const metadataText = JSON.stringify(record, null, 2) + '\n'
   const allNotes = await fs.readFile(notesPath, 'utf8')
   await fs.writeFile(path.join(directory, 'case.json'), metadataText, 'utf8')
   await fs.writeFile(path.join(directory, 'report.md'), updatedReport, 'utf8')
