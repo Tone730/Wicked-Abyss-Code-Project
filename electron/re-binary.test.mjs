@@ -6,6 +6,7 @@ import {
   inspectPeSecurityPosture,
   inspectElfMetadata,
   inspectMachOMetadata,
+  inspectDotNetMetadata,
 } from '../shared/re-binary.ts'
 
 function makeElf64({ endian = 'little', sectionOffset = 64, sectionCount = 1 } = {}) {
@@ -989,4 +990,103 @@ test('rejects truncated, out-of-range, and overlapping universal Mach-O slices',
   assert.ok(truncated.issues.some(issue => issue.includes('outside available file data')))
   const overlap = inspectMachOMetadata(makeFatMachO({ overlap: true }))
   assert.ok(overlap.issues.some(issue => issue.includes('overlaps another architecture slice')))
+})
+
+
+function makeManagedPe({ invalidMetadata = false, badStream = false } = {}) {
+  const bytes = Buffer.alloc(0x1000)
+  const pe = 0x80, optionalSize = 224, optional = pe + 24
+  const section = optional + optionalSize, raw = 0x200
+  bytes.write('MZ', 0, 'ascii')
+  bytes.writeUInt32LE(pe, 0x3c)
+  bytes.write('PE\\0\\0', pe, 'binary')
+  bytes.writeUInt16LE(0x014c, pe + 4)
+  bytes.writeUInt16LE(1, pe + 6)
+  bytes.writeUInt16LE(optionalSize, pe + 20)
+  bytes.writeUInt16LE(0x10b, optional)
+  bytes.writeUInt32LE(0x200, optional + 60)
+  bytes.writeUInt32LE(16, optional + 92)
+  bytes.writeUInt32LE(0x1000, optional + 96 + 14 * 8)
+  bytes.writeUInt32LE(0x48, optional + 96 + 14 * 8 + 4)
+  bytes.write('.text', section, 'ascii')
+  bytes.writeUInt32LE(0x800, section + 8)
+  bytes.writeUInt32LE(0x1000, section + 12)
+  bytes.writeUInt32LE(0x800, section + 16)
+  bytes.writeUInt32LE(raw, section + 20)
+  // IMAGE_COR20_HEADER
+  bytes.writeUInt32LE(0x48, raw)
+  bytes.writeUInt16LE(2, raw + 4)
+  bytes.writeUInt16LE(5, raw + 6)
+  bytes.writeUInt32LE(invalidMetadata ? 0x9000 : 0x1100, raw + 8)
+  bytes.writeUInt32LE(0x200, raw + 12)
+  bytes.writeUInt32LE(1, raw + 16)
+  bytes.writeUInt32LE(0x06000001, raw + 20)
+  if (invalidMetadata) return bytes
+  const root = raw + 0x100
+  bytes.writeUInt32LE(0x424a5342, root)
+  bytes.writeUInt16LE(1, root + 4)
+  bytes.writeUInt16LE(1, root + 6)
+  bytes.writeUInt32LE(0, root + 8)
+  const version = Buffer.from('v4.0.30319\\0\\0')
+  bytes.writeUInt32LE(version.length, root + 12)
+  version.copy(bytes, root + 16)
+  let cursor = root + 16 + Math.ceil(version.length / 4) * 4
+  bytes.writeUInt16LE(0, cursor)
+  bytes.writeUInt16LE(3, cursor + 2)
+  cursor += 4
+  const stream = (name, offset, size) => {
+    bytes.writeUInt32LE(offset, cursor)
+    bytes.writeUInt32LE(size, cursor + 4)
+    bytes.write(name + '\\0', cursor + 8, 'ascii')
+    cursor += 8 + Math.ceil((name.length + 1) / 4) * 4
+  }
+  stream('#~', badStream ? 0x1ff : 0x80, 44)
+  stream('#Strings', 0xc0, 4)
+  stream('#Blob', 0xd0, 4)
+  const tables = root + 0x80
+  bytes.writeUInt32LE(0, tables)
+  bytes[tables + 4] = 2
+  bytes[tables + 5] = 0
+  bytes[tables + 6] = 0
+  bytes.writeBigUInt64LE((1n << 0n) | (1n << 2n) | (1n << 6n) | (1n << 32n) | (1n << 35n), tables + 8)
+  bytes.writeBigUInt64LE(0n, tables + 16)
+  ;[1, 3, 7, 1, 2].forEach((count, index) => bytes.writeUInt32LE(count, tables + 24 + index * 4))
+  return bytes
+}
+
+test('inspects CLR metadata root, streams, and managed table row counts without loading code', () => {
+  const report = inspectDotNetMetadata(makeManagedPe())
+  assert.equal(report.isManaged, true)
+  assert.equal(report.runtimeVersion, '2.5')
+  assert.equal(report.metadataVersion, 'v4.0.30319')
+  assert.equal(report.entryPointToken, 0x06000001)
+  assert.equal(report.metadataFlags, 0)
+  assert.deepEqual(report.streams.map(stream => stream.name), ['#~', '#Strings', '#Blob'])
+  assert.deepEqual(report.tableRowCounts, [
+    { table: 'Module', index: 0, rows: 1 },
+    { table: 'TypeDef', index: 2, rows: 3 },
+    { table: 'MethodDef', index: 6, rows: 7 },
+    { table: 'Assembly', index: 32, rows: 1 },
+    { table: 'AssemblyRef', index: 35, rows: 2 },
+  ])
+  assert.equal(report.issues.length, 0)
+  assert.match(report.limitations.join(' '), /without decoding row schemas/)
+})
+
+test('rejects invalid CLR metadata RVAs and stream ranges without throwing', () => {
+  const invalid = inspectDotNetMetadata(makeManagedPe({ invalidMetadata: true }))
+  assert.equal(invalid.isManaged, true)
+  assert.ok(invalid.issues.some(issue => issue.includes('does not map unambiguously')))
+  const badStream = inspectDotNetMetadata(makeManagedPe({ badStream: true }))
+  assert.equal(badStream.isManaged, true)
+  assert.ok(badStream.issues.some(issue => issue.includes('exceeds metadata-root bounds')))
+})
+
+test('does not classify a native PE without a CLR data directory as managed', () => {
+  const bytes = makeManagedPe()
+  bytes.writeUInt32LE(0, 0x80 + 24 + 96 + 14 * 8)
+  bytes.writeUInt32LE(0, 0x80 + 24 + 96 + 14 * 8 + 4)
+  const report = inspectDotNetMetadata(bytes)
+  assert.equal(report.isManaged, false)
+  assert.deepEqual(report.issues, [])
 })
