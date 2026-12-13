@@ -27,6 +27,8 @@ const DEFAULTS: Settings = {
   anthropicModel: 'claude-sonnet-4-5',
   geminiModel: 'gemini-2.5-flash',
   xaiModel: 'grok-4.7',
+  xaiWebSearch: false,
+  xaiXSearch: false,
 }
 
 const LANGUAGES: Language[] = ['es', 'en']
@@ -62,6 +64,8 @@ function sanitize(raw: Partial<Settings>): Settings {
   if (typeof raw.anthropicModel === 'string' && /^[a-zA-Z0-9._:-]{1,200}$/u.test(raw.anthropicModel.trim())) s.anthropicModel = raw.anthropicModel.trim()
   if (typeof raw.geminiModel === 'string' && /^[a-zA-Z0-9._-]{1,200}$/u.test(raw.geminiModel.trim())) s.geminiModel = raw.geminiModel.trim()
   if (typeof raw.xaiModel === 'string' && /^[a-zA-Z0-9._-]{1,200}$/u.test(raw.xaiModel.trim())) s.xaiModel = raw.xaiModel.trim()
+  if (typeof raw.xaiWebSearch === 'boolean') s.xaiWebSearch = raw.xaiWebSearch
+  if (typeof raw.xaiXSearch === 'boolean') s.xaiXSearch = raw.xaiXSearch
   return s
 }
 

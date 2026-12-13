@@ -350,15 +350,25 @@ export function ConnectionTab() {
         <div className="flex items-center justify-between gap-3">
           <div className="rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-5">
         <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0"><p className="m-0 text-[13.5px] font-semibold text-fg">xAI Grok · API</p><p className="m-0 mt-1 text-[12px] text-fg-3">Grok models through xAI’s OpenAI-compatible Chat Completions endpoint.</p></div>
+          <div className="min-w-0"><p className="m-0 text-[13.5px] font-semibold text-fg">xAI Grok · API</p><p className="m-0 mt-1 text-[12px] text-fg-3">Grok models through xAI’s Responses API with function calling and optional provider-hosted search.</p></div>
           {settings.providerMode === "xai" && settings.connected ? <Badge tone="ok">Active · {settings.keyHint ? "••••" + settings.keyHint : "Connected"}</Badge> : <Badge tone="neutral">Not active</Badge>}
         </div>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="text-[11px] text-fg-3">Grok model identifier<input value={xaiModel} onChange={e => setXaiModel(e.target.value)} placeholder="grok-4.7" spellCheck={false} className="mt-1 h-10 w-full rounded-lg border border-line-2 bg-canvas px-3 text-[12px] text-fg outline-none focus:border-accent" /></label>
           <label className="text-[11px] text-fg-3">xAI API key<input type="password" value={xaiKey} onChange={e => setXaiKey(e.target.value)} placeholder="xai-..." autoComplete="off" spellCheck={false} className="mt-1 h-10 w-full rounded-lg border border-line-2 bg-canvas px-3 font-mono text-[12px] text-fg outline-none focus:border-accent" /></label>
         </div>
+        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <label className="flex items-start gap-2 rounded-lg border border-line p-3 text-[11px] text-fg-3">
+            <input type="checkbox" checked={settings.xaiWebSearch === true} onChange={async e => { try { setSettingsView(await window.abyss.settings.update({ xaiWebSearch: e.target.checked })) } catch (cause) { toast('error', cause instanceof Error ? cause.message : String(cause)) } }} className="mt-0.5 accent-[var(--accent)]" />
+            <span><strong className="text-fg">Enable xAI Web Search</strong><br />Allow Grok to search the web. May incur xAI usage charges.</span>
+          </label>
+          <label className="flex items-start gap-2 rounded-lg border border-line p-3 text-[11px] text-fg-3">
+            <input type="checkbox" checked={settings.xaiXSearch === true} onChange={async e => { try { setSettingsView(await window.abyss.settings.update({ xaiXSearch: e.target.checked })) } catch (cause) { toast('error', cause instanceof Error ? cause.message : String(cause)) } }} className="mt-0.5 accent-[var(--accent)]" />
+            <span><strong className="text-fg">Enable X Search</strong><br />Allow Grok to search public X posts. May incur xAI usage charges.</span>
+          </label>
+        </div>
         <div className="mt-3 flex flex-wrap items-center gap-2"><Button variant="primary" disabled={!xaiKey.trim() || !xaiModel.trim() || xaiSaving} onClick={() => void saveXaiProvider()}>{xaiSaving ? <><Spinner size={13} /> Saving</> : "Save and use Grok"}</Button>{settings.providerMode === "xai" && settings.connected && <Button variant="danger" onClick={() => void clearXaiProvider()}>Disconnect xAI</Button>}</div>
-        <p className="m-0 mt-2 text-[10.5px] text-fg-4">Uses xAI API access at api.x.ai. Usage and billing are managed by xAI; the key is encrypted locally.</p>
+        <p className="m-0 mt-2 text-[10.5px] text-fg-4">Uses xAI API access at api.x.ai. Usage and billing are managed by xAI; the key is encrypted locally. Both search options are off by default and only run when enabled here.</p>
       </div>
       <div className="min-w-0"><p className="m-0 text-[13.5px] font-semibold text-fg">Google Gemini · Native API</p><p className="m-0 mt-1 text-[12px] text-fg-3">Direct Gemini streaming API with image input and function calling.</p></div>
           {settings.providerMode === "gemini" && settings.connected ? <Badge tone="ok">Active · {settings.keyHint ? "••••" + settings.keyHint : "Connected"}</Badge> : <Badge tone="neutral">Not active</Badge>}

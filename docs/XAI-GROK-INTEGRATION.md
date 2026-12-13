@@ -16,7 +16,7 @@ The older OpenAI-compatible xAI Chat Completions adapter remains as legacy code/
 
 ## Provider-hosted search tools
 
-The Responses adapter supports xAI-hosted `web_search` and `x_search` tools as explicit transport options. Both are disabled by default. They are not yet exposed as user-facing settings, and the app does not silently enable them. Enabling provider-hosted search may incur additional xAI usage charges.
+The Responses adapter supports xAI-hosted `web_search` and `x_search` tools as explicit transport options. Both are disabled by default. They are exposed as separate opt-in checkboxes in Settings → Connection. Both default to off; enabling either may incur additional xAI usage charges. The app does not silently enable them.
 
 ## Separate capabilities
 

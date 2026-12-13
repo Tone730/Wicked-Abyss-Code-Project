@@ -143,3 +143,14 @@ test('keeps stored response items immediately before their matching function out
     { type: 'function_call_output', call_id: 'call_roundtrip', output: 'inspection complete' },
   ])
 })
+
+test('provider-hosted web and X search are disabled unless explicitly enabled', () => {
+  const base = { model: 'grok-4.7', system: '', messages: [], maxTokens: 64 }
+  const disabled = toXaiResponsesRequest(base)
+  assert.deepEqual(disabled.tools, undefined)
+  const enabled = toXaiResponsesRequest({ ...base, webSearch: true, xSearch: true })
+  assert.deepEqual(enabled.tools, [
+    { type: 'web_search' },
+    { type: 'x_search' },
+  ])
+})

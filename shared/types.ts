@@ -42,6 +42,10 @@ export interface Settings {
   anthropicModel?: string
   geminiModel?: string
   xaiModel?: string
+  /** Explicitly enable xAI-hosted web search; may incur provider usage charges. */
+  xaiWebSearch?: boolean
+  /** Explicitly enable xAI-hosted X search; may incur provider usage charges. */
+  xaiXSearch?: boolean
 }
 
 export interface SettingsView extends Settings {

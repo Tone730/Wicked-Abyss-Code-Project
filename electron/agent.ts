@@ -78,6 +78,8 @@ async function streamAgentProvider(apiKey: string, req: MessageRequest, signal: 
         messages: req.messages,
         tools: req.tools,
         maxTokens: req.maxTokens,
+        webSearch: settings.xaiWebSearch === true,
+        xSearch: settings.xaiXSearch === true,
       },
       onTextDelta(delta) {
         if (!textStarted) {
