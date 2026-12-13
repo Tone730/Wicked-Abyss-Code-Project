@@ -3,7 +3,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { listNetworkCases, saveNetworkCase } from './network-case-store.ts'
+import { appendNetworkCaseNote, exportNetworkCasePackage, listNetworkCases, readNetworkCase, saveNetworkCase, verifyNetworkCase } from './network-case-store.ts'
 
 async function withTemp(fn) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-network-store-'))
@@ -60,5 +60,47 @@ test('rejects a storage root symlink and skips unsafe case entries', async () =>
       await assert.rejects(listNetworkCases(userData), /real directory inside app data/)
       await assert.rejects(saveNetworkCase(userData, input), /real directory inside app data/)
     } finally { await fs.rm(outside, { recursive: true, force: true }) }
+  })
+})
+
+
+test('opens saved cases, appends dated notes, verifies hashes, and exports a complete metadata package', async () => {
+  await withTemp(async userData => {
+    await saveNetworkCase(userData, input)
+    const opened = await readNetworkCase(userData, input.id)
+    assert.equal(opened.title, input.title)
+    assert.match(opened.report, /Evidence timeline/)
+    const appended = await appendNetworkCaseNote(userData, input.id, 'Confirmed with the system owner.')
+    assert.match(appended.analystNotes, /Confirmed with the system owner/)
+    assert.match(appended.report, /Confirmed with the system owner/)
+    const verified = await verifyNetworkCase(userData, input.id)
+    assert.equal(verified.valid, true)
+    assert.equal(verified.checks.find(item => item.name === 'Append-only analyst note log')?.entries, 1)
+    const exported = await exportNetworkCasePackage(userData, input.id)
+    const bundle = JSON.parse(exported.content)
+    assert.equal(bundle.case.id, input.id)
+    assert.equal(bundle.appendedNotes.length, 1)
+    assert.match(bundle.packageScope, /Original PCAP/)
+    assert.match(exported.fileName, /case-net-/)
+  })
+})
+
+test('detects tampering with saved case report content', async () => {
+  await withTemp(async userData => {
+    await saveNetworkCase(userData, input)
+    const reportPath = path.join(userData, 'network-investigation-cases', input.id, 'report.md')
+    await fs.appendFile(reportPath, '\\nTampered after save.\\n')
+    const verified = await verifyNetworkCase(userData, input.id)
+    assert.equal(verified.valid, false)
+    assert.equal(verified.checks.find(item => item.name === 'Report SHA-256')?.valid, false)
+  })
+})
+
+test('rejects invalid appended notes and unsafe case identifiers on read', async () => {
+  await withTemp(async userData => {
+    await saveNetworkCase(userData, input)
+    await assert.rejects(appendNetworkCaseNote(userData, input.id, '   '), /note of 1/)
+    await assert.rejects(readNetworkCase(userData, '../escape'), /Invalid network case id/)
+    await assert.rejects(exportNetworkCasePackage(userData, '../escape'), /Invalid network case id/)
   })
 })
