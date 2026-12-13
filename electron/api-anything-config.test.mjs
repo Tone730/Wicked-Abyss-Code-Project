@@ -28,3 +28,10 @@ test('MCP connection test and tool discovery are execution-class tools', () => {
   assert.match(source, /export const mcpTest: Tool = \{\s*kind: 'exec'/)
   assert.match(source, /export const mcpTools: Tool = \{\s*kind: 'exec'/)
 })
+
+
+test('API Anything setup tool is registered in the desktop agent tool catalogue', () => {
+  const source = fs.readFileSync(path.join(process.cwd(), 'electron', 'tools.ts'), 'utf8')
+  assert.match(source, /import \{[^}]*setupApiAnythingMcp[^}]*\} from '\.\/mcp'/)
+  assert.match(source, /mcpAdd, setupIdaMcp, setupApiAnythingMcp, mcpList/)
+})
