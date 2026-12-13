@@ -515,6 +515,7 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
   // Section headers are optional in ELF. Recover dynamic dependencies from
   // PT_DYNAMIC + PT_LOAD when section headers were removed or omitted.
   if (shnum === 0) {
+    const minimumProgramEntry = is64 ? 56 : 32
     if (phoff === null || phentsize < minimumProgramEntry || phnum === 0 || phnum > Math.min(maxItems, 512) || phoff + phentsize * phnum > b.length) {
       issue('ELF section headers are absent and the program-header table is unavailable or outside the bounded input.')
       return report
