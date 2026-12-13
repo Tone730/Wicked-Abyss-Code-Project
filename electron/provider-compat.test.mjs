@@ -108,3 +108,19 @@ test('HTTP transport posts a compatible streaming request and forwards abort sig
   assert.equal(JSON.parse(captured.init.body).model, 'test-model')
   assert.deepEqual(result.content, [{ type: 'text', text: 'ok' }])
 })
+
+test('HTTP transport redacts credentials from provider error bodies', async () => {
+  await assert.rejects(
+    streamCompatibleChat({
+      baseUrl: 'https://provider.example.test/v1',
+      apiKey: 'do-not-leak-this-token',
+      request: { model: 'test-model', system: '', messages: [], maxTokens: 10 },
+      fetchImpl: async () => new Response('invalid token do-not-leak-this-token', { status: 401 }),
+    }),
+    error => {
+      assert.match(error.message, /\\[redacted\\]/)
+      assert.doesNotMatch(error.message, /do-not-leak-this-token/)
+      return true
+    },
+  )
+})
