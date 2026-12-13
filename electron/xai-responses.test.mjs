@@ -94,7 +94,7 @@ test('redacts API credentials from HTTP error details', async () => {
     request: { model: 'grok-4.7', system: '', messages: [], maxTokens: 32 },
     fetchImpl: async () => new Response('xai-sensitive-token rejected', { status: 401 }),
   }), error => {
-    assert.match(error.message, /\\[redacted\\]/u)
+    assert.ok(error.message.includes('[redacted]'))
     assert.doesNotMatch(error.message, /xai-sensitive-token/u)
     return true
   })
@@ -115,7 +115,7 @@ test('redacts credentials echoed inside streaming error events', async () => {
     request: { model: 'grok-4.7', system: '', messages: [], maxTokens: 32 },
     fetchImpl: async () => new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
   }), error => {
-    assert.match(error.message, /\\[redacted\\]/u)
+    assert.ok(error.message.includes('[redacted]'))
     assert.doesNotMatch(error.message, /xai-stream-secret/u)
     return true
   })
