@@ -3,7 +3,7 @@ import {
   normalizeCompatibleBaseUrl,
   toCompatibleChatRequest,
   type CompatibleRequest,
-} from '../shared/provider-compat'
+} from '../shared/provider-compat.ts'
 
 export interface CompatibleTransportOptions {
   baseUrl: string
