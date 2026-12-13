@@ -1415,7 +1415,7 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
   // for tables 0..6 are sufficient to locate TypeRef, TypeDef and MethodDef.
   // All indexes and heap reads remain bounded by their owning metadata streams.
   const counts = new Map(report.tableRowCounts.map(item => [item.index, item.rows]))
-  const tableEnd = tableAt + tables.offset + tables.size
+  const tableEnd = tableAt + tables.size
   const stringHeap = report.streams.find(stream => stream.name === '#Strings')
   const blobHeap = report.streams.find(stream => stream.name === '#Blob')
   const stringWidth = report.heapSizes.strings ? 4 : 2
