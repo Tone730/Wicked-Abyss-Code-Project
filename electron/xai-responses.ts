@@ -129,7 +129,7 @@ export function formatXaiUrlCitations(outputItems: Record<string, unknown>[]): s
     if (citations.size >= 12) break
   }
   if (citations.size === 0) return ''
-  return '\\n\\nSources\\n' + [...citations].map(([url, title]) => `- [${title}](${url})`).join('\\n')
+  return '\n\nSources\n' + [...citations].map(([url, title]) => `- [${title}](${url})`).join('\n')
 }
 
 /** Consume xAI Responses SSE. Raw output items are returned for exact follow-up context replay. */
