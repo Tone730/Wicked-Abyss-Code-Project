@@ -231,3 +231,93 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
   }
   return { events, findings }
 }
+
+
+export interface StaticScriptFinding {
+  severity: 'review' | 'warning'
+  file?: string
+  line: number
+  rule: string
+  message: string
+}
+
+export interface RobloxScriptAudit {
+  remoteHandlers: Array<{ name: string; line: number; kind: 'RemoteEvent' | 'RemoteFunction' }>
+  datastoreCalls: Array<{ method: string; line: number }>
+  findings: StaticScriptFinding[]
+}
+
+/** Heuristic Luau security and reliability review. No scripts are executed. */
+export function auditRobloxScripts(source: string, file?: string): RobloxScriptAudit {
+  const code = stripLuaComments(source)
+  const lines = code.split(/\r?\n/)
+  const remoteHandlers: RobloxScriptAudit['remoteHandlers'] = []
+  const datastoreCalls: RobloxScriptAudit['datastoreCalls'] = []
+  const findings: StaticScriptFinding[] = []
+  const add = (line: number, rule: string, message: string, severity: StaticScriptFinding['severity'] = 'review') =>
+    findings.push({ severity, file, line, rule, message })
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]!
+    if (/\b(?:OnServerEvent|OnServerInvoke)\s*[:=]/.test(line)) {
+      const kind = /OnServerInvoke/.test(line) ? 'RemoteFunction' : 'RemoteEvent'
+      const name = line.match(/([A-Za-z_][\w.]*)\s*\.\s*OnServer(?:Event|Invoke)/)?.[1] ?? 'unnamed remote'
+      remoteHandlers.push({ name, line: index + 1, kind })
+      const context = lines.slice(index, Math.min(lines.length, index + 36)).join('\n')
+      const hasValidation = /\btypeof\s*\(|\btype\s*\(|math\.clamp|math\.floor|math\.max|math\.min|\bIsA\s*\(|\bGetRankInGroup\s*\(|\bUserId\b|\bassert\s*\(/i.test(context)
+      const sensitive = /\b(?:SetAsync|UpdateAsync|IncrementAsync|FireAllClients|Kick|TakeDamage|AddItem|RemoveItem|Coins|Cash|Money|Currency|Purchase|Reward|Admin|Ban|Teleport)\b/i.test(context)
+      if (!hasValidation) add(index + 1, 'roblox.remote.validation', 'Remote server handler has no obvious argument/type/range validation nearby; validate every client-supplied value on the server.')
+      if (sensitive) add(index + 1, 'roblox.remote.sensitive', 'Remote handler appears to touch persistence, rewards, moderation, movement, or player state; verify server authority, ownership, permissions, and replay/rate limits.')
+    }
+    const ds = line.match(/\b(?:\w+Store|DataStoreService|OrderedDataStore)\s*[:.]\s*(SetAsync|UpdateAsync|IncrementAsync|GetAsync|RemoveAsync)\s*\(/)
+    if (ds) {
+      datastoreCalls.push({ method: ds[1]!, line: index + 1 })
+      const context = lines.slice(Math.max(0, index - 8), Math.min(lines.length, index + 5)).join('\n')
+      if (!/\bpcall\s*\(/.test(context)) add(index + 1, 'roblox.datastore.pcall', 'DataStore operation has no nearby pcall; handle throttling, transient failures, and request budgets.')
+    }
+    if (/\bloadstring\s*\(/.test(line)) add(index + 1, 'roblox.loadstring', 'loadstring is present; confirm it is intentionally enabled and never evaluates untrusted or user-controlled source.', 'warning')
+    if (/\bHttpService\s*[:.]\s*(?:GetAsync|PostAsync|RequestAsync)\s*\(/.test(line)) add(index + 1, 'roblox.http', 'Outbound HTTP request detected; validate remote data, protect secrets, and handle failures/rate limits.', 'warning')
+  }
+  return { remoteHandlers, datastoreCalls, findings }
+}
+
+export interface FiveMNuiAudit {
+  callbacks: Array<{ name: string; line: number; responds: boolean }>
+  fetchEndpoints: Array<{ name: string; line: number }>
+  findings: StaticScriptFinding[]
+}
+
+/** Static NUI callback and browser bridge review. It never contacts a FiveM server. */
+export function auditFiveMNui(source: string, file?: string, manifest = ''): FiveMNuiAudit {
+  const code = stripLuaComments(source)
+  const lines = code.split(/\r?\n/)
+  const callbacks: FiveMNuiAudit['callbacks'] = []
+  const fetchEndpoints: FiveMNuiAudit['fetchEndpoints'] = []
+  const findings: StaticScriptFinding[] = []
+  const add = (line: number, rule: string, message: string, severity: StaticScriptFinding['severity'] = 'review') =>
+    findings.push({ severity, file, line, rule, message })
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]!
+    const callback = line.match(/\bRegisterNUICallback\s*\(\s*(['"])([^'"]+)\1/i)
+    if (callback) {
+      const context = lines.slice(index, Math.min(lines.length, index + 45)).join('\n')
+      const responds = /\bcb\s*\(/.test(context)
+      callbacks.push({ name: callback[2]!, line: index + 1, responds })
+      if (!responds) add(index + 1, 'fivem.nui.callback-response', 'NUI callback has no obvious cb(...) response nearby; every callback path should reply to avoid a stalled browser request.')
+      if (/RegisterNUICallback\s*\(\s*['"](?:save|admin|delete|grant|purchase|money|inventory)/i.test(line)) add(index + 1, 'fivem.nui.sensitive', 'Sensitive NUI callback name detected; enforce server-side authorization and validate data instead of trusting the browser.')
+    }
+    for (const match of line.matchAll(/(?:fetch|axios\.(?:post|get))\s*\(\s*[`'"]https?:\/\/\$\{GetParentResourceName\(\)\}\/([^'`"?]+)/g)) {
+      fetchEndpoints.push({ name: match[1]!, line: index + 1 })
+    }
+  }
+  const manifestCode = stripLuaComments(manifest)
+  if (/ui_page\s+['"][^'"]+['"]/i.test(manifestCode) && !/nui_callback_strict_mode\s+['"]true['"]/i.test(manifestCode)) {
+    add(1, 'fivem.nui.strict-mode', 'NUI callback strict mode is not explicitly enabled; consider nui_callback_strict_mode true for Legacy compatibility and defense in depth.')
+  }
+  const registered = new Set(callbacks.map(item => item.name))
+  for (const endpoint of fetchEndpoints) {
+    if (callbacks.length && !registered.has(endpoint.name)) {
+      add(endpoint.line, 'fivem.nui.unmatched-endpoint', 'Browser bridge calls "' + endpoint.name + '" but no matching RegisterNUICallback was found in the scanned Lua source.')
+    }
+  }
+  return { callbacks, fetchEndpoints, findings }
+}
