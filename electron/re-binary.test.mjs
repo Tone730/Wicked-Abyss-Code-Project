@@ -1040,9 +1040,9 @@ function makeManagedPe({ invalidMetadata = false, badStream = false } = {}) {
     bytes.write(name + '\0', cursor + 8, 'ascii')
     cursor += 8 + Math.ceil((name.length + 1) / 4) * 4
   }
-  stream('#~', badStream ? 0x2ff : 0x80, 194)
-  stream('#Strings', 0x150, 64)
-  stream('#Blob', 0x1d0, 4)
+  stream('#~', badStream ? 0x2ff : 0x80, 254)
+  stream('#Strings', 0x200, 96)
+  stream('#Blob', 0x260, 4)
   const tables = root + 0x80
   bytes.writeUInt32LE(0, tables)
   bytes[tables + 4] = 2
@@ -1051,8 +1051,8 @@ function makeManagedPe({ invalidMetadata = false, badStream = false } = {}) {
   bytes.writeBigUInt64LE((1n << 0n) | (1n << 2n) | (1n << 6n) | (1n << 32n) | (1n << 35n), tables + 8)
   bytes.writeBigUInt64LE(0n, tables + 16)
   ;[1, 3, 7, 1, 2].forEach((count, index) => bytes.writeUInt32LE(count, tables + 24 + index * 4))
-  const strings = Buffer.from('\0Example\0Demo\0Main\0Run\0Worker\0', 'binary')
-  strings.copy(bytes, root + 0x150)
+  const strings = Buffer.from('\0Example\0Demo\0Main\0Run\0Worker\0DemoAssembly\0System.Runtime\0mscorlib\0', 'binary')
+  strings.copy(bytes, root + 0x200)
   let row = tables + 44
   // Module: generation, name, and three GUID heap indexes.
   bytes.writeUInt16LE(0, row)
@@ -1078,6 +1078,24 @@ function makeManagedPe({ invalidMetadata = false, badStream = false } = {}) {
     bytes.writeUInt16LE(1, row + 12)
     row += 14
   }
+  const stringIndex = value => strings.indexOf(Buffer.from(value + '\0', 'binary'))
+  // Assembly identity row: hash algorithm, version, flags, public key, name, culture.
+  bytes.writeUInt32LE(0x8004, row)
+  ;[1, 2, 3, 4].forEach((value, index) => bytes.writeUInt16LE(value, row + 4 + index * 2))
+  bytes.writeUInt32LE(0, row + 12)
+  bytes.writeUInt16LE(0, row + 16)
+  bytes.writeUInt16LE(stringIndex('DemoAssembly'), row + 18)
+  bytes.writeUInt16LE(0, row + 20)
+  row += 22
+  for (const [name, major] of [['System.Runtime', 8], ['mscorlib', 4]]) {
+    ;[major, 0, 0, 0].forEach((value, index) => bytes.writeUInt16LE(value, row + index * 2))
+    bytes.writeUInt32LE(0, row + 8)
+    bytes.writeUInt16LE(0, row + 12)
+    bytes.writeUInt16LE(stringIndex(name), row + 14)
+    bytes.writeUInt16LE(0, row + 16)
+    bytes.writeUInt16LE(0, row + 18)
+    row += 20
+  }
   return bytes
 }
 
@@ -1101,6 +1119,8 @@ test('inspects CLR metadata root, streams, and managed table row counts without 
   assert.deepEqual(report.typeDefinitions.map(item => item.namespace), ['Demo', 'Demo', 'Demo'])
   assert.deepEqual(report.methodDefinitions.map(item => item.name), ['Main', 'Run', 'Worker', 'Main', 'Run', 'Worker', 'Main'])
   assert.equal(report.methodDefinitions[0].rva, 0x2000)
+  assert.deepEqual(report.assemblyIdentity, { name: 'DemoAssembly', version: '1.2.3.4', culture: '', flags: 0, hashAlgorithm: 0x8004, publicKeyBlobIndex: 0 })
+  assert.deepEqual(report.assemblyReferences.map(item => [item.name, item.version]), [['System.Runtime', '8.0.0.0'], ['mscorlib', '4.0.0.0']])
   assert.equal(report.issues.length, 0)
   assert.match(report.limitations.join(' '), /other metadata tables/)
 })
