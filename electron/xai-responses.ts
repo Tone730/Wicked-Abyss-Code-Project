@@ -160,7 +160,16 @@ export async function consumeXaiResponsesStream(
         if (Array.isArray(response.output)) {
           response.output.forEach((raw, index) => {
             const item = parseObject(raw)
-            if (item) outputItems.set(index, item)
+            if (!item) return
+            outputItems.set(index, item)
+            if (item.type === 'function_call' && typeof item.call_id === 'string' && typeof item.name === 'string') {
+              const args = typeof item.arguments === 'string' ? item.arguments : toolArguments.get(index) ?? '{}'
+              toolArguments.set(index, args)
+              let parsed: Record<string, unknown>
+              try { parsed = parseObject(JSON.parse(args)) ?? { __invalid_json: args } }
+              catch { parsed = { __invalid_json: args } }
+              toolBlocks.set(index, { type: 'tool_use', id: item.call_id, name: item.name, input: parsed })
+            }
           })
         }
       }
