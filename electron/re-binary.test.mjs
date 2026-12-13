@@ -96,7 +96,7 @@ function makeElf64WithExtendedSectionNumbering() {
   // Section header zero carries the real section count and string-table index.
   bytes.writeBigUInt64LE(2n, 128 + 32) // sh_size
   bytes.writeUInt32LE(1, 128 + 40) // sh_link
-  const names = Buffer.from('\\0.shstrtab\\0')
+  const names = Buffer.from('\0.shstrtab\0')
   names.copy(bytes, 320)
   const section = 128 + 64
   bytes.writeUInt32LE(1, section) // sh_name
