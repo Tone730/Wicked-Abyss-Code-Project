@@ -18,6 +18,7 @@ import type {
 } from '../shared/types'
 import { fitHistory, modelWindow } from './compact'
 import * as chats from './chats'
+import { startTaskProgress, advanceTaskProgress, finishTaskProgress } from '../shared/agent-progress'
 import { ApiError, quickText, streamMessage, type MessageResult, type WireMessage } from './deepseek'
 import { tr } from './i18n'
 import { isLocal } from './local'
@@ -519,14 +520,7 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
   runs.set(chat.id, run)
   emit({ type: 'busy', chatId: chat.id, busy: true })
   const needsTitle = !chat.title
-  const taskStartedAt = Date.now()
-  chat.taskProgress = {
-    status: 'running',
-    startedAt: taskStartedAt,
-    updatedAt: taskStartedAt,
-    stepsCompleted: 0,
-    checkpoint: 'Turn accepted; planning and execution in progress.',
-  }
+  chat.taskProgress = startTaskProgress()
   chats.save(chat)
 
   try {
@@ -578,17 +572,16 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
       }
       pushMessage(chat, emit, { role: 'assistant', content: result.content, meta: { model: getSettings().model } })
       if (chat.taskProgress) {
-        chat.taskProgress.stepsCompleted++
         const checkpointText = result.content
           .filter((block): block is TextBlock => block.type === 'text')
           .map(block => block.text.trim())
           .filter(Boolean)
           .join(' ')
         const toolNames = result.content.filter((block): block is ToolUseBlock => block.type === 'tool_use').map(block => block.name)
-        chat.taskProgress.checkpoint = (toolNames.length
-          ? `Requested tools: ${toolNames.join(', ')}.`
-          : checkpointText || 'Model step completed; awaiting next decision.').slice(0, 500)
-        chat.taskProgress.updatedAt = Date.now()
+        chat.taskProgress = advanceTaskProgress(
+          chat.taskProgress,
+          toolNames.length ? `Requested tools: ${toolNames.join(', ')}.` : checkpointText,
+        )
         chats.save(chat)
       }
 
@@ -664,18 +657,17 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
       changed = false
     }
     if (chat.taskProgress) {
-      chat.taskProgress.status = run.controller.signal.aborted || stepLimitReached ? 'paused' : 'completed'
-      chat.taskProgress.updatedAt = Date.now()
-      if (chat.taskProgress.status === 'completed') chat.taskProgress.checkpoint = 'Agent turn completed.'
-      else if (stepLimitReached) chat.taskProgress.checkpoint = 'Step limit reached; continue in this conversation to resume from preserved history.'
+      chat.taskProgress = finishTaskProgress(
+        chat.taskProgress,
+        run.controller.signal.aborted || stepLimitReached ? 'paused' : 'completed',
+        stepLimitReached ? 'Step limit reached; continue in this conversation to resume from preserved history.' : undefined,
+      )
       chats.save(chat)
     }
   } catch (error) {
     const aborted = run.controller.signal.aborted || (error instanceof ApiError && error.code === 'ABORTED')
     if (chat.taskProgress) {
-      chat.taskProgress.status = aborted ? 'paused' : 'failed'
-      chat.taskProgress.updatedAt = Date.now()
-      chat.taskProgress.checkpoint = aborted ? 'Execution stopped; conversation history is preserved for continuation.' : 'Execution failed; inspect the error notice and continue from the saved conversation.'
+      chat.taskProgress = finishTaskProgress(chat.taskProgress, aborted ? 'paused' : 'failed')
       chats.save(chat)
     }
     if (!aborted) {
