@@ -343,7 +343,12 @@ export function detectFiveMFrameworks(files: Array<{ path: string; source?: stri
   for (const definition of definitions) {
     const evidence = new Set<string>()
     for (const file of files) {
-      const text = file.path + '\n' + (file.source ?? '')
+      // Resource paths are independent evidence; Lua source is comment-stripped
+      // so documentation/examples cannot create false framework detections.
+      const source = /(?:\.lua|fxmanifest\.lua)$/i.test(file.path)
+        ? stripLuaComments(file.source ?? '')
+        : (file.source ?? '')
+      const text = file.path + '\n' + source
       if (definition.patterns.some(pattern => pattern.test(text))) evidence.add(file.path)
     }
     if (evidence.size) results.push({
