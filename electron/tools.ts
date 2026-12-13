@@ -3050,6 +3050,9 @@ const captureReToolInventory: Tool = {
   async run(input, ctx) {
     const id = str(input, 'id')
     const paths = reCasePaths(id, ctx.workspace)
+    const caseDirectoryStat = await fs.promises.lstat(paths.directory).catch(() => null)
+    if (!caseDirectoryStat) throw new ToolError('Reverse-engineering case not found.')
+    if (!caseDirectoryStat.isDirectory() || caseDirectoryStat.isSymbolicLink()) throw new ToolError('Reverse-engineering case storage must be a real directory inside the workspace.')
     await assertReCaseStorageInside(paths, ctx.workspace)
     const raw = await fs.promises.readFile(paths.metadata, 'utf8').catch(() => null)
     if (!raw) throw new ToolError('Reverse-engineering case not found.')
