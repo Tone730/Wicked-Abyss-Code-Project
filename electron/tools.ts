@@ -22,7 +22,7 @@ import { webFetch, webSearch } from './web'
 import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, parseFfmpegShowInfoTimestamp, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
 import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjLod, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, parseMtlTexturePath, inspectTextureImage, transformObjUvs, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
-import { auditFiveMManifest, inspectGameProjectManifest } from '../shared/game-project'
+import { auditFiveMManifest, auditFiveMServerEvents, inspectGameProjectManifest, stripLuaComments } from '../shared/game-project'
 import { analyzeHarToOpenApi } from '../shared/har-openapi'
 import { validateOpenApiDocument } from '../shared/openapi-validation'
 import { analyzeProjectInventory, formatProjectInventory } from '../shared/project-inventory'
@@ -1657,6 +1657,24 @@ const validateGameProject: Tool = {
     for (const ref of parsed.references) await exists(ref)
     const fivemAudit = cfx !== undefined && (engine === 'fivem' || engine === 'redm') ? auditFiveMManifest(cfx) : null
     const manifestFindings = fivemAudit?.findings ?? []
+    const serverEventReports: Array<{ file: string; events: number; findings: Array<{ severity: 'review'; event: string; line: number; message: string }> }> = []
+    if (fivemAudit && cfx) {
+      const manifestSource = stripLuaComments(cfx)
+      const serverFiles = new Set<string>()
+      for (const match of manifestSource.matchAll(/\bserver_script\s+['"]([^'"]+)['"]/gi)) serverFiles.add(match[1]!)
+      for (const block of manifestSource.matchAll(/\bserver_scripts\s*\{([^}]*)\}/gi)) {
+        for (const item of block[1]!.matchAll(/['"]([^'"]+\.lua)['"]/gi)) serverFiles.add(item[1]!)
+      }
+      for (const file of [...serverFiles].slice(0, 40)) {
+        if (/[?*[{]/.test(file) || !isInside(path.resolve(root, file), root)) continue
+        const target = path.resolve(root, file)
+        const info = await fs.promises.stat(target).catch(() => null)
+        if (!info?.isFile() || info.size > 256 * 1024 || !/\.lua$/i.test(file)) continue
+        const source = await fs.promises.readFile(target, 'utf8').catch(() => '')
+        const report = auditFiveMServerEvents(source)
+        if (report.events.length) serverEventReports.push({ file, events: report.events.length, findings: report.findings })
+      }
+    }
     return { text: [
       `Project: ${root}`,
       `Engine: ${engine.toUpperCase()}`,
@@ -1665,6 +1683,7 @@ const validateGameProject: Tool = {
       fivemAudit ? `Manifest directives: ${fivemAudit.directives.join(', ') || 'none'}` : '',
       issues.length ? `Path/manifest issues ( ${issues.length} ):\n- ${issues.join('\n- ')}` : 'Manifest references and local paths passed these checks.',
       manifestFindings.length ? `Static manifest findings:\n- ${manifestFindings.map(item => `[${item.severity.toUpperCase()}] ${item.message}`).join('\n- ')}` : fivemAudit ? 'Static FiveM manifest checks passed.' : '',
+      serverEventReports.length ? \`Server event security review:\n\${serverEventReports.map(report => \`- \${report.file}: \${report.events} remote event(s)\${report.findings.length ? '\\n' + report.findings.map(item => \`  [REVIEW] line \${item.line} \${item.event}: \${item.message}\`).join('\\n') : '; no obvious heuristic warnings'}\`).join('\\n')}\` : fivemAudit ? 'No server-side remote event registrations found in declared Lua server scripts (or no bounded server script could be read).' : '',
       'Static inspection only: this does not execute Lua, resolve runtime exports, validate game natives, launch FXServer, or guarantee in-game compatibility.',
     ].filter(Boolean).join('\n') }
   },
