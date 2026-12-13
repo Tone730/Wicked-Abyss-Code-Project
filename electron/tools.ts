@@ -1757,16 +1757,16 @@ const auditRobloxRemoteContractsTool: Tool = {
       inputs.push({ path: file, source: await fs.promises.readFile(real, 'utf8').catch(() => '') })
     }
     const contracts = analyzeRobloxRemoteContracts(inputs)
-    const findings = contracts.flatMap(item => item.findings.map(f => \`- [\${f.severity.toUpperCase()}] \${item.name}: \${f.message}\`))
+    const findings = contracts.flatMap(item => item.findings.map(f => '- [' + f.severity.toUpperCase() + '] ' + item.name + ': ' + f.message))
     return { text: [
-      \`Project: \${root}\`,
-      \`Luau files scanned: \${inputs.length}/\${Math.min(files.length, 80)} (maximum 80 files, 256 KiB each)\`,
-      \`Literal remote contracts found: \${contracts.length}\`,
-      ...contracts.map(item => \`- \${item.name}\${item.kind ? \` (\${item.kind})\` : ''}: \${item.declarations.length} declaration(s), \${item.operations.length} operation(s)\`),
-      findings.length ? \`Contract review findings:\\n\${findings.join('\\n')}\` : 'No unmatched or duplicate literal remote contracts detected.',
+      'Project: ' + root,
+      'Luau files scanned: ' + inputs.length + '/' + Math.min(files.length, 80) + ' (maximum 80 files, 256 KiB each)',
+      'Literal remote contracts found: ' + contracts.length,
+      ...contracts.map(item => '- ' + item.name + (item.kind ? ' (' + item.kind + ')' : '') + ': ' + item.declarations.length + ' declaration(s), ' + item.operations.length + ' operation(s)'),
+      findings.length ? 'Contract review findings:\n' + findings.join('\n') : 'No unmatched or duplicate literal remote contracts detected.',
       files.length > 80 ? 'File scan capped at 80 files.' : '',
       'Static heuristic only: dynamic instance names, indirect aliases, module-returned remotes, metatables, and control flow may not be resolved. Findings require manual review; no scripts are executed and no Roblox service is contacted.',
-    ].filter(Boolean).join('\\n') }
+    ].filter(Boolean).join('\n') }
   },
 }
 
