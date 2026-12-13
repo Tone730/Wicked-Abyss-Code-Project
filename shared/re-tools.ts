@@ -137,7 +137,7 @@ export function discoverReverseEngineeringTools(input: ReverseEngineeringToolDis
   return REVERSE_ENGINEERING_TOOL_SPECS.map(spec => {
     const roots = [...new Set([input.roots?.[spec.id], ...common, ...pathRoots]
       .filter((root): root is string => typeof root === 'string' && root.trim().length > 0)
-      .map(root => root.trim().replace(/[\\\\/]+$/, '')))]
+      .map(root => root.trim().replace(/[\\/]+$/, '')))]
     let installationDirectory: string | null = null
     let executable: string | null = null
     for (const root of roots) {
