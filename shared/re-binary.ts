@@ -1535,17 +1535,18 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
       0: 'default', 1: 'cdecl', 2: 'stdcall', 3: 'thiscall', 4: 'fastcall',
       5: 'vararg', 9: 'property', 11: 'unmanaged', 12: 'generic-instance',
     }
-    const genericParameterCount = (convention & 0x10) !== 0 ? (readCompressedUInt(data, cursor)?.value ?? -1) : 0
+    let genericParameterCount = 0
     if ((convention & 0x10) !== 0) {
       const generic = readCompressedUInt(data, cursor)
       if (!generic) return null
+      genericParameterCount = generic.value
       cursor = generic.next
     }
     const countInfo = readCompressedUInt(data, cursor)
     if (!countInfo || countInfo.value > 64) return null
     cursor = countInfo.next
-    const parseType = (): string | null => {
-      if (cursor >= data.length) return null
+    const parseType = (depth = 0): string | null => {
+      if (depth > 8 || cursor >= data.length) return null
       let element = data[cursor++]!
       while (element === 0x1f || element === 0x20) {
         const modifier = readCompressedUInt(data, cursor)
@@ -1559,10 +1560,56 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
         0x06: 'int16', 0x07: 'uint16', 0x08: 'int32', 0x09: 'uint32',
         0x0a: 'int64', 0x0b: 'uint64', 0x0c: 'float32', 0x0d: 'float64',
         0x0e: 'string', 0x16: 'typedref', 0x18: 'native-int', 0x19: 'native-uint',
-        0x1c: 'object', 0x1d: 'array', 0x1e: 'generic-type-parameter',
+        0x1c: 'object',
       }
       if (types[element]) return types[element]!
-      if (element === 0x0f || element === 0x10 || element === 0x1b || element === 0x1c) return 'element-0x' + element.toString(16)
+      if (element === 0x0f || element === 0x10 || element === 0x1d) {
+        const nested = parseType(depth + 1)
+        if (!nested) return null
+        return nested + (element === 0x0f ? '*' : element === 0x10 ? '&' : '[]')
+      }
+      if (element === 0x14) {
+        const nested = parseType(depth + 1)
+        const rank = readCompressedUInt(data, cursor)
+        if (!nested || !rank || rank.value > 16) return null
+        cursor = rank.next
+        const sizes = readCompressedUInt(data, cursor)
+        if (!sizes || sizes.value > 16) return null
+        cursor = sizes.next
+        for (let index = 0; index < sizes.value; index++) {
+          const size = readCompressedUInt(data, cursor)
+          if (!size) return null
+          cursor = size.next
+        }
+        const bounds = readCompressedUInt(data, cursor)
+        if (!bounds || bounds.value > 16) return null
+        cursor = bounds.next
+        for (let index = 0; index < bounds.value; index++) {
+          const bound = readCompressedUInt(data, cursor)
+          if (!bound) return null
+          cursor = bound.next
+        }
+        return nested + '[' + ','.repeat(Math.max(0, rank.value - 1)) + ']'
+      }
+      if (element === 0x15) {
+        const kind = data[cursor++]
+        if (kind !== 0x11 && kind !== 0x12) return null
+        const token = readCompressedUInt(data, cursor)
+        if (!token) return null
+        cursor = token.next
+        const argumentCount = readCompressedUInt(data, cursor)
+        if (!argumentCount || argumentCount.value > 32) return null
+        cursor = argumentCount.next
+        const args: string[] = []
+        for (let index = 0; index < argumentCount.value; index++) {
+          const argument = parseType(depth + 1)
+          if (!argument) return null
+          args.push(argument)
+        }
+        return (kind === 0x11 ? 'valuetype' : 'class') + '(coded-token:0x' + token.value.toString(16) + ')<' + args.join(', ') + '>'
+      }
+      if (element === 0x1b) return 'function-pointer'
+      if (element === 0x45) return parseType(depth + 1)
       if (element === 0x11 || element === 0x12) {
         const token = readCompressedUInt(data, cursor)
         if (!token) return null
