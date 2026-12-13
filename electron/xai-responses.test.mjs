@@ -156,7 +156,8 @@ test('provider-hosted web and X search are disabled unless explicitly enabled', 
 })
 
 test('surfaces only provider-supplied HTTPS URL citations in the final answer', async () => {
-  const body = `data: ${JSON.stringify({
+  const delta = { type: 'response.output_text.delta', delta: 'The answer.' }
+  const completed = {
     type: 'response.completed',
     response: {
       output: [{
@@ -174,12 +175,11 @@ test('surfaces only provider-supplied HTTPS URL citations in the final answer', 
       }],
       usage: { input_tokens: 2, output_tokens: 3 },
     },
-  })}
-
-`
+  }
+  const body = `data: ${JSON.stringify(delta)}\n\ndata: ${JSON.stringify(completed)}\n\n`
   const result = await consumeXaiResponsesStream(streamOf(body))
   const answer = result.content.find(block => block.type === 'text')?.text ?? ''
-  assert.match(answer, /The answer\\.\\n\\nSources/u)
+  assert.ok(answer.includes('The answer.\n\nSources'))
   assert.ok(answer.includes('[Official docs](https://docs.example.com/page)'))
   assert.ok(answer.includes('https://news.example.com/story?q=a%28b%29'))
   assert.doesNotMatch(answer, /javascript:/u)
@@ -187,12 +187,12 @@ test('surfaces only provider-supplied HTTPS URL citations in the final answer', 
 })
 
 test('does not add a sources section when the response has no URL citation annotations', async () => {
-  const body = `data: ${JSON.stringify({
+  const delta = { type: 'response.output_text.delta', delta: 'Plain answer.' }
+  const completed = {
     type: 'response.completed',
     response: { output: [{ type: 'message', content: [{ type: 'output_text', text: 'Plain answer.' }] }] },
-  })}
-
-`
+  }
+  const body = `data: ${JSON.stringify(delta)}\n\ndata: ${JSON.stringify(completed)}\n\n`
   const result = await consumeXaiResponsesStream(streamOf(body))
   assert.equal(result.content.find(block => block.type === 'text')?.text, 'Plain answer.')
 })
