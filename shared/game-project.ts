@@ -64,3 +64,123 @@ export function inspectGameProjectManifest(
 
   return { engine, references: [...references], issues }
 }
+
+
+export interface FiveMManifestFinding {
+  severity: 'error' | 'warning'
+  message: string
+}
+export interface FiveMManifestAudit {
+  findings: FiveMManifestFinding[]
+  fxVersion: string | null
+  game: string | null
+  directives: string[]
+}
+
+/** Remove Lua comments without treating comment text as manifest declarations. */
+export function stripLuaComments(source: string): string {
+  let output = ''
+  let index = 0
+  let state: 'code' | 'single' | 'double' | 'line' | 'long' = 'code'
+  let longEnd = ''
+  while (index < source.length) {
+    const char = source[index]!
+    const next = source[index + 1] ?? ''
+    if (state === 'line') {
+      if (char === '\\n') { output += char; state = 'code' } else output += ' '
+      index++
+      continue
+    }
+    if (state === 'long') {
+      if (source.startsWith(longEnd, index)) {
+        output += ' '.repeat(longEnd.length)
+        index += longEnd.length
+        state = 'code'
+      } else {
+        output += char === '\\n' ? '\\n' : ' '
+        index++
+      }
+      continue
+    }
+    if (state === 'single' || state === 'double') {
+      output += char
+      if (char === '\\\\') {
+        if (index + 1 < source.length) output += source[++index]
+      } else if ((state === 'single' && char === "'") || (state === 'double' && char === '"')) state = 'code'
+      index++
+      continue
+    }
+    if (char === "'" || char === '"') {
+      state = char === "'" ? 'single' : 'double'
+      output += char
+      index++
+      continue
+    }
+    if (char === '-' && next === '-') {
+      const longOpen = source.slice(index + 2).match(/^\\[(=*)\\[/)
+      if (longOpen) {
+        longEnd = ']' + longOpen[1] + ']'
+        const length = 2 + longOpen[0].length
+        output += ' '.repeat(length)
+        index += length
+        state = 'long'
+      } else {
+        output += '  '
+        index += 2
+        state = 'line'
+      }
+      continue
+    }
+    output += char
+    index++
+  }
+  return output
+}
+
+/** Static fxmanifest checks only; this does not evaluate Lua or launch FXServer. */
+export function auditFiveMManifest(source: string): FiveMManifestAudit {
+  const code = stripLuaComments(source)
+  const findings: FiveMManifestFinding[] = []
+  const directiveNames = new Set<string>()
+  const declarations = new Map<string, string[]>()
+  const declarationPattern = /^\\s*([a-z_][a-z0-9_]*)\\s*(?:\\(([^)]*)\\))?\\s*(.*)$/gim
+  for (const match of code.matchAll(declarationPattern)) {
+    const name = match[1]!.toLowerCase()
+    directiveNames.add(name)
+    const values = declarations.get(name) ?? []
+    values.push((match[3] ?? '').trim())
+    declarations.set(name, values)
+  }
+  const valueOf = (name: string) => {
+    const match = code.match(new RegExp('(?:^|\\\\n)\\\\s*' + name + '\\\\s+([\\\\'"])(.*?)\\\\1', 'im'))
+    return match?.[2]?.toLowerCase() ?? null
+  }
+  const fxVersion = valueOf('fx_version')
+  const game = valueOf('game')
+  if (!fxVersion) findings.push({ severity: 'error', message: 'Missing fx_version declaration.' })
+  if (!game) findings.push({ severity: 'error', message: 'Missing game target declaration (gta5 or rdr3).' })
+  else if (!['gta5', 'rdr3'].includes(game)) findings.push({ severity: 'error', message: 'Unsupported game target "' + game + '"; expected gta5 or rdr3.' })
+  for (const name of ['fx_version', 'game']) {
+    if ((declarations.get(name)?.length ?? 0) > 1) findings.push({ severity: 'warning', message: 'Duplicate ' + name + ' declarations were found.' })
+  }
+  let depth = 0
+  let quote: "'" | '"' | null = null
+  for (let i = 0; i < code.length; i++) {
+    const char = code[i]!
+    if (quote) {
+      if (char === '\\\\') i++
+      else if (char === quote) quote = null
+    } else if (char === "'" || char === '"') quote = char
+    else if (char === '{') depth++
+    else if (char === '}') {
+      depth--
+      if (depth < 0) { findings.push({ severity: 'error', message: 'Unexpected closing brace in manifest.' }); depth = 0 }
+    }
+  }
+  if (depth > 0) findings.push({ severity: 'error', message: 'Manifest has ' + depth + ' unclosed table brace(s).' })
+  if (quote) findings.push({ severity: 'error', message: 'Manifest contains an unterminated quoted string.' })
+  if (!['client_script', 'client_scripts', 'server_script', 'server_scripts', 'shared_script', 'shared_scripts', 'ui_page', 'files', 'data_file'].some(name => directiveNames.has(name))) {
+    findings.push({ severity: 'warning', message: 'No script, NUI, file, or data-file declarations were detected.' })
+  }
+  return { findings, fxVersion, game, directives: [...directiveNames].sort() }
+}
