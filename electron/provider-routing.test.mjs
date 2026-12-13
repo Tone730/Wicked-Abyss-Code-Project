@@ -21,3 +21,10 @@ test('router ranks latency preference but never overrides hard capability requir
   const result = routeModels([{ ...models[0], latencyClass: 'fast' }, { ...models[1], latencyClass: 'deep' }], { required: ['vision'], latency: 'prefer-fast' })
   assert.deepEqual(result.map(x => x.model.modelId), ['remote-vision'])
 })
+
+test('local-only and free-only require a verified local runtime, not just a local endpoint label', () => {
+  const unverified = { ...models[0], source: 'user-config' }
+  assert.deepEqual(routeModels([unverified], { required: ['text'], privacy: 'local-only' }), [])
+  assert.deepEqual(routeModels([unverified], { required: ['text'], budget: 'free-only' }), [])
+  assert.match(routeModels([unverified], { required: ['text'] })[0].reasons.join(' '), /not been verified/)
+})
