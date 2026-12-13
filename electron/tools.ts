@@ -2679,7 +2679,7 @@ const analyzeReCase: Tool = {
 }
 
 import { discoverGhidra, discoverIda, discoverReverseEngineeringTools } from '../shared/re-tools'
-import { inspectBinaryHeader, inspectPeDirectories, inspectPeSecurityPosture, inspectElfMetadata, inspectMachOMetadata } from '../shared/re-binary'
+import { inspectBinaryHeader, inspectPeDirectories, inspectPeSecurityPosture, inspectElfMetadata, inspectMachOMetadata, inspectDotNetMetadata } from '../shared/re-binary'
 import { extractBinaryStrings } from '../shared/re-strings'
 
 const inspectBinaryHeaderTool: Tool = {
@@ -2875,6 +2875,7 @@ const buildReconstructionDossier: Tool = {
     const header = inspectBinaryHeader(bytes)
     const pe = header.format === 'PE' ? inspectPeDirectories(bytes) : null
     const peSecurity = header.format === 'PE' ? inspectPeSecurityPosture(bytes) : null
+    const dotnet = header.format === 'PE' ? inspectDotNetMetadata(bytes) : null
     const elf = header.format === 'ELF' ? inspectElfMetadata(bytes) : null
     const mach = header.format === 'Mach-O' ? inspectMachOMetadata(bytes) : null
     const strings = extractBinaryStrings(bytes, { minLength: 4, maxResults: input.max_strings === undefined ? 100 : Number(input.max_strings) })
@@ -2903,6 +2904,18 @@ const buildReconstructionDossier: Tool = {
         '- Section permissions: ' + peSecurity.sections.map(item => item.name + ' [R=' + item.readable + ' W=' + item.writable + ' X=' + item.executable + ']').join('; '),
         ...peSecurity.issues.map(item => '- PE security parser note: ' + item),
         ...peSecurity.limitations.map(item => '- PE security limitation: ' + item),
+        '',
+      ] : []),
+      ...(dotnet?.isManaged ? [
+        '## .NET / CLR metadata observations',
+        '- Managed assembly: yes',
+        '- CLR metadata version: ' + (dotnet.metadataVersion ?? 'unknown'),
+        '- CLR entry-point token: ' + (dotnet.entryPointToken === null ? 'not available' : '0x' + dotnet.entryPointToken.toString(16)),
+        '- CLR flags: ' + (dotnet.metadataFlags === null ? 'unknown' : '0x' + dotnet.metadataFlags.toString(16)),
+        '- Metadata streams: ' + (dotnet.streams.map(stream => stream.name + ' (' + stream.size + ' bytes)').join(', ') || 'none identified'),
+        '- Metadata table row counts: ' + (dotnet.tableRowCounts.map(table => table.table + '=' + table.rows).join(', ') || 'none identified'),
+        ...dotnet.issues.map(item => '- CLR parser note: ' + item),
+        ...dotnet.limitations.map(item => '- CLR limitation: ' + item),
         '',
       ] : []),
       ...(pe ? [
