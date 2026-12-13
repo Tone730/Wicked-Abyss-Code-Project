@@ -925,7 +925,7 @@ export function inspectElfMetadata(bytes: Uint8Array, maxItems = 256): ElfMetada
         issue(`ELF note section ${index} contains a malformed or out-of-range note.`)
         break
       }
-      const owner = nameSize ? b.toString('ascii', nameStart, nameStart + nameSize).replace(/\\0+$/, '') : ''
+      const owner = nameSize ? b.toString('ascii', nameStart, nameStart + nameSize).replace(/\0+$/, '') : ''
       if (owner === 'GNU' && noteType === 3 && descSize > 0 && report.buildIds.length < maxItems) {
         report.buildIds.push(b.subarray(descStart, descStart + descSize).toString('hex'))
       } else if (owner === 'GNU' && noteType === 1 && descSize >= 16 && report.abiTags.length < maxItems) {

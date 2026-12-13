@@ -68,7 +68,7 @@ function makeElf64WithGnuNotes() {
   bytes.writeUInt32LE(11, noteSection) // .note.gnu.build-id
   bytes.writeUInt32LE(7, noteSection + 4) // SHT_NOTE
   bytes.writeBigUInt64LE(320n, noteSection + 24)
-  bytes.writeBigUInt64LE(60n, noteSection + 32)
+  bytes.writeBigUInt64LE(68n, noteSection + 32)
   // GNU build-id note: 4-byte owner, 20-byte identifier.
   bytes.writeUInt32LE(4, 320)
   bytes.writeUInt32LE(20, 324)
