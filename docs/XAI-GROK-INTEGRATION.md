@@ -16,11 +16,11 @@ Wicked AI includes a dedicated xAI connection profile. It stores the xAI key in 
 The separate xAI Responses API is not yet the active transport. Consequently this profile does not yet expose Responses-specific events or built-in live web/X search tools. Image/video generation, voice/realtime, and file/collection endpoints are also separate capabilities and are not implied by connecting a Grok chat model.
 
 
-## Responses API foundation (experimental, not active in chat routing)
+## Responses API (active xAI chat transport)
 
 A separate adapter now exists in `electron/xai-responses.ts` for the official `/responses` endpoint. It maps text and image input, function tools and tool outputs, streams response text and function-call arguments, collects usage, and retains raw response output items. Provider-hosted `web_search` and `x_search` are opt-in at the transport boundary because they can incur additional usage charges.
 
-**This adapter is not yet wired into the live agent.** The agent's stored-message format does not yet persist and replay the complete raw xAI output-item sequence across turns. That persistence is essential: dropping provider reasoning items can degrade or invalidate follow-up context. Until the conversation store and agent loop preserve those items, the existing Chat Completions adapter remains the active xAI path. No search tool is enabled by default, and no live xAI account request is made in tests.
+**The live xAI agent route now uses this Responses adapter.** Assistant messages persist the exact raw `response.output` items in the chat JSON and replay them verbatim on later turns, including across tool-call/result cycles. The stored items are provider-specific context; the visible message content remains the normal Wicked AI content blocks. Provider-hosted search tools are still disabled by default and are not yet exposed as user settings. No live xAI account request is made in tests.
 
 Run the isolated transport tests with `pnpm test:xai-responses`. The tests use mocked HTTP/SSE responses and do not validate live account access, current model availability, or billing.
 
