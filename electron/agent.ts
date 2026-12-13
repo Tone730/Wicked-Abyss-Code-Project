@@ -22,7 +22,8 @@ import { startTaskProgress, advanceTaskProgress, finishTaskProgress } from '../s
 import { ApiError, streamAnthropicMessage, streamMessage, type MessageRequest, type MessageResult, type StreamHandlers, type WireMessage } from './deepseek'
 import { streamCompatibleChat } from './provider-compat'
 import { streamGemini } from './gemini-provider'
-import { streamXaiChat, DEFAULT_XAI_MODEL } from './xai-provider'
+import { streamXaiResponses } from './xai-responses'
+import { DEFAULT_XAI_MODEL } from './xai-provider'
 import { getProviderCredential } from './provider-credentials'
 import { tr } from './i18n'
 import { isLocal } from './local'
@@ -67,7 +68,27 @@ async function streamAgentProvider(apiKey: string, req: MessageRequest, signal: 
   const credential = getProviderCredential(isXai ? 'xai' : 'openai-compatible')
   if (!credential) throw new ApiError(isXai ? 'Connect xAI Grok in Settings → Connection.' : 'Connect an OpenAI-compatible provider in Settings → Connection.', 'AUTH')
   let textStarted = false
-  if (isXai) return streamXaiChat({ apiKey: credential, signal, request: { model: settings.xaiModel ?? DEFAULT_XAI_MODEL, system: req.system, messages: req.messages, tools: req.tools, maxTokens: req.maxTokens }, onTextDelta(delta) { if (!textStarted) { textStarted = true; handlers.onBlockStart?.(0, { type: 'text', text: '' }) } handlers.onDelta?.(0, delta) } })
+  if (isXai) {
+    const result = await streamXaiResponses({
+      apiKey: credential,
+      signal,
+      request: {
+        model: settings.xaiModel ?? DEFAULT_XAI_MODEL,
+        system: req.system,
+        messages: req.messages,
+        tools: req.tools,
+        maxTokens: req.maxTokens,
+      },
+      onTextDelta(delta) {
+        if (!textStarted) {
+          textStarted = true
+          handlers.onBlockStart?.(0, { type: 'text', text: '' })
+        }
+        handlers.onDelta?.(0, delta)
+      },
+    })
+    return result
+  }
   return streamCompatibleChat({
     baseUrl: settings.compatibleBaseUrl ?? 'https://api.openai.com/v1',
     apiKey: credential,
@@ -174,8 +195,18 @@ function toWire(messages: StoredMessage[], model: string): WireMessage[] {
     if (message.role === 'assistant' && content.every(b => b.type === 'thinking')) content = []
     if (content.length === 0) continue
     const last = out.at(-1)
-    if (last && last.role === message.role) last.content.push(...content)
-    else out.push({ role: message.role, content: [...content] })
+    if (last && last.role === message.role) {
+      last.content.push(...content)
+      if (message.providerOutputItems?.length) {
+        last.providerOutputItems = [...(last.providerOutputItems ?? []), ...message.providerOutputItems]
+      }
+    } else {
+      out.push({
+        role: message.role,
+        content: [...content],
+        ...(message.providerOutputItems?.length ? { providerOutputItems: [...message.providerOutputItems] } : {}),
+      })
+    }
   }
   for (const message of out) {
     if (message.role !== 'user') continue
@@ -422,7 +453,7 @@ async function runSubagent(plugin: Plugin, chat: Chat, run: Run, emit: Emit, api
       effort: settings.effort === 'max' ? 'max' : 'high',
       maxTokens: Math.min(window.maxTokens, 8_000),
     }, run.controller.signal)
-    scratch.messages.push({ role: 'assistant', content: result.content, meta: { model: modelId } })
+    scratch.messages.push({ role: 'assistant', content: result.content, meta: { model: modelId }, ...(result.providerOutputItems?.length ? { providerOutputItems: result.providerOutputItems } : {}) })
     const uses = result.content.filter((b): b is ToolUseBlock => b.type === 'tool_use')
     if (uses.length === 0 || result.stopReason !== 'tool_use') {
       return parseReviewerVerdict(lastText(scratch.messages.at(-1)), steps, tr('El subagente no dio un veredicto válido al final del informe.', 'The subagent did not provide a valid verdict at the end of its report.'))
@@ -629,7 +660,7 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
           block.text = cutLoop(block.text, repeated).trimEnd()
         }
       }
-      pushMessage(chat, emit, { role: 'assistant', content: result.content, meta: { model: getSettings().model } })
+      pushMessage(chat, emit, { role: 'assistant', content: result.content, meta: { model: activeModelId(getSettings()) }, ...(result.providerOutputItems?.length ? { providerOutputItems: result.providerOutputItems } : {}) })
       if (chat.taskProgress) {
         const checkpointText = result.content
           .filter((block): block is TextBlock => block.type === 'text')
