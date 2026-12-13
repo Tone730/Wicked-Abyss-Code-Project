@@ -46,17 +46,18 @@ export function inspectGameProjectManifest(
     if (manifests.cfx === undefined) {
       issues.push('Missing fxmanifest.lua.')
     } else {
-      if (!/fx_version\s+['"][^'"]+['"]/i.test(manifests.cfx)) issues.push('Manifest is missing an fx_version declaration.')
-      const target = manifests.cfx.match(/game\s+['"]([^'"]+)['"]/i)?.[1]?.toLowerCase()
+      const manifestSource = stripLuaComments(manifests.cfx)
+      if (!/fx_version\\s+['"][^'"]+['"]/i.test(manifestSource)) issues.push('Manifest is missing an fx_version declaration.')
+      const target = manifestSource.match(/game\\s+['"]([^'"]+)['"]/i)?.[1]?.toLowerCase()
       const expected = engine === 'redm' ? 'rdr3' : 'gta5'
       if (target !== expected) issues.push(`Manifest game target is ${target || 'missing'}; expected ${expected}.`)
-      const singles = /(?:client_script|server_script|shared_script|ui_page)\s+['"]([^'"]+)['"]/gi
-      const blocks = /(?:client_scripts|server_scripts|shared_scripts|files)\s*\{([^}]*)\}/gi
-      for (const match of manifests.cfx.matchAll(singles)) references.add(match[1]!)
-      for (const match of manifests.cfx.matchAll(blocks)) {
+      const singles = /(?:client_script|server_script|shared_script|ui_page)\\s+['"]([^'"]+)['"]/gi
+      const blocks = /(?:client_scripts|server_scripts|shared_scripts|files)\\s*\\{([^}]*)\\}/gi
+      for (const match of manifestSource.matchAll(singles)) references.add(match[1]!)
+      for (const match of manifestSource.matchAll(blocks)) {
         for (const item of match[1]!.matchAll(/['"]([^'"]+)['"]/g)) references.add(item[1]!)
       }
-      for (const match of manifests.cfx.matchAll(/data_file\s+['"][^'"]+['"]\s+['"]([^'"]+)['"]/gi)) references.add(match[1]!)
+      for (const match of manifestSource.matchAll(/data_file\\s+['"][^'"]+['"]\\s+['"]([^'"]+)['"]/gi)) references.add(match[1]!)
     }
   } else {
     issues.push('Could not identify a supported project manifest. Expected default.project.json or fxmanifest.lua.')
