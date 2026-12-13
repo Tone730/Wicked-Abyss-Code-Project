@@ -1756,7 +1756,7 @@ const auditRobloxProject: Tool = {
       scanned++
       handlers += report.remoteHandlers.length
       datastoreCalls += report.datastoreCalls.length
-      findings.push(...report.findings)
+      findings.push(...report.findings.map(item => ({ ...item, file: item.file ?? file })))
     }
     return { text: [
       `Project: ${root}`,
