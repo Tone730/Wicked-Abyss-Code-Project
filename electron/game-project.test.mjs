@@ -514,3 +514,32 @@ test('FiveM framework detection tool scans bounded local files without execution
     await fs.rm(root, { recursive: true, force: true })
   }
 })
+
+
+test('detects Qbox and QBCore from independent resource evidence', () => {
+  const report = detectFiveMFrameworks([
+    { path: 'resources/[core]/qbx_core/fxmanifest.lua', source: "name 'qbx_core'\\n" },
+    { path: 'resources/[jobs]/job/client.lua', source: "local player = exports.qbx_core:GetPlayerData()\\n" },
+    { path: 'resources/[legacy]/qb-core/fxmanifest.lua', source: "dependency 'qb-core'\\n" },
+  ])
+  assert.deepEqual(report.map(item => item.framework), ['Qbox', 'QBCore'])
+  assert.equal(report.find(item => item.framework === 'Qbox').confidence, 'high')
+  assert.equal(report.find(item => item.framework === 'QBCore').confidence, 'medium')
+})
+
+test('detects ESX, ox_core, VORP, and RSG markers without assuming exclusivity', () => {
+  const report = detectFiveMFrameworks([
+    { path: 'resources/es_extended/fxmanifest.lua', source: '' },
+    { path: 'resources/ox_core/server.lua', source: 'local player = Ox.GetPlayer(source)' },
+    { path: 'resources/vorp_core/fxmanifest.lua', source: '' },
+    { path: 'resources/rsg-core/server.lua', source: 'RSGCore = {}' },
+  ])
+  assert.deepEqual(report.map(item => item.framework), ['ESX', 'ox_core', 'RSG', 'VORP'].sort((a, b) => a.localeCompare(b)))
+})
+
+test('reports standalone only when an fxmanifest exists and no framework markers match', () => {
+  assert.deepEqual(detectFiveMFrameworks([{ path: 'fxmanifest.lua', source: "fx_version 'cerulean'" }]), [
+    { framework: 'standalone', confidence: 'low', evidence: ['fxmanifest.lua present; no recognized framework markers found'] },
+  ])
+  assert.deepEqual(detectFiveMFrameworks([{ path: 'README.md', source: 'plain project' }]), [])
+})
