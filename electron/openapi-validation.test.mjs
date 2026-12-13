@@ -43,3 +43,14 @@ test('validator tool is registered and remains offline with workspace bounds', (
   assert.match(source, /5 \* 1024 \* 1024/)
   assert.match(source, /validateOpenApiDocument/)
 })
+
+test('accepts path parameters declared at path-item level', () => {
+  const result = validateOpenApiDocument({
+    openapi: '3.0.3', info: { title: 'Example', version: '1' },
+    paths: { '/users/{id}': {
+      parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+      get: { operationId: 'getUser', responses: { '200': { description: 'OK' } } },
+    } },
+  })
+  assert.equal(result.valid, true)
+})

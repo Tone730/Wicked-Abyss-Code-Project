@@ -28,6 +28,10 @@ export function validateOpenApiDocument(input: unknown): OpenApiValidation {
     if (!route.startsWith('/')) add('error', loc, 'Path keys must begin with /.')
     if (!item || typeof item !== 'object' || Array.isArray(item)) { add('error', loc, 'Path item must be an object.'); continue }
     const routeParams = [...route.matchAll(/\{([^}]+)\}/g)].map(match => match[1])
+    const pathLevelParams = Array.isArray(item.parameters) ? item.parameters : []
+    for (const parameter of pathLevelParams) {
+      if (parameter && parameter.in === 'path' && parameter.required !== true) add('error', loc + '.parameters', 'Path parameter ' + String(parameter.name) + ' must set required: true.')
+    }
     for (const [method, operation] of Object.entries(item)) {
       if (['$ref', 'summary', 'description', 'servers', 'parameters'].includes(method)) continue
       if (!HTTP_METHODS.has(method.toLowerCase())) continue
@@ -43,7 +47,7 @@ export function validateOpenApiDocument(input: unknown): OpenApiValidation {
         add('error', opLoc + '.responses', 'Every operation must define at least one response.')
       }
       const params = Array.isArray(op.parameters) ? op.parameters : []
-      const pathParamNames = new Set(params.filter((p: any) => p && p.in === 'path').map((p: any) => p.name))
+      const pathParamNames = new Set([...pathLevelParams, ...params].filter((p: any) => p && p.in === 'path').map((p: any) => p.name))
       for (const name of routeParams) {
         if (!pathParamNames.has(name)) add('error', opLoc + '.parameters', 'Missing required path parameter: ' + name)
       }
