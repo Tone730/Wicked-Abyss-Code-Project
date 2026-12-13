@@ -6,6 +6,25 @@ Build a provider-independent AI workbench that combines the strongest capability
 
 This document is a capability inventory and engineering roadmap, not a claim that every feature is already implemented.
 
+## DeepSeek Harness patterns
+
+DeepSeek Harness is an open-source, pre-stable Cordis-based harness. Its public architecture makes providers, tools, sessions, agent loops, workflows, and UI replaceable plugins. Wicked AI will implement compatible architectural ideas in its own runtime rather than importing the full preview stack.
+
+Reference:
+- https://github.com/deepseek-ai/deepseek-harness
+- https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/architecture.md
+- https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/AGENTS.md
+
+Wicked implementation sequence:
+1. Typed capability/plugin manifests, compatibility checks, and reversible registration.
+2. Per-agent tool scopes and permission policy with approval gates.
+3. Durable session events and restart recovery at committed boundaries.
+4. Workflow primitives for phases, pipelines, and bounded parallel branches.
+5. Cancellation propagation and awaited teardown for agents, tools, and subprocesses.
+6. Correlated execution traces and evaluation of lifecycle, failure, and permission edge cases.
+
+Do not claim a feature complete until its contracts, persistence, UI, and regression tests exist. Treat the upstream project as a changing developer preview and review its defensive patterns before adopting lifecycle or concurrency designs.
+
 ## Capability patterns to learn from
 
 | Provider ecosystem | Publicly documented capability patterns | Wicked AI implementation direction |

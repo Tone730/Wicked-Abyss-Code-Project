@@ -50,6 +50,8 @@ jobs:
         run: pnpm test:local-model
       - name: Run curated model library tests
         run: pnpm test:model-library
+      - name: Run community model discovery catalogue tests
+        run: pnpm test:model-discovery
       - name: Run bundled creative skills catalogue tests
         run: pnpm test:skills
       - name: Run video-to-ASCII conversion tests

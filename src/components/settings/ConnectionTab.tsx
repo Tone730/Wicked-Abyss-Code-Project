@@ -6,6 +6,7 @@ import { useApp } from '../../store'
 import { CheckCircle, Eye, FolderOpen, Key, Plug } from '../icons'
 import { Badge, Button, Spinner } from '../ui'
 import { LOCAL_MODEL_LIBRARY, modelMemoryFit, estimatedInferenceMemoryGb } from '../../../shared/model-library'
+import { COMMUNITY_MODEL_CANDIDATES } from '../../../shared/model-discovery'
 
 export function ConnectionTab() {
   const t = useT()
@@ -474,6 +475,37 @@ export function ConnectionTab() {
           })}
         </div>
         <p className="m-0 mt-3 text-[11px] leading-relaxed text-fg-4">Downloads now install directly into the local models folder, show transfer progress, and verify the GGUF header before making the file available. Cancelled or failed downloads are removed automatically. Read each model card and license before use.</p>
+      </div>
+
+      <div className="rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="m-0 text-[13.5px] font-semibold text-fg">Community model discovery</p>
+            <p className="m-0 mt-1 text-[12px] leading-relaxed text-fg-3">Newer abliterated and uncensored community variants. These are discovery leads, not verified one-click downloads. Check the model card, license, exact GGUF file, and runtime support before downloading.</p>
+          </div>
+          <Badge tone="warn">Discovery only</Badge>
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-3">
+          {COMMUNITY_MODEL_CANDIDATES.map(candidate => (
+            <div key={candidate.id} className="rounded-xl border border-line p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="m-0 text-[13px] font-semibold text-fg">{candidate.name}</p>
+                <Badge tone={candidate.style === 'Abliterated' ? 'warn' : 'accent'}>{candidate.style}</Badge>
+                <Badge tone="neutral">{candidate.parameters}</Badge>
+              </div>
+              <p className="m-0 mt-1 text-[11.5px] text-fg-3">Base family: {candidate.baseFamily}</p>
+              <p className="m-0 mt-1 text-[12px] text-fg-3">{candidate.notes}</p>
+              <p className="m-0 mt-1 text-[10.5px] text-fg-4">License: inspect upstream model card · GGUF quantization and llama.cpp compatibility not yet verified by Wicked AI.</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button variant="secondary" onClick={() => void window.abyss.app.openExternal(candidate.repository)}>Open Hugging Face model</Button>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant="ghost" onClick={() => void window.abyss.app.openExternal('https://huggingface.co/models?other=abliterated&sort=downloads')}>Browse Hugging Face abliterated models</Button>
+          <Button variant="ghost" onClick={() => void window.abyss.app.openExternal('https://www.abliteratedmodels.org/')}>Browse community index</Button>
+        </div>
       </div>
 
       <div className="flex items-center gap-4 rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-5">
