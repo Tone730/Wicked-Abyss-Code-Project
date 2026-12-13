@@ -11,6 +11,7 @@ test('resolves declared dependencies and provider aliases', () => {
   assert.equal(graph.resources.length, 3)
   assert.equal(graph.edges.length, 3)
   assert.deepEqual(graph.missingDependencies, [])
+  assert.deepEqual(graph.ambiguousDependencies, [])
   assert.deepEqual(graph.duplicateNames, [])
   assert.deepEqual(graph.cycles, [])
 })
@@ -23,15 +24,26 @@ test('reports missing dependencies and ignores Lua comments', () => {
   assert.equal(graph.resources[0]?.dependencies.includes('commented-out'), false)
 })
 
-test('detects duplicate resource names and dependency cycles', () => {
+test('reports ambiguous dependencies instead of silently choosing duplicate resources', () => {
   const graph = analyzeFiveMResourceGraph([
-    { path: 'one/shared', manifest: "dependency 'other'\n" },
-    { path: 'two/shared', manifest: "dependency 'other'\n" },
-    { path: 'other', manifest: "dependency 'shared'\n" },
+    { path: 'one/shared', manifest: "fx_version 'cerulean'\\n" },
+    { path: 'two/shared', manifest: "fx_version 'cerulean'\\n" },
+    { path: 'shop', manifest: "dependency 'shared'\\n" },
   ])
   assert.deepEqual(graph.duplicateNames, ['shared'])
+  assert.deepEqual(graph.ambiguousDependencies, [{ resource: 'shop', dependency: 'shared', candidates: ['one/shared', 'two/shared'] }])
+  assert.deepEqual(graph.edges, [])
+  assert.deepEqual(graph.cycles, [])
+})
+
+test('detects dependency cycles using resource paths as identities', () => {
+  const graph = analyzeFiveMResourceGraph([
+    { path: 'one/shared', manifest: "dependency 'other'\\n" },
+    { path: 'two/shared', manifest: "fx_version 'cerulean'\\n" },
+    { path: 'other', manifest: "dependency 'one/shared'\\n" },
+  ])
   assert.equal(graph.cycles.length, 1)
-  assert.ok(graph.cycles[0]?.includes('other'))
+  assert.deepEqual(graph.cycles[0], ['shared', 'other', 'shared'])
 })
 
 test('caps the number of analyzed resources', () => {

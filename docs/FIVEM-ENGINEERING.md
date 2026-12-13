@@ -57,7 +57,7 @@ The read-only `detect_fivem_framework` tool scans a bounded set of local manifes
 
 ## Resource dependency graph — implemented
 - `analyze_fivem_resource_dependencies` scans local `fxmanifest.lua` files (maximum 500 manifests, 128 KiB each) and reads only manifest text.
-- Builds resource dependency edges from `dependency` and `dependencies { ... }` declarations, recognizes `provide` aliases, and reports missing dependencies, duplicate resource folder names, and dependency cycles.
+- Builds resource dependency edges from `dependency` and `dependencies { ... }` declarations, recognizes `provide` aliases, and reports missing dependencies, ambiguous dependencies, duplicate resource folder names, and dependency cycles. When multiple local resources claim the same dependency name or alias, it reports all candidate paths instead of silently choosing one. Cycle detection uses resource paths as identities so duplicate folder names do not collapse unrelated nodes.
 - Static analysis only: it does not resolve dynamic dependencies, server.cfg ordering, runtime exports, conditional manifest logic, or actual server availability. It never connects to a FiveM/RedM server or changes files.
 
 

@@ -1904,6 +1904,7 @@ const analyzeFiveMResourceGraphTool: Tool = {
       `Dependency edges: ${graph.edges.length}`,
       ...graph.resources.map(resource => `- ${resource.name}: ${resource.dependencies.length ? resource.dependencies.join(', ') : 'no declared dependencies'}${resource.provides.length ? `; provides ${resource.provides.join(', ')}` : ''}`),
       graph.missingDependencies.length ? 'Missing dependencies:\n' + graph.missingDependencies.map(item => `- ${item.resource} requires ${item.dependency}`).join('\n') : 'No missing declared dependencies found in the scanned resource set.',
+      graph.ambiguousDependencies.length ? 'Ambiguous dependencies (multiple local providers; resolve manually):\n' + graph.ambiguousDependencies.map(item => `- ${item.resource} requires ${item.dependency}; candidates: ${item.candidates.join(', ')}`).join('\n') : '',
       graph.duplicateNames.length ? 'Duplicate resource folder names:\n- ' + graph.duplicateNames.join('\n- ') : '',
       graph.cycles.length ? 'Dependency cycles:\n' + graph.cycles.map(cycle => '- ' + cycle.join(' -> ')).join('\n') : 'No dependency cycles detected.',
       graph.capped || manifests.length > 500 ? 'Manifest scan capped at 500 resources.' : '',
