@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { validateModelEvaluationRecord } from '../shared/model-evaluation.ts'
+
 test('evaluation record accepts reproducible metadata and measured metrics', () => {
   const result = validateModelEvaluationRecord({
     modelId: 'local/test-model',
@@ -34,4 +35,9 @@ test('evaluation record rejects missing provenance and invalid metric or score v
   })
   assert.equal(result.ok, false)
   assert.ok(result.errors.length >= 5)
+})
+
+test('evaluation record rejects malformed top-level values', () => {
+  assert.deepEqual(validateModelEvaluationRecord(null), { ok: false, errors: ['record must be an object'] })
+  assert.equal(validateModelEvaluationRecord({}).ok, false)
 })
