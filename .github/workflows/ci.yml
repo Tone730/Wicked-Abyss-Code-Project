@@ -71,6 +71,8 @@ jobs:
         run: pnpm test:provider-routing
       - name: Run xAI Grok provider tests
         run: pnpm test:xai-provider
+      - name: Run isolated xAI Responses API tests
+        run: pnpm test:xai-responses
       - name: Run native Gemini provider tests
         run: pnpm test:gemini-provider
       - name: Run OpenAI-compatible provider mapping tests
