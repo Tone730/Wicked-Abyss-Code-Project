@@ -46,7 +46,7 @@ test('rejects reconstruction analysis through an external symlink', async () => 
 
 function makeUniversalMachO() {
   const makeSlice = (cpuType, library, uuidSeed) => {
-    const name = Buffer.from(library + '\\0')
+    const name = Buffer.from(library + '\0')
     const dylibSize = 24 + name.length
     const dylibCommandSize = (dylibSize + 3) & ~3
     const uuidCommandSize = 24
