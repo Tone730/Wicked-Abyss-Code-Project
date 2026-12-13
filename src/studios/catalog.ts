@@ -71,6 +71,20 @@ export const STUDIOS: StudioDefinition[] = [
     status: 'foundation',
     capabilities: ['MCP connectors', 'Skills and plugins', 'Integration permissions'],
     launchPrompt: 'Open the Wicked AI Plugin & Integration Center. Inspect the existing plugin, MCP, and skills management code. Summarize the integrations and permission controls that are genuinely implemented, identify any security or usability gaps, and make one small tested improvement. Never expose stored credentials or weaken approval controls.',
+  },,
+{
+    id: 'api-engineering',
+    name: 'API Engineering',
+    description: 'Discover website APIs, generate typed clients, curate OpenAPI specifications, and bridge MCP and REST tools.',
+    status: 'experimental',
+    capabilities: [
+      'API Anything website-operation discovery through MCP',
+      'Reverse API Engineer browser-traffic to typed-client workflow',
+      'HAR/mitmproxy to OpenAPI curation guidance',
+      'OpenAPI client and server generation workflow',
+      'Authenticated loopback MCP-to-REST bridge guidance',
+    ],
+    launchPrompt: 'Open API Engineering. First load api-anything for website operation discovery and reverse-api-engineer for typed client generation from authorized browser traffic. Load traffic-to-openapi when a HAR/mitmproxy capture needs a curated spec, openapi-client-generation for SDK generation, and mcp-openapi-bridge when another local app needs REST/OpenAPI access to MCP tools. Read docs/API-ENGINEERING.md for the full pipeline. Treat captures as secrets, redact credentials, inspect generated code/specs before execution, begin with read-only operations, and require explicit approval for writes. The bundled skills are guidance only: do not claim optional CLIs are installed or bridges are running until detected and verified. Never use a production VPS.',
   },
 ]
 

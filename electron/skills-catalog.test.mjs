@@ -37,6 +37,9 @@ const expected = [
   'media-production-pipeline',
   'api-anything',
   'reverse-api-engineer',
+  'traffic-to-openapi',
+  'openapi-client-generation',
+  'mcp-openapi-bridge',
 ]
 
 test('bundled specialist skills exist, have valid frontmatter, and contain actionable workflows', () => {
@@ -79,4 +82,17 @@ test('Reverse API Engineer skill is bundled with capture privacy and generated-c
   assert.ok(fs.existsSync(path.join(dir, 'references', 'setup.md')))
   assert.ok(fs.existsSync(path.join(dir, 'references', 'troubleshooting.md')))
   assert.ok(fs.existsSync(path.join(dir, 'LICENSE')))
+})
+
+
+test('API engineering skills cover the complete capture-to-client and protocol-bridge workflow', () => {
+  for (const name of ['traffic-to-openapi', 'openapi-client-generation', 'mcp-openapi-bridge']) {
+    const source = fs.readFileSync(path.join(root, name, 'SKILL.md'), 'utf8')
+    assert.match(source, /^---\nname: [a-z0-9-]+\ndescription: .+\n---\n/m)
+    assert.ok(source.length > 700, name)
+    assert.match(source, /Boundaries/)
+  }
+  const docs = fs.readFileSync(path.join(process.cwd(), 'docs', 'API-ENGINEERING.md'), 'utf8')
+  assert.match(docs, /Integration status/)
+  assert.match(docs, /Dedicated native API Engineering UI.*Not implemented yet/)
 })

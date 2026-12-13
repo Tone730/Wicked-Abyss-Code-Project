@@ -37,3 +37,14 @@ test('IDA MCP capability is described as opt-in and not a connected live adapter
   assert.match(studio.launchPrompt, /explicit opt-in/)
   assert.match(studio.launchPrompt, /mcp_test succeeds/)
 })
+
+
+test('API Engineering studio is experimental and accurately separates bundled guidance from installed integrations', () => {
+  const studio = STUDIOS.find(item => item.id === 'api-engineering')
+  assert.ok(studio)
+  assert.equal(studio.status, 'experimental')
+  assert.match(studio.capabilities.join(' '), /API Anything/)
+  assert.match(studio.capabilities.join(' '), /HAR\/mitmproxy to OpenAPI/)
+  assert.match(studio.launchPrompt, /Treat captures as secrets/)
+  assert.match(studio.launchPrompt, /do not claim optional CLIs are installed/)
+})
