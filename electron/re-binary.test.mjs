@@ -1118,8 +1118,10 @@ test('inspects CLR metadata root, streams, and managed table row counts without 
     { table: 'AssemblyRef', index: 35, rows: 2 },
   ])
   assert.deepEqual(report.typeDefinitions.map(item => item.name), ['Example', 'Main', 'Worker'])
+  assert.deepEqual(report.typeDefinitions.map(item => item.token), [0x02000001, 0x02000002, 0x02000003])
   assert.deepEqual(report.typeDefinitions.map(item => item.namespace), ['Demo', 'Demo', 'Demo'])
   assert.deepEqual(report.methodDefinitions.map(item => item.name), ['Main', 'Run', 'Worker', 'Main', 'Run', 'Worker', 'Main'])
+  assert.deepEqual(report.methodDefinitions.map(item => item.token), [0x06000001, 0x06000002, 0x06000003, 0x06000004, 0x06000005, 0x06000006, 0x06000007])
   assert.deepEqual(report.methodDefinitions.map(item => item.declaringType), ['Demo.Example', 'Demo.Example', 'Demo.Main', 'Demo.Main', 'Demo.Worker', 'Demo.Worker', 'Demo.Worker'])
   assert.equal(report.methodDefinitions[0].rva, 0x2000)
   assert.deepEqual(report.methodDefinitions[0].signature, { callingConvention: 'default', genericParameterCount: 0, parameterCount: 0, returnType: 'void', parameterTypes: [], complete: true })
