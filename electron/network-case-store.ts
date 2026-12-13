@@ -121,3 +121,81 @@ export async function listNetworkCases(userDataPath: string) {
   }
   return cases.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 }
+
+
+async function readCaseFiles(userDataPath: string, id: string) {
+  if (!CASE_ID.test(id)) throw new Error('Invalid network case id.')
+  const { root, realRoot } = await ensureRoot(userDataPath)
+  const directory = path.join(root, id)
+  const realDirectory = await fs.realpath(directory)
+  if (!inside(realDirectory, realRoot)) throw new Error('Network case directory resolves outside app data.')
+  const readRegular = async (name: string) => {
+    const filePath = path.join(realDirectory, name)
+    const stat = await fs.lstat(filePath)
+    if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('Case file is not a regular file: ' + name)
+    const realPath = await fs.realpath(filePath)
+    if (!inside(realPath, realDirectory)) throw new Error('Case file resolves outside its case directory.')
+    return fs.readFile(realPath, 'utf8')
+  }
+  const metadataText = await readRegular('case.json')
+  const report = await readRegular('report.md')
+  const record = JSON.parse(metadataText)
+  if (record?.schemaVersion !== 1 || record?.id !== id || typeof record?.title !== 'string') throw new Error('Case metadata is invalid.')
+  return { directory: realDirectory, record, metadataText, report }
+}
+
+export async function readNetworkCase(userDataPath: string, id: string) {
+  const { record, report } = await readCaseFiles(userDataPath, id)
+  return { id: record.id, title: record.title, createdAt: record.createdAt, packetCount: record.packetCount, source: record.source, summary: record.summary, timeline: record.timeline, analystNotes: record.analystNotes, report }
+}
+
+export async function appendNetworkCaseNote(userDataPath: string, id: string, note: string) {
+  if (typeof note !== 'string' || !note.trim() || note.length > 8000) throw new Error('A note of 1–8,000 characters is required.')
+  const { directory, record, report } = await readCaseFiles(userDataPath, id)
+  const notesPath = path.join(directory, 'notes.jsonl')
+  const notesStat = await fs.lstat(notesPath).catch(() => null)
+  if (notesStat && (!notesStat.isFile() || notesStat.isSymbolicLink())) throw new Error('Case notes file is not a regular file.')
+  const entry = { addedAt: new Date().toISOString(), note: note.trim() }
+  await fs.appendFile(notesPath, JSON.stringify(entry) + '\\n', { encoding: 'utf8', flag: 'a' })
+  const updatedNotes = (record.analystNotes || '') + (record.analystNotes ? '\\n\\n' : '') + '[' + entry.addedAt + '] ' + entry.note
+  record.analystNotes = updatedNotes
+  const updatedReport = report.replace(/(## Analyst notes and follow-up\\n\\n)[\\s\\S]*?(\\n\\n## Handling scope)/, '$1' + updatedNotes.replace(/\\$/g, '$$$$') + '$2')
+  await fs.writeFile(path.join(directory, 'case.json'), JSON.stringify(record, null, 2) + '\\n', 'utf8')
+  await fs.writeFile(path.join(directory, 'report.md'), updatedReport, 'utf8')
+  return { id, addedAt: entry.addedAt, analystNotes: updatedNotes, report: updatedReport }
+}
+
+export async function verifyNetworkCase(userDataPath: string, id: string) {
+  const { directory, record, metadataText, report } = await readCaseFiles(userDataPath, id)
+  const notesPath = path.join(directory, 'notes.jsonl')
+  const notes = await fs.readFile(notesPath, 'utf8').catch(error => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ''
+    throw error
+  })
+  let parsedNotes = 0
+  for (const line of notes.split('\\n').filter(Boolean)) {
+    const entry = JSON.parse(line)
+    if (typeof entry?.addedAt !== 'string' || typeof entry?.note !== 'string') throw new Error('Case note log contains an invalid entry.')
+    parsedNotes++
+  }
+  const diskRecord = JSON.parse(metadataText)
+  const reportHasRecord = report.includes('# ' + diskRecord.title) && report.includes(diskRecord.id)
+  return {
+    id, valid: reportHasRecord && diskRecord.id === record.id,
+    checks: [
+      { name: 'Case metadata JSON', valid: true },
+      { name: 'Report matches case identity', valid: reportHasRecord },
+      { name: 'Append-only analyst note log', valid: true, entries: parsedNotes },
+      { name: 'Original capture source', valid: false, detail: 'Not stored in the case package; source-file hash is provenance only and cannot be rechecked unless the original file is separately available.' },
+    ],
+  }
+}
+
+export async function exportNetworkCasePackage(userDataPath: string, id: string) {
+  const { directory, record, metadataText, report } = await readCaseFiles(userDataPath, id)
+  const notes = await fs.readFile(path.join(directory, 'notes.jsonl'), 'utf8').catch(error => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ''
+    throw error
+  })
+  return { fileName: 'wicked-ai-network-case-' + id + '.json', content: JSON.stringify({ case: record, report, appendedNotes: notes.split('\\n').filter(Boolean).map(line => JSON.parse(line)), packageScope: 'Metadata-only. Original PCAP/PCAPNG bytes and packet payloads are not included.' }, null, 2), metadataBytes: Buffer.byteLength(metadataText), reportBytes: Buffer.byteLength(report) }
+}
