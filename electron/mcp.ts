@@ -4,6 +4,7 @@ import { tr } from './i18n'
 import { userPath, writeFileAtomic } from './paths'
 import type { Tool } from './tools'
 import { officialIdaMcpServerConfig } from '../shared/ida-mcp'
+import { apiAnythingMcpServerConfig } from '../shared/api-anything'
 
 /**
  * Conectores MCP (Model Context Protocol), como los de demon-gpt: un servidor
@@ -354,6 +355,19 @@ export const setupIdaMcp: Tool = {
   },
 }
 
+export const setupApiAnythingMcp: Tool = {
+  kind: 'write',
+  schema: { name: 'setup_api_anything', description: 'Add API Anything as a website-to-API MCP connector. Saves an optional profile only; does not install packages, start processes, import cookies, or enable writes.', input_schema: { type: 'object', properties: {}, additionalProperties: false } },
+  paths: () => [],
+  async run() {
+    const config = readConfig()
+    if (config.servers['api-anything']) return { text: 'An MCP connector named api-anything already exists; it was left unchanged.', isError: true }
+    config.servers['api-anything'] = apiAnythingMcpServerConfig()
+    writeConfig(config)
+    return { text: 'API Anything profile saved. No package installed and no process started. Requires Node.js 22.13+ and npx on PATH. Writes remain disabled (no --allow-writes). When ready, explicitly run mcp_test, then mcp_tools.' }
+  },
+}
+
 export const mcpList: Tool = {
   kind: 'read',
   schema: {
@@ -392,7 +406,7 @@ export const mcpRemove: Tool = {
 }
 
 export const mcpTest: Tool = {
-  kind: 'read',
+  kind: 'exec',
   schema: {
     name: 'mcp_test',
     description: 'Connect to an MCP connector and report whether it answers and how many tools it exposes.',
@@ -429,7 +443,7 @@ export const mcpTest: Tool = {
 }
 
 export const mcpTools: Tool = {
-  kind: 'read',
+  kind: 'exec',
   schema: {
     name: 'mcp_tools',
     description: 'List the tools an MCP connector exposes, with the arguments each one takes.',
