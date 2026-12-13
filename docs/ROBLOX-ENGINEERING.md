@@ -1,0 +1,21 @@
+# Roblox Engineering Pack
+
+Wicked AI now has three complementary Roblox skill tracks:
+- `roblox-development`: experience architecture and production workflows.
+- `roblox-luau`: typed Luau, services, networking, persistence, and testable modules.
+- `roblox-studio-engineering`: official documentation hierarchy, Studio automation/MCP safety, security review, and evidence-based verification.
+
+## Reference sources
+- [Roblox Creator Docs](https://github.com/Roblox/creator-docs) — guides, tutorials, and read-only Engine API reference source.
+- [Roblox Dev Skill](https://github.com/MSayib/roblox-dev-skill) — community-maintained agent skill; use as secondary guidance and verify against official sources.
+- [Roblox organization](https://github.com/Roblox) — official repositories including Luau and open-source platform tooling.
+- [Creator documentation site](https://create.roblox.com/docs)
+- [Luau](https://github.com/luau-lang/luau)
+
+The creator-docs repository's prose is CC BY 4.0 and code samples are MIT-licensed; check each repository's current license before copying content. Wicked AI's skills are original procedural guidance, not a vendored copy of the third-party skill.
+
+## Studio integration status
+These skills do not themselves connect to Roblox Studio. Studio MCP must be explicitly enabled by the user in Studio and exposed through a supported connection. No place is opened, edited, published, or uploaded by adding these skills.
+
+## Security baseline
+Server-authoritative state, validated remotes, bounded persistence, package/plugin provenance, and explicit approval for destructive or publishing operations are mandatory. A static scan cannot prove a Roblox experience secure.
