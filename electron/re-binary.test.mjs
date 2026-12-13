@@ -594,3 +594,59 @@ test('rejects malformed PE export ordinal indexes without throwing', () => {
   assert.equal(report.exportedFunctions.length, 2)
   assert.ok(report.issues.some(issue => issue.includes('invalid name or function index')))
 })
+
+function makeFatMachO({ wide = false, little = false, overlap = false, truncated = false } = {}) {
+  const stride = wide ? 32 : 20
+  const firstOffset = 8 + stride * 2
+  const secondOffset = overlap ? firstOffset + 8 : firstOffset + 28
+  const total = truncated ? firstOffset + 4 : secondOffset + 28
+  const bytes = Buffer.alloc(total)
+  const write32 = little ? 'writeUInt32LE' : 'writeUInt32BE'
+  const write64 = little ? 'writeBigUInt64LE' : 'writeBigUInt64BE'
+  bytes[write32](wide ? (little ? 0xbfbafeca : 0xcafebabf) : (little ? 0xbebafeca : 0xcafebabe), 0)
+  bytes[write32](2, 4)
+  const entries = [
+    { cpu: 0x01000007, offset: firstOffset, size: 28 },
+    { cpu: 0x0100000c, offset: secondOffset, size: 28 },
+  ]
+  entries.forEach((entry, index) => {
+    const at = 8 + index * stride
+    bytes[write32](entry.cpu, at)
+    if (wide) {
+      bytes[write64](BigInt(entry.offset), at + 8)
+      bytes[write64](BigInt(entry.size), at + 16)
+    } else {
+      bytes[write32](entry.offset, at + 8)
+      bytes[write32](entry.size, at + 12)
+    }
+  })
+  for (const offset of [firstOffset, secondOffset]) {
+    if (offset + 28 > bytes.length) continue
+    bytes.writeUInt32BE(0xfeedfacf, offset)
+    bytes.writeUInt32BE(0x01000007, offset + 4)
+    bytes.writeUInt32BE(2, offset + 12)
+  }
+  return bytes
+}
+
+test('parses universal Mach-O architecture slices and their thin metadata', () => {
+  const report = inspectMachOMetadata(makeFatMachO())
+  assert.equal(report.isMachO, true)
+  assert.equal(report.fileType, 'universal/fat Mach-O container')
+  assert.deepEqual(report.slices.map(slice => slice.architecture), ['x86-64', 'ARM64'])
+  assert.ok(report.slices.every(slice => slice.metadata.isMachO && slice.metadata.fileType === 'executable'))
+  assert.deepEqual(report.issues, [])
+})
+
+test('parses 64-bit little-endian fat Mach-O architecture entries', () => {
+  const report = inspectMachOMetadata(makeFatMachO({ wide: true, little: true }))
+  assert.deepEqual(report.slices.map(slice => slice.architecture), ['x86-64', 'ARM64'])
+  assert.deepEqual(report.issues, [])
+})
+
+test('rejects truncated, out-of-range, and overlapping universal Mach-O slices', () => {
+  const truncated = inspectMachOMetadata(makeFatMachO({ truncated: true }))
+  assert.ok(truncated.issues.some(issue => issue.includes('outside available file data')))
+  const overlap = inspectMachOMetadata(makeFatMachO({ overlap: true }))
+  assert.ok(overlap.issues.some(issue => issue.includes('overlaps another architecture slice')))
+})
