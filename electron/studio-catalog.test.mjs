@@ -15,7 +15,7 @@ test('reverse engineering studio describes implemented offline analysis without 
   assert.match(studio.capabilities.join(' '), /PE, ELF, and Mach-O/)
   assert.match(studio.capabilities.join(' '), /read-only Ghidra and IDA installation discovery/i)
   assert.match(studio.launchPrompt, /Do not execute samples/)
-  assert.match(studio.launchPrompt, /never claim it is installed/)
+  assert.match(studio.launchPrompt, /never claim either is installed/)
 })
 
 test('defensive security studio describes available evidence workflow and explicit limits', () => {
