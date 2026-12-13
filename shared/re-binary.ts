@@ -1279,8 +1279,8 @@ export interface DotNetMetadataReport {
   heapSizes: { strings: boolean; guid: boolean; blob: boolean } | null
   tableRowCounts: Array<{ table: string; index: number; rows: number }>
   typeReferences: Array<{ name: string; namespace: string }>
-  typeDefinitions: Array<{ name: string; namespace: string; flags: number; extendsToken: number; fieldList: number; methodList: number }>
-  methodDefinitions: Array<{ name: string; declaringType: string | null; rva: number; implementationFlags: number; flags: number; signatureBlobIndex: number; signature: { callingConvention: string; genericParameterCount: number; parameterCount: number; returnType: string; parameterTypes: string[]; complete: boolean } | null }>
+  typeDefinitions: Array<{ token: number; name: string; namespace: string; flags: number; extendsToken: number; fieldList: number; methodList: number }>
+  methodDefinitions: Array<{ token: number; name: string; declaringType: string | null; rva: number; implementationFlags: number; flags: number; signatureBlobIndex: number; signature: { callingConvention: string; genericParameterCount: number; parameterCount: number; returnType: string; parameterTypes: string[]; complete: boolean } | null }>
   assemblyIdentity: { name: string; version: string; culture: string; flags: number; hashAlgorithm: number; publicKeyBlobIndex: number } | null
   assemblyReferences: Array<{ name: string; version: string; culture: string; flags: number; publicKeyOrTokenBlobIndex: number; hashBlobIndex: number }>
   issues: string[]
@@ -1672,7 +1672,7 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
         issue('TypeDef row contains an invalid heap or table index.')
         break
       }
-      report.typeDefinitions.push({ name, namespace, flags: b.readUInt32LE(at), extendsToken, fieldList, methodList })
+      report.typeDefinitions.push({ token: 0x02000000 | (index + 1), name, namespace, flags: b.readUInt32LE(at), extendsToken, fieldList, methodList })
     }
     const methodCount = Math.min(counts.get(6) ?? 0, 128)
     const methodStart = starts.get(6) ?? rowCursor
@@ -1687,7 +1687,7 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
         break
       }
       report.methodDefinitions.push({
-        name, declaringType: null, rva: b.readUInt32LE(at), implementationFlags: b.readUInt16LE(at + 4),
+        token: 0x06000000 | (index + 1), name, declaringType: null, rva: b.readUInt32LE(at), implementationFlags: b.readUInt16LE(at + 4),
         flags: b.readUInt16LE(at + 6), signatureBlobIndex,
         signature: parseMethodSignature(signatureBlobIndex),
       })
