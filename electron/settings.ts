@@ -25,6 +25,7 @@ const DEFAULTS: Settings = {
   compatibleBaseUrl: 'https://api.openai.com/v1',
   compatibleModel: 'gpt-4o-mini',
   anthropicModel: 'claude-sonnet-4-5',
+  geminiModel: 'gemini-2.5-flash',
 }
 
 const LANGUAGES: Language[] = ['es', 'en']
@@ -52,12 +53,13 @@ function sanitize(raw: Partial<Settings>): Settings {
   if (typeof raw.libraryPath === 'string' && raw.libraryPath.trim()) s.libraryPath = raw.libraryPath.trim()
   if (Array.isArray(raw.skills)) s.skills = raw.skills.filter(isSkill)
   if (isTune(raw.localTune)) s.localTune = raw.localTune
-  if (raw.providerMode === 'deepseek' || raw.providerMode === 'openai-compatible' || raw.providerMode === 'anthropic') s.providerMode = raw.providerMode
+  if (raw.providerMode === 'deepseek' || raw.providerMode === 'openai-compatible' || raw.providerMode === 'anthropic' || raw.providerMode === 'gemini') s.providerMode = raw.providerMode
   if (typeof raw.compatibleBaseUrl === 'string') {
     try { s.compatibleBaseUrl = normalizeCompatibleBaseUrl(raw.compatibleBaseUrl) } catch { /* retain safe default */ }
   }
   if (typeof raw.compatibleModel === 'string' && /^[a-zA-Z0-9._:/-]{1,200}$/u.test(raw.compatibleModel.trim())) s.compatibleModel = raw.compatibleModel.trim()
   if (typeof raw.anthropicModel === 'string' && /^[a-zA-Z0-9._:-]{1,200}$/u.test(raw.anthropicModel.trim())) s.anthropicModel = raw.anthropicModel.trim()
+  if (typeof raw.geminiModel === 'string' && /^[a-zA-Z0-9._-]{1,200}$/u.test(raw.geminiModel.trim())) s.geminiModel = raw.geminiModel.trim()
   return s
 }
 
@@ -131,7 +133,7 @@ const LOCAL_MODEL = 'local/AbyssCode-30B-Albitrated'
 
 export function settingsView(): SettingsView {
   const s = getSettings()
-  const key = s.providerMode === 'openai-compatible' ? getProviderCredential('openai-compatible') : s.providerMode === 'anthropic' ? getProviderCredential('anthropic') : getApiKey()
+  const key = s.providerMode === 'openai-compatible' ? getProviderCredential('openai-compatible') : s.providerMode === 'anthropic' ? getProviderCredential('anthropic') : s.providerMode === 'gemini' ? getProviderCredential('gemini') : getApiKey()
   // Without an active remote key the app falls back to a local model. The home screen does not ask for a key.
   if (!key && !isLocal(s.model)) {
     const locals = localModels()
