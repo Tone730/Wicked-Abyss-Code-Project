@@ -1691,8 +1691,18 @@ const validateGameProject: Tool = {
       for (const block of manifestSource.matchAll(/\bserver_scripts\s*\{([^}]*)\}/gi)) {
         for (const item of block[1]!.matchAll(/['"]([^'"]+\.lua)['"]/gi)) serverFiles.add(item[1]!)
       }
-      for (const file of [...serverFiles].slice(0, 40)) {
-        if (/[?*[{]/.test(file) || !isInside(path.resolve(root, file), root)) continue
+      const expandedServerFiles = new Set<string>()
+      for (const file of serverFiles) {
+        if (/[?*[{]/.test(file)) {
+          const matches = await fg(file.replace(/\\\\/g, '/'), {
+            cwd: root, onlyFiles: true, ignore: IGNORE, suppressErrors: true,
+            followSymbolicLinks: false, unique: true,
+          })
+          for (const match of matches) expandedServerFiles.add(match)
+        } else expandedServerFiles.add(file)
+      }
+      for (const file of [...expandedServerFiles].slice(0, 40)) {
+        if (!isInside(path.resolve(root, file), root)) continue
         const target = await resolveSafeReference(file)
         if (!target) continue
         const info = await fs.promises.stat(target).catch(() => null)
