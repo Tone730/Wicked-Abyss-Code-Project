@@ -35,6 +35,12 @@ test('HAR conversion rejects invalid input and oversized captures', () => {
   assert.throws(() => analyzeHarToOpenApi({ log: { entries: Array(10001).fill({}) } }), /10,000/)
 })
 
+test('path parameter names remain unique when multiple URL segments are normalized', () => {
+  const result = analyzeHarToOpenApi({ log: { entries: [{ request: { method: 'GET', url: 'https://example.test/orgs/12/users/34' }, response: { status: 200 } }] } })
+  const operation = result.spec.paths['/orgs/{id}/users/{id2}'].get
+  assert.deepEqual(operation.parameters.filter(item => item.in === 'path').map(item => item.name), ['id', 'id2'])
+})
+
 test('native HAR tool is registered with workspace size and path checks', () => {
   const source = fs.readFileSync(path.join(process.cwd(), 'electron', 'tools.ts'), 'utf8')
   assert.match(source, /name: 'har_to_openapi'/)
