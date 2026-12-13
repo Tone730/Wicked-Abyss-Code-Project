@@ -14,6 +14,10 @@ Wicked AI now has three complementary Roblox skill tracks:
 
 The creator-docs repository's prose is CC BY 4.0 and code samples are MIT-licensed; check each repository's current license before copying content. Wicked AI's skills are original procedural guidance, not a vendored copy of the third-party skill.
 
+## Dedicated Luau audit tool
+
+The read-only `audit_roblox_project` tool scans a bounded set of `.lua` and `.luau` files (up to 80 files, 256 KiB each) for RemoteEvent/RemoteFunction validation gaps, sensitive server-side operations, DataStore calls without nearby `pcall`, dynamic `loadstring`, and outbound HTTP. It never executes scripts or connects to a Roblox place. Findings are heuristic review prompts, not proof of vulnerabilities.
+
 ## Studio integration status
 These skills do not themselves connect to Roblox Studio. Studio MCP must be explicitly enabled by the user in Studio and exposed through a supported connection. No place is opened, edited, published, or uploaded by adding these skills.
 
