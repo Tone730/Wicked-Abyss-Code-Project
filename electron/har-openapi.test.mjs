@@ -46,4 +46,5 @@ test('native HAR tool is registered with workspace size and path checks', () => 
   assert.match(source, /name: 'har_to_openapi'/)
   assert.match(source, /25 \* 1024 \* 1024/)
   assert.match(source, /harToOpenApi/)
+  assert.match(source, /different file from the original HAR capture/)
 })

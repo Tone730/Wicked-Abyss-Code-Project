@@ -3221,6 +3221,10 @@ const harToOpenApi: Tool = {
     await fs.promises.mkdir(parent, { recursive: true })
     const parentReal = await fs.promises.realpath(parent)
     if (!isInside(parentReal, workspaceReal)) throw new ToolError('OpenAPI output directory resolves outside the workspace.')
+    const canonicalOutput = path.resolve(parentReal, path.basename(outputPath))
+    const canonicalSource = process.platform === 'win32' ? sourceReal.toLowerCase() : sourceReal
+    const canonicalTarget = process.platform === 'win32' ? canonicalOutput.toLowerCase() : canonicalOutput
+    if (canonicalSource === canonicalTarget) throw new ToolError('OpenAPI output must be a different file from the original HAR capture.')
     const existing = await fs.promises.lstat(outputPath).catch(() => null)
     if (existing?.isSymbolicLink() || (existing && !existing.isFile())) throw new ToolError('OpenAPI output must be a regular file, not a symlink or directory.')
     const overwrite = input.overwrite === true
