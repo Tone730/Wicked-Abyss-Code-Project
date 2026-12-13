@@ -993,7 +993,7 @@ test('rejects truncated, out-of-range, and overlapping universal Mach-O slices',
 })
 
 
-function makeManagedPe({ invalidMetadata = false, badStream = false, badTables = false } = {}) {
+function makeManagedPe({ invalidMetadata = false, badStream = false, badTables = false, badSignature = false } = {}) {
   const bytes = Buffer.alloc(0x1000)
   const pe = 0x80, optionalSize = 224, optional = pe + 24
   const section = optional + optionalSize, raw = 0x200
@@ -1042,7 +1042,8 @@ function makeManagedPe({ invalidMetadata = false, badStream = false, badTables =
   }
   stream('#~', badStream ? 0x2ff : 0x80, 256)
   stream('#Strings', 0x200, 96)
-  stream('#Blob', 0x260, 4)
+  stream('#Blob', 0x260, 16)
+  Buffer.from([0, 3, 0, 0, 1, 4, 0, 1, 1, 8]).copy(bytes, root + 0x260)
   const tables = root + 0x80
   bytes.writeUInt32LE(0, tables)
   bytes[tables + 4] = 2
@@ -1075,7 +1076,7 @@ function makeManagedPe({ invalidMetadata = false, badStream = false, badTables =
     bytes.writeUInt16LE(0, row + 4)
     bytes.writeUInt16LE(6, row + 6)
     bytes.writeUInt16LE([14, 19, 23][index % 3], row + 8)
-    bytes.writeUInt16LE(1, row + 10)
+    bytes.writeUInt16LE(badSignature && index === 0 ? 0xffff : (index === 1 ? 5 : 1), row + 10)
     bytes.writeUInt16LE(1, row + 12)
     row += 14
   }
@@ -1120,6 +1121,8 @@ test('inspects CLR metadata root, streams, and managed table row counts without 
   assert.deepEqual(report.typeDefinitions.map(item => item.namespace), ['Demo', 'Demo', 'Demo'])
   assert.deepEqual(report.methodDefinitions.map(item => item.name), ['Main', 'Run', 'Worker', 'Main', 'Run', 'Worker', 'Main'])
   assert.equal(report.methodDefinitions[0].rva, 0x2000)
+  assert.deepEqual(report.methodDefinitions[0].signature, { callingConvention: 'default', genericParameterCount: 0, parameterCount: 0, returnType: 'void', parameterTypes: [], complete: true })
+  assert.deepEqual(report.methodDefinitions[1].signature, { callingConvention: 'default', genericParameterCount: 0, parameterCount: 1, returnType: 'void', parameterTypes: ['int32'], complete: true })
   assert.deepEqual(report.assemblyIdentity, { name: 'DemoAssembly', version: '1.2.3.4', culture: '', flags: 0, hashAlgorithm: 0x8004, publicKeyBlobIndex: 0 })
   assert.deepEqual(report.assemblyReferences.map(item => [item.name, item.version]), [['System.Runtime', '8.0.0.0'], ['mscorlib', '4.0.0.0']])
   assert.equal(report.issues.length, 0)
@@ -1148,4 +1151,12 @@ test('does not classify a native PE without a CLR data directory as managed', ()
   const report = inspectDotNetMetadata(bytes)
   assert.equal(report.isManaged, false)
   assert.deepEqual(report.issues, [])
+})
+
+
+test('handles invalid CLR method signature blob indexes without throwing', () => {
+  const report = inspectDotNetMetadata(makeManagedPe({ badSignature: true }))
+  assert.equal(report.isManaged, true)
+  assert.equal(report.methodDefinitions[0].signature, null)
+  assert.equal(report.methodDefinitions[1].signature?.parameterTypes[0], 'int32')
 })
