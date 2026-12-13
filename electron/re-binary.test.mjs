@@ -603,7 +603,7 @@ function makeFatMachO({ wide = false, little = false, overlap = false, truncated
   const bytes = Buffer.alloc(total)
   const write32 = little ? 'writeUInt32LE' : 'writeUInt32BE'
   const write64 = little ? 'writeBigUInt64LE' : 'writeBigUInt64BE'
-  bytes[write32](wide ? (little ? 0xbfbafeca : 0xcafebabf) : (little ? 0xbebafeca : 0xcafebabe), 0)
+  bytes.writeUInt32BE(wide ? (little ? 0xbfbafeca : 0xcafebabf) : (little ? 0xbebafeca : 0xcafebabe), 0)
   bytes[write32](2, 4)
   const entries = [
     { cpu: 0x01000007, offset: firstOffset, size: 28 },
