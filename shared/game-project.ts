@@ -289,11 +289,11 @@ export function auditRobloxScripts(source: string, file?: string): RobloxScriptA
       if (sensitive) add(index + 1, 'roblox.remote.sensitive', 'Remote handler appears to touch persistence, rewards, moderation, movement, or player state; verify server authority, ownership, permissions, and replay/rate limits.')
       const mutatesSensitiveState = /\b(?:SetAsync|UpdateAsync|IncrementAsync|TakeDamage|AddItem|RemoveItem|Coins|Cash|Money|Currency|Purchase|Reward|Admin|Ban|Teleport|Kick)\b/i.test(context)
       const acceptsNumericInput = /\b(?:amount|price|count|quantity|qty|value|cost)\b/i.test(context)
-      const hasNumericBounds = /math\.clamp|math\.(?:min|max)\s*\(|(?:<|>)\s*-?\d|\b-?\d+\s*(?:<|>)/i.test(context)
+      const hasNumericBounds = /math\.clamp|math\.(min|max)\s*\(|[<>]\s*-?\d|\b-?\d+\s*[<>]/i.test(context)
       if (mutatesSensitiveState && acceptsNumericInput && !hasNumericBounds) {
         add(index + 1, 'roblox.remote.numeric-bounds', 'Sensitive remote logic references a numeric value but has no obvious range bound; reject NaN, negative, fractional, and out-of-policy values before applying rewards or state changes.')
       }
-      const hasRateLimit = /\b(?:cooldowns?|rate[_-]?limit|lastRequest|lastAction)\b|(?:os\.clock|tick|time)\s*\(/i.test(context)
+      const hasRateLimit = /cooldown|rate.?limit|lastRequest|lastAction|os\.clock|tick\s*\(|time\s*\(/i.test(context)
       if (mutatesSensitiveState && !hasRateLimit) {
         add(index + 1, 'roblox.remote.rate-limit', 'Sensitive remote handler has no obvious per-player cooldown or rate-limit marker nearby; review spam, replay, and duplicate-action protections.')
       }
