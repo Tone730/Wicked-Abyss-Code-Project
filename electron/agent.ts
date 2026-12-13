@@ -527,7 +527,7 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
   const chat = chats.load(chatId)
   if (!chat) throw new Error(tr('No se encontró el chat.', 'Chat not found.'))
   const settings = getSettings()
-  const apiKey = (settings.providerMode === 'openai-compatible' ? getProviderCredential('openai-compatible') : settings.providerMode === 'anthropic' ? getProviderCredential('anthropic') : getApiKey()) ?? ''
+  const apiKey = (settings.providerMode === 'openai-compatible' ? getProviderCredential('openai-compatible') : settings.providerMode === 'anthropic' ? getProviderCredential('anthropic') : settings.providerMode === 'gemini' ? getProviderCredential('gemini') : getApiKey()) ?? ''
 
   if (!chats.isSaved(chat.id)) chat.workspace = workspaceOf(settings)
   fs.mkdirSync(chat.workspace, { recursive: true })
@@ -545,7 +545,7 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
     chats.save(chat)
     return
   }
-  if (input.attachments.some(a => a.kind === 'image') && settings.providerMode !== 'openai-compatible' && settings.providerMode !== 'anthropic' && !supportsVision(settings.model)) {
+  if (input.attachments.some(a => a.kind === 'image') && settings.providerMode !== 'openai-compatible' && settings.providerMode !== 'anthropic' && settings.providerMode !== 'gemini' && !supportsVision(settings.model)) {
     addNotice(chat, emit, {
       type: 'error',
       afterIndex: turnStart,
