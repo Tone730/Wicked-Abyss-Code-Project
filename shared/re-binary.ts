@@ -1280,7 +1280,7 @@ export interface DotNetMetadataReport {
   tableRowCounts: Array<{ table: string; index: number; rows: number }>
   typeReferences: Array<{ name: string; namespace: string }>
   typeDefinitions: Array<{ name: string; namespace: string; flags: number; extendsToken: number; fieldList: number; methodList: number }>
-  methodDefinitions: Array<{ name: string; rva: number; implementationFlags: number; flags: number; signatureBlobIndex: number; signature: { callingConvention: string; genericParameterCount: number; parameterCount: number; returnType: string; parameterTypes: string[]; complete: boolean } | null }>
+  methodDefinitions: Array<{ name: string; declaringType: string | null; rva: number; implementationFlags: number; flags: number; signatureBlobIndex: number; signature: { callingConvention: string; genericParameterCount: number; parameterCount: number; returnType: string; parameterTypes: string[]; complete: boolean } | null }>
   assemblyIdentity: { name: string; version: string; culture: string; flags: number; hashAlgorithm: number; publicKeyBlobIndex: number } | null
   assemblyReferences: Array<{ name: string; version: string; culture: string; flags: number; publicKeyOrTokenBlobIndex: number; hashBlobIndex: number }>
   issues: string[]
@@ -1309,7 +1309,7 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
     isManaged: false, runtimeVersion: null, metadataVersion: null, clrFlags: null, metadataFlags: null,
     entryPointToken: null, streams: [], heapSizes: null, tableRowCounts: [], typeReferences: [], typeDefinitions: [], methodDefinitions: [], assemblyIdentity: null, assemblyReferences: [], issues: [],
     limitations: [
-      'Static CLR metadata-root inspection only. Method bodies, IL semantics, type signatures, attributes, resources, strong-name validity, ReadyToRun/native code, and runtime behavior are not analyzed.',
+      'Static CLR metadata inspection only. Method bodies, IL semantics, full type resolution, attributes, resources, strong-name validity, ReadyToRun/native code, and runtime behavior are not analyzed.',
       'Selected TypeRef, TypeDef, MethodDef, Assembly, and AssemblyRef rows are decoded. Method signatures are parsed only for bounded common element types; method bodies, IL, custom attributes, resources, and other metadata tables are not decoded.'
     ],
   }
@@ -1687,10 +1687,31 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
         break
       }
       report.methodDefinitions.push({
-        name, rva: b.readUInt32LE(at), implementationFlags: b.readUInt16LE(at + 4),
+        name, declaringType: null, rva: b.readUInt32LE(at), implementationFlags: b.readUInt16LE(at + 4),
         flags: b.readUInt16LE(at + 6), signatureBlobIndex,
         signature: parseMethodSignature(signatureBlobIndex),
       })
+    }
+    if ((counts.get(5) ?? 0) === 0 && report.typeDefinitions.length > 0 && report.methodDefinitions.length > 0) {
+      const methodRows = counts.get(6) ?? 0
+      for (let typeIndex = 0; typeIndex < report.typeDefinitions.length; typeIndex++) {
+        const current = report.typeDefinitions[typeIndex]!
+        const first = current.methodList
+        const next = typeIndex + 1 < report.typeDefinitions.length
+          ? report.typeDefinitions[typeIndex + 1]!.methodList
+          : methodRows + 1
+        if (first < 1 || first > methodRows + 1 || next < first || next > methodRows + 1) {
+          issue('TypeDef MethodList indexes are invalid; declaring-type links were not assigned for this metadata table.')
+          continue
+        }
+        const typeName = [current.namespace, current.name].filter(Boolean).join('.')
+        for (let methodIndex = first; methodIndex < next; methodIndex++) {
+          const method = report.methodDefinitions[methodIndex - 1]
+          if (method) method.declaringType = typeName
+        }
+      }
+    } else if ((counts.get(5) ?? 0) > 0) {
+      issue('MethodPtr indirection is present; declaring-type links are omitted rather than guessed.')
     }
     if ((counts.get(1) ?? 0) > refCount || (counts.get(2) ?? 0) > typeCount || (counts.get(6) ?? 0) > methodCount) {
       issue('CLR metadata row decoding reached the 128-item per-table reporting limit.')
