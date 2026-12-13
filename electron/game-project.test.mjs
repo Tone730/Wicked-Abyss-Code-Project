@@ -238,3 +238,41 @@ test('Mach-O metadata inspection reports truncated load commands without throwin
   assert.equal(report.isMachO, true)
   assert.ok(report.issues.some(issue => issue.includes('load-command area')))
 })
+
+
+import { auditFiveMManifest, stripLuaComments } from '../shared/game-project.ts'
+
+test('FiveM static audit ignores commented declarations and reports duplicate declarations', () => {
+  const audit = auditFiveMManifest(`
+-- game 'rdr3'
+fx_version 'cerulean'
+fx_version 'cerulean'
+game 'gta5'
+client_script 'client.lua'
+--[[ server_script 'missing.lua' ]]
+`)
+  assert.equal(audit.fxVersion, 'cerulean')
+  assert.equal(audit.game, 'gta5')
+  assert.ok(audit.findings.some(item => item.severity === 'warning' && item.message.includes('Duplicate fx_version')))
+  assert.ok(!audit.findings.some(item => item.message.includes('missing.lua')))
+  assert.deepEqual(audit.findings.filter(item => item.severity === 'error'), [])
+})
+
+test('FiveM static audit catches missing declarations, bad targets, and malformed tables', () => {
+  const audit = auditFiveMManifest(`
+client_scripts {
+  'client.lua'
+  'other.lua'
+`)
+  assert.ok(audit.findings.some(item => item.message.includes('Missing fx_version')))
+  assert.ok(audit.findings.some(item => item.message.includes('Missing game target')))
+  assert.ok(audit.findings.some(item => item.message.includes('unclosed table brace')))
+  const wrong = auditFiveMManifest("fx_version 'cerulean'\\ngame 'minecraft'\\n")
+  assert.ok(wrong.findings.some(item => item.message.includes('Unsupported game target')))
+})
+
+test('Lua comment stripping preserves comment markers inside quoted strings', () => {
+  const cleaned = stripLuaComments("files { 'html/https://example.test/a.css' } -- hidden\\n--[[ client_script 'fake.lua' ]]")
+  assert.ok(cleaned.includes('https://example.test/a.css'))
+  assert.ok(!cleaned.includes('fake.lua'))
+})
