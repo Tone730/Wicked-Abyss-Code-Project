@@ -1018,7 +1018,7 @@ function makeManagedPe({ invalidMetadata = false, badStream = false } = {}) {
   bytes.writeUInt16LE(2, raw + 4)
   bytes.writeUInt16LE(5, raw + 6)
   bytes.writeUInt32LE(invalidMetadata ? 0x9000 : 0x1100, raw + 8)
-  bytes.writeUInt32LE(0x200, raw + 12)
+  bytes.writeUInt32LE(0x300, raw + 12)
   bytes.writeUInt32LE(1, raw + 16)
   bytes.writeUInt32LE(0x06000001, raw + 20)
   if (invalidMetadata) return bytes
@@ -1040,9 +1040,9 @@ function makeManagedPe({ invalidMetadata = false, badStream = false } = {}) {
     bytes.write(name + '\0', cursor + 8, 'ascii')
     cursor += 8 + Math.ceil((name.length + 1) / 4) * 4
   }
-  stream('#~', badStream ? 0x1ff : 0x80, 44)
-  stream('#Strings', 0xc0, 4)
-  stream('#Blob', 0xd0, 4)
+  stream('#~', badStream ? 0x2ff : 0x80, 194)
+  stream('#Strings', 0x150, 64)
+  stream('#Blob', 0x1d0, 4)
   const tables = root + 0x80
   bytes.writeUInt32LE(0, tables)
   bytes[tables + 4] = 2
@@ -1051,6 +1051,33 @@ function makeManagedPe({ invalidMetadata = false, badStream = false } = {}) {
   bytes.writeBigUInt64LE((1n << 0n) | (1n << 2n) | (1n << 6n) | (1n << 32n) | (1n << 35n), tables + 8)
   bytes.writeBigUInt64LE(0n, tables + 16)
   ;[1, 3, 7, 1, 2].forEach((count, index) => bytes.writeUInt32LE(count, tables + 24 + index * 4))
+  const strings = Buffer.from('\\0Example\\0Demo\\0Main\\0Run\\0Worker\\0', 'binary')
+  strings.copy(bytes, root + 0x150)
+  let row = tables + 44
+  // Module: generation, name, and three GUID heap indexes.
+  bytes.writeUInt16LE(0, row)
+  bytes.writeUInt16LE(1, row + 2)
+  row += 10
+  // TypeDef rows: flags, name, namespace, extends, field-list, method-list.
+  for (const [nameIndex, methodList] of [[1, 1], [14, 3], [23, 5]]) {
+    bytes.writeUInt32LE(0x00100001, row)
+    bytes.writeUInt16LE(nameIndex, row + 4)
+    bytes.writeUInt16LE(9, row + 6)
+    bytes.writeUInt16LE(0, row + 8)
+    bytes.writeUInt16LE(1, row + 10)
+    bytes.writeUInt16LE(methodList, row + 12)
+    row += 14
+  }
+  // MethodDef rows: RVA, implementation flags, method flags, name, signature, params.
+  for (let index = 0; index < 7; index++) {
+    bytes.writeUInt32LE(0x2000 + index * 0x10, row)
+    bytes.writeUInt16LE(0, row + 4)
+    bytes.writeUInt16LE(6, row + 6)
+    bytes.writeUInt16LE([14, 19, 23][index % 3], row + 8)
+    bytes.writeUInt16LE(1, row + 10)
+    bytes.writeUInt16LE(1, row + 12)
+    row += 14
+  }
   return bytes
 }
 
@@ -1070,8 +1097,12 @@ test('inspects CLR metadata root, streams, and managed table row counts without 
     { table: 'Assembly', index: 32, rows: 1 },
     { table: 'AssemblyRef', index: 35, rows: 2 },
   ])
+  assert.deepEqual(report.typeDefinitions.map(item => item.name), ['Example', 'Main', 'Worker'])
+  assert.deepEqual(report.typeDefinitions.map(item => item.namespace), ['Demo', 'Demo', 'Demo'])
+  assert.deepEqual(report.methodDefinitions.map(item => item.name), ['Main', 'Run', 'Worker', 'Main', 'Run', 'Worker', 'Main'])
+  assert.equal(report.methodDefinitions[0].rva, 0x2000)
   assert.equal(report.issues.length, 0)
-  assert.match(report.limitations.join(' '), /without decoding row schemas/)
+  assert.match(report.limitations.join(' '), /other metadata tables/)
 })
 
 test('rejects invalid CLR metadata RVAs and stream ranges without throwing', () => {
