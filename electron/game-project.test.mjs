@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { auditFiveMNui, auditRobloxScripts, inspectGameProjectManifest } from '../shared/game-project.ts'
+import { auditFiveMNui, auditRobloxScripts, detectFiveMFrameworks, inspectGameProjectManifest } from '../shared/game-project.ts'
 
 test('parses Roblox Rojo mappings and validates the DataModel root', () => {
   const result = inspectGameProjectManifest('auto', {
@@ -477,6 +477,39 @@ test('FiveM NUI audit tool matches browser endpoints to Lua callbacks', async ()
     assert.match(result.text, /Browser bridge endpoints: 1/)
     assert.match(result.text, /fivem.nui.strict-mode/)
     assert.match(result.text, /fivem.nui.unmatched-endpoint/)
+  } finally {
+    await fs.rm(root, { recursive: true, force: true })
+  }
+})
+
+
+test('FiveM framework detector distinguishes Qbox, QBCore, ESX, ox_core, VORP, and standalone projects', () => {
+  assert.equal(detectFiveMFrameworks([
+    { path: 'fxmanifest.lua', source: "dependency 'qbx_core'" },
+    { path: 'server/main.lua', source: "local core = exports.qbx_core:GetCoreObject()" },
+  ])[0].framework, 'Qbox')
+  assert.equal(detectFiveMFrameworks([{ path: 'server.lua', source: "local QBCore = exports['qb-core']:GetCoreObject()" }])[0].framework, 'QBCore')
+  assert.equal(detectFiveMFrameworks([{ path: 'server.lua', source: 'ESX.GetPlayerFromId(source)' }])[0].framework, 'ESX')
+  assert.equal(detectFiveMFrameworks([{ path: 'server.lua', source: 'exports.ox_core:GetPlayer(source)' }])[0].framework, 'ox_core')
+  assert.equal(detectFiveMFrameworks([{ path: 'server.lua', source: 'VORPcore.getUser(source)' }])[0].framework, 'VORP')
+  assert.equal(detectFiveMFrameworks([{ path: 'fxmanifest.lua', source: "dependency 'rsg-core'" }])[0].framework, 'RSG')
+  assert.equal(detectFiveMFrameworks([{ path: 'fxmanifest.lua', source: "fx_version 'cerulean'" }])[0].framework, 'standalone')
+})
+
+test('FiveM framework detection tool scans bounded local files without execution', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-fivem-framework-'))
+  try {
+    await fs.mkdir(path.join(root, 'server'), { recursive: true })
+    await fs.writeFile(path.join(root, 'fxmanifest.lua'), "fx_version 'cerulean'\\ngame 'gta5'\\ndependency 'qbx_core'\\n")
+    await fs.writeFile(path.join(root, 'server', 'main.lua'), "local core = exports.qbx_core:GetCoreObject()\\n")
+    const tool = findTool('detect_fivem_framework')
+    assert.ok(tool)
+    const result = await runTool(tool, { path: root }, {
+      workspace: root, signal: new AbortController().signal, onOutput() {},
+    })
+    assert.match(result.text, /Qbox/)
+    assert.match(result.text, /high confidence/)
+    assert.match(result.text, /Read-only/)
   } finally {
     await fs.rm(root, { recursive: true, force: true })
   }
