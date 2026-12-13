@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { inspectGameProjectManifest } from '../shared/game-project.ts'
+import { auditFiveMNui, auditRobloxScripts, inspectGameProjectManifest } from '../shared/game-project.ts'
 
 test('parses Roblox Rojo mappings and validates the DataModel root', () => {
   const result = inspectGameProjectManifest('auto', {
@@ -369,4 +369,63 @@ test('FiveM validator refuses server-script symlinks that escape the resource', 
     await fs.rm(root, { recursive: true, force: true })
     await fs.rm(outside, { recursive: true, force: true })
   }
+})
+
+
+test('Roblox Luau audit flags weak remote validation, risky persistence, and unsafe dynamic code', () => {
+  const report = auditRobloxScripts(`
+Remote.OnServerEvent:Connect(function(player, amount)
+  Coins.Value += amount
+  store:SetAsync(player.UserId, amount)
+end)
+local code = loadstring(source)
+`, 'src/server/main.server.lua')
+  assert.equal(report.remoteHandlers.length, 1)
+  assert.equal(report.remoteHandlers[0].kind, 'RemoteEvent')
+  assert.equal(report.datastoreCalls.length, 1)
+  assert.ok(report.findings.some(item => item.rule === 'roblox.remote.validation'))
+  assert.ok(report.findings.some(item => item.rule === 'roblox.remote.sensitive'))
+  assert.ok(report.findings.some(item => item.rule === 'roblox.datastore.pcall'))
+  assert.ok(report.findings.some(item => item.rule === 'roblox.loadstring'))
+})
+
+test('Roblox Luau audit ignores commented-out remote handlers', () => {
+  const report = auditRobloxScripts(`
+-- FakeRemote.OnServerEvent:Connect(function(player) end)
+Remote.OnServerInvoke = function(player, value)
+  if typeof(value) == 'number' then return value end
+end
+`)
+  assert.equal(report.remoteHandlers.length, 1)
+  assert.equal(report.remoteHandlers[0].kind, 'RemoteFunction')
+  assert.ok(!report.findings.some(item => item.rule === 'roblox.remote.validation'))
+})
+
+test('FiveM NUI audit checks callback responses, strict mode, and browser endpoint mapping', () => {
+  const report = auditFiveMNui(`
+RegisterNUICallback('saveProfile', function(data, cb)
+  SaveProfile(data)
+end)
+`, 'client.lua', `
+fx_version 'cerulean'
+game 'gta5'
+ui_page 'html/index.html'
+`)
+  assert.equal(report.callbacks.length, 1)
+  assert.equal(report.callbacks[0].responds, false)
+  assert.ok(report.findings.some(item => item.rule === 'fivem.nui.callback-response'))
+  assert.ok(report.findings.some(item => item.rule === 'fivem.nui.strict-mode'))
+})
+
+test('FiveM NUI audit finds unmatched browser bridge endpoints', () => {
+  const report = auditFiveMNui(`
+fetch(`https://${GetParentResourceName()}/loadInventory`, { method: 'POST' })
+`, 'html/app.js', `
+fx_version 'cerulean'
+game 'gta5'
+ui_page 'html/index.html'
+nui_callback_strict_mode 'true'
+`)
+  assert.deepEqual(report.fetchEndpoints.map(item => item.name), ['loadInventory'])
+  assert.ok(report.findings.some(item => item.rule === 'fivem.nui.unmatched-endpoint'))
 })
