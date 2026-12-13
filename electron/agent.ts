@@ -19,7 +19,7 @@ import type {
 import { fitHistory, modelWindow } from './compact'
 import * as chats from './chats'
 import { startTaskProgress, advanceTaskProgress, finishTaskProgress } from '../shared/agent-progress'
-import { ApiError, streamMessage, type MessageRequest, type MessageResult, type StreamHandlers, type WireMessage } from './deepseek'
+import { ApiError, streamAnthropicMessage, streamMessage, type MessageRequest, type MessageResult, type StreamHandlers, type WireMessage } from './deepseek'
 import { streamCompatibleChat } from './provider-compat'
 import { getProviderCredential } from './provider-credentials'
 import { tr } from './i18n'
