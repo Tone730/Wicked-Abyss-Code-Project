@@ -484,6 +484,16 @@ test('extracts named imported PE functions alongside their DLLs', () => {
   assert.deepEqual(report.importedFunctions, [{ library: 'KERNEL32.dll', name: 'CreateFileW' }])
 })
 
+test('rejects ambiguous PE RVA mappings from overlapping section virtual ranges', () => {
+  const bytes = makePeWithImports()
+  const pe = 0x80, optionalSize = 224, sectionTable = pe + 24 + optionalSize
+  bytes.writeUInt16LE(2, pe + 6)
+  bytes.copy(bytes, sectionTable + 40, sectionTable, sectionTable + 40)
+  const report = inspectPeDirectories(bytes)
+  assert.deepEqual(report.imports, [])
+  assert.ok(report.issues.some(issue => issue.includes('overlapping virtual-address ranges')))
+})
+
 function makePeWithCodeView({ format = 'RSDS', malformed = false } = {}) {
   const bytes = makePeWithImports()
   const pe = 0x80, optional = pe + 24, raw = 0x200
