@@ -19,6 +19,7 @@ import type {
 import { fitHistory, modelWindow } from './compact'
 import * as chats from './chats'
 import { startTaskProgress, advanceTaskProgress, finishTaskProgress } from '../shared/agent-progress'
+import { runAgentWorkflow, type WorkflowTask } from '../shared/agent-workflow'
 import { ApiError, streamAnthropicMessage, streamMessage, type MessageRequest, type MessageResult, type StreamHandlers, type WireMessage } from './deepseek'
 import { streamCompatibleChat } from './provider-compat'
 import { streamGemini } from './gemini-provider'
@@ -680,13 +681,64 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
 
       const uses = result.content.filter((b): b is ToolUseBlock => b.type === 'tool_use')
       if (uses.length > 0 && result.stopReason === 'tool_use') {
+        const completed = new Map<string, Awaited<ReturnType<typeof executeTool>>>()
+        const workflowTasks: WorkflowTask[] = []
+        let barrier: string[] = []
+        let pendingReads: string[] = []
+
+        // Read-only calls may run together. Every mutation waits for all earlier
+        // reads and mutations; later reads wait for that mutation. This preserves
+        // read-after-write and write ordering while keeping safe reads concurrent.
+        uses.forEach((use, index) => {
+          const id = `tool-${index}`
+          const tool = findTool(use.name)
+          const isReadOnly = tool?.kind === 'read'
+          const dependsOn = [...new Set(isReadOnly ? barrier : [...barrier, ...pendingReads])]
+          workflowTasks.push({
+            id,
+            dependsOn,
+            async run() {
+              const execution = await executeTool(chat, run, emit, use, () => true)
+              completed.set(id, execution)
+              return execution.meta
+            },
+          })
+          if (isReadOnly) {
+            pendingReads.push(id)
+          } else {
+            barrier = [id]
+            pendingReads = []
+          }
+        })
+
+        const workflow = await runAgentWorkflow(workflowTasks, {
+          concurrency: 4,
+          signal: run.controller.signal,
+        })
         const results: ToolResultBlock[] = []
-        for (const use of uses) {
-          const { block, meta, kind } = await executeTool(chat, run, emit, use, () => true)
+        uses.forEach((use, index) => {
+          const id = `tool-${index}`
+          const execution = completed.get(id)
+          const taskStatus = workflow.tasks[id]
+          const meta: ToolRunMeta = execution?.meta ?? {
+            status: taskStatus === 'cancelled' ? 'cancelled' : 'error',
+            durationMs: 0,
+          }
+          const block: ToolResultBlock = execution?.block ?? {
+            type: 'tool_result',
+            tool_use_id: use.id,
+            content: [{
+              type: 'text',
+              text: workflow.errors[id] ?? (taskStatus === 'cancelled'
+                ? tr('Cancelado por el usuario.', 'Cancelled by the user.')
+                : tr('La tarea de herramienta no produjo un resultado.', 'The tool task did not produce a result.')),
+            }],
+            is_error: true,
+          }
           chat.toolMeta[use.id] = meta
-          if (meta.status === 'ok' && (kind === 'write' || kind === 'exec')) changed = true
+          if (meta.status === 'ok' && (execution?.kind === 'write' || execution?.kind === 'exec')) changed = true
           results.push(block)
-        }
+        })
         pushMessage(chat, emit, { role: 'user', content: results })
         if (run.controller.signal.aborted) break
         continue
