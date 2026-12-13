@@ -1278,6 +1278,9 @@ export interface DotNetMetadataReport {
   streams: Array<{ name: string; offset: number; size: number }>
   heapSizes: { strings: boolean; guid: boolean; blob: boolean } | null
   tableRowCounts: Array<{ table: string; index: number; rows: number }>
+  typeReferences: Array<{ name: string; namespace: string }>
+  typeDefinitions: Array<{ name: string; namespace: string; flags: number; extendsToken: number; fieldList: number; methodList: number }>
+  methodDefinitions: Array<{ name: string; rva: number; implementationFlags: number; flags: number; signatureBlobIndex: number }>
   issues: string[]
   limitations: string[]
 }
@@ -1302,10 +1305,10 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   const report: DotNetMetadataReport = {
     isManaged: false, runtimeVersion: null, metadataVersion: null, clrFlags: null, metadataFlags: null,
-    entryPointToken: null, streams: [], heapSizes: null, tableRowCounts: [], issues: [],
+    entryPointToken: null, streams: [], heapSizes: null, tableRowCounts: [], typeReferences: [], typeDefinitions: [], methodDefinitions: [], issues: [],
     limitations: [
       'Static CLR metadata-root inspection only. Method bodies, IL semantics, type signatures, attributes, resources, strong-name validity, ReadyToRun/native code, and runtime behavior are not analyzed.',
-      'Metadata table row counts are reported without decoding row schemas or resolving assembly/type references.',
+      'Selected TypeRef, TypeDef, and MethodDef rows are decoded with bounded heap/index reads; other metadata tables, signatures, method bodies, IL, and full assembly-reference resolution are not decoded.',
     ],
   }
   const issue = (message: string) => { if (report.issues.length < 24) report.issues.push(message) }
@@ -1407,5 +1410,111 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
     report.tableRowCounts.push({ table: DOTNET_TABLE_NAMES[index] ?? 'Table' + index, index, rows })
   }
   if (rowCursor > tableAt + tables.offset + tables.size) issue('CLR metadata tables header exceeds its stream bounds.')
+
+  // Decode a deliberately small, useful subset of ECMA-335 tables. Row sizes
+  // for tables 0..6 are sufficient to locate TypeRef, TypeDef and MethodDef.
+  // All indexes and heap reads remain bounded by their owning metadata streams.
+  const counts = new Map(report.tableRowCounts.map(item => [item.index, item.rows]))
+  const tableEnd = tableAt + tables.offset + tables.size
+  const stringHeap = report.streams.find(stream => stream.name === '#Strings')
+  const blobHeap = report.streams.find(stream => stream.name === '#Blob')
+  const stringWidth = report.heapSizes.strings ? 4 : 2
+  const guidWidth = report.heapSizes.guid ? 4 : 2
+  const blobWidth = report.heapSizes.blob ? 4 : 2
+  const tableWidth = (index: number) => (counts.get(index) ?? 0) < 0x10000 ? 2 : 4
+  const codedWidth = (indexes: number[], tagBits: number) => Math.max(0, ...indexes.map(index => counts.get(index) ?? 0)) < (1 << (16 - tagBits)) ? 2 : 4
+  const rowSizes = new Map<number, number>([
+    [0, 2 + stringWidth + guidWidth * 3],
+    [1, codedWidth([0, 26, 35, 1], 2) + stringWidth * 2],
+    [2, 4 + stringWidth * 2 + codedWidth([2, 1, 27], 2) + tableWidth(4) + tableWidth(6)],
+    [3, tableWidth(4)],
+    [4, 2 + stringWidth + blobWidth],
+    [5, tableWidth(6)],
+    [6, 8 + stringWidth + blobWidth + tableWidth(8)],
+  ])
+  const starts = new Map<number, number>()
+  let dataCursor = rowCursor
+  let rowLayoutValid = true
+  for (let index = 0; index <= 6; index++) {
+    starts.set(index, dataCursor)
+    const rows = counts.get(index) ?? 0
+    const rowSize = rowSizes.get(index) ?? 0
+    if (rows > 0 && rowSize > 0 && rows > Math.floor((tableEnd - dataCursor) / rowSize)) {
+      issue('CLR metadata table ' + (DOTNET_TABLE_NAMES[index] ?? index) + ' rows exceed the tables-stream bounds.')
+      rowLayoutValid = false
+      break
+    }
+    dataCursor += rows * rowSize
+  }
+  const readString = (heapIndex: number): string | null => {
+    if (heapIndex === 0) return ''
+    if (!stringHeap || heapIndex >= stringHeap.size) return null
+    const start = root + stringHeap.offset + heapIndex
+    const limit = Math.min(root + stringHeap.offset + stringHeap.size, start + 512)
+    const end = b.indexOf(0, start)
+    if (end < start || end >= limit) return null
+    return b.toString('utf8', start, end).replace(/[\\x00-\\x1f]/g, '')
+  }
+  const readHeapIndex = (at: number, width: number): number | null => {
+    if (at < rowCursor || at + width > tableEnd) return null
+    return width === 4 ? b.readUInt32LE(at) : b.readUInt16LE(at)
+  }
+  if (rowLayoutValid) {
+    const refCount = Math.min(counts.get(1) ?? 0, 128)
+    const refStart = starts.get(1) ?? rowCursor
+    const refSize = rowSizes.get(1) ?? 0
+    const scopeWidth = codedWidth([0, 26, 35, 1], 2)
+    for (let index = 0; index < refCount; index++) {
+      const at = refStart + index * refSize
+      const nameAt = at + scopeWidth
+      const nameIndex = readHeapIndex(nameAt, stringWidth)
+      const namespaceIndex = readHeapIndex(nameAt + stringWidth, stringWidth)
+      const name = nameIndex === null ? null : readString(nameIndex)
+      const namespace = namespaceIndex === null ? null : readString(namespaceIndex)
+      if (name === null || namespace === null) { issue('TypeRef row contains an invalid string-heap index.'); break }
+      report.typeReferences.push({ name, namespace })
+    }
+    const typeCount = Math.min(counts.get(2) ?? 0, 128)
+    const typeStart = starts.get(2) ?? rowCursor
+    const typeSize = rowSizes.get(2) ?? 0
+    const extendsWidth = codedWidth([2, 1, 27], 2)
+    for (let index = 0; index < typeCount; index++) {
+      const at = typeStart + index * typeSize
+      const nameAt = at + 4
+      const nameIndex = readHeapIndex(nameAt, stringWidth)
+      const namespaceIndex = readHeapIndex(nameAt + stringWidth, stringWidth)
+      const extendsToken = readHeapIndex(nameAt + stringWidth * 2, extendsWidth)
+      const fieldList = readHeapIndex(nameAt + stringWidth * 2 + extendsWidth, tableWidth(4))
+      const methodList = readHeapIndex(nameAt + stringWidth * 2 + extendsWidth + tableWidth(4), tableWidth(6))
+      const name = nameIndex === null ? null : readString(nameIndex)
+      const namespace = namespaceIndex === null ? null : readString(namespaceIndex)
+      if (name === null || namespace === null || extendsToken === null || fieldList === null || methodList === null) {
+        issue('TypeDef row contains an invalid heap or table index.')
+        break
+      }
+      report.typeDefinitions.push({ name, namespace, flags: b.readUInt32LE(at), extendsToken, fieldList, methodList })
+    }
+    const methodCount = Math.min(counts.get(6) ?? 0, 128)
+    const methodStart = starts.get(6) ?? rowCursor
+    const methodSize = rowSizes.get(6) ?? 0
+    for (let index = 0; index < methodCount; index++) {
+      const at = methodStart + index * methodSize
+      const nameIndex = readHeapIndex(at + 8, stringWidth)
+      const signatureBlobIndex = readHeapIndex(at + 8 + stringWidth, blobWidth)
+      const name = nameIndex === null ? null : readString(nameIndex)
+      if (name === null || signatureBlobIndex === null) {
+        issue('MethodDef row contains an invalid heap index.')
+        break
+      }
+      report.methodDefinitions.push({
+        name, rva: b.readUInt32LE(at), implementationFlags: b.readUInt16LE(at + 4),
+        flags: b.readUInt16LE(at + 6), signatureBlobIndex,
+      })
+    }
+    if ((counts.get(1) ?? 0) > refCount || (counts.get(2) ?? 0) > typeCount || (counts.get(6) ?? 0) > methodCount) {
+      issue('CLR metadata row decoding reached the 128-item per-table reporting limit.')
+    }
+  }
+  if (!blobHeap && (counts.get(6) ?? 0) > 0) issue('CLR metadata has MethodDef rows but no #Blob heap was identified.')
   return report
 }
