@@ -22,7 +22,7 @@ import { webFetch, webSearch } from './web'
 import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, parseFfmpegShowInfoTimestamp, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
 import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjLod, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, parseMtlTexturePath, inspectTextureImage, transformObjUvs, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
-import { auditFiveMManifest, auditFiveMServerEvents, inspectGameProjectManifest, stripLuaComments } from '../shared/game-project'
+import { auditFiveMManifest, auditFiveMServerEvents, auditFiveMNui, auditRobloxScripts, inspectGameProjectManifest, stripLuaComments } from '../shared/game-project'
 import { analyzeHarToOpenApi } from '../shared/har-openapi'
 import { validateOpenApiDocument } from '../shared/openapi-validation'
 import { analyzeProjectInventory, formatProjectInventory } from '../shared/project-inventory'
@@ -1722,6 +1722,101 @@ const validateGameProject: Tool = {
       manifestFindings.length ? `Static manifest findings:\n- ${manifestFindings.map(item => `[${item.severity.toUpperCase()}] ${item.message}`).join('\n- ')}` : fivemAudit ? 'Static FiveM manifest checks passed.' : '',
       serverEventReports.length ? 'Server event security review:\n' + serverEventReports.map(report => '- ' + report.file + ': ' + report.events + ' remote event(s)' + (report.findings.length ? '\n' + report.findings.map(item => '  [REVIEW] line ' + item.line + ' ' + item.event + ': ' + item.message).join('\n') : '; no obvious heuristic warnings')).join('\n') : fivemAudit ? 'No server-side remote event registrations found in declared Lua server scripts (or no bounded server script could be read).' : '',
       'Static inspection only: this does not execute Lua, resolve runtime exports, validate game natives, launch FXServer, or guarantee in-game compatibility.',
+    ].filter(Boolean).join('\n') }
+  },
+}
+
+
+const auditRobloxProject: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'audit_roblox_project',
+    description: 'Run a bounded, read-only Luau project audit for RemoteEvent/RemoteFunction trust boundaries, DataStore error handling, dynamic code loading, and outbound HTTP. Does not execute scripts or connect to Roblox.',
+    input_schema: { type: 'object', properties: { path: { type: 'string', description: 'Roblox/Rojo project folder, relative to workspace or absolute.' } }, required: ['path'] },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const root = resolvePath(str(input, 'path'), ctx.workspace)
+    const rootStat = await fs.promises.stat(root).catch(() => null)
+    if (!rootStat?.isDirectory()) throw new ToolError(`Roblox project folder not found: ${root}`)
+    const rootReal = await fs.promises.realpath(root).catch(() => root)
+    const files = await fg(['**/*.lua', '**/*.luau'], { cwd: root, ignore: IGNORE, onlyFiles: true, dot: true, suppressErrors: true, followSymbolicLinks: false, unique: true })
+    const findings: Array<{ file: string; severity: string; line: number; rule: string; message: string }> = []
+    let handlers = 0
+    let datastoreCalls = 0
+    let scanned = 0
+    for (const file of files.slice(0, 80)) {
+      if (!isInside(path.resolve(root, file), root)) continue
+      const target = await fs.promises.realpath(path.join(root, file)).catch(() => null)
+      if (!target || !isInside(target, rootReal)) continue
+      const info = await fs.promises.stat(target).catch(() => null)
+      if (!info?.isFile() || info.size > 256 * 1024) continue
+      const source = await fs.promises.readFile(target, 'utf8').catch(() => '')
+      const report = auditRobloxScripts(source, file)
+      scanned++
+      handlers += report.remoteHandlers.length
+      datastoreCalls += report.datastoreCalls.length
+      findings.push(...report.findings)
+    }
+    return { text: [
+      `Project: ${root}`,
+      `Luau files scanned: ${scanned}/${Math.min(files.length, 80)} (maximum 80 files, 256 KiB each)`,
+      `Remote server handlers: ${handlers}`,
+      `DataStore calls: ${datastoreCalls}`,
+      findings.length ? `Static review findings (${findings.length}):\n${findings.slice(0, 100).map(item => `- [${item.severity.toUpperCase()}] ${item.file}:${item.line} ${item.rule}: ${item.message}`).join('\n')}` : 'No heuristic findings in the scanned files.',
+      files.length > 80 ? 'File scan was capped at 80 files.' : '',
+      'Static heuristic only: it does not parse full Luau control flow, prove vulnerabilities, run scripts, inspect live Roblox places, or guarantee security.',
+    ].filter(Boolean).join('\n') }
+  },
+}
+
+const auditFiveMNuiProject: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'audit_fivem_nui',
+    description: 'Audit a FiveM/RedM resource NUI bridge: Lua callback responses, browser fetch endpoint matching, and NUI callback strict-mode configuration. Read-only; never contacts a server.',
+    input_schema: { type: 'object', properties: { path: { type: 'string', description: 'FiveM/RedM resource folder, relative to workspace or absolute.' } }, required: ['path'] },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const root = resolvePath(str(input, 'path'), ctx.workspace)
+    const rootStat = await fs.promises.stat(root).catch(() => null)
+    if (!rootStat?.isDirectory()) throw new ToolError(`FiveM resource folder not found: ${root}`)
+    const rootReal = await fs.promises.realpath(root).catch(() => root)
+    const manifest = await fs.promises.readFile(path.join(root, 'fxmanifest.lua'), 'utf8').catch(() => '')
+    const files = await fg(['**/*.lua', '**/*.js', '**/*.ts'], { cwd: root, ignore: IGNORE, onlyFiles: true, dot: true, suppressErrors: true, followSymbolicLinks: false, unique: true })
+    const callbacks: Array<{ name: string; file: string; line: number; responds: boolean }> = []
+    const endpoints: Array<{ name: string; file: string; line: number }> = []
+    const findings: Array<{ file?: string; severity: string; line: number; rule: string; message: string }> = []
+    let scanned = 0
+    for (const file of files.slice(0, 80)) {
+      if (!isInside(path.resolve(root, file), root)) continue
+      const target = await fs.promises.realpath(path.join(root, file)).catch(() => null)
+      if (!target || !isInside(target, rootReal)) continue
+      const info = await fs.promises.stat(target).catch(() => null)
+      if (!info?.isFile() || info.size > 256 * 1024) continue
+      const source = await fs.promises.readFile(target, 'utf8').catch(() => '')
+      const report = auditFiveMNui(source, file, file.toLowerCase().endsWith('.lua') ? manifest : '')
+      scanned++
+      callbacks.push(...report.callbacks.map(item => ({ ...item, file })))
+      endpoints.push(...report.fetchEndpoints.map(item => ({ ...item, file })))
+      findings.push(...report.findings)
+    }
+    const registered = new Set(callbacks.map(item => item.name))
+    for (const endpoint of endpoints) {
+      if (!registered.has(endpoint.name)) findings.push({
+        file: endpoint.file, severity: 'review', line: endpoint.line, rule: 'fivem.nui.unmatched-endpoint',
+        message: `Browser bridge calls "${endpoint.name}" but no matching RegisterNUICallback was found in the scanned Lua source.`,
+      })
+    }
+    return { text: [
+      `Resource: ${root}`,
+      `NUI/source files scanned: ${scanned}/${Math.min(files.length, 80)} (maximum 80 files, 256 KiB each)`,
+      `Lua NUI callbacks: ${callbacks.length}`,
+      `Browser bridge endpoints: ${endpoints.length}`,
+      findings.length ? `Static NUI review findings (${findings.length}):\n${findings.slice(0, 100).map(item => `- [${item.severity.toUpperCase()}] ${item.file ?? 'fxmanifest.lua'}:${item.line} ${item.rule}: ${item.message}`).join('\n')}` : 'No heuristic NUI findings in the scanned files.',
+      files.length > 80 ? 'File scan was capped at 80 files.' : '',
+      'Static heuristic only: it does not parse complete Lua/JavaScript control flow, verify runtime NUI behavior, or connect to FXServer.',
     ].filter(Boolean).join('\n') }
   },
 }
@@ -3525,7 +3620,7 @@ const inspectProjectInventory: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, captureReToolInventory, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, auditRobloxProject, auditFiveMNuiProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, captureReToolInventory, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
