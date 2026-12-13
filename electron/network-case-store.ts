@@ -21,7 +21,7 @@ const ROOT_NAME = 'network-investigation-cases'
 const digest = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex')
 const writeIntegrity = async (directory: string, metadata: string, report: string, notes: string) => {
   const manifest = { algorithm: 'SHA-256', files: { 'case.json': digest(metadata), 'report.md': digest(report), 'notes.jsonl': digest(notes) } }
-  await fs.writeFile(path.join(directory, 'integrity.json'), JSON.stringify(manifest, null, 2) + '\\n', 'utf8')
+  await fs.writeFile(path.join(directory, 'integrity.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8')
 }
 
 function inside(target: string, parent: string): boolean {
@@ -163,8 +163,8 @@ export async function appendNetworkCaseNote(userDataPath: string, id: string, no
   const notesStat = await fs.lstat(notesPath).catch(() => null)
   if (notesStat && (!notesStat.isFile() || notesStat.isSymbolicLink())) throw new Error('Case notes file is not a regular file.')
   const entry = { addedAt: new Date().toISOString(), note: note.trim() }
-  await fs.appendFile(notesPath, JSON.stringify(entry) + '\\n', { encoding: 'utf8', flag: 'a' })
-  const updatedNotes = (record.analystNotes || '') + (record.analystNotes ? '\\n\\n' : '') + '[' + entry.addedAt + '] ' + entry.note
+  await fs.appendFile(notesPath, JSON.stringify(entry) + '\n', { encoding: 'utf8', flag: 'a' })
+  const updatedNotes = (record.analystNotes || '') + (record.analystNotes ? '\n\n' : '') + '[' + entry.addedAt + '] ' + entry.note
   record.analystNotes = updatedNotes
   const updatedReport = report.replace(/(## Analyst notes and follow-up\n\n)[\s\S]*?(\n\n## Handling scope)/, (_match, before, after) => before + updatedNotes + after)
   const metadataText = JSON.stringify(record, null, 2) + '\n'
@@ -183,7 +183,7 @@ export async function verifyNetworkCase(userDataPath: string, id: string) {
     throw error
   })
   let parsedNotes = 0
-  for (const line of notes.split('\\n').filter(Boolean)) {
+  for (const line of notes.split('\n').filter(Boolean)) {
     const entry = JSON.parse(line)
     if (typeof entry?.addedAt !== 'string' || typeof entry?.note !== 'string') throw new Error('Case note log contains an invalid entry.')
     parsedNotes++
@@ -217,5 +217,5 @@ export async function exportNetworkCasePackage(userDataPath: string, id: string)
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ''
     throw error
   })
-  return { fileName: 'wicked-ai-network-case-' + id + '.json', content: JSON.stringify({ case: record, report, appendedNotes: notes.split('\\n').filter(Boolean).map(line => JSON.parse(line)), packageScope: 'Metadata-only. Original PCAP/PCAPNG bytes and packet payloads are not included.' }, null, 2), metadataBytes: Buffer.byteLength(metadataText), reportBytes: Buffer.byteLength(report) }
+  return { fileName: 'wicked-ai-network-case-' + id + '.json', content: JSON.stringify({ case: record, report, appendedNotes: notes.split('\n').filter(Boolean).map(line => JSON.parse(line)), packageScope: 'Metadata-only. Original PCAP/PCAPNG bytes and packet payloads are not included.' }, null, 2), metadataBytes: Buffer.byteLength(metadataText), reportBytes: Buffer.byteLength(report) }
 }
