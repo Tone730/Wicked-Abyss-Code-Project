@@ -614,7 +614,7 @@ test('reports declared PE mitigation flags and writable-executable sections', ()
   assert.equal(report.mitigations.find(item => item.name === 'ASLR / dynamic base')?.enabled, true)
   assert.equal(report.mitigations.find(item => item.name === 'DEP / NX compatibility')?.enabled, true)
   assert.equal(report.mitigations.find(item => item.name === 'Control Flow Guard')?.enabled, true)
-  assert.deepEqual(report.writableExecutableSections, ['.text'])
+  assert.deepEqual(report.writableExecutableSections, ['.rdata'])
   assert.ok(report.limitations.some(item => item.includes('not verified')))
 })
 

@@ -98,7 +98,7 @@ export function inspectPeSecurityPosture(bytes: Uint8Array): PeSecurityPostureRe
   const sectionCount = b.readUInt16LE(pe + 6)
   const optionalSize = b.readUInt16LE(pe + 20)
   const optional = pe + 24
-  if (optionalSize < 70 || optional > b.length - optionalSize) { issue('Optional header is truncated before subsystem and DLL characteristics.'); return report }
+  if (optionalSize < 72 || optional > b.length - optionalSize) { issue('Optional header is truncated before subsystem and DLL characteristics.'); return report }
   const magic = b.readUInt16LE(optional)
   if (magic !== 0x10b && magic !== 0x20b) { issue('Unsupported PE optional-header magic.'); return report }
   const subsystemValue = b.readUInt16LE(optional + 68)
