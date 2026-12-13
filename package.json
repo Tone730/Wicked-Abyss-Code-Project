@@ -36,6 +36,7 @@
     "test:media-tools": "node --test electron/media-tools.test.mjs",
     "test:ascii-render": "node --experimental-strip-types --test electron/ascii-render.integration.test.mjs",
     "test:re-case": "node --experimental-strip-types --experimental-loader ./scripts/ts-extension-loader.mjs --test electron/re-case.test.mjs",
+    "test:network-case": "node --experimental-strip-types --experimental-loader ./scripts/ts-extension-loader.mjs --test electron/network-case.test.mjs",
     "test:re-strings": "node --experimental-strip-types --experimental-loader ./scripts/ts-extension-loader.mjs --test electron/re-strings.test.mjs",
     "test:re-reconstruction": "node --experimental-strip-types --experimental-loader ./scripts/ts-extension-loader.mjs --test electron/re-reconstruction.test.mjs",
     "test:reviewer-paths": "node --experimental-strip-types --test electron/reviewer-paths.test.mjs",
