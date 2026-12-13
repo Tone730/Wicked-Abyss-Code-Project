@@ -46,6 +46,12 @@ function textOf(blocks: ContentBlock[]): string {
     .map(block => block.text).join('')
 }
 
+function contentParts(blocks: Array<Extract<ContentBlock, { type: 'text' | 'image' }>>): Array<Record<string, unknown>> {
+  return blocks.flatMap(block => block.type === 'text'
+    ? [{ type: 'text', text: block.text }]
+    : [imagePart(block)])
+}
+
 /** Validate an OpenAI-compatible endpoint without permitting credential or non-HTTP URL tricks. */
 export function normalizeCompatibleBaseUrl(input: string): string {
   let url: URL
@@ -66,9 +72,6 @@ export function normalizeCompatibleBaseUrl(input: string): string {
 
 function imagePart(block: Extract<ContentBlock, { type: 'image' }>): Record<string, unknown> {
   const source = block.source
-  if (source.type !== 'base64') {
-    throw new Error('Only base64 image attachments are supported by this provider adapter.')
-  }
   return {
     type: 'image_url',
     image_url: { url: `data:${source.media_type};base64,${source.data}` },
@@ -83,7 +86,8 @@ export function toCompatibleChatRequest(request: CompatibleRequest): CompatibleC
     const regular = message.content.filter(block => block.type !== 'tool_result' && block.type !== 'thinking')
     if (message.role === 'user' && toolResults.length) {
       for (const result of toolResults) {
-        messages.push({ role: 'tool', tool_call_id: result.tool_use_id, content: textOf(result.content) })
+        const parts = contentParts(result.content)
+        messages.push({ role: 'tool', tool_call_id: result.tool_use_id, content: parts.length === 1 && parts[0]?.type === 'text' ? parts[0].text : parts })
       }
     }
     if (!regular.length) continue
@@ -101,11 +105,7 @@ export function toCompatibleChatRequest(request: CompatibleRequest): CompatibleC
       })
       continue
     }
-    const parts: Array<Record<string, unknown>> = []
-    for (const block of regular) {
-      if (block.type === 'text') parts.push({ type: 'text', text: block.text })
-      else if (block.type === 'image') parts.push(imagePart(block))
-    }
+    const parts = contentParts(regular.filter((block): block is Extract<ContentBlock, { type: 'text' | 'image' }> => block.type === 'text' || block.type === 'image'))
     messages.push({ role: 'user', content: parts.length === 1 && parts[0]?.type === 'text' ? parts[0].text : parts })
   }
 
