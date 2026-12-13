@@ -1694,7 +1694,7 @@ const validateGameProject: Tool = {
       const expandedServerFiles = new Set<string>()
       for (const file of serverFiles) {
         if (/[?*[{]/.test(file)) {
-          const matches = await fg(file.replace(/\\\\/g, '/'), {
+          const matches = await fg(file.replace(/\\/g, '/'), {
             cwd: root, onlyFiles: true, ignore: IGNORE, suppressErrors: true,
             followSymbolicLinks: false, unique: true,
           })
