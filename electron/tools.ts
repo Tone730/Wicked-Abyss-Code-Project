@@ -2716,6 +2716,7 @@ const inspectBinaryHeaderTool: Tool = {
     const report = inspectBinaryHeader(header)
     const directories = report.format === 'PE' ? inspectPeDirectories(header) : null
     const peSecurity = report.format === 'PE' ? inspectPeSecurityPosture(header) : null
+    const dotnet = report.format === 'PE' ? inspectDotNetMetadata(header) : null
     const elf = report.format === 'ELF' ? inspectElfMetadata(header) : null
     const machO = report.format === 'Mach-O' ? inspectMachOMetadata(header) : null
     return { text: [
@@ -2726,6 +2727,15 @@ const inspectBinaryHeaderTool: Tool = {
       `Byte order: ${report.endian ?? 'unknown'}`,
       `File type: ${report.fileType ?? 'unknown'}`,
       ...report.details.map(item => '- ' + item),
+      ...(dotnet?.isManaged ? [
+        `Managed .NET / CLR assembly: runtime header ${dotnet.runtimeVersion ?? 'unknown'}, metadata ${dotnet.metadataVersion ?? 'unknown'}`,
+        `CLR entry-point token: ${dotnet.entryPointToken === null ? 'unavailable' : '0x' + dotnet.entryPointToken.toString(16)}; flags: ${dotnet.clrFlags === null ? 'unknown' : '0x' + dotnet.clrFlags.toString(16)}`,
+        `CLR TypeRefs (${dotnet.typeReferences.length}): ${dotnet.typeReferences.map(item => [item.namespace, item.name].filter(Boolean).join('.')).join(', ') || 'none decoded'}`,
+        `CLR TypeDefs (${dotnet.typeDefinitions.length}): ${dotnet.typeDefinitions.map(item => [item.namespace, item.name].filter(Boolean).join('.') + ' [flags 0x' + item.flags.toString(16) + ', extends token 0x' + item.extendsToken.toString(16) + ']').join('; ') || 'none decoded'}`,
+        `CLR MethodDefs (${dotnet.methodDefinitions.length}): ${dotnet.methodDefinitions.map(item => item.name + ' [RVA 0x' + item.rva.toString(16) + ', flags 0x' + item.flags.toString(16) + ', signature blob #' + item.signatureBlobIndex + ']').join('; ') || 'none decoded'}`,
+        ...dotnet.issues.map(item => 'CLR note: ' + item),
+        ...dotnet.limitations.map(item => 'CLR limitation: ' + item),
+      ] : []),
       ...(elf ? [
         `ELF sections (${elf.sections.length}): ${elf.sections.join(', ') || 'none found'}`,
         `ELF shared-library dependencies (${elf.dependencies.length}): ${elf.dependencies.join(', ') || 'none found'}`,
