@@ -2911,7 +2911,7 @@ const buildReconstructionDossier: Tool = {
         '- Managed assembly: yes',
         '- CLR metadata version: ' + (dotnet.metadataVersion ?? 'unknown'),
         '- CLR entry-point token: ' + (dotnet.entryPointToken === null ? 'not available' : '0x' + dotnet.entryPointToken.toString(16)),
-        '- CLR flags: ' + (dotnet.metadataFlags === null ? 'unknown' : '0x' + dotnet.metadataFlags.toString(16)),
+        '- CLR flags: ' + (dotnet.clrFlags === null ? 'unknown' : '0x' + dotnet.clrFlags.toString(16)),
         '- Metadata streams: ' + (dotnet.streams.map(stream => stream.name + ' (' + stream.size + ' bytes)').join(', ') || 'none identified'),
         '- Metadata table row counts: ' + (dotnet.tableRowCounts.map(table => table.table + '=' + table.rows).join(', ') || 'none identified'),
         ...dotnet.issues.map(item => '- CLR parser note: ' + item),
