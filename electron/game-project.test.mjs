@@ -425,7 +425,8 @@ ui_page 'html/index.html'
 nui_callback_strict_mode 'true'
 `)
   assert.deepEqual(report.fetchEndpoints.map(item => item.name), ['loadInventory'])
-  assert.ok(report.findings.some(item => item.rule === 'fivem.nui.unmatched-endpoint'))
+  // A per-file browser scan cannot know callbacks declared in other files; the project tool checks the combined resource.
+  assert.ok(!report.findings.some(item => item.rule === 'fivem.nui.unmatched-endpoint'))
 })
 
 
