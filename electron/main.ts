@@ -183,7 +183,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'providerMode', 'compatibleBaseUrl', 'compatibleModel', 'anthropicModel', 'geminiModel'
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'providerMode', 'compatibleBaseUrl', 'compatibleModel', 'anthropicModel', 'geminiModel']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
