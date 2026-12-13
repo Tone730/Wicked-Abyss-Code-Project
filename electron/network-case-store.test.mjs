@@ -81,7 +81,7 @@ test('opens saved cases, appends dated notes, verifies hashes, and exports a com
     assert.equal(bundle.case.id, input.id)
     assert.equal(bundle.appendedNotes.length, 1)
     assert.match(bundle.packageScope, /Original PCAP/)
-    assert.match(exported.fileName, /case-net-/)
+    assert.match(exported.fileName, /network-case-case-/)
   })
 })
 
