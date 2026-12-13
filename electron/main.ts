@@ -30,6 +30,7 @@ import { hardenSession, hardenWindow, isAllowedExternal, refuseDebugLaunch } fro
 import { getApiKey, getSettings, setApiKey, settingsView, updateSettings, workspaceOf } from './settings'
 import { stopAllBackground } from './tools'
 import { hashCaptureFile, isCaptureRunning, listCaptureInterfaces, readCaptureFile, startMetadataCapture, stopMetadataCapture } from './netcapture'
+import { listNetworkCases, saveNetworkCase } from './network-case-store'
 import { checkForUpdate, installUpdate } from './update'
 
 // Automated tests of the unpackaged app: isolated profile, and a window that
@@ -561,6 +562,8 @@ function registerIpc(): void {
   // Local packet training: metadata only, explicit start/stop, no payload capture.
   handle('netcapture:list', () => listCaptureInterfaces())
   handle('netcapture:status', () => ({ running: isCaptureRunning() }))
+  handle('netcapture:save-case', (input: Parameters<typeof saveNetworkCase>[1]) => saveNetworkCase(app.getPath('userData'), input))
+  handle('netcapture:list-cases', () => listNetworkCases(app.getPath('userData')))
   handle('netcapture:import', async (includeDnsNames: boolean) => {
     if (!mainWindow) throw new Error('The application window is unavailable.')
     if (isCaptureRunning()) throw new Error('Stop live capture before importing a saved capture.')
