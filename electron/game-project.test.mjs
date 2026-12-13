@@ -418,6 +418,32 @@ local code = loadstring(source)
   assert.ok(report.findings.some(item => item.rule === 'roblox.loadstring'))
 })
 
+
+test('Roblox remote audit flags unbounded sensitive numeric input and missing rate limits', () => {
+  const report = auditRobloxScripts(`
+Remote.OnServerEvent:Connect(function(player, amount)
+  Coins.Value += amount
+  player.leaderstats.Cash.Value += amount
+end)
+`)
+  assert.ok(report.findings.some(item => item.rule === 'roblox.remote.numeric-bounds'))
+  assert.ok(report.findings.some(item => item.rule === 'roblox.remote.rate-limit'))
+})
+
+test('Roblox remote audit recognizes numeric bounds and per-player cooldown patterns', () => {
+  const report = auditRobloxScripts(`
+Remote.OnServerEvent:Connect(function(player, amount)
+  local now = os.clock()
+  if cooldowns[player] and now - cooldowns[player] < 1 then return end
+  cooldowns[player] = now
+  if typeof(amount) ~= 'number' or amount ~= amount or amount < 0 or amount > 500 then return end
+  Coins.Value += amount
+end)
+`)
+  assert.ok(!report.findings.some(item => item.rule === 'roblox.remote.numeric-bounds'))
+  assert.ok(!report.findings.some(item => item.rule === 'roblox.remote.rate-limit'))
+})
+
 test('Roblox Luau audit ignores commented-out remote handlers', () => {
   const report = auditRobloxScripts(`
 -- FakeRemote.OnServerEvent:Connect(function(player) end)

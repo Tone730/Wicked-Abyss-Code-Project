@@ -29,3 +29,8 @@ Server-authoritative state, validated remotes, bounded persistence, package/plug
 - `audit_roblox_remote_contracts` scans bounded local Luau files and matches common literal `Instance.new('RemoteEvent'/'RemoteFunction')` declarations with `WaitForChild` / `FindFirstChild` references and remote operation call sites.
 - Reports unmatched client/server operations, duplicate literal declarations, conflicting declaration types, and mismatches between RemoteEvent and RemoteFunction APIs.
 - Static heuristic only: dynamic names, indirect aliases, module-returned remotes, and full Luau control flow are not resolved. This is a review aid, not a proof of correctness or security. No scripts are executed and no live Roblox place is accessed.
+
+
+## Remote abuse review
+
+The static Luau audit also flags sensitive remote handlers that appear to accept numeric values without obvious range bounds, and sensitive handlers without recognizable per-player cooldown/rate-limit markers. These are heuristic review prompts, not proof of a vulnerability: the analyzer does not understand complete Luau control flow, helper functions, external validation modules, or framework abstractions. Verify every path server-side, reject NaN and out-of-policy values, derive player identity from the server-provided player argument, and make repeatable actions idempotent where appropriate.
