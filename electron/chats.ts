@@ -57,6 +57,14 @@ export function load(id: string): Chat | null {
     const chat = JSON.parse(fs.readFileSync(fileOf(id), 'utf8')) as Chat
     chat.toolMeta ??= {}
     chat.notices ??= []
+    // A process crash/restart can leave a persisted task marked as running.
+    // Convert that stale lease into a resumable pause; conversation history remains intact.
+    if (chat.taskProgress?.status === 'running') {
+      chat.taskProgress.status = 'paused'
+      chat.taskProgress.updatedAt = Date.now()
+      chat.taskProgress.checkpoint = 'The previous application session ended before this turn completed. Continue in this conversation; saved messages and tool results are preserved.'
+      writeFileAtomic(fileOf(id), JSON.stringify(chat))
+    }
     cache.set(id, chat)
     return chat
   } catch {
