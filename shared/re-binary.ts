@@ -117,18 +117,44 @@ export function inspectPeDirectories(bytes: Uint8Array, maxNames = 128): PeDirec
     const at = sectionTable + i * 40
     return { virtualSize: b.readUInt32LE(at + 8), virtualAddress: b.readUInt32LE(at + 12), rawSize: b.readUInt32LE(at + 16), rawPointer: b.readUInt32LE(at + 20) }
   })
+  // Ambiguous section mappings make RVA interpretation unsafe. Validate the
+  // complete section map before resolving any import/export/debug directory.
+  for (let i = 0; i < sections.length; i++) {
+    const section = sections[i]
+    if (!section) continue
+    if (section.rawSize && (section.rawPointer > b.length || section.rawSize > b.length - section.rawPointer)) {
+      issue(`PE section ${i} raw-data range extends beyond available file data.`)
+    }
+    for (let j = 0; j < i; j++) {
+      const previous = sections[j]
+      if (!previous) continue
+      const aSpan = Math.max(section.virtualSize, section.rawSize)
+      const bSpan = Math.max(previous.virtualSize, previous.rawSize)
+      if (aSpan && bSpan && section.virtualAddress < previous.virtualAddress + bSpan && previous.virtualAddress < section.virtualAddress + aSpan) {
+        issue(`PE sections ${j} and ${i} have overlapping virtual-address ranges; affected RVAs are ambiguous.`)
+      }
+      if (section.rawSize && previous.rawSize && section.rawPointer < previous.rawPointer + previous.rawSize && previous.rawPointer < section.rawPointer + section.rawSize) {
+        issue(`PE sections ${j} and ${i} have overlapping raw-data ranges.`)
+      }
+    }
+  }
   const rvaToOffset = (rva: number): number | null => {
-    if (rva < 0) return null
+    if (!Number.isSafeInteger(rva) || rva < 0) return null
+    const matches: number[] = []
+    let mappedBySection = false
     for (const section of sections) {
       const span = Math.max(section.virtualSize, section.rawSize)
       if (rva >= section.virtualAddress && rva - section.virtualAddress < span) {
+        mappedBySection = true
         const delta = rva - section.virtualAddress
         if (delta >= section.rawSize) return null
         const offset = section.rawPointer + delta
-        return offset < b.length ? offset : null
+        if (offset < b.length) matches.push(offset)
       }
     }
-    return rva < b.length ? rva : null
+    if (matches.length > 1) return null
+    if (matches.length === 1) return matches[0]!
+    return mappedBySection ? null : rva < b.length ? rva : null
   }
   const readName = (offset: number): string | null => {
     if (offset < 0 || offset >= b.length) return null
