@@ -2678,7 +2678,7 @@ const analyzeReCase: Tool = {
   },
 }
 
-import { discoverGhidra, discoverIda } from '../shared/re-tools'
+import { discoverGhidra, discoverIda, discoverReverseEngineeringTools } from '../shared/re-tools'
 import { inspectBinaryHeader, inspectPeDirectories, inspectPeSecurityPosture, inspectElfMetadata, inspectMachOMetadata } from '../shared/re-binary'
 import { extractBinaryStrings } from '../shared/re-strings'
 
@@ -3034,6 +3034,51 @@ const discoverGhidraTool: Tool = {
   },
 }
 
+
+
+const discoverReverseEngineeringToolsTool: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'discover_reverse_engineering_tools',
+    description: 'Read-only, bounded discovery of dnSpyEx, Detect It Easy, x64dbg, System Informer, and Binary Ninja installations. Checks configured home variables, PATH entries, and common roots; never launches tools or samples.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false }
+  },
+  paths: () => [],
+  async run() {
+    const env = process.env
+    const commonRoots = [
+      '/opt', '/usr/local/bin', '/usr/local',
+      env.ProgramFiles ?? '', env['ProgramFiles(x86)'] ?? '', env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'Programs') : '',
+      env.HOME ? path.join(env.HOME, 'Applications') : '',
+      '/Applications',
+    ].filter(Boolean)
+    const reports = discoverReverseEngineeringTools({
+      platform: process.platform,
+      roots: {
+        dnspyex: env.DNSPYEX_HOME,
+        'detect-it-easy': env.DIE_HOME,
+        x64dbg: env.X64DBG_HOME,
+        'system-informer': env.SYSTEM_INFORMER_HOME,
+        'binary-ninja': env.BINARYNINJA_HOME,
+      },
+      pathEntries: (env.PATH ?? '').split(path.delimiter),
+      commonRoots,
+      exists: file => { try { return fs.statSync(file).isFile() } catch { return false } },
+    })
+    return { text: [
+      'Reverse-engineering tool discovery (read-only):',
+      ...reports.flatMap(report => [
+        `## ${report.label}: ${report.installed ? 'possible installation found' : 'not detected'}`,
+        `Directory: ${report.installationDirectory ?? 'not identified'}`,
+        `Executable: ${report.executable ?? 'not found'}`,
+        ...report.evidence.map(item => '- ' + item),
+        ...report.limitations.map(item => 'Note: ' + item),
+      ]),
+      'No executable was launched, no sample was opened, and no license or runtime capability was inferred.',
+    ].join('\\n') }
+  },
+}
+
 const discoverIdaTool: Tool = {
   kind: 'read',
   schema: {
@@ -3371,7 +3416,7 @@ const inspectProjectInventory: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
