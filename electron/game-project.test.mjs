@@ -429,3 +429,57 @@ nui_callback_strict_mode 'true'
   assert.deepEqual(report.fetchEndpoints.map(item => item.name), ['loadInventory'])
   assert.ok(report.findings.some(item => item.rule === 'fivem.nui.unmatched-endpoint'))
 })
+
+
+test('Roblox audit tool scans Luau files without executing them', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-roblox-audit-'))
+  try {
+    await fs.mkdir(path.join(root, 'src', 'server'), { recursive: true })
+    await fs.writeFile(path.join(root, 'src', 'server', 'main.server.lua'), [
+      "Remote.OnServerEvent:Connect(function(player, amount)",
+      "  Coins.Value += amount",
+      "end)",
+    ].join('\n'))
+    const tool = findTool('audit_roblox_project')
+    assert.ok(tool)
+    const result = await runTool(tool, { path: root }, {
+      workspace: root, signal: new AbortController().signal, onOutput() {},
+    })
+    assert.match(result.text, /Luau files scanned: 1\/1/)
+    assert.match(result.text, /roblox.remote.validation/)
+    assert.match(result.text, /Static heuristic only/)
+  } finally {
+    await fs.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('FiveM NUI audit tool matches browser endpoints to Lua callbacks', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-fivem-nui-'))
+  try {
+    await fs.mkdir(path.join(root, 'html'), { recursive: true })
+    await fs.writeFile(path.join(root, 'fxmanifest.lua'), [
+      "fx_version 'cerulean'",
+      "game 'gta5'",
+      "ui_page 'html/index.html'",
+    ].join('\n'))
+    await fs.writeFile(path.join(root, 'client.lua'), [
+      "RegisterNUICallback('loadProfile', function(data, cb)",
+      "  cb({ ok = true })",
+      "end)",
+    ].join('\n'))
+    await fs.writeFile(path.join(root, 'html', 'app.js'), [
+      "fetch(`https://${GetParentResourceName()}/loadInventory`, { method: 'POST' })",
+    ].join('\n'))
+    const tool = findTool('audit_fivem_nui')
+    assert.ok(tool)
+    const result = await runTool(tool, { path: root }, {
+      workspace: root, signal: new AbortController().signal, onOutput() {},
+    })
+    assert.match(result.text, /Lua NUI callbacks: 1/)
+    assert.match(result.text, /Browser bridge endpoints: 1/)
+    assert.match(result.text, /fivem.nui.strict-mode/)
+    assert.match(result.text, /fivem.nui.unmatched-endpoint/)
+  } finally {
+    await fs.rm(root, { recursive: true, force: true })
+  }
+})
