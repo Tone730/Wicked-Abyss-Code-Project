@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { discoverGhidra } from '../shared/re-tools.ts'
+import { discoverGhidra, discoverIda } from '../shared/re-tools.ts'
 
 test('discovers a Ghidra launcher and headless analyzer in GHIDRA_HOME', () => {
   const existing = new Set(['/opt/ghidra/ghidraRun', '/opt/ghidra/analyzeHeadless'])
@@ -64,4 +64,30 @@ test('deduplicates and trims roots before bounded discovery', () => {
   })
   assert.equal(result.installed, true)
   assert.equal(checked.filter(file => file === '/opt/ghidra/ghidraRun').length, 1)
+})
+
+
+test('discovers IDA GUI and batch executables in IDA_HOME without launching them', () => {
+  const existing = new Set(['C:/Program Files/IDA Pro/ida64.exe', 'C:/Program Files/IDA Pro/idat64.exe'])
+  const result = discoverIda({ platform: 'win32', home: 'C:/Program Files/IDA Pro', exists: file => existing.has(file) })
+  assert.equal(result.installed, true)
+  assert.equal(result.home, 'C:/Program Files/IDA Pro')
+  assert.equal(result.guiExecutable, 'C:/Program Files/IDA Pro/ida64.exe')
+  assert.equal(result.batchExecutable, 'C:/Program Files/IDA Pro/idat64.exe')
+  assert.match(result.limitations.join(' '), /does not launch IDA/)
+  assert.match(result.limitations.join(' '), /does not bundle or redistribute IDA Pro/)
+})
+
+test('discovers Unix IDA executable from PATH and reports GUI-only installations', () => {
+  const result = discoverIda({ platform: 'linux', pathEntries: ['/opt/ida'], exists: file => file === '/opt/ida/ida' })
+  assert.equal(result.installed, true)
+  assert.equal(result.guiExecutable, '/opt/ida/ida')
+  assert.equal(result.batchExecutable, null)
+})
+
+test('reports absent IDA and does not infer a license or decompiler from executable presence', () => {
+  const result = discoverIda({ platform: 'darwin', home: '/missing/ida', exists: () => false })
+  assert.equal(result.installed, false)
+  assert.equal(result.guiExecutable, null)
+  assert.match(result.limitations.join(' '), /IDA was not found/)
 })

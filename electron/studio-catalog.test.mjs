@@ -13,7 +13,7 @@ test('reverse engineering studio describes implemented offline analysis without 
   assert.ok(studio)
   assert.equal(studio.status, 'foundation')
   assert.match(studio.capabilities.join(' '), /PE, ELF, and Mach-O/)
-  assert.match(studio.capabilities.join(' '), /read-only Ghidra installation discovery/i)
+  assert.match(studio.capabilities.join(' '), /read-only Ghidra and IDA installation discovery/i)
   assert.match(studio.launchPrompt, /Do not execute samples/)
   assert.match(studio.launchPrompt, /never claim it is installed/)
 })
@@ -26,3 +26,5 @@ test('defensive security studio describes available evidence workflow and explic
   assert.match(studio.launchPrompt, /Never execute unknown samples/)
   assert.match(studio.launchPrompt, /YARA\/Sigma authoring.*unavailable/)
 })
+
+test('reverse engineering studio does not claim IDA launch or scripting integration before verification', () => { const studio = STUDIOS.find(item => item.id === 'reverse-engineering'); assert.ok(studio); assert.match(studio.launchPrompt, /read-only discovery helpers/); assert.match(studio.capabilities.join(' '), /launch and scripting adapters not yet verified/); })

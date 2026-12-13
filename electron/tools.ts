@@ -2614,7 +2614,7 @@ const analyzeReCase: Tool = {
   },
 }
 
-import { discoverGhidra } from '../shared/re-tools'
+import { discoverGhidra, discoverIda } from '../shared/re-tools'
 import { inspectBinaryHeader, inspectPeDirectories, inspectPeSecurityPosture, inspectElfMetadata, inspectMachOMetadata } from '../shared/re-binary'
 import { extractBinaryStrings } from '../shared/re-strings'
 
@@ -2970,6 +2970,50 @@ const discoverGhidraTool: Tool = {
   },
 }
 
+const discoverIdaTool: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'discover_ida',
+    description: 'Read-only discovery of a local IDA installation using IDA_HOME, PATH, and bounded common install locations. Reports GUI and batch executable presence without launching IDA or checking license/decompiler availability.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  paths: () => [],
+  async run() {
+    const env = process.env
+    const commonRoots = [
+      '/opt/ida', '/opt/ida-pro', '/usr/local/ida', '/Applications/IDA Professional.app/Contents/MacOS',
+      env.ProgramFiles ? path.join(env.ProgramFiles, 'IDA Pro') : '',
+      env.ProgramFiles ? path.join(env.ProgramFiles, 'IDA Professional') : '',
+      env['ProgramFiles(x86)'] ? path.join(env['ProgramFiles(x86)']!, 'IDA Pro') : '',
+      env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'Programs', 'IDA Pro') : '',
+    ].filter(Boolean)
+    for (const parent of [env.ProgramFiles, env['ProgramFiles(x86)'], '/opt', '/usr/local']) {
+      if (!parent) continue
+      try {
+        for (const entry of fs.readdirSync(parent, { withFileTypes: true })) {
+          if (entry.isDirectory() && /^ida(?:[ _-]|$)/i.test(entry.name)) commonRoots.push(path.join(parent, entry.name))
+        }
+      } catch { /* An absent or inaccessible optional install root is not an error. */ }
+    }
+    const report = discoverIda({
+      platform: process.platform,
+      home: env.IDA_HOME,
+      pathEntries: (env.PATH ?? '').split(path.delimiter),
+      commonRoots,
+      exists: file => { try { return fs.statSync(file).isFile() } catch { return false } },
+    })
+    return { text: [
+      'IDA discovery: ' + (report.installed ? 'possible installation found' : 'not detected'),
+      'Installation directory: ' + (report.home ?? 'not identified'),
+      'GUI executable: ' + (report.guiExecutable ?? 'not found'),
+      'Batch executable: ' + (report.batchExecutable ?? 'not found'),
+      ...report.evidence.map(item => '- ' + item),
+      ...report.limitations.map(item => 'Note: ' + item),
+    ].join('\\n') }
+  },
+}
+
+
 const commandOutput: Tool = {
   kind: 'control',
   schema: {
@@ -3142,7 +3186,7 @@ const listNetworkInvestigationCases: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, saveNetworkInvestigationCase, listNetworkInvestigationCases,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, saveNetworkInvestigationCase, listNetworkInvestigationCases,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
