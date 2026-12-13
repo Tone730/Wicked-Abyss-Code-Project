@@ -26,7 +26,7 @@
     "test:reviewer-verdict": "node --experimental-strip-types --test electron/reviewer-verdict.test.mjs",
     "test:netcapture": "node --experimental-strip-types --test electron/netcapture.test.mjs src/studios/networkEvidence.test.mjs",
     "test:local-model": "node --experimental-strip-types --test electron/local-model-utils.test.mjs",
-    "test": "npm run test:reviewer-verdict && npm run test:reviewer-paths && npm run test:netcapture && npm run test:local-model && npm run test:model-library && npm run test:skills && npm run test:video-ascii && npm run test:subtitles && npm run test:game-assets && npm run test:game-project && npm run test:media-tools && npm run test:ascii-render && npm run test:re-case && npm run test:re-strings && npm run test:re-binary && npm run test:re-reconstruction && npm run test:studio-catalog && npm run test:ida-mcp-config && npm run test:api-anything && npm run test:har-openapi && npm run test:openapi-validation && npm run test:project-inventory && npm run test:roblox-toolchain && npm run test:provider-routing",
+    "test": "npm run test:reviewer-verdict && npm run test:reviewer-paths && npm run test:netcapture && npm run test:local-model && npm run test:model-library && npm run test:skills && npm run test:video-ascii && npm run test:subtitles && npm run test:game-assets && npm run test:game-project && npm run test:media-tools && npm run test:ascii-render && npm run test:re-case && npm run test:re-strings && npm run test:re-binary && npm run test:re-reconstruction && npm run test:studio-catalog && npm run test:ida-mcp-config && npm run test:api-anything && npm run test:har-openapi && npm run test:openapi-validation && npm run test:project-inventory && npm run test:roblox-toolchain && npm run test:provider-routing && npm run test:agent-progress",
     "test:provider-routing": "node --experimental-strip-types --test electron/provider-routing.test.mjs",
     "test:model-library": "node --experimental-strip-types --test electron/model-library.test.mjs",
     "test:skills": "node --test electron/skills-catalog.test.mjs",
@@ -49,7 +49,8 @@
     "test:har-openapi": "node --experimental-strip-types --test electron/har-openapi.test.mjs",
     "test:openapi-validation": "node --experimental-strip-types --test electron/openapi-validation.test.mjs",
     "test:project-inventory": "node --experimental-strip-types --test electron/project-inventory.test.mjs",
-    "test:roblox-toolchain": "node --experimental-strip-types --experimental-loader ./scripts/ts-extension-loader.mjs --test electron/roblox-toolchain.test.mjs"
+    "test:roblox-toolchain": "node --experimental-strip-types --experimental-loader ./scripts/ts-extension-loader.mjs --test electron/roblox-toolchain.test.mjs",
+    "test:agent-progress": "node --experimental-strip-types --test electron/agent-progress.test.mjs"
   },
   "dependencies": {
     "eventsource-parser": "4.1.2",
