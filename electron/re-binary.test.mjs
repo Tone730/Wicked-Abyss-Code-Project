@@ -710,7 +710,7 @@ test('rejects malformed PE export ordinal indexes without throwing', () => {
   assert.ok(report.issues.some(issue => issue.includes('invalid name or function index')))
 })
 
-function makeFatMachO({ wide = false, little = false, overlap = false, truncated = false } = {}) {
+function makeFatMachO({ wide = false, little = false, overlap = false, truncated = false, mismatch = false, misaligned = false, reserved = false } = {}) {
   const stride = wide ? 32 : 20
   const firstOffset = 8 + stride * 2
   const secondOffset = overlap ? firstOffset + 8 : firstOffset + 32
@@ -730,15 +730,19 @@ function makeFatMachO({ wide = false, little = false, overlap = false, truncated
     if (wide) {
       bytes[write64](BigInt(entry.offset), at + 8)
       bytes[write64](BigInt(entry.size), at + 16)
+      bytes[write32](misaligned ? 6 : 0, at + 24)
+      bytes[write32](reserved ? 1 : 0, at + 28)
     } else {
       bytes[write32](entry.offset, at + 8)
       bytes[write32](entry.size, at + 12)
+      bytes[write32](misaligned ? 6 : 0, at + 16)
     }
   })
-  for (const offset of [firstOffset, secondOffset]) {
+  for (const [index, offset] of [firstOffset, secondOffset].entries()) {
     if (offset + 32 > bytes.length) continue
     bytes.writeUInt32BE(0xfeedfacf, offset)
-    bytes.writeUInt32BE(0x01000007, offset + 4)
+    const thinCpu = mismatch && index === 1 ? entries[0].cpu : entries[index].cpu
+    bytes.writeUInt32BE(thinCpu, offset + 4)
     bytes.writeUInt32BE(2, offset + 12)
   }
   return bytes
@@ -757,6 +761,21 @@ test('parses 64-bit little-endian fat Mach-O architecture entries', () => {
   const report = inspectMachOMetadata(makeFatMachO({ wide: true, little: true }))
   assert.deepEqual(report.slices.map(slice => slice.architecture), ['x86-64', 'ARM64'])
   assert.deepEqual(report.issues, [])
+})
+
+test('rejects universal Mach-O slices whose thin CPU type disagrees with the fat architecture table', () => {
+  const report = inspectMachOMetadata(makeFatMachO({ mismatch: true }))
+  assert.equal(report.slices.length, 1)
+  assert.ok(report.issues.some(issue => issue.includes('CPU type does not match')))
+})
+
+test('validates universal Mach-O slice alignment and fat_arch_64 reserved fields', () => {
+  const misaligned = inspectMachOMetadata(makeFatMachO({ misaligned: true }))
+  assert.equal(misaligned.slices.length, 0)
+  assert.ok(misaligned.issues.some(issue => issue.includes('declared alignment')))
+  const reserved = inspectMachOMetadata(makeFatMachO({ wide: true, reserved: true }))
+  assert.equal(reserved.slices.length, 0)
+  assert.ok(reserved.issues.some(issue => issue.includes('nonzero reserved field')))
 })
 
 test('rejects truncated, out-of-range, and overlapping universal Mach-O slices', () => {
