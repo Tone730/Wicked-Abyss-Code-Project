@@ -522,6 +522,7 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
   const needsTitle = !chat.title
   chat.taskProgress = startTaskProgress()
   chats.save(chat)
+  emit({ type: 'task-progress', chatId: chat.id, progress: chat.taskProgress })
 
   try {
     const plugins = activePlugins()
@@ -583,6 +584,7 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
           toolNames.length ? `Requested tools: ${toolNames.join(', ')}.` : checkpointText,
         )
         chats.save(chat)
+        emit({ type: 'task-progress', chatId: chat.id, progress: chat.taskProgress })
       }
 
       const uses = result.content.filter((b): b is ToolUseBlock => b.type === 'tool_use')
@@ -663,12 +665,14 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
         stepLimitReached ? 'Step limit reached; continue in this conversation to resume from preserved history.' : undefined,
       )
       chats.save(chat)
+      emit({ type: 'task-progress', chatId: chat.id, progress: chat.taskProgress })
     }
   } catch (error) {
     const aborted = run.controller.signal.aborted || (error instanceof ApiError && error.code === 'ABORTED')
     if (chat.taskProgress) {
       chat.taskProgress = finishTaskProgress(chat.taskProgress, aborted ? 'paused' : 'failed')
       chats.save(chat)
+      emit({ type: 'task-progress', chatId: chat.id, progress: chat.taskProgress })
     }
     if (!aborted) {
       const message = error instanceof Error ? error.message : String(error)
