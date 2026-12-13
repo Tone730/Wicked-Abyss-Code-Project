@@ -1120,6 +1120,7 @@ test('inspects CLR metadata root, streams, and managed table row counts without 
   assert.deepEqual(report.typeDefinitions.map(item => item.name), ['Example', 'Main', 'Worker'])
   assert.deepEqual(report.typeDefinitions.map(item => item.namespace), ['Demo', 'Demo', 'Demo'])
   assert.deepEqual(report.methodDefinitions.map(item => item.name), ['Main', 'Run', 'Worker', 'Main', 'Run', 'Worker', 'Main'])
+  assert.deepEqual(report.methodDefinitions.map(item => item.declaringType), ['Demo.Example', 'Demo.Example', 'Demo.Main', 'Demo.Main', 'Demo.Worker', 'Demo.Worker', 'Demo.Worker'])
   assert.equal(report.methodDefinitions[0].rva, 0x2000)
   assert.deepEqual(report.methodDefinitions[0].signature, { callingConvention: 'default', genericParameterCount: 0, parameterCount: 0, returnType: 'void', parameterTypes: [], complete: true })
   assert.deepEqual(report.methodDefinitions[1].signature, { callingConvention: 'default', genericParameterCount: 0, parameterCount: 1, returnType: 'void', parameterTypes: ['int32'], complete: true })
