@@ -1577,7 +1577,7 @@ export function inspectDotNetMetadata(bytes: Uint8Array): DotNetMetadataReport {
         issue('Assembly identity row contains an invalid heap index.')
       } else {
         report.assemblyIdentity = {
-          name, version: readVersion(at), culture, flags: b.readUInt32LE(at + 12),
+          name, version: readVersion(at + 4), culture, flags: b.readUInt32LE(at + 12),
           hashAlgorithm: b.readUInt32LE(at), publicKeyBlobIndex,
         }
       }
