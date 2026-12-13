@@ -1,0 +1,103 @@
+import { stripLuaComments } from './game-project'
+
+export interface FiveMResourceInput {
+  path: string
+  manifest: string
+}
+
+export interface FiveMResourceNode {
+  name: string
+  path: string
+  provides: string[]
+  dependencies: string[]
+}
+
+export interface FiveMResourceGraph {
+  resources: FiveMResourceNode[]
+  edges: Array<{ from: string; to: string; dependency: string }>
+  missingDependencies: Array<{ resource: string; dependency: string }>
+  duplicateNames: string[]
+  cycles: string[][]
+  capped: boolean
+}
+
+const resourceName = (value: string) => value.replace(/\\/g, '/').split('/').filter(Boolean).at(-1) ?? value
+
+/** Build a static dependency graph from a bounded set of local fxmanifest files. */
+export function analyzeFiveMResourceGraph(
+  inputs: FiveMResourceInput[],
+  maxResources = 500,
+): FiveMResourceGraph {
+  const capped = inputs.length > maxResources
+  const selected = inputs.slice(0, Math.max(0, maxResources))
+  const resources: FiveMResourceNode[] = selected.map(input => {
+    const code = stripLuaComments(input.manifest)
+    const dependencies = new Set<string>()
+    const provides = new Set<string>()
+    for (const match of code.matchAll(/\bdependency\s*\(?\s*(['"])([^'"]+)\1\s*\)?/gi)) dependencies.add(match[2]!)
+    for (const match of code.matchAll(/\bdependencies\s*\{([^}]*)\}/gi)) {
+      for (const item of match[1]!.matchAll(/(['"])([^'"]+)\1/g)) dependencies.add(item[2]!)
+    }
+    for (const match of code.matchAll(/\bprovide\s*\(?\s*(['"])([^'"]+)\1\s*\)?/gi)) provides.add(match[2]!)
+    return {
+      name: resourceName(input.path),
+      path: input.path.replace(/\\/g, '/'),
+      provides: [...provides].sort(),
+      dependencies: [...dependencies].sort(),
+    }
+  }).sort((a, b) => a.path.localeCompare(b.path))
+
+  const byName = new Map<string, FiveMResourceNode[]>()
+  const provider = new Map<string, FiveMResourceNode>()
+  for (const resource of resources) {
+    const matches = byName.get(resource.name) ?? []
+    matches.push(resource)
+    byName.set(resource.name, matches)
+    provider.set(resource.name, resource)
+    for (const alias of resource.provides) if (!provider.has(alias)) provider.set(alias, resource)
+  }
+  const duplicateNames = [...byName.entries()].filter(([, matches]) => matches.length > 1).map(([name]) => name).sort()
+  const edges: FiveMResourceGraph['edges'] = []
+  const missingDependencies: FiveMResourceGraph['missingDependencies'] = []
+  for (const resource of resources) {
+    for (const dependency of resource.dependencies) {
+      const target = provider.get(dependency)
+      if (!target) missingDependencies.push({ resource: resource.name, dependency })
+      else edges.push({ from: resource.name, to: target.name, dependency })
+    }
+  }
+
+  const adjacency = new Map<string, string[]>()
+  for (const resource of resources) adjacency.set(resource.name, [])
+  for (const edge of edges) if (edge.from !== edge.to) adjacency.get(edge.from)?.push(edge.to)
+  const state = new Map<string, 0 | 1 | 2>()
+  const stack: string[] = []
+  const cycles: string[][] = []
+  const cycleKeys = new Set<string>()
+  const visit = (name: string) => {
+    state.set(name, 1)
+    stack.push(name)
+    for (const next of adjacency.get(name) ?? []) {
+      if (state.get(next) === 1) {
+        const start = stack.lastIndexOf(next)
+        const cycle = [...stack.slice(start), next]
+        const body = cycle.slice(0, -1)
+        const rotations = body.map((_, i) => [...body.slice(i), ...body.slice(0, i)].join(' -> '))
+        const key = rotations.sort()[0]!
+        if (!cycleKeys.has(key)) { cycleKeys.add(key); cycles.push(cycle) }
+      } else if (!state.has(next)) visit(next)
+    }
+    stack.pop()
+    state.set(name, 2)
+  }
+  for (const name of [...adjacency.keys()].sort()) if (!state.has(name)) visit(name)
+
+  return {
+    resources,
+    edges: edges.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.dependency.localeCompare(b.dependency)),
+    missingDependencies: missingDependencies.sort((a, b) => a.resource.localeCompare(b.resource) || a.dependency.localeCompare(b.dependency)),
+    duplicateNames,
+    cycles,
+    capped,
+  }
+}

@@ -53,3 +53,9 @@ Manifest path validation now resolves existing references to their real filesyst
 ## Framework identification
 
 The read-only `detect_fivem_framework` tool scans a bounded set of local manifests, Lua, JSON, configuration, and documentation files for recognizable Qbox, QBCore, ESX, ox_core, VORP, and RSG markers. It reports evidence paths and a heuristic confidence level, with a standalone fallback when an fxmanifest is present but no framework markers are found. It does not connect to FXServer or execute code. Mixed resources, wrappers, renamed exports, and dynamic integrations require manual verification; detection is not a compatibility guarantee.
+
+
+## Resource dependency graph — implemented
+- `analyze_fivem_resource_dependencies` scans local `fxmanifest.lua` files (maximum 500 manifests, 128 KiB each) and reads only manifest text.
+- Builds resource dependency edges from `dependency` and `dependencies { ... }` declarations, recognizes `provide` aliases, and reports missing dependencies, duplicate resource folder names, and dependency cycles.
+- Static analysis only: it does not resolve dynamic dependencies, server.cfg ordering, runtime exports, conditional manifest logic, or actual server availability. It never connects to a FiveM/RedM server or changes files.

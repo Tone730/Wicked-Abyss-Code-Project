@@ -23,6 +23,7 @@ import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, pars
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
 import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjLod, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, parseMtlTexturePath, inspectTextureImage, transformObjUvs, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 import { auditFiveMManifest, auditFiveMServerEvents, auditFiveMNui, auditRobloxScripts, detectFiveMFrameworks, inspectGameProjectManifest, stripLuaComments } from '../shared/game-project'
+import { analyzeFiveMResourceGraph } from '../shared/fivem-dependencies'
 import { analyzeHarToOpenApi } from '../shared/har-openapi'
 import { validateOpenApiDocument } from '../shared/openapi-validation'
 import { analyzeProjectInventory, formatProjectInventory } from '../shared/project-inventory'
@@ -1822,6 +1823,53 @@ const auditFiveMNuiProject: Tool = {
   },
 }
 
+
+
+const analyzeFiveMResourceGraphTool: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'analyze_fivem_resource_dependencies',
+    description: 'Build a read-only dependency graph for local FiveM/RedM resources from fxmanifest.lua dependency, dependencies, and provide declarations. Reports missing dependencies, duplicate resource names, and cycles. Does not connect to or modify a server.',
+    input_schema: { type: 'object', properties: { path: { type: 'string', description: 'Resources directory or server project folder inside the current workspace.' } }, required: ['path'], additionalProperties: false },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const root = resolvePath(str(input, 'path'), ctx.workspace)
+    if (!isInside(root, ctx.workspace)) throw new ToolError('Resource dependency scan must stay inside the current workspace.')
+    const rootStat = await fs.promises.stat(root).catch(() => null)
+    if (!rootStat?.isDirectory()) throw new ToolError(`Resource folder not found: ${root}`)
+    const rootReal = await fs.promises.realpath(root)
+    const manifests = await fg(['**/fxmanifest.lua'], {
+      cwd: root, onlyFiles: true, dot: true,
+      ignore: [...IGNORE, '**/cache/**', '**/logs/**', '**/server-data/**', '**/node_modules/**'],
+      followSymbolicLinks: false, suppressErrors: true, unique: true,
+    })
+    const inputs: Array<{ path: string; manifest: string }> = []
+    for (const relative of manifests.slice(0, 500)) {
+      const absolute = path.resolve(root, relative)
+      if (!isInside(absolute, root)) continue
+      const real = await fs.promises.realpath(absolute).catch(() => null)
+      if (!real || !isInside(real, rootReal)) continue
+      const stat = await fs.promises.stat(real).catch(() => null)
+      if (!stat?.isFile() || stat.size > 128 * 1024) continue
+      const manifest = await fs.promises.readFile(real, 'utf8').catch(() => '')
+      inputs.push({ path: path.dirname(relative), manifest })
+    }
+    const graph = analyzeFiveMResourceGraph(inputs)
+    const lines = [
+      `Project: ${root}`,
+      `Resources analyzed: ${graph.resources.length}/${Math.min(manifests.length, 500)} (maximum 500 manifests, 128 KiB each)`,
+      `Dependency edges: ${graph.edges.length}`,
+      ...graph.resources.map(resource => `- ${resource.name}: ${resource.dependencies.length ? resource.dependencies.join(', ') : 'no declared dependencies'}${resource.provides.length ? `; provides ${resource.provides.join(', ')}` : ''}`),
+      graph.missingDependencies.length ? 'Missing dependencies:\n' + graph.missingDependencies.map(item => `- ${item.resource} requires ${item.dependency}`).join('\n') : 'No missing declared dependencies found in the scanned resource set.',
+      graph.duplicateNames.length ? 'Duplicate resource folder names:\n- ' + graph.duplicateNames.join('\n- ') : '',
+      graph.cycles.length ? 'Dependency cycles:\n' + graph.cycles.map(cycle => '- ' + cycle.join(' -> ')).join('\n') : 'No dependency cycles detected.',
+      graph.capped || manifests.length > 500 ? 'Manifest scan capped at 500 resources.' : '',
+      'Static manifest analysis only: dynamic dependencies, server.cfg ordering, runtime exports, conditional manifests, and actual server availability are not evaluated. No server is contacted.',
+    ]
+    return { text: lines.filter(Boolean).join('\n') }
+  },
+}
 
 const detectFiveMFrameworkTool: Tool = {
   kind: 'read',
@@ -3711,7 +3759,7 @@ const inspectProjectInventory: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, auditRobloxProject, auditFiveMNuiProject, detectFiveMFrameworkTool, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, discoverRobloxToolchainTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, captureReToolInventory, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, auditRobloxProject, auditFiveMNuiProject, analyzeFiveMResourceGraphTool, detectFiveMFrameworkTool, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, discoverRobloxToolchainTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, captureReToolInventory, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,

@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { analyzeFiveMResourceGraph } from '../shared/fivem-dependencies.ts'
+
+test('resolves declared dependencies and provider aliases', () => {
+  const graph = analyzeFiveMResourceGraph([
+    { path: 'resources/[core]/qb-core', manifest: "fx_version 'cerulean'\nprovide 'qb-core-legacy'\n" },
+    { path: 'resources/[jobs]/police', manifest: "dependency 'qb-core'\ndependencies { 'qb-core-legacy', 'ox_lib' }\n" },
+    { path: 'resources/[lib]/ox_lib', manifest: "fx_version 'cerulean'\n" },
+  ])
+  assert.equal(graph.resources.length, 3)
+  assert.equal(graph.edges.length, 2)
+  assert.deepEqual(graph.missingDependencies, [])
+  assert.deepEqual(graph.duplicateNames, [])
+  assert.deepEqual(graph.cycles, [])
+})
+
+test('reports missing dependencies and ignores Lua comments', () => {
+  const graph = analyzeFiveMResourceGraph([
+    { path: 'resources/shop', manifest: "-- dependency 'commented-out'\ndependency 'inventory'\n" },
+  ])
+  assert.deepEqual(graph.missingDependencies, [{ resource: 'shop', dependency: 'inventory' }])
+  assert.equal(graph.resources[0]?.dependencies.includes('commented-out'), false)
+})
+
+test('detects duplicate resource names and dependency cycles', () => {
+  const graph = analyzeFiveMResourceGraph([
+    { path: 'one/shared', manifest: "dependency 'other'\n" },
+    { path: 'two/shared', manifest: "dependency 'other'\n" },
+    { path: 'other', manifest: "dependency 'shared'\n" },
+  ])
+  assert.deepEqual(graph.duplicateNames, ['shared'])
+  assert.equal(graph.cycles.length, 1)
+  assert.ok(graph.cycles[0]?.includes('other'))
+})
+
+test('caps the number of analyzed resources', () => {
+  const graph = analyzeFiveMResourceGraph([
+    { path: 'a', manifest: '' },
+    { path: 'b', manifest: '' },
+    { path: 'c', manifest: '' },
+  ], 2)
+  assert.equal(graph.resources.length, 2)
+  assert.equal(graph.capped, true)
+})
