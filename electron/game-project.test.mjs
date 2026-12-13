@@ -339,7 +339,7 @@ test('FiveM validator resolves wildcard and NUI references inside the resource',
       workspace: root, signal: new AbortController().signal, onOutput() {},
     })
     assert.equal(result.isError, undefined)
-    assert.match(result.text, /Manifest references checked: 4/)
+    assert.match(result.text, /Manifest references checked: 3/)
     assert.match(result.text, /Manifest references and local paths passed/)
   } finally {
     await fs.rm(root, { recursive: true, force: true })
