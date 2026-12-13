@@ -107,7 +107,7 @@ export class PluginRuntime {
     if (entry.status === "enabled") return this.snapshot(entry);
     if (entry.activation) {
       await entry.activation;
-      if (entry.status === "failed") throw new Error(entry.error ?? "Plugin activation failed.");
+      if ((entry.status as PluginStatus) === "failed") throw new Error(entry.error ?? "Plugin activation failed.");
       return this.snapshot(entry);
     }
 
@@ -139,7 +139,7 @@ export class PluginRuntime {
     })();
     entry.activation = activation;
     await activation;
-    if (entry.status === "failed") throw new Error(entry.error ?? "Plugin activation failed.");
+    if ((entry.status as PluginStatus) === "failed") throw new Error(entry.error ?? "Plugin activation failed.");
     return this.snapshot(entry);
   }
 
