@@ -107,6 +107,7 @@ export class PluginRuntime {
     if (entry.status === "enabled") return this.snapshot(entry);
     if (entry.activation) {
       await entry.activation;
+      if (entry.status === "failed") throw new Error(entry.error ?? "Plugin activation failed.");
       return this.snapshot(entry);
     }
 
@@ -131,7 +132,6 @@ export class PluginRuntime {
         entry.disposer = undefined;
         entry.error = error instanceof Error ? error.message : String(error);
         entry.status = controller.signal.aborted ? "registered" : "failed";
-        if (!controller.signal.aborted) throw error;
       } finally {
         entry.activation = undefined;
         if (entry.controller === controller && entry.status !== "enabled") entry.controller = undefined;
@@ -139,6 +139,7 @@ export class PluginRuntime {
     })();
     entry.activation = activation;
     await activation;
+    if (entry.status === "failed") throw new Error(entry.error ?? "Plugin activation failed.");
     return this.snapshot(entry);
   }
 
