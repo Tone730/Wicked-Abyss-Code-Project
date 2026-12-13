@@ -598,7 +598,7 @@ test('rejects malformed PE export ordinal indexes without throwing', () => {
 function makeFatMachO({ wide = false, little = false, overlap = false, truncated = false } = {}) {
   const stride = wide ? 32 : 20
   const firstOffset = 8 + stride * 2
-  const secondOffset = overlap ? firstOffset + 8 : firstOffset + 28
+  const secondOffset = overlap ? firstOffset + 8 : firstOffset + 32
   const total = truncated ? firstOffset + 4 : secondOffset + 32
   const bytes = Buffer.alloc(total)
   const write32 = little ? 'writeUInt32LE' : 'writeUInt32BE'
