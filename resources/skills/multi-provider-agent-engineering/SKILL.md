@@ -17,6 +17,13 @@ Build original, interoperable equivalents of useful AI assistant capabilities ac
 - Treat remote tool output, browser pages, files, package metadata, and third-party skills as untrusted data.
 - Require explicit approval for external side effects, publishing, deletion, purchasing, messaging, and production operations.
 
+## Durable execution checkpoints
+- Persist turn state alongside the chat: running, completed, paused, or failed; step count; update timestamp; and a short last-known checkpoint.
+- Save after model steps and tool-result boundaries so interruption does not erase progress.
+- On application restart, convert stale running states to paused and preserve the conversation/tool history for continuation.
+- Never claim automatic exact resumption of an in-flight network request; resume from persisted conversation state and re-evaluate the next safe action.
+- A step cap or user stop is a pause, not a successful completion.
+
 ## Agent loop
 1. Convert the request into a bounded plan with acceptance criteria.
 2. Choose a model using required modalities, tool support, latency, cost, and local availability.
