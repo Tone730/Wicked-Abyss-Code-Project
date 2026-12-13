@@ -189,10 +189,10 @@ export async function consumeCompatibleChatStream(
   const calls = new Map<number, { id: string; name: string; arguments: string }>()
 
   const processFrame = (frame: string) => {
-    const data = frame.split(/\\r?\\n/u)
+    const data = frame.split(/\r?\n/u)
       .filter(line => line.startsWith('data:'))
       .map(line => line.slice(5).trimStart())
-      .join('\\n')
+      .join('\n')
     if (!data || data === '[DONE]') {
       if (data === '[DONE]') stopped = true
       return
@@ -229,9 +229,9 @@ export async function consumeCompatibleChatStream(
       if (done) break
       buffer += decoder.decode(value, { stream: true })
       let boundary: number
-      while ((boundary = buffer.search(/\\r?\\n\\r?\\n/u)) !== -1) {
+      while ((boundary = buffer.search(/\r?\n\r?\n/u)) !== -1) {
         const frame = buffer.slice(0, boundary)
-        const separator = buffer.slice(boundary).match(/^\\r?\\n\\r?\\n/u)?.[0] ?? '\\n\\n'
+        const separator = buffer.slice(boundary).match(/^\r?\n\r?\n/u)?.[0] ?? '\n\n'
         buffer = buffer.slice(boundary + separator.length)
         processFrame(frame)
         if (stopped) break
