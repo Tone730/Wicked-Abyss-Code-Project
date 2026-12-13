@@ -1706,7 +1706,7 @@ const validateGameProject: Tool = {
         const target = await resolveSafeReference(file)
         if (!target) continue
         const info = await fs.promises.stat(target).catch(() => null)
-        if (!info?.isFile() || info.size > 256 * 1024 || !/\\.lua$/i.test(file)) continue
+        if (!info?.isFile() || info.size > 256 * 1024 || !/\.lua$/i.test(file)) continue
         const source = await fs.promises.readFile(target, 'utf8').catch(() => '')
         const report = auditFiveMServerEvents(source)
         if (report.events.length) serverEventReports.push({ file, events: report.events.length, findings: report.findings })
