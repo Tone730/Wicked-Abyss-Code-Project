@@ -41,7 +41,7 @@ async function streamAgentProvider(apiKey: string, req: MessageRequest, signal: 
   if (settings.providerMode === 'anthropic') {
     const credential = getProviderCredential('anthropic')
     if (!credential) throw new ApiError('Connect Anthropic in Settings → Connection.', 'AUTH')
-    return streamAnthropicMessage(credential, req, signal, handlers)
+    return streamAnthropicMessage(credential, { ...req, model: settings.compatibleModel ?? 'claude-sonnet-4-5' }, signal, handlers)
   }
   if (settings.providerMode !== 'openai-compatible') return streamMessage(apiKey, req, signal, handlers)
   const credential = getProviderCredential('openai-compatible')

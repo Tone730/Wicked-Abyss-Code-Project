@@ -99,10 +99,11 @@ interface Target {
   headers: Record<string, string>
   local: boolean
   model?: string
+  nativeAnthropic?: boolean
 }
 
 async function targetFor(apiKey: string, model: string, signal: AbortSignal): Promise<Target> {
-  if (!isLocal(model)) return { url: MESSAGES_URL, headers: { 'x-api-key': apiKey }, local: false }
+  if (!isLocal(model)) return { url: MESSAGES_URL, headers: { 'x-api-key': apiKey }, local: false, nativeAnthropic: true }
   const candidates = [model, ...localModelFallbacks(model)]
   let lastError: unknown
   for (const candidate of candidates) {
@@ -123,6 +124,7 @@ async function targetFor(apiKey: string, model: string, signal: AbortSignal): Pr
 }
 
 function body(req: MessageRequest, target: Target): string {
+  if (target.nativeAnthropic) return JSON.stringify({ model: req.model, stream: true, max_tokens: req.maxTokens, system: req.system, messages: req.messages, ...(req.tools?.length ? { tools: req.tools } : {}) })
   // Local models get no thinking options: llama-server follows the model's own chat template.
   const thinking = target.local ? {} : {
     thinking: { type: req.effort === 'off' ? 'disabled' : 'enabled' },
