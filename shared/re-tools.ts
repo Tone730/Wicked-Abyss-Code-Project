@@ -95,3 +95,69 @@ export function discoverIda(input: IdaDiscoveryInput): IdaDiscoveryResult {
     : ['IDA was not found in IDA_HOME, PATH entries, or the bounded common install locations checked.', 'Set IDA_HOME to the IDA installation directory or add that directory to PATH, then run discovery again.']
   return { installed, home: detectedHome, guiExecutable, batchExecutable, evidence, limitations }
 }
+
+
+export interface ReverseEngineeringToolSpec {
+  id: 'dnspyex' | 'detect-it-easy' | 'x64dbg' | 'system-informer' | 'binary-ninja'
+  label: string
+  envVar: string
+  executableNames: string[]
+}
+
+export interface ReverseEngineeringToolDiscoveryInput {
+  platform: NodeJS.Platform | string
+  roots?: Partial<Record<ReverseEngineeringToolSpec['id'], string>>
+  pathEntries?: string[]
+  commonRoots?: string[]
+  exists: (file: string) => boolean
+}
+
+export interface ReverseEngineeringToolFinding {
+  id: ReverseEngineeringToolSpec['id']
+  label: string
+  installed: boolean
+  installationDirectory: string | null
+  executable: string | null
+  evidence: string[]
+  limitations: string[]
+}
+
+export const REVERSE_ENGINEERING_TOOL_SPECS: ReverseEngineeringToolSpec[] = [
+  { id: 'dnspyex', label: 'dnSpyEx', envVar: 'DNSPYEX_HOME', executableNames: ['dnSpy.exe', 'dnSpy.Console.exe', 'dnSpy'] },
+  { id: 'detect-it-easy', label: 'Detect It Easy', envVar: 'DIE_HOME', executableNames: ['die.exe', 'diec.exe', 'die'] },
+  { id: 'x64dbg', label: 'x64dbg', envVar: 'X64DBG_HOME', executableNames: ['x64dbg.exe', 'x32dbg.exe', 'x64dbg'] },
+  { id: 'system-informer', label: 'System Informer', envVar: 'SYSTEM_INFORMER_HOME', executableNames: ['SystemInformer.exe', 'SystemInformer'] },
+  { id: 'binary-ninja', label: 'Binary Ninja', envVar: 'BINARYNINJA_HOME', executableNames: ['binaryninja.exe', 'binaryninja', 'Binary Ninja.app/Contents/MacOS/binaryninja'] },
+]
+
+/** Bounded, read-only presence checks. Does not execute or validate any discovered binary. */
+export function discoverReverseEngineeringTools(input: ReverseEngineeringToolDiscoveryInput): ReverseEngineeringToolFinding[] {
+  const common = [...new Set((input.commonRoots ?? []).filter(root => typeof root === 'string' && root.trim()).map(root => root.trim()))]
+  const pathRoots = (input.pathEntries ?? []).filter(root => typeof root === 'string' && root.trim()).map(root => root.trim())
+  return REVERSE_ENGINEERING_TOOL_SPECS.map(spec => {
+    const roots = [...new Set([input.roots?.[spec.id], ...common, ...pathRoots]
+      .filter((root): root is string => typeof root === 'string' && root.trim().length > 0)
+      .map(root => root.trim().replace(/[\\\\/]+$/, '')))]
+    let installationDirectory: string | null = null
+    let executable: string | null = null
+    for (const root of roots) {
+      const candidate = spec.executableNames.map(name => name.includes('/') ? `${root}/${name}` : `${root}/${name}`).find(input.exists)
+      if (!candidate) continue
+      installationDirectory = root
+      executable = candidate
+      break
+    }
+    const installed = executable !== null
+    return {
+      id: spec.id,
+      label: spec.label,
+      installed,
+      installationDirectory,
+      executable,
+      evidence: installed ? [`Found ${spec.label} executable at ${executable}`] : [],
+      limitations: installed
+        ? ['Executable presence only: version, signature, license, dependencies, and runtime behavior were not checked.', 'Discovery never launches the executable or opens a sample.']
+        : [`${spec.label} was not found in its configured directory, PATH entries, or bounded common roots.`, `Set ${spec.envVar} to its installation directory to make discovery more reliable.`],
+    }
+  })
+}
