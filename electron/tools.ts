@@ -23,7 +23,7 @@ import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, pars
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
 import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjLod, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, parseMtlTexturePath, inspectTextureImage, transformObjUvs, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 import { auditFiveMManifest, auditFiveMServerEvents, auditFiveMNui, auditRobloxScripts, detectFiveMFrameworks, inspectGameProjectManifest, stripLuaComments } from '../shared/game-project'
-import { analyzeFiveMResourceGraph } from '../shared/fivem-dependencies'
+import { analyzeFiveMResourceGraph } from '../shared/fivem-dependencies'\nimport { auditFiveMServerConfig } from '../shared/fivem-server-config'
 import { analyzeHarToOpenApi } from '../shared/har-openapi'
 import { validateOpenApiDocument } from '../shared/openapi-validation'
 import { analyzeProjectInventory, formatProjectInventory } from '../shared/project-inventory'
@@ -1954,6 +1954,50 @@ const detectFiveMFrameworkTool: Tool = {
   },
 }
 
+const auditFiveMServerConfigTool: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'audit_fivem_server_config',
+    description: 'Audit a local FiveM/RedM server.cfg for duplicate resource starts, missing local resources, unsafe settings, invalid limits/endpoints, duplicate settings, and inline secrets. Secret values are never returned. Read-only; never connects to a server.',
+    input_schema: { type: 'object', properties: { path: { type: 'string', description: 'Path to server.cfg or the server-data folder inside the current workspace.' } }, required: ['path'], additionalProperties: false },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const requested = resolvePath(str(input, 'path'), ctx.workspace)
+    if (!isInside(requested, ctx.workspace)) throw new ToolError('Server configuration audit must stay inside the current workspace.')
+    const stat = await fs.promises.stat(requested).catch(() => null)
+    const config = stat?.isDirectory() ? path.join(requested, 'server.cfg') : requested
+    const real = await fs.promises.realpath(config).catch(() => null)
+    if (!real || !isInside(real, ctx.workspace)) throw new ToolError('server.cfg was not found inside the current workspace.')
+    const info = await fs.promises.stat(real).catch(() => null)
+    if (!info?.isFile() || info.size > 1024 * 1024) throw new ToolError('server.cfg must be a regular file no larger than 1 MiB.')
+    const source = await fs.promises.readFile(real, 'utf8')
+    const resourcesRoot = path.join(path.dirname(real), 'resources')
+    const resourceNames = new Set<string>()
+    const resourcesReal = await fs.promises.realpath(resourcesRoot).catch(() => null)
+    if (resourcesReal && isInside(resourcesReal, ctx.workspace)) {
+      const manifests = await fg(['**/fxmanifest.lua'], { cwd: resourcesRoot, onlyFiles: true, dot: true, ignore: IGNORE, followSymbolicLinks: false, suppressErrors: true, unique: true })
+      for (const relative of manifests.slice(0, 500)) {
+        const manifest = await fs.promises.realpath(path.join(resourcesRoot, relative)).catch(() => null)
+        if (manifest && isInside(manifest, resourcesReal)) resourceNames.add(path.basename(path.dirname(relative)))
+      }
+    }
+    const report = auditFiveMServerConfig(source, resourceNames)
+    const lines = [
+      'Config: ' + real,
+      'Resource start commands: ' + report.resources.length,
+      'Local resource manifests discovered: ' + resourceNames.size + ' (maximum 500)',
+      report.resources.length ? 'Startup order:' : 'No ensure/start resource commands found.',
+      ...report.resources.map(item => '- line ' + item.line + ': ' + item.command + ' ' + item.name),
+      report.execFiles.length ? 'Included configuration files (not recursively evaluated):' : '',
+      ...report.execFiles.map(item => '- line ' + item.line + ': ' + item.path),
+      report.findings.length ? 'Configuration findings (' + report.findings.length + '):\n' + report.findings.map(item => '- [' + item.severity.toUpperCase() + '] line ' + item.line + ' ' + item.rule + ': ' + item.message).join('\n') : 'No heuristic configuration findings.',
+      'Read-only static audit. Secret values are redacted; exec files are listed but not opened, commands are not executed, and no server is contacted.',
+    ]
+    return { text: lines.filter(Boolean).join('\n') }
+  },
+}
+
 const scaffoldGameProject: Tool = {
   kind: 'write',
   schema: {
@@ -3800,7 +3844,7 @@ const inspectProjectInventory: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, auditRobloxProject, auditRobloxRemoteContractsTool, auditFiveMNuiProject, analyzeFiveMResourceGraphTool, detectFiveMFrameworkTool, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, discoverRobloxToolchainTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, captureReToolInventory, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, auditRobloxProject, auditRobloxRemoteContractsTool, auditFiveMNuiProject, analyzeFiveMResourceGraphTool, detectFiveMFrameworkTool, auditFiveMServerConfigTool, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, discoverRobloxToolchainTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, captureReToolInventory, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
