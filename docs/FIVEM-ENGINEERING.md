@@ -34,3 +34,9 @@ Building the CitizenFX source tree is a separate, heavyweight contributor workfl
 4. Validate manifests and referenced paths; test pure logic.
 5. Use only a disposable local server for runtime validation.
 6. Report implemented, statically validated, and runtime-tested capabilities separately.
+
+## Static server-event review
+
+The game-project validator now performs an additional bounded, read-only pass over explicit `.lua` files listed by `server_script` and `server_scripts` in `fxmanifest.lua` (up to 40 files, each capped at 256 KiB). It identifies literal `RegisterNetEvent` and `RegisterServerEvent` registrations and emits human-review prompts when nearby code does not show a recognizable authorization/caller-validation guard. It also highlights nearby economy, inventory, job, weapon, and player-state operations so reviewers can check that client-supplied values are validated and player identity comes from the server-side event source.
+
+This is deliberately heuristic. It does not parse full Lua control flow, follow helper functions, understand framework-specific permission abstractions, or prove an exploit exists. It can miss vulnerabilities and produce false positives. Review the complete handler and its call graph before changing code. The scanner never executes the resource or contacts a server.
