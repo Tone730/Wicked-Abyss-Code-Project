@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
+import { createHash } from 'node:crypto'
 
 export interface NetworkCaseInput {
   id: string
@@ -17,6 +18,11 @@ export interface NetworkCaseInput {
 
 const CASE_ID = /^[a-z0-9][a-z0-9_-]{2,47}$/
 const ROOT_NAME = 'network-investigation-cases'
+const digest = (value: string) => createHash('sha256').update(value, 'utf8').digest('hex')
+const writeIntegrity = async (directory: string, metadata: string, report: string, notes: string) => {
+  const manifest = { algorithm: 'SHA-256', files: { 'case.json': digest(metadata), 'report.md': digest(report), 'notes.jsonl': digest(notes) } }
+  await fs.writeFile(path.join(directory, 'integrity.json'), JSON.stringify(manifest, null, 2) + '\\n', 'utf8')
+}
 
 function inside(target: string, parent: string): boolean {
   const relative = path.relative(parent, target)
@@ -92,6 +98,7 @@ export async function saveNetworkCase(userDataPath: string, input: NetworkCaseIn
     if (!inside(finalDirectory, realRoot)) throw new Error('Network case directory resolves outside app data.')
     await fs.writeFile(path.join(finalDirectory, 'case.json'), JSON.stringify(record, null, 2) + '\n', { encoding: 'utf8', flag: 'wx' })
     await fs.writeFile(path.join(finalDirectory, 'report.md'), report, { encoding: 'utf8', flag: 'wx' })
+    await writeIntegrity(finalDirectory, JSON.stringify(record, null, 2) + '\\n', report, '')
   } catch (error) {
     await fs.rm(directory, { recursive: true, force: true }).catch(() => {})
     throw error
@@ -159,9 +166,12 @@ export async function appendNetworkCaseNote(userDataPath: string, id: string, no
   await fs.appendFile(notesPath, JSON.stringify(entry) + '\\n', { encoding: 'utf8', flag: 'a' })
   const updatedNotes = (record.analystNotes || '') + (record.analystNotes ? '\\n\\n' : '') + '[' + entry.addedAt + '] ' + entry.note
   record.analystNotes = updatedNotes
-  const updatedReport = report.replace(/(## Analyst notes and follow-up\\n\\n)[\\s\\S]*?(\\n\\n## Handling scope)/, '$1' + updatedNotes.replace(/\\$/g, '$$$$') + '$2')
-  await fs.writeFile(path.join(directory, 'case.json'), JSON.stringify(record, null, 2) + '\\n', 'utf8')
+  const updatedReport = report.replace(/(## Analyst notes and follow-up\\n\\n)[\\s\\S]*?(\\n\\n## Handling scope)/, (_match, before, after) => before + updatedNotes + after)
+  const metadataText = JSON.stringify(record, null, 2) + '\\n'
+  const allNotes = await fs.readFile(notesPath, 'utf8')
+  await fs.writeFile(path.join(directory, 'case.json'), metadataText, 'utf8')
   await fs.writeFile(path.join(directory, 'report.md'), updatedReport, 'utf8')
+  await writeIntegrity(directory, metadataText, updatedReport, allNotes)
   return { id, addedAt: entry.addedAt, analystNotes: updatedNotes, report: updatedReport }
 }
 
@@ -178,17 +188,27 @@ export async function verifyNetworkCase(userDataPath: string, id: string) {
     if (typeof entry?.addedAt !== 'string' || typeof entry?.note !== 'string') throw new Error('Case note log contains an invalid entry.')
     parsedNotes++
   }
-  const diskRecord = JSON.parse(metadataText)
-  const reportHasRecord = report.includes('# ' + diskRecord.title) && report.includes(diskRecord.id)
-  return {
-    id, valid: reportHasRecord && diskRecord.id === record.id,
-    checks: [
-      { name: 'Case metadata JSON', valid: true },
-      { name: 'Report matches case identity', valid: reportHasRecord },
-      { name: 'Append-only analyst note log', valid: true, entries: parsedNotes },
-      { name: 'Original capture source', valid: false, detail: 'Not stored in the case package; source-file hash is provenance only and cannot be rechecked unless the original file is separately available.' },
-    ],
-  }
+  const manifestPath = path.join(directory, 'integrity.json')
+  const manifestText = await fs.readFile(manifestPath, 'utf8').catch(error => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return ''
+    throw error
+  })
+  const manifest = manifestText ? JSON.parse(manifestText) : null
+  const hashes = manifest?.algorithm === 'SHA-256' ? manifest.files : null
+  const metadataValid = Boolean(hashes && hashes['case.json'] === digest(metadataText))
+  const reportValid = Boolean(hashes && hashes['report.md'] === digest(report))
+  const notesValid = Boolean(hashes && hashes['notes.jsonl'] === digest(notes))
+  const legacy = !manifestText
+  const identityValid = report.includes('# ' + record.title) && report.includes(record.id) && record.id === id
+  const checks = [
+    { name: 'Case metadata SHA-256', valid: legacy ? false : metadataValid, detail: legacy ? 'Legacy case predates integrity manifests.' : undefined },
+    { name: 'Report SHA-256', valid: legacy ? false : reportValid },
+    { name: 'Analyst note log SHA-256', valid: legacy ? false : notesValid },
+    { name: 'Report matches case identity', valid: identityValid },
+    { name: 'Append-only analyst note log', valid: true, entries: parsedNotes },
+    { name: 'Original capture source', valid: false, detail: 'Not stored in the case package; source-file hash is provenance only and cannot be rechecked unless the original file is separately available.' },
+  ]
+  return { id, valid: !legacy && metadataValid && reportValid && notesValid && identityValid, checks }
 }
 
 export async function exportNetworkCasePackage(userDataPath: string, id: string) {
