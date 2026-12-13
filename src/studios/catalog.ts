@@ -81,11 +81,12 @@ export const STUDIOS: StudioDefinition[] = [
       'API Anything website-operation discovery through MCP',
       'Reverse API Engineer browser-traffic to typed-client workflow',
       'Native offline HAR-to-OpenAPI 3.0.3 draft generation with credential/body redaction',
+      'Offline OpenAPI 3.0/3.1 structural validation before SDK generation',
       'HAR/mitmproxy capture curation guidance',
       'OpenAPI client and server generation workflow',
       'Authenticated loopback MCP-to-REST bridge guidance',
     ],
-    launchPrompt: 'Open API Engineering. For an authorized local HAR capture, run har_to_openapi to create a conservative OpenAPI 3.0.3 draft without replaying requests or exporting credentials/body samples; review and complete schemas before use. Then load api-anything for website operation discovery and reverse-api-engineer for typed client generation from authorized browser traffic. Load traffic-to-openapi when a HAR/mitmproxy capture needs a curated spec, openapi-client-generation for SDK generation, and mcp-openapi-bridge when another local app needs REST/OpenAPI access to MCP tools. Read docs/API-ENGINEERING.md for the full pipeline. Treat captures as secrets, redact credentials, inspect generated code/specs before execution, begin with read-only operations, and require explicit approval for writes. The bundled skills are guidance only: do not claim optional CLIs are installed or bridges are running until detected and verified. Never use a production VPS.',
+    launchPrompt: 'Open API Engineering. Run validate_openapi_json against a reviewed JSON specification before SDK generation; it checks document structure without resolving external references or contacting servers. For an authorized local HAR capture, run har_to_openapi to create a conservative OpenAPI 3.0.3 draft without replaying requests or exporting credentials/body samples; review and complete schemas before use. Then load api-anything for website operation discovery and reverse-api-engineer for typed client generation from authorized browser traffic. Load traffic-to-openapi when a HAR/mitmproxy capture needs a curated spec, openapi-client-generation for SDK generation, and mcp-openapi-bridge when another local app needs REST/OpenAPI access to MCP tools. Read docs/API-ENGINEERING.md for the full pipeline. Treat captures as secrets, redact credentials, inspect generated code/specs before execution, begin with read-only operations, and require explicit approval for writes. The bundled skills are guidance only: do not claim optional CLIs are installed or bridges are running until detected and verified. Never use a production VPS.',
   },
 ]
 

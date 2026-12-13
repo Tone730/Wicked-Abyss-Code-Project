@@ -56,3 +56,10 @@ test('API Engineering advertises native offline HAR conversion with explicit red
   assert.match(studio.launchPrompt, /har_to_openapi/)
   assert.match(studio.launchPrompt, /without replaying requests/)
 })
+
+test('API Engineering advertises offline OpenAPI structural validation', () => {
+  const studio = STUDIOS.find(item => item.id === 'api-engineering')
+  assert.ok(studio)
+  assert.match(studio.capabilities.join(' '), /OpenAPI 3.0\/3.1 structural validation/)
+  assert.match(studio.launchPrompt, /validate_openapi_json/)
+})

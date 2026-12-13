@@ -24,6 +24,7 @@ import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
 import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjLod, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, parseMtlTexturePath, inspectTextureImage, transformObjUvs, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
 import { inspectGameProjectManifest } from '../shared/game-project'
 import { analyzeHarToOpenApi } from '../shared/har-openapi'
+import { validateOpenApiDocument } from '../shared/openapi-validation'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -3237,8 +3238,42 @@ const harToOpenApi: Tool = {
   },
 }
 
+
+const validateOpenApi: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'validate_openapi_json',
+    description: 'Validate an OpenAPI 3.0/3.1 JSON document structurally without network access. Checks version, metadata, paths, operation IDs, required path parameters, and responses. Does not resolve external references or contact API servers.',
+    input_schema: { type: 'object', properties: { spec_path: { type: 'string', description: 'Path to an OpenAPI JSON file inside the current workspace.' } }, required: ['spec_path'], additionalProperties: false },
+  },
+  paths: (input, workspace) => [resolvePath(str(input, 'spec_path'), workspace)],
+  async run(input, ctx) {
+    const file = resolvePath(str(input, 'spec_path'), ctx.workspace)
+    if (!isInside(file, ctx.workspace)) throw new ToolError('OpenAPI spec must stay inside the current workspace.')
+    const workspaceReal = await fs.promises.realpath(ctx.workspace)
+    const fileReal = await fs.promises.realpath(file)
+    if (!isInside(fileReal, workspaceReal)) throw new ToolError('OpenAPI spec resolves outside the workspace.')
+    const stat = await fs.promises.stat(fileReal)
+    if (!stat.isFile() || stat.size > 5 * 1024 * 1024) throw new ToolError('OpenAPI JSON must be a regular file no larger than 5 MiB.')
+    let parsed: unknown
+    try { parsed = JSON.parse(await fs.promises.readFile(fileReal, 'utf8')) }
+    catch { throw new ToolError('OpenAPI spec is not valid JSON.') }
+    const report = validateOpenApiDocument(parsed)
+    return { text: [
+      'OpenAPI structural validation: ' + (report.valid ? 'PASS' : 'FAIL'),
+      'Version: ' + (report.version ?? 'missing or invalid'),
+      'Paths: ' + report.paths,
+      'Operations: ' + report.operations,
+      'Errors: ' + report.diagnostics.filter(item => item.severity === 'error').length,
+      'Warnings: ' + report.diagnostics.filter(item => item.severity === 'warning').length,
+      ...report.diagnostics.map(item => item.severity.toUpperCase() + ' ' + item.location + ': ' + item.message),
+      'Scope: local structural checks only; external references, schemas, auth flows, and live server behavior are not resolved or tested.',
+    ].join('\\n') }
+  },
+}
+
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi,
+  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
