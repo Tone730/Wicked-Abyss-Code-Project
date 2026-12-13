@@ -178,8 +178,8 @@ test('surfaces only provider-supplied HTTPS URL citations in the final answer', 
   const result = await consumeXaiResponsesStream(streamOf(body))
   const answer = result.content.find(block => block.type === 'text')?.text ?? ''
   assert.match(answer, /The answer\\.\\n\\nSources/u)
-  assert.match(answer, /\\[Official docs\\]\\(https:\\/\\/docs\\.example\\.com\\/page\\)/u)
-  assert.match(answer, /news\\.example\\.com\\/story\\?q=a%28b%29/u)
+  assert.ok(answer.includes('[Official docs](https://docs.example.com/page)'))
+  assert.ok(answer.includes('https://news.example.com/story?q=a%28b%29'))
   assert.doesNotMatch(answer, /javascript:/u)
   assert.doesNotMatch(answer, /Duplicate/u)
 })
