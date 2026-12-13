@@ -21,6 +21,7 @@ import * as chats from './chats'
 import { startTaskProgress, advanceTaskProgress, finishTaskProgress } from '../shared/agent-progress'
 import { ApiError, streamAnthropicMessage, streamMessage, type MessageRequest, type MessageResult, type StreamHandlers, type WireMessage } from './deepseek'
 import { streamCompatibleChat } from './provider-compat'
+import { streamGemini } from './gemini-provider'
 import { getProviderCredential } from './provider-credentials'
 import { tr } from './i18n'
 import { isLocal } from './local'
@@ -38,6 +39,12 @@ type Emit = (event: AgentEvent) => void
 
 async function streamAgentProvider(apiKey: string, req: MessageRequest, signal: AbortSignal, handlers: StreamHandlers = {}): Promise<MessageResult> {
   const settings = getSettings()
+  if (settings.providerMode === 'gemini') {
+    const credential = getProviderCredential('gemini')
+    if (!credential) throw new ApiError('Connect Gemini in Settings → Connection.', 'AUTH')
+    let textStarted = false
+    return streamGemini({ apiKey: credential, signal, request: { model: settings.geminiModel ?? 'gemini-2.5-flash', system: req.system, messages: req.messages, tools: req.tools, maxTokens: req.maxTokens }, onTextDelta(delta) { if (!textStarted) { textStarted = true; handlers.onBlockStart?.(0, { type: 'text', text: '' }) } handlers.onDelta?.(0, delta) } })
+  }
   if (settings.providerMode === 'anthropic') {
     const credential = getProviderCredential('anthropic')
     if (!credential) throw new ApiError('Connect Anthropic in Settings → Connection.', 'AUTH')
