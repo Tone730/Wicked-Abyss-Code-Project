@@ -174,7 +174,9 @@ test('surfaces only provider-supplied HTTPS URL citations in the final answer', 
       }],
       usage: { input_tokens: 2, output_tokens: 3 },
     },
-  })}\n\n`
+  })}
+
+`
   const result = await consumeXaiResponsesStream(streamOf(body))
   const answer = result.content.find(block => block.type === 'text')?.text ?? ''
   assert.match(answer, /The answer\\.\\n\\nSources/u)
@@ -188,7 +190,9 @@ test('does not add a sources section when the response has no URL citation annot
   const body = `data: ${JSON.stringify({
     type: 'response.completed',
     response: { output: [{ type: 'message', content: [{ type: 'output_text', text: 'Plain answer.' }] }] },
-  })}\n\n`
+  })}
+
+`
   const result = await consumeXaiResponsesStream(streamOf(body))
   assert.equal(result.content.find(block => block.type === 'text')?.text, 'Plain answer.')
 })
