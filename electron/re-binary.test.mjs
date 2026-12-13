@@ -82,6 +82,36 @@ function makeElf64WithDynamicMetadata() {
   return bytes
 }
 
+function makeElf64WithExtendedSectionNumbering() {
+  const bytes = Buffer.alloc(512)
+  bytes.set([0x7f, 0x45, 0x4c, 0x46, 2, 1, 1])
+  bytes.writeUInt16LE(1, 16)
+  bytes.writeUInt16LE(62, 18)
+  bytes.writeUInt32LE(1, 20)
+  bytes.writeBigUInt64LE(128n, 40)
+  bytes.writeUInt16LE(64, 52)
+  bytes.writeUInt16LE(64, 58)
+  bytes.writeUInt16LE(0, 60) // e_shnum: extended value is in section header zero.
+  bytes.writeUInt16LE(0xffff, 62) // e_shstrndx: extended value is in sh_link.
+  // Section header zero carries the real section count and string-table index.
+  bytes.writeBigUInt64LE(2n, 128 + 32) // sh_size
+  bytes.writeUInt32LE(1, 128 + 40) // sh_link
+  const names = Buffer.from('\\0.shstrtab\\0')
+  names.copy(bytes, 320)
+  const section = 128 + 64
+  bytes.writeUInt32LE(1, section) // sh_name
+  bytes.writeUInt32LE(3, section + 4) // SHT_STRTAB
+  bytes.writeBigUInt64LE(320n, section + 24)
+  bytes.writeBigUInt64LE(BigInt(names.length), section + 32)
+  return bytes
+}
+
+test('resolves ELF extended section count and section-name string-table index', () => {
+  const report = inspectElfMetadata(makeElf64WithExtendedSectionNumbering())
+  assert.deepEqual(report.sections, ['.shstrtab'])
+  assert.deepEqual(report.issues, [])
+})
+
 test('extracts ELF DT_NEEDED, SONAME, RPATH, and RUNPATH metadata', () => {
   const report = inspectElfMetadata(makeElf64WithDynamicMetadata())
   assert.deepEqual(report.dependencies, ['libexample.so'])
