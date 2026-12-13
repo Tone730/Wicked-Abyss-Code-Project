@@ -40,6 +40,7 @@ const expected = [
   'traffic-to-openapi',
   'openapi-client-generation',
   'mcp-openapi-bridge',
+  'universal-reconstruction',
 ]
 
 test('bundled specialist skills exist, have valid frontmatter, and contain actionable workflows', () => {
@@ -95,4 +96,12 @@ test('API engineering skills cover the complete capture-to-client and protocol-b
   const docs = fs.readFileSync(path.join(process.cwd(), 'docs', 'API-ENGINEERING.md'), 'utf8')
   assert.match(docs, /Integration status/)
   assert.match(docs, /Dedicated native API Engineering UI.*Not implemented yet/)
+})
+
+test('universal reconstruction skill uses evidence-based, authorized workflows across artifact types', () => {
+  const skill = fs.readFileSync(path.join(root, 'universal-reconstruction', 'SKILL.md'), 'utf8')
+  assert.match(skill, /evidence inventory/i)
+  assert.match(skill, /clean-room/i)
+  assert.match(skill, /parity report/i)
+  assert.match(skill, /Do not bypass DRM/i)
 })
