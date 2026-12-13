@@ -230,3 +230,11 @@ Keep capability labels aligned with shipped code and passing tests; do not descr
 - `parseMtlTexturePath` extracts filenames from common Wavefront map options (`-o`, `-s`, `-t`, `-mm`, `-bm`, and related flags) and retains the authored directive value.
 - `inspect_game_mesh_materials` now resolves texture references relative to the MTL file, reports found/missing files, and skips references that resolve outside the workspace.
 - This validates file presence only; it does not decode image formats, inspect dimensions/color space, repair UVs, or guarantee game-engine compatibility.
+
+
+### Network investigation case management — implemented in feature branch
+- Saved case reports can be reopened from the Network Traffic Studio.
+- Analysts can append timestamped notes without replacing earlier notes.
+- SHA-256 manifests cover the saved case JSON, Markdown report, and appended-note log; verification detects file changes relative to the manifest. This is an integrity check, not a signed or adversary-proof chain of custody.
+- Export produces a JSON package containing case metadata, report, and appended notes. Original PCAP/PCAPNG bytes and packet payloads are deliberately excluded; original-source hash is provenance only and cannot be revalidated unless the source file is separately available.
+- Automated tests cover persistence, append, verification, tampering, path validation, and package export.
