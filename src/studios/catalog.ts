@@ -71,8 +71,8 @@ export const STUDIOS: StudioDefinition[] = [
     status: 'foundation',
     capabilities: ['MCP connectors', 'Skills and plugins', 'Integration permissions'],
     launchPrompt: 'Open the Wicked AI Plugin & Integration Center. Inspect the existing plugin, MCP, and skills management code. Summarize the integrations and permission controls that are genuinely implemented, identify any security or usability gaps, and make one small tested improvement. Never expose stored credentials or weaken approval controls.',
-  },,
-{
+  },
+  {
     id: 'api-engineering',
     name: 'API Engineering',
     description: 'Discover website APIs, generate typed clients, curate OpenAPI specifications, and bridge MCP and REST tools.',
