@@ -2978,7 +2978,12 @@ const saveNetworkInvestigationCase: Tool = {
       analyst_notes: { type: 'string', description: 'Analyst observations, hypotheses, and follow-up tasks.' },
     }, required: ['id', 'title', 'source_file_name', 'packet_count', 'summary'], additionalProperties: false },
   },
-  paths: (input, ws) => [resolvePath(NETWORK_CASE_ROOT, ws), path.resolve(resolvePath(NETWORK_CASE_ROOT, ws), str(input, 'id'))],
+  paths: (input, ws) => {
+    const id = str(input, 'id')
+    if (!NETWORK_CASE_ID.test(id)) throw new ToolError('Case id must be 3–48 lowercase letters, numbers, hyphens, or underscores.')
+    const root = resolvePath(NETWORK_CASE_ROOT, ws)
+    return [root, path.resolve(root, id)]
+  },
   async run(input, ctx) {
     const id = str(input, 'id')
     if (!NETWORK_CASE_ID.test(id)) throw new ToolError('Case id must be 3–48 lowercase letters, numbers, hyphens, or underscores.')
