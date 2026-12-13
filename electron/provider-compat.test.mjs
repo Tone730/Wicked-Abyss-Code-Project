@@ -25,7 +25,7 @@ test('provider-neutral messages map text, images, assistant tool calls and tool 
   assert.equal(request.messages[0]?.role, 'system')
   assert.equal(request.messages[1]?.role, 'user')
   assert.match(JSON.stringify(request.messages[1]), /data:image\/png;base64,aGVsbG8=/)
-  assert.equal((request.messages[2] as any).tool_calls[0].function.arguments, '{"path":"src"}')
+  assert.equal(request.messages[2].tool_calls[0].function.arguments, '{"path":"src"}')
   assert.deepEqual(request.messages[3], { role: 'tool', tool_call_id: 'call-1', content: 'Found files' })
   assert.equal(request.tools?.[0]?.type, 'function')
 })
