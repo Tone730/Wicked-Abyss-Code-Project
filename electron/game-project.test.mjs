@@ -386,6 +386,20 @@ end)
   assert.equal(second.length, 0)
 })
 
+test('FiveM event audit ignores security markers inside Lua strings', () => {
+  const report = auditFiveMServerEvents(`
+RegisterNetEvent('shop:string-noise')
+AddEventHandler('shop:string-noise', function(price)
+  Player.Functions.AddMoney('cash', price)
+  print("IsPlayerAceAllowed cooldown rate_limit")
+  print([[HasPermission GetGameTimer isAdmin]])
+end)
+`)
+  assert.ok(report.findings.some(item => item.message.includes('permission or caller-validation guard')))
+  assert.ok(report.findings.some(item => item.message.includes('cooldown or rate-limit')))
+  assert.ok(report.findings.some(item => item.message.includes('economy, inventory')))
+})
+
 test('FiveM server event review recognizes obvious authorization guards and ignores comments', () => {
   const report = auditFiveMServerEvents(`
 -- RegisterNetEvent('comment:fake')

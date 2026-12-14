@@ -287,11 +287,12 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
         }
       }
       const context = lines.slice(index, Math.min(lines.length, index + 35, nextRegistration)).join('\n')
+      const contextCode = maskLuaStrings(context)
       // FiveM's global event source is only reliable until the handler yields.
       // Flag later source reads; a captured local (for example playerSource)
       // is the expected safe pattern across Wait/await boundaries.
       const yieldPoint = /\b(?:Citizen\s*\.\s*)?Wait\s*\([^)]*\)|\bawait\b/i.exec(context)
-      if (yieldPoint && /\bsource\b/i.test(context.slice(yieldPoint.index + yieldPoint[0].length))) {
+      if (yieldPoint && /\bsource\b/i.test(contextCode.slice(yieldPoint.index + yieldPoint[0].length))) {
         findings.push({
           severity: 'review',
           event: name,
@@ -299,7 +300,7 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
           message: 'The handler appears to read the global source after Wait/await; capture source into a local before yielding, then use the captured player ID.',
         })
       }
-      const hasGuard = /\b(IsPlayerAceAllowed|HasPermission|hasPermission|getGroup|IsPlayerBanned|isAdmin|isModerator|isWhitelisted)\b|(?:source|src)\s*==?\s*(?:0|nil)|\bassert\s*\(/i.test(context)
+      const hasGuard = /\b(IsPlayerAceAllowed|HasPermission|hasPermission|getGroup|IsPlayerBanned|isAdmin|isModerator|isWhitelisted)\b|(?:source|src)\s*==?\s*(?:0|nil)|\bassert\s*\(/i.test(contextCode)
       if (!hasGuard) {
         findings.push({
           severity: 'review',
@@ -308,7 +309,7 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
           message: 'No obvious permission or caller-validation guard appears near this remote event registration; verify authorization inside the server-side handler.',
         })
       }
-      if (/\b(AddMoney|RemoveMoney|AddItem|RemoveItem|SetJob|GiveWeapon|RemoveWeapon|Bank|Withdraw|Deposit|SetPlayerData)\b/i.test(context)) {
+      if (/\b(AddMoney|RemoveMoney|AddItem|RemoveItem|SetJob|GiveWeapon|RemoveWeapon|Bank|Withdraw|Deposit|SetPlayerData)\b/i.test(contextCode)) {
         findings.push({
           severity: 'review',
           event: name,
@@ -316,9 +317,9 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
           message: 'This event context appears to touch economy, inventory, job, weapon, or player state; validate all client-supplied values and derive identity from the server-side source.',
         })
       }
-      const mutatesSensitiveState = /\b(AddMoney|RemoveMoney|AddItem|RemoveItem|SetJob|GiveWeapon|RemoveWeapon|Bank|Withdraw|Deposit|SetPlayerData|SaveResourceFile|ExecuteCommand)\b/i.test(context)
-      const acceptsNumericInput = /\b(?:amount|price|count|quantity|qty|value|cost)\b/i.test(context)
-      const validatesNumericInput = /\btonumber\s*\(|math\.(?:clamp|floor|ceil|min|max)\s*\(|type\s*\([^)]*(?:amount|price|count|quantity|qty|value|cost)[^)]*\)\s*==\s*['"]number['"]/i.test(context)
+      const mutatesSensitiveState = /\b(AddMoney|RemoveMoney|AddItem|RemoveItem|SetJob|GiveWeapon|RemoveWeapon|Bank|Withdraw|Deposit|SetPlayerData|SaveResourceFile|ExecuteCommand)\b/i.test(contextCode)
+      const acceptsNumericInput = /\b(?:amount|price|count|quantity|qty|value|cost)\b/i.test(contextCode)
+      const validatesNumericInput = /\btonumber\s*\(|math\.(?:clamp|floor|ceil|min|max)\s*\(|type\s*\([^)]*(?:amount|price|count|quantity|qty|value|cost)[^)]*\)\s*==\s*['"]number['"]/i.test(contextCode)
       if (mutatesSensitiveState && acceptsNumericInput && !validatesNumericInput) {
         findings.push({
           severity: 'review',
@@ -327,7 +328,7 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
           message: 'Sensitive event logic references a client-supplied amount, price, count, quantity, or value without an obvious numeric conversion and range check; reject NaN, negative, fractional, and out-of-policy values.',
         })
       }
-      const hasRateLimit = /\b(?:cooldown|rate[_-]?limit|GetGameTimer\s*\(|os\.time\s*\(|last[_A-Za-z]*Action)\b/i.test(context)
+      const hasRateLimit = /\b(?:cooldown|rate[_-]?limit|GetGameTimer\s*\(|os\.time\s*\(|last[_A-Za-z]*Action)\b/i.test(contextCode)
       if (mutatesSensitiveState && !hasRateLimit) {
         findings.push({
           severity: 'review',
