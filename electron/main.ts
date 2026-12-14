@@ -7,6 +7,7 @@ import { closeMcp } from './mcp'
 import { attachBrowser, browserGo, browserNavigate, browserOpenExternal, browserState, destroyBrowser, hideBrowser, showBrowser } from './browser'
 import * as chats from './chats'
 import { ApiError, listModels } from './deepseek'
+import { fetchCliHubRegistry } from './cli-anything'
 import { tr } from './i18n'
 import { libraryRoot } from './library'
 import { downloadLocalModel, installLocalRuntime, localDiagnostics, stopLocal } from './local'
@@ -659,6 +660,9 @@ function registerIpc(): void {
     // The capture remains active until TShark emits its close event.
     return { running: isCaptureRunning() }
   })
+
+  // CLI-Hub: fixed upstream registry, read-only metadata only.
+  handle('cli-hub:list', () => fetchCliHubRegistry())
 
   // misc
   handle('prompt:quick', () => quickPrompt().text)

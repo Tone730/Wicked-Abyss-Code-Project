@@ -24,6 +24,9 @@ function listen<T>(channel: string, cb: (payload: T) => void): () => void {
 }
 
 const api = {
+  cliHub: {
+    list: () => invoke<import('../shared/cli-anything').CliHubEntry[]>('cli-hub:list'),
+  },
   netcapture: {
     listInterfaces: () => invoke<{ id: string; name: string }[]>('netcapture:list'),
     status: () => invoke<{ running: boolean }>('netcapture:status'),
