@@ -505,7 +505,7 @@ const globTool: Tool = {
   paths: (input, ws) => [resolvePath(str(input, 'path', false) || '.', ws)],
   async run(input, ctx) {
     const cwd = resolvePath(str(input, 'path', false) || '.', ctx.workspace)
-    const files = await fg(str(input, 'pattern'), { cwd, ignore: IGNORE, dot: true, onlyFiles: true, stats: true, suppressErrors: true })
+    const files = await fg(str(input, 'pattern'), { cwd, ignore: IGNORE, dot: true, onlyFiles: true, stats: true, suppressErrors: true, followSymbolicLinks: false })
     files.sort((a, b) => (b.stats?.mtimeMs ?? 0) - (a.stats?.mtimeMs ?? 0))
     const shown = files.slice(0, 200).map(f => f.path)
     const more = files.length > 200 ? `\n${moreText(files.length - 200)}` : ''
@@ -542,7 +542,7 @@ const grepTool: Tool = {
     if (!stat) throw new ToolError(tr(`No existe: ${target}`, `Not found: ${target}`))
     const base = stat.isDirectory() ? target : path.dirname(target)
     const files = stat.isDirectory()
-      ? await fg(str(input, 'glob', false) || '**/*', { cwd: target, ignore: IGNORE, dot: true, onlyFiles: true, suppressErrors: true })
+      ? await fg(str(input, 'glob', false) || '**/*', { cwd: target, ignore: IGNORE, dot: true, onlyFiles: true, suppressErrors: true, followSymbolicLinks: false })
       : [path.basename(target)]
     const matches: string[] = []
     let scanned = 0
