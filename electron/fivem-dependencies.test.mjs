@@ -105,3 +105,22 @@ test('ignores dependency and provider text inside Lua long-bracket strings', () 
     { from: 'app', to: 'core', dependency: 'core-legacy' },
   ])
 })
+
+test('does not interpret directive-looking text inside ordinary Lua strings', () => {
+  const graph = analyzeFiveMResourceGraph([
+    {
+      path: 'resources/core',
+      manifest: [
+        'description "documentation says dependency \'ghost\'"',
+        'description "also provide \'ghost-alias\'"',
+        'description "dependencies { \'ghost-library\' }"',
+        "provide('core-api')",
+      ].join(String.fromCharCode(10)),
+    },
+    { path: 'resources/app', manifest: "dependency('core-api')" },
+  ])
+  assert.deepEqual(graph.resources.find(resource => resource.name === 'core')?.provides, ['core-api'])
+  assert.deepEqual(graph.resources.find(resource => resource.name === 'core')?.dependencies, [])
+  assert.deepEqual(graph.missingDependencies, [])
+  assert.deepEqual(graph.edges, [{ from: 'app', to: 'core', dependency: 'core-api' }])
+})

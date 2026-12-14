@@ -29,6 +29,43 @@ const resourceName = (value: string) => value.replace(/\\/g, '/').split('/').fil
  * Short quoted strings remain intact because manifest directives use them
  * for their literal dependency and provider names.
  */
+type ManifestToken = { kind: 'identifier' | 'string' | 'symbol'; value: string }
+
+/** Tokenize the small Lua manifest grammar needed for dependency declarations. */
+function tokenizeManifest(source: string): ManifestToken[] {
+  const tokens: ManifestToken[] = []
+  for (let index = 0; index < source.length;) {
+    const char = source[index]!
+    if (/\\s/.test(char)) { index++; continue }
+    if (char === "'" || char === '"') {
+      const quote = char
+      let value = ''
+      index++
+      while (index < source.length && source[index] !== quote) {
+        if (source[index] === '\\\\' && index + 1 < source.length) {
+          value += source[index + 1]!
+          index += 2
+        } else {
+          value += source[index]!
+          index++
+        }
+      }
+      if (source[index] === quote) index++
+      tokens.push({ kind: 'string', value })
+      continue
+    }
+    if (/[A-Za-z_]/.test(char)) {
+      const start = index++
+      while (index < source.length && /[A-Za-z0-9_]/.test(source[index]!)) index++
+      tokens.push({ kind: 'identifier', value: source.slice(start, index) })
+      continue
+    }
+    tokens.push({ kind: 'symbol', value: char })
+    index++
+  }
+  return tokens
+}
+
 function maskLuaLongBracketStrings(source: string): string {
   const chars = source.split('')
   let quote: "'" | '"' | null = null
@@ -69,11 +106,27 @@ export function analyzeFiveMResourceGraph(
     const code = maskLuaLongBracketStrings(stripLuaComments(input.manifest))
     const dependencies = new Set<string>()
     const provides = new Set<string>()
-    for (const match of code.matchAll(/\bdependency\s*\(?\s*(['"])([^'"]+)\1\s*\)?/gi)) dependencies.add(match[2]!)
-    for (const match of code.matchAll(/\bdependencies\s*\{([^}]*)\}/gi)) {
-      for (const item of match[1]!.matchAll(/(['"])([^'"]+)\1/g)) dependencies.add(item[2]!)
+    const tokens = tokenizeManifest(code)
+    for (let index = 0; index < tokens.length; index++) {
+      const token = tokens[index]!
+      if (token.kind !== 'identifier') continue
+      const target = token.value.toLowerCase()
+      if (target !== 'dependency' && target !== 'dependencies' && target !== 'provide') continue
+      let valueIndex = index + 1
+      if (tokens[valueIndex]?.value === '(') valueIndex++
+      if (target === 'dependencies') {
+        if (tokens[valueIndex]?.value !== '{') continue
+        for (valueIndex++; valueIndex < tokens.length && tokens[valueIndex]?.value !== '}'; valueIndex++) {
+          const item = tokens[valueIndex]!
+          if (item.kind === 'string' && item.value.length > 0) dependencies.add(item.value)
+        }
+        continue
+      }
+      const value = tokens[valueIndex]
+      if (value?.kind !== 'string' || value.value.length === 0) continue
+      if (target === 'dependency') dependencies.add(value.value)
+      else provides.add(value.value)
     }
-    for (const match of code.matchAll(/\bprovide\s*\(?\s*(['"])([^'"]+)\1\s*\)?/gi)) provides.add(match[2]!)
     return {
       name: resourceName(input.path),
       path: input.path.replace(/\\/g, '/'),
