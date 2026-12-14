@@ -7,7 +7,10 @@ export function reviewerReadRequiresApproval(workspace: string, requestedPaths: 
     const workspaceReal = fs.realpathSync.native(workspace)
     return requestedPaths.some(requestedPath => {
       try {
-        return !isPathInside(requestedPath, workspaceReal)
+        // Reviewer reads must name an existing target; path-boundary intentionally
+        // supports missing leaf paths for safe write checks, which is too permissive here.
+        const requestedReal = fs.realpathSync.native(requestedPath)
+        return !isPathInside(requestedReal, workspaceReal)
       } catch {
         // Missing, inaccessible, or otherwise unresolvable paths fail closed.
         return true
