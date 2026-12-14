@@ -451,6 +451,35 @@ end)
   assert.ok(report.findings.some(item => item.rule === 'roblox.remote.rate-limit'))
 })
 
+test('Roblox remote audit keeps validation evidence inside each handler', () => {
+  const report = auditRobloxScripts(`
+Remote.OnServerEvent:Connect(function(player, amount)
+  Coins.Value += amount
+end)
+
+OtherRemote.OnServerEvent:Connect(function(player, amount)
+  if typeof(amount) ~= 'number' or amount < 0 or amount > 500 then return end
+  local now = os.clock()
+  if cooldowns[player] and now - cooldowns[player] < 1 then return end
+  cooldowns[player] = now
+  Coins.Value += amount
+end)
+`)
+  const firstHandlerValidation = report.findings.find(item =>
+    item.rule === 'roblox.remote.validation' && item.line === 2)
+  assert.ok(firstHandlerValidation, 'first handler should not borrow validation from the second handler')
+  assert.ok(report.findings.some(item =>
+    item.rule === 'roblox.remote.numeric-bounds' && item.line === 2))
+  assert.ok(report.findings.some(item =>
+    item.rule === 'roblox.remote.rate-limit' && item.line === 2))
+  assert.ok(!report.findings.some(item =>
+    item.rule === 'roblox.remote.validation' && item.line === 6))
+  assert.ok(!report.findings.some(item =>
+    item.rule === 'roblox.remote.numeric-bounds' && item.line === 6))
+  assert.ok(!report.findings.some(item =>
+    item.rule === 'roblox.remote.rate-limit' && item.line === 6))
+})
+
 test('Roblox remote audit recognizes numeric bounds and per-player cooldown patterns', () => {
   const report = auditRobloxScripts(`
 Remote.OnServerEvent:Connect(function(player, amount)
