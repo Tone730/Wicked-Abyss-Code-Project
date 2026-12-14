@@ -582,6 +582,48 @@ end
     'a later unrelated function return must not count as the handler response')
 })
 
+
+test('Roblox RemoteFunction response audit tracks nested Luau control-flow blocks', () => {
+  const nestedBranch = auditRobloxScripts(`
+Remote.OnServerInvoke = function(player)
+  if player then
+    for index = 1, 3 do
+      while index > 0 do
+        return true
+      end
+    end
+  end
+end
+`)
+  assert.ok(!nestedBranch.findings.some(item => item.rule === 'roblox.remote-function.response'),
+    'a handler-level return inside nested if/for/while blocks should count')
+
+  const repeatBranch = auditRobloxScripts(`
+Remote.OnServerInvoke = function(player)
+  repeat
+    if not player then return false end
+  until player
+end
+`)
+  assert.ok(!repeatBranch.findings.some(item => item.rule === 'roblox.remote-function.response'),
+    'a handler-level return inside repeat/until and if blocks should count')
+
+  const nestedOnly = auditRobloxScripts(`
+Remote.OnServerInvoke = function(player)
+  local helper = function()
+    if player then
+      for index = 1, 3 do
+        return true
+      end
+    end
+  end
+  helper()
+end
+`)
+  assert.ok(nestedOnly.findings.some(item => item.rule === 'roblox.remote-function.response'),
+    'returns inside nested helper control flow must not count as the handler response')
+})
+
 test('Roblox Luau audit recognizes multiline remote handler declarations', () => {
   const report = auditRobloxScripts(`
 Remote.OnServerEvent
