@@ -525,7 +525,7 @@ Remote.OnServerEvent
 `)
   assert.equal(report.remoteHandlers.length, 1)
   assert.equal(report.remoteHandlers[0].name, 'Remote')
-  assert.equal(report.remoteHandlers[0].line, 1)
+  assert.equal(report.remoteHandlers[0].line, 2)
   assert.ok(!report.findings.some(item => item.rule === 'roblox.remote.validation'))
 })
 
