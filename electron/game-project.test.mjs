@@ -543,6 +543,22 @@ ui_page 'html/index.html'
   assert.ok(report.findings.some(item => item.rule === 'fivem.nui.strict-mode'))
 })
 
+test('FiveM NUI callback response checks do not leak into the next callback', () => {
+  const report = auditFiveMNui(`
+RegisterNUICallback('missingReply', function(data, cb)
+  SaveProfile(data)
+end)
+RegisterNUICallback('hasReply', function(data, cb)
+  cb({ ok = true })
+end)
+`, 'client.lua')
+  assert.deepEqual(report.callbacks.map(item => [item.name, item.responds]), [
+    ['missingReply', false],
+    ['hasReply', true],
+  ])
+  assert.equal(report.findings.filter(item => item.rule === 'fivem.nui.callback-response').length, 1)
+})
+
 test('FiveM NUI audit finds unmatched browser bridge endpoints', () => {
   const report = auditFiveMNui("RegisterNUICallback('loadProfile', function(data, cb) cb({ ok = true }) end)\\nfetch('https://${GetParentResourceName()}/loadInventory', { method: 'POST' })", 'html/app.js', `
 fx_version 'cerulean'

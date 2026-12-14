@@ -360,7 +360,15 @@ export function auditFiveMNui(source: string, file?: string, manifest = ''): Fiv
     const line = lines[index]!
     const callback = line.match(/\bRegisterNUICallback\s*\(\s*(['"])([^'"]+)\1/i)
     if (callback) {
-      const context = lines.slice(index, Math.min(lines.length, index + 45)).join('\n')
+      // A later callback's cb(...) must not satisfy this callback's response check.
+      let nextCallback = lines.length
+      for (let cursor = index + 1; cursor < Math.min(lines.length, index + 45); cursor++) {
+        if (/\bRegisterNUICallback\s*\(\s*(['"])[^'"]+\1/i.test(lines[cursor]!)) {
+          nextCallback = cursor
+          break
+        }
+      }
+      const context = lines.slice(index, Math.min(lines.length, index + 45, nextCallback)).join('\n')
       const responds = /\bcb\s*\(/.test(context)
       callbacks.push({ name: callback[2]!, line: index + 1, responds })
       if (!responds) add(index + 1, 'fivem.nui.callback-response', 'NUI callback has no obvious cb(...) response nearby; every callback path should reply to avoid a stalled browser request.')
