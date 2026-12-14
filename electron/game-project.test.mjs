@@ -349,6 +349,26 @@ end)
   assert.ok(!safe.findings.some(item => item.message.includes('global source after Wait/await')))
 })
 
+test('FiveM server event review keeps authorization evidence inside each registration', () => {
+  const report = auditFiveMServerEvents(`
+RegisterNetEvent('shop:unguarded')
+AddEventHandler('shop:unguarded', function(price)
+  Player.Functions.RemoveMoney('cash', price)
+end)
+
+RegisterNetEvent('admin:guarded')
+AddEventHandler('admin:guarded', function()
+  if not IsPlayerAceAllowed(source, 'admin') then return end
+  print('authorized')
+end)
+`)
+  const first = report.findings.filter(item => item.event === 'shop:unguarded')
+  const second = report.findings.filter(item => item.event === 'admin:guarded')
+  assert.ok(first.some(item => item.message.includes('permission or caller-validation guard')))
+  assert.ok(first.some(item => item.message.includes('cooldown or rate-limit')))
+  assert.equal(second.length, 0)
+})
+
 test('FiveM server event review recognizes obvious authorization guards and ignores comments', () => {
   const report = auditFiveMServerEvents(`
 -- RegisterNetEvent('comment:fake')

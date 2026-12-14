@@ -209,7 +209,16 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
     for (const match of line.matchAll(registration)) {
       const name = match[3]!
       events.push({ name, line: index + 1, registration: match[1]! })
-      const context = lines.slice(index, Math.min(lines.length, index + 35)).join('\n')
+      // Keep this event's evidence separate from the next registration so a
+      // later guarded event cannot hide an unguarded earlier handler.
+      let nextRegistration = lines.length
+      for (let cursor = index + 1; cursor < Math.min(lines.length, index + 35); cursor++) {
+        if (registration.test(lines[cursor]!)) {
+          nextRegistration = cursor
+          break
+        }
+      }
+      const context = lines.slice(index, Math.min(lines.length, index + 35, nextRegistration)).join('\\n')
       // FiveM's global event source is only reliable until the handler yields.
       // Flag later source reads; a captured local (for example playerSource)
       // is the expected safe pattern across Wait/await boundaries.
@@ -222,7 +231,7 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
           message: 'The handler appears to read the global source after Wait/await; capture source into a local before yielding, then use the captured player ID.',
         })
       }
-      const hasGuard = /\b(IsPlayerAceAllowed|IsPlayerAceAllowed|HasPermission|hasPermission|getGroup|IsPlayerBanned|isAdmin|isModerator|isWhitelisted|IsPlayerAceAllowed)\b|(?:source|src)\s*==?\s*(?:0|nil)|\bassert\s*\(/i.test(context)
+      const hasGuard = /\b(IsPlayerAceAllowed|HasPermission|hasPermission|getGroup|IsPlayerBanned|isAdmin|isModerator|isWhitelisted)\b|(?:source|src)\s*==?\s*(?:0|nil)|\bassert\s*\(/i.test(context)
       if (!hasGuard) {
         findings.push({
           severity: 'review',
