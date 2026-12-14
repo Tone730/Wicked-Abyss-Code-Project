@@ -8,6 +8,7 @@ import type { ToolSchema } from './deepseek'
 import { tr } from './i18n'
 import { expandHome } from './paths'
 import { isPathInside } from './path-boundary'
+import { readGameProjectManifest } from './game-project-manifest'
 import { openInBrowser, browserRead, browserEval, browserClick, browserConsole } from './browser'
 import { findUi, readUi } from './library'
 import { readWebKit } from './webkit'
@@ -1595,7 +1596,7 @@ const inspectGameProject: Tool = {
     const has = (name: string) => names.has(name)
     const engines: string[] = []
     if (has('fxmanifest.lua') || has('__resource.lua')) {
-      const manifest = has('fxmanifest.lua') ? await fs.promises.readFile(path.join(root, 'fxmanifest.lua'), 'utf8') : ''
+      const manifest = has('fxmanifest.lua') ? await readGameProjectManifest(root) : ''
       engines.push(/game\s*['"]rdr3['"]|rdr3_warning/i.test(manifest) ? 'RedM / Red Dead Redemption 2' : 'FiveM / GTA V')
     }
     if (has('default.project.json') || files.some(file => /\.rbxlx?$/i.test(file)) || files.some(file => /\.server\.lua$|\.client\.lua$/.test(file))) engines.push('Roblox / Luau (verify Rojo mapping)')
