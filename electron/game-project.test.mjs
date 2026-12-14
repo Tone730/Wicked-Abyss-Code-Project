@@ -606,7 +606,7 @@ end)
   assert.ok(report.findings.some(item => item.rule === 'roblox.remote.item-validation'))
 })
 
-test('Roblox remote audit accepts server-side item catalog validation', () => {
+test('Roblox remote audit does not treat a DataStore write as item catalog validation', () => {\n  const report = auditRobloxScripts(`\nRemote.OnServerEvent:Connect(function(player, itemId)\n  local itemName = itemId\n  Purchase(itemName)\n  store:UpdateAsync(player.UserId, function(old) return itemName end)\nend)\n`)\n  assert.ok(report.findings.some(item => item.rule === 'roblox.remote.item-validation'))\n})\n\ntest('Roblox remote audit accepts server-side item catalog validation', () => {
   const report = auditRobloxScripts(`
 Remote.OnServerEvent:Connect(function(player, itemId)
   local item = ServerItems:FindFirstChild(itemId)

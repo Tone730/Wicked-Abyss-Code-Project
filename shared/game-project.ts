@@ -446,7 +446,7 @@ export function auditRobloxScripts(source: string, file?: string): RobloxScriptA
       }
       const handlesClientItem = /\b(?:itemId|itemName|toolName|assetId|productId|weaponName)\b/i.test(context) &&
         /\b(?:Purchase|Reward|AddItem|RemoveItem|GiveTool|Clone|SetAsync|UpdateAsync)\b/i.test(context)
-      const checksItemAgainstServerData = /\b(?:FindFirstChild|FindFirstChildOfClass|GetChildren|GetDescendants|GetAsync|UpdateAsync|IsDescendantOf)\s*\(|\b(?:allowedItems|itemCatalog|shopItems|serverItems|whitelist)\s*\[/i.test(context)
+      const checksItemAgainstServerData = /\b(?:FindFirstChild|FindFirstChildOfClass|GetChildren|GetDescendants|IsDescendantOf)\s*\(|\b(?:allowedItems|itemCatalog|shopItems|serverItems|whitelist)\s*\[/i.test(context)
       if (handlesClientItem && !checksItemAgainstServerData) {
         add(index + 1, 'roblox.remote.item-validation', 'Remote handler appears to accept a client-selected item or product for a sensitive action without an obvious server-side catalog/existence check; resolve identifiers against server-owned data and enforce allowed quantities/prices.')
       }
