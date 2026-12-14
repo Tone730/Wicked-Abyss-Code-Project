@@ -832,13 +832,9 @@ test('FiveM framework detection tool scans bounded local files without execution
 
 test('detects Qbox and QBCore from independent resource evidence', () => {
   const report = detectFiveMFrameworks([
-    { path: 'resources/[core]/qbx_core/fxmanifest.lua', source: \`name 'qbx_core'
-dependency 'qbx_core'
-\` },
-    { path: 'resources/[jobs]/job/client.lua', source: \`local player = exports.qbx_core:GetPlayerData()
-\` },
-    { path: 'resources/[legacy]/qb-core/fxmanifest.lua', source: \`dependency 'qb-core'
-\` },
+    { path: 'resources/[core]/qbx_core/fxmanifest.lua', source: "name 'qbx_core'\ndependency 'qbx_core'\n" },
+    { path: 'resources/[jobs]/job/client.lua', source: "local player = exports.qbx_core:GetPlayerData()\n" },
+    { path: 'resources/[legacy]/qb-core/fxmanifest.lua', source: "dependency 'qb-core'\n" },
   ])
   assert.deepEqual(report.map(item => item.framework), ['Qbox', 'QBCore'])
   assert.equal(report.find(item => item.framework === 'Qbox').confidence, 'high')
