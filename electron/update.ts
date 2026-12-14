@@ -51,7 +51,7 @@ export async function checkForUpdate(): Promise<UpdateStatus> {
     behind: remote.length > 0 && local.length > 0 && remote !== local,
     local: local.slice(0, 7),
     remote: remote.slice(0, 7),
-    message: (data.commit?.message ?? '').split('\\n')[0] ?? '',
+    message: firstCommitMessageLine(data.commit?.message ?? ''),
   }
 }
 

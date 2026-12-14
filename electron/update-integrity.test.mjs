@@ -59,7 +59,7 @@ test('rejects empty response bodies', async () => {
 
 test('parses build metadata with a UTF-8 BOM', async () => {
   const { parseBuildCommit } = await import('./update-integrity.ts')
-  assert.equal(parseBuildCommit('\\uFEFF{"commit":"abc123"}'), 'abc123')
+  assert.equal(parseBuildCommit(String.fromCharCode(0xfeff) + '{"commit":"abc123"}'), 'abc123')
 })
 
 test('parses build metadata without a BOM and fails closed on invalid JSON', async () => {
@@ -70,7 +70,7 @@ test('parses build metadata without a BOM and fails closed on invalid JSON', asy
 
 test('extracts the first commit message line', async () => {
   const { firstCommitMessageLine } = await import('./update-integrity.ts')
-  assert.equal(firstCommitMessageLine('Fix updater\\nMore detail\\n'), 'Fix updater')
+  assert.equal(firstCommitMessageLine(['Fix updater', 'More detail', ''].join('\n')), 'Fix updater')
 })
 
 test('accepts Windows installer asset filenames and rejects malformed names', async () => {
