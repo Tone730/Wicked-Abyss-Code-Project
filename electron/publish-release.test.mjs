@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import test from 'node:test'
 
-const script = fs.readFileSync(new URL('./publish-release.ps1', import.meta.url), 'utf8')
+const script = fs.readFileSync(new URL('../scripts/publish-release.ps1', import.meta.url), 'utf8')
 
 test('release script defaults to a local build and gates remote publishing', () => {
   assert.match(script, /\[switch\]\$Publish/)
