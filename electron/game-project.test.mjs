@@ -316,6 +316,19 @@ end)
 })
 
 
+test('FiveM event audit does not treat local names as sensitive mutation calls', () => {
+  const report = auditFiveMServerEvents(`
+RegisterNetEvent('shop:helper')
+AddEventHandler('shop:helper', function()
+  local AddMoney = 'not a function'
+  local RemoveItem = false
+  print(AddMoney, RemoveItem)
+end)
+`)
+  assert.ok(!report.findings.some(item => item.message.includes('economy, inventory')))
+  assert.ok(!report.findings.some(item => item.message.includes('cooldown or rate-limit')))
+})
+
 test('FiveM event review flags unchecked numeric inputs and missing cooldowns on state changes', () => {
   const report = auditFiveMServerEvents(`
 RegisterNetEvent('shop:buy')

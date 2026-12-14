@@ -309,7 +309,7 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
           message: 'No obvious permission or caller-validation guard appears near this remote event registration; verify authorization inside the server-side handler.',
         })
       }
-      if (/\b(AddMoney|RemoveMoney|AddItem|RemoveItem|SetJob|GiveWeapon|RemoveWeapon|Bank|Withdraw|Deposit|SetPlayerData)\b/i.test(contextCode)) {
+      if (/\b(?:AddMoney|RemoveMoney|AddItem|RemoveItem|SetJob|GiveWeapon|RemoveWeapon|Bank|Withdraw|Deposit|SetPlayerData)\s*\(/i.test(contextCode)) {
         findings.push({
           severity: 'review',
           event: name,
@@ -317,7 +317,7 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
           message: 'This event context appears to touch economy, inventory, job, weapon, or player state; validate all client-supplied values and derive identity from the server-side source.',
         })
       }
-      const mutatesSensitiveState = /\b(AddMoney|RemoveMoney|AddItem|RemoveItem|SetJob|GiveWeapon|RemoveWeapon|Bank|Withdraw|Deposit|SetPlayerData|SaveResourceFile|ExecuteCommand)\b/i.test(contextCode)
+      const mutatesSensitiveState = /\b(?:AddMoney|RemoveMoney|AddItem|RemoveItem|SetJob|GiveWeapon|RemoveWeapon|Bank|Withdraw|Deposit|SetPlayerData|SaveResourceFile|ExecuteCommand)\s*\(/i.test(contextCode)
       const acceptsNumericInput = /\b(?:amount|price|count|quantity|qty|value|cost)\b/i.test(contextCode)
       const validatesNumericInput = /\btonumber\s*\(|math\.(?:clamp|floor|ceil|min|max)\s*\(|type\s*\([^)]*(?:amount|price|count|quantity|qty|value|cost)[^)]*\)\s*==\s*['"]number['"]/i.test(contextCode)
       if (mutatesSensitiveState && acceptsNumericInput && !validatesNumericInput) {
