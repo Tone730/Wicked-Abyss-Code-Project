@@ -140,6 +140,11 @@ export function isInside(target: string, root: string): boolean {
   return isPathInside(target, root)
 }
 
+function isLexicallyInside(target: string, root: string): boolean {
+  const relative = path.relative(path.resolve(root), path.resolve(target))
+  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative))
+}
+
 function truncate(text: string, limit = MAX_RESULT_CHARS): string {
   if (text.length <= limit) return text
   const head = Math.floor(limit * 0.3)
@@ -2758,7 +2763,7 @@ const createReCase: Tool = {
     if (!title || title.length > 240) throw new ToolError('Case title must contain 1–240 characters.')
     if (!summary || summary.length > 8000) throw new ToolError('Case summary must contain 1–8,000 characters.')
     const source = resolvePath(str(input, 'source_path'), ctx.workspace)
-    if (!isInside(source, ctx.workspace)) throw new ToolError('Source file must be inside the workspace.')
+    if (!isLexicallyInside(source, ctx.workspace)) throw new ToolError('Source file must be inside the workspace.')
     const workspaceReal = await fs.promises.realpath(ctx.workspace)
     const sourceReal = await fs.promises.realpath(source).catch(() => null)
     if (!sourceReal || !isInside(sourceReal, workspaceReal)) throw new ToolError('Source file must resolve to a regular file inside the workspace; external symlink targets are not allowed.')
