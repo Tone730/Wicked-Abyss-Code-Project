@@ -291,7 +291,7 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
       // FiveM's global event source is only reliable until the handler yields.
       // Flag later source reads; a captured local (for example playerSource)
       // is the expected safe pattern across Wait/await boundaries.
-      const yieldPoint = /\b(?:Citizen\s*\.\s*)?Wait\s*\([^)]*\)|\bawait\b/i.exec(context)
+      const yieldPoint = /\b(?:Citizen\s*\.\s*)?Wait\s*\([^)]*\)|\bawait\b/i.exec(contextCode)
       if (yieldPoint && /\bsource\b/i.test(contextCode.slice(yieldPoint.index + yieldPoint[0].length))) {
         findings.push({
           severity: 'review',
