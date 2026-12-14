@@ -463,6 +463,21 @@ if helper then print('not a permission check') end`,
   }
 })
 
+
+test('FiveM authorization audit does not borrow a nearby helper permission guard', () => {
+  const report = auditFiveMServerEvents(`
+RegisterNetEvent('shop:unguarded')
+local function unrelatedPermissionCheck()
+  if not IsPlayerAceAllowed(source, 'admin') then return end
+end
+AddEventHandler('shop:unguarded', function(price)
+  Player.Functions.RemoveMoney('cash', price)
+end)
+`)
+  assert.ok(report.findings.some(item => item.event === 'shop:unguarded' &&
+    item.message.includes('permission or caller-validation guard')))
+})
+
 test('FiveM authorization audit accepts invoked permission checks in conditional guards', () => {
   const report = auditFiveMServerEvents(`
 RegisterNetEvent('admin:guarded')

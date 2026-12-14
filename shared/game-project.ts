@@ -288,6 +288,11 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
       }
       const context = lines.slice(index, Math.min(lines.length, index + 35, nextRegistration)).join('\n')
       const contextCode = maskLuaStrings(context)
+      // When an explicit AddEventHandler callback exists, do not borrow
+      // authorization evidence from helper declarations between registration
+      // and the actual callback.
+      const handlerStart = contextCode.search(/\bAddEventHandler\s*\(/)
+      const eventEvidence = handlerStart >= 0 ? contextCode.slice(handlerStart) : contextCode
       // FiveM's global event source is only reliable until the handler yields.
       // Flag later source reads; a captured local (for example playerSource)
       // is the expected safe pattern across Wait/await boundaries.
@@ -303,9 +308,9 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
       // A permission helper's name is not proof of authorization. Require a
       // call inside an if/elseif condition, an explicit server-console/source
       // comparison in a condition, or an assertion that can stop execution.
-      const permissionGuard = /\b(?:if|elseif)\s+not\s+(?:IsPlayerAceAllowed|HasPermission|hasPermission|getGroup|IsPlayerBanned|isAdmin|isModerator|isWhitelisted)\s*\([^)]*\)\s+then\s*[\s\S]{0,120}?\breturn\b[\s\S]{0,40}?\bend\b/i.test(contextCode)
-      const callerGuard = /\b(?:if|elseif)\s+(?:source|src)\s*~=\s*0\s+then\s*[\s\S]{0,120}?\breturn\b[\s\S]{0,40}?\bend\b/i.test(contextCode)
-      const assertionGuard = /\bassert\s*\(\s*(?:IsPlayerAceAllowed|HasPermission|hasPermission|isAdmin|isModerator|isWhitelisted)\s*\(/i.test(contextCode)
+      const permissionGuard = /\b(?:if|elseif)\s+not\s+(?:IsPlayerAceAllowed|HasPermission|hasPermission|getGroup|IsPlayerBanned|isAdmin|isModerator|isWhitelisted)\s*\([^)]*\)\s+then\s*[\s\S]{0,120}?\breturn\b[\s\S]{0,40}?\bend\b/i.test(eventEvidence)
+      const callerGuard = /\b(?:if|elseif)\s+(?:source|src)\s*~=\s*0\s+then\s*[\s\S]{0,120}?\breturn\b[\s\S]{0,40}?\bend\b/i.test(eventEvidence)
+      const assertionGuard = /\bassert\s*\(\s*(?:IsPlayerAceAllowed|HasPermission|hasPermission|isAdmin|isModerator|isWhitelisted)\s*\(/i.test(eventEvidence)
       const hasGuard = permissionGuard || callerGuard || assertionGuard
       if (!hasGuard) {
         findings.push({
