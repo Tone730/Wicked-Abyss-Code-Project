@@ -4,7 +4,7 @@
 #   pnpm release -- -SkipBuild           use an existing local installer
 #   pnpm release -- -Publish -ConfirmDistributionRights
 #                                        publish the exact approved main-branch commit/tag
-#   pnpm release -- -Publish -IncludeModel
+#   pnpm release -- -Publish -ConfirmDistributionRights -IncludeModel
 #                                        explicitly include separately stored model parts
 #
 # Publishing requires a clean main branch, an existing matching Git tag/release,
