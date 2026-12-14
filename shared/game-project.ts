@@ -339,7 +339,7 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
       const cooldownTable = '(?:cooldown|rateLimit|rate_limit|lastAction|last[A-Za-z]*Action)'
       const playerKey = '(?:source|src|playerSource)'
       const hasPlayerCooldown = new RegExp('\\b' + cooldownTable + '\\s*\\[\\s*' + playerKey + '\\s*\\]', 'i').test(contextCode)
-      const hasClock = /\b(?:GetGameTimer|os\.time)\s*\(/i.test(contextCode)
+      const hasClock = new RegExp('(?:GetGameTimer|os\\.time)\\s*\\(', 'i').test(contextCode)
       const hasCooldownDenial = new RegExp(
         '\\bif\\b[\\s\\S]{0,240}\\b' + cooldownTable + '\\s*\\[\\s*' + playerKey +
         '\\s*\\][\\s\\S]{0,240}(?:<|<=)[\\s\\S]{0,100}\\breturn\\b',
