@@ -218,7 +218,7 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
           break
         }
       }
-      const context = lines.slice(index, Math.min(lines.length, index + 35, nextRegistration)).join('\\n')
+      const context = lines.slice(index, Math.min(lines.length, index + 35, nextRegistration)).join('\n')
       // FiveM's global event source is only reliable until the handler yields.
       // Flag later source reads; a captured local (for example playerSource)
       // is the expected safe pattern across Wait/await boundaries.
