@@ -2919,7 +2919,7 @@ const verifyReCaseSource: Tool = {
       throw new ToolError('Case metadata is missing a valid source path or SHA-256 provenance hash.')
     }
     const source = resolvePath(record.source.path, ctx.workspace)
-    if (!isInside(source, ctx.workspace)) throw new ToolError('Recorded source path escapes the workspace.')
+    if (!isLexicallyInside(source, ctx.workspace)) throw new ToolError('Recorded source path escapes the workspace.')
     const workspaceReal = await fs.promises.realpath(ctx.workspace)
     const sourceReal = await fs.promises.realpath(source).catch(() => null)
     if (!sourceReal || !isInside(sourceReal, workspaceReal)) throw new ToolError('Recorded source must resolve inside the workspace; external symlink targets are not allowed.')
@@ -3001,7 +3001,7 @@ const inspectBinaryHeaderTool: Tool = {
   paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
   async run(input, ctx) {
     const file = resolvePath(str(input, 'path'), ctx.workspace)
-    if (!isInside(file, ctx.workspace)) throw new ToolError('Binary inspection requires a file inside the workspace.')
+    if (!isLexicallyInside(file, ctx.workspace)) throw new ToolError('Binary inspection requires a file inside the workspace.')
     const workspaceReal = await fs.promises.realpath(ctx.workspace)
     const fileReal = await fs.promises.realpath(file).catch(() => null)
     if (!fileReal || !isInside(fileReal, workspaceReal)) throw new ToolError('Binary inspection rejects external symlink targets.')
@@ -3127,7 +3127,7 @@ const inspectBinaryStringsTool: Tool = {
   paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
   async run(input, ctx) {
     const file = resolvePath(str(input, 'path'), ctx.workspace)
-    if (!isInside(file, ctx.workspace)) throw new ToolError('String extraction requires a file inside the workspace.')
+    if (!isLexicallyInside(file, ctx.workspace)) throw new ToolError('String extraction requires a file inside the workspace.')
     const workspaceReal = await fs.promises.realpath(ctx.workspace)
     const fileReal = await fs.promises.realpath(file).catch(() => null)
     if (!fileReal || !isInside(fileReal, workspaceReal)) throw new ToolError('String extraction requires a file that resolves inside the workspace; external symlink targets are not allowed.')
@@ -3174,7 +3174,7 @@ const buildReconstructionDossier: Tool = {
   paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
   async run(input, ctx) {
     const file = resolvePath(str(input, 'path'), ctx.workspace)
-    if (!isInside(file, ctx.workspace)) throw new ToolError('Reconstruction analysis requires a file inside the workspace.')
+    if (!isLexicallyInside(file, ctx.workspace)) throw new ToolError('Reconstruction analysis requires a file inside the workspace.')
     const workspaceReal = await fs.promises.realpath(ctx.workspace)
     const fileReal = await fs.promises.realpath(file).catch(() => null)
     if (!fileReal || !isInside(fileReal, workspaceReal)) throw new ToolError('Reconstruction analysis rejects external symlink targets.')
