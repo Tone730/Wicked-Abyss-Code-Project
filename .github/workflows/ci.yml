@@ -97,6 +97,9 @@ jobs:
       - name: Run durable agent progress tests
         run: pnpm test:agent-progress
 
+      - name: Run canonical workspace path boundary tests
+        run: pnpm test:path-boundary
+
       - name: Run reverse-engineering case workflow tests
         run: pnpm test:re-case
       - name: Run persistent network investigation case tests

@@ -7,6 +7,7 @@ import fg from 'fast-glob'
 import type { ToolSchema } from './deepseek'
 import { tr } from './i18n'
 import { expandHome } from './paths'
+import { isPathInside } from './path-boundary'
 import { openInBrowser, browserRead, browserEval, browserClick, browserConsole } from './browser'
 import { findUi, readUi } from './library'
 import { readWebKit } from './webkit'
@@ -136,8 +137,7 @@ export function resolvePath(p: string, workspace: string): string {
 }
 
 export function isInside(target: string, root: string): boolean {
-  const rel = path.relative(path.resolve(root), path.resolve(target))
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
+  return isPathInside(target, root)
 }
 
 function truncate(text: string, limit = MAX_RESULT_CHARS): string {
