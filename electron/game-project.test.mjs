@@ -534,7 +534,6 @@ end)
 test('Roblox RemoteFunction audit flags a missing obvious response but accepts return statements', () => {
   const missing = auditRobloxScripts(`
 Remote.OnServerInvoke = function(player, item)
-  if not player then return end
   processItem(item)
 end
 `)
