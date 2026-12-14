@@ -44,7 +44,7 @@ export function analyzeRobloxRemoteContracts(files: RobloxRemoteSourceFile[]): R
       const line = lines[i]!
       for (const [variable, name] of aliases) {
         for (const operation of operations) {
-          const operationPattern = new RegExp('\\\\b' + variable + '\\\\s*[:.]\\\\s*' + operation + '\\\\b')
+          const operationPattern = new RegExp('\\b' + variable + '\\s*[:.]\\s*' + operation + '\\b')
           if (operationPattern.test(line)) {
             ensure(name).operations.push({ file: file.path, line: i + 1, operation })
           }
