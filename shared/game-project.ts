@@ -438,6 +438,23 @@ export function auditRobloxScripts(source: string, file?: string): RobloxScriptA
       if (mutatesSensitiveState && acceptsNumericInput && !hasNumericBounds) {
         add(index + 1, 'roblox.remote.numeric-bounds', 'Sensitive remote logic references a numeric value but has no obvious range bound; reject NaN, negative, fractional, and out-of-policy values before applying rewards or state changes.')
       }
+      const handlesClientItem = /\b(?:itemId|itemName|toolName|assetId|productId|weaponName)\b/i.test(context) &&
+        /\b(?:Purchase|Reward|AddItem|RemoveItem|GiveTool|Clone|SetAsync|UpdateAsync)\b/i.test(context)
+      const checksItemAgainstServerData = /\b(?:FindFirstChild|FindFirstChildOfClass|GetChildren|GetDescendants|GetAsync|UpdateAsync|IsDescendantOf)\s*\(|\b(?:allowedItems|itemCatalog|shopItems|serverItems|whitelist)\s*\[/i.test(context)
+      if (handlesClientItem && !checksItemAgainstServerData) {
+        add(index + 1, 'roblox.remote.item-validation', 'Remote handler appears to accept a client-selected item or product for a sensitive action without an obvious server-side catalog/existence check; resolve identifiers against server-owned data and enforce allowed quantities/prices.')
+      }
+      const handlesTargetOwnership = /\b(?:targetUserId|ownerUserId|userId|targetPlayer|owner|character|tool)\b/i.test(context) &&
+        /\b(?:Purchase|Reward|AddItem|RemoveItem|GiveTool|TakeDamage|Teleport|SetAsync|UpdateAsync|Destroy|Parent)\b/i.test(context)
+      const checksOwnership = /\b(?:player\.UserId|GetPlayerFromCharacter|IsDescendantOf|GetAttribute\s*\(\s*['"]Owner|Owner\.Value|ownerUserId\s*==|targetUserId\s*==|\bCanAccess\s*\(|\bIsOwner\s*\()/i.test(context)
+      if (handlesTargetOwnership && !checksOwnership) {
+        add(index + 1, 'roblox.remote.ownership', 'Remote handler appears to mutate or target another player-owned object without an obvious server-side ownership/permission check; derive identity from the invoking player and verify ownership on the server.')
+      }
+      const datastoreWrites = (context.match(/\b(?:SetAsync|UpdateAsync|IncrementAsync|RemoveAsync)\s*\(/gi) ?? []).length
+      const writesInsideLoop = /\b(?:for\b[\s\S]{0,500}\bdo|while\b[\s\S]{0,500}\bdo)\s*[\s\S]{0,500}\b(?:SetAsync|UpdateAsync|IncrementAsync|RemoveAsync)\s*\(/i.test(context)
+      if (datastoreWrites > 1 || writesInsideLoop) {
+        add(index + 1, 'roblox.remote.datastore-abuse', 'Remote handler may perform repeated DataStore writes in one request or a loop; coalesce writes, enforce per-player limits, and respect request budgets.')
+      }
       const hasRateLimit = /cooldown|rate.?limit|lastRequest|lastAction|os\.clock|tick\s*\(|time\s*\(/i.test(context)
       if (mutatesSensitiveState && !hasRateLimit) {
         add(index + 1, 'roblox.remote.rate-limit', 'Sensitive remote handler has no obvious per-player cooldown or rate-limit marker nearby; review spam, replay, and duplicate-action protections.')
