@@ -77,7 +77,7 @@ test('ignores remote API text inside quoted and long-bracket Lua strings', () =>
         'remote:FireServer()',
         ']]',
         'remote:FireServer()',
-      ].join('\\n'),
+      ].join('\n'),
     },
   ])
   const item = result.find(x => x.name === 'PurchaseItem')
