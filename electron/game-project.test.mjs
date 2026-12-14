@@ -568,55 +568,55 @@ end)
 })
 
 test('Roblox remote audit flags client-selected items without server catalog validation', () => {
-  const report = auditRobloxScripts(\`
+  const report = auditRobloxScripts(`
 Remote.OnServerEvent:Connect(function(player, itemId)
   local itemName = itemId
   Purchase(itemName)
   store:SetAsync(player.UserId, itemName)
 end)
-\`)
+`)
   assert.ok(report.findings.some(item => item.rule === 'roblox.remote.item-validation'))
 })
 
 test('Roblox remote audit accepts server-side item catalog validation', () => {
-  const report = auditRobloxScripts(\`
+  const report = auditRobloxScripts(`
 Remote.OnServerEvent:Connect(function(player, itemId)
   local item = ServerItems:FindFirstChild(itemId)
   if not item then return end
   Purchase(item)
 end)
-\`)
+`)
   assert.ok(!report.findings.some(item => item.rule === 'roblox.remote.item-validation'))
 })
 
 test('Roblox remote audit flags target ownership operations without a server ownership check', () => {
-  const report = auditRobloxScripts(\`
+  const report = auditRobloxScripts(`
 Remote.OnServerEvent:Connect(function(player, targetUserId, tool)
   local owner = targetUserId
   tool:Destroy()
 end)
-\`)
+`)
   assert.ok(report.findings.some(item => item.rule === 'roblox.remote.ownership'))
 })
 
 test('Roblox remote audit accepts explicit invoking-player ownership checks', () => {
-  const report = auditRobloxScripts(\`
+  const report = auditRobloxScripts(`
 Remote.OnServerEvent:Connect(function(player, tool)
   if tool:GetAttribute('Owner') ~= player.UserId then return end
   tool:Destroy()
 end)
-\`)
+`)
   assert.ok(!report.findings.some(item => item.rule === 'roblox.remote.ownership'))
 })
 
 test('Roblox remote audit flags repeated DataStore writes inside loops', () => {
-  const report = auditRobloxScripts(\`
+  const report = auditRobloxScripts(`
 Remote.OnServerEvent:Connect(function(player, amount)
   for index = 1, 10 do
     store:SetAsync(player.UserId, amount)
   end
 end)
-\`)
+`)
   assert.ok(report.findings.some(item => item.rule === 'roblox.remote.datastore-abuse'))
 })
 
