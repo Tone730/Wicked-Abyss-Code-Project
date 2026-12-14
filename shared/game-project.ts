@@ -522,7 +522,7 @@ export function detectFiveMFrameworks(files: Array<{ path: string; source?: stri
     {
       framework: 'Qbox',
       dependency: 'qbx_core',
-      strong: [/exports\s*(?:\.\s*qbx_core|\[\s*['"]qbx_core['"]\s*\])\s*:/i, /\bqbx_core\s*:\s*(?:GetCoreObject|GetPlayer)\b/i],
+      strong: [/exports\s*(?:\.\s*qbx_core|\[\s*['"]qbx_core['"]\s*\])\s*:\s*(?:GetCoreObject|GetPlayer|GetPlayerData)\b/i, /\bqbx_core\s*:\s*(?:GetCoreObject|GetPlayer|GetPlayerData)\b/i],
       markers: [/\bqbx_core\b/i, /\bqbox\b/i],
       path: /(?:^|[/\\])(?:qbx_core|qbox)(?:[/\\]|$)/i,
     },
