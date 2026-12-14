@@ -72,7 +72,7 @@
     "test:update-integrity": "node --experimental-strip-types --test electron/update-integrity.test.mjs",
     "test:release-script": "node --test electron/publish-release.test.mjs",
     "test:user-data-path": "node --experimental-strip-types --test electron/user-data-path.test.mjs",
-    "test:game-project-manifest": "node --experimental-strip-types --test electron/game-project-manifest.test.mjs"
+    "test:game-project-manifest": "node --experimental-strip-types --experimental-loader ./scripts/ts-extension-loader.mjs --test electron/game-project-manifest.test.mjs"
   },
   "dependencies": {
     "eventsource-parser": "4.1.2",
