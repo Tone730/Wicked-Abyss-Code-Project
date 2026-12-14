@@ -34,6 +34,7 @@ import { subagentPrompt, systemPrompt, TITLE_SYSTEM } from './prompts'
 import { askedToRepeat, cutLoop, looping } from './repeat'
 import { parseReviewerVerdict } from './reviewer-verdict'
 import { reviewerReadRequiresApproval } from './reviewer-paths'
+import { pathsRequireOutsideApproval } from './tool-path-scope'
 import { shouldPersistChatGrant } from './approval-scope'
 import { getApiKey, getSettings, workspaceOf } from './settings'
 import { bump, recordChat } from './store'
@@ -263,12 +264,7 @@ function repairHistory(chat: Chat): void {
 /** Why a call needs the user's approval (a code the interface translates), or null when it may run. */
 function approvalReason(tool: Tool, input: Record<string, unknown>, settings: Settings, workspace: string, allowed: Set<ToolKind>): string | null {
   if (tool.kind === 'control' || settings.access === 'full' || allowed.has(tool.kind)) return null
-  let outside = false
-  try {
-    outside = tool.paths(input, workspace).some(p => !isInside(p, workspace))
-  } catch {
-    outside = false
-  }
+  const outside = pathsRequireOutsideApproval(() => tool.paths(input, workspace), workspace, isInside)
   if (tool.kind === 'read') return outside ? 'read-outside' : null
   if (tool.kind === 'write') {
     if (settings.access === 'auto-edit' && !outside) return null
