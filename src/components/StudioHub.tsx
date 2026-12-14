@@ -1805,9 +1805,86 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   )
 }
 
+
+function CliHubBrowser({ onBack }: { onBack: () => void }) {
+  const [entries, setEntries] = useState<import('../../shared/cli-anything').CliHubEntry[]>([])
+  const [categories, setCategories] = useState<string[]>([])
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    Promise.all([window.abyss.cliHub.list(), window.abyss.cliHub.categories()])
+      .then(([items, groups]) => {
+        if (!active) return
+        setEntries(items)
+        setCategories(groups)
+        setError('')
+      })
+      .catch(reason => {
+        if (active) setError(reason instanceof Error ? reason.message : 'Could not load the CLI-Hub registry.')
+      })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
+  const filtered = entries.filter(entry => {
+    if (category && (entry.category ?? '') !== category) return false
+    const needle = query.trim().toLocaleLowerCase()
+    return !needle || [entry.name, entry.id, entry.description, entry.requirements, entry.category]
+      .some(value => value?.toLocaleLowerCase().includes(needle))
+  })
+  return (
+    <section className="mx-auto w-full max-w-[820px]">
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <div>
+          <p className="m-0 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-light">Community tool registry</p>
+          <h3 className="mb-1 mt-1 text-lg font-semibold text-fg">CLI-Anything Hub</h3>
+          <p className="m-0 text-xs text-fg-3">Discover agent-ready interfaces for creative apps, developer tools, and services.</p>
+        </div>
+        <button type="button" onClick={onBack} className="rounded-lg border border-line px-3 py-2 text-xs text-fg-2 hover:bg-hover">Back</button>
+      </div>
+      <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_190px]">
+        <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search tools, apps, or capabilities…" aria-label="Search CLI-Hub" className="min-w-0 rounded-lg border border-line bg-primary px-3 py-2 text-sm text-fg outline-none focus:border-accent" />
+        <select value={category} onChange={event => setCategory(event.target.value)} aria-label="Filter by category" className="rounded-lg border border-line bg-primary px-3 py-2 text-sm text-fg">
+          <option value="">All categories</option>
+          {categories.map(item => <option key={item} value={item}>{item}</option>)}
+        </select>
+      </div>
+      {loading ? <p className="rounded-xl border border-line bg-primary p-5 text-sm text-fg-3">Loading the official registry…</p>
+        : error ? <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4"><p className="m-0 text-sm text-fg">{error}</p><p className="mb-0 mt-2 text-xs text-fg-3">Registry access is read-only. Check your connection and reopen this panel to retry.</p></div>
+          : (
+            <>
+              <div className="mb-3 flex items-center justify-between text-[11px] text-fg-3"><span>{filtered.length} of {entries.length} tools</span><span>Discovery only · no installation or execution</span></div>
+              <div className="grid max-h-[min(480px,52vh)] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+                {filtered.map(entry => (
+                  <article key={entry.id} className="rounded-xl border border-line bg-primary p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <h4 className="m-0 text-sm font-semibold text-fg">{entry.name}</h4>
+                      <span className="shrink-0 rounded-full border border-line px-2 py-1 text-[10px] text-fg-3">{entry.category ?? 'Other'}</span>
+                    </div>
+                    <p className="mb-3 mt-2 text-xs leading-relaxed text-fg-2">{entry.description ?? 'No description supplied.'}</p>
+                    <div className="space-y-1 text-[10px] text-fg-3">
+                      {entry.version && <p className="m-0">Version: {entry.version}</p>}
+                      {entry.requirements && <p className="m-0">Requires: {entry.requirements}</p>}
+                      {entry.homepageUrl && <p className="m-0 break-all">Homepage: {entry.homepageUrl}</p>}
+                    </div>
+                    <p className="mb-0 mt-3 border-t border-line pt-2 text-[10px] text-amber-300">Source review required before use</p>
+                  </article>
+                ))}
+                {filtered.length === 0 && <p className="rounded-xl border border-line p-4 text-xs text-fg-3 sm:col-span-2">No registry entries match those filters.</p>}
+              </div>
+            </>
+          )}
+    </section>
+  )
+}
+
 export function StudioHub({ onClose, onLaunch }: { onClose: () => void; onLaunch: (prompt: string, workspace?: string) => void }) {
   const [trainingOpen, setTrainingOpen] = useState(false)
   const [projectLibraryOpen, setProjectLibraryOpen] = useState(false)
+  const [cliHubOpen, setCliHubOpen] = useState(false)
   const [trainingModule, setTrainingModule] = useState<'menu' | 'malware' | 'network' | 'live'>('menu')
   return (
     <div
@@ -1821,7 +1898,7 @@ export function StudioHub({ onClose, onLaunch }: { onClose: () => void; onLaunch
         aria-labelledby="studio-hub-title"
         className="max-h-[min(760px,90vh)] w-full max-w-[960px] overflow-y-auto rounded-2xl border border-line bg-panel p-6 shadow-2xl"
       >
-        {projectLibraryOpen ? <ProjectLibrary onBack={() => setProjectLibraryOpen(false)} onLaunch={onLaunch} /> : trainingOpen ? (
+        {cliHubOpen ? <CliHubBrowser onBack={() => setCliHubOpen(false)} /> : projectLibraryOpen ? <ProjectLibrary onBack={() => setProjectLibraryOpen(false)} onLaunch={onLaunch} /> : trainingOpen ? (
           trainingModule === 'malware' ? <TrainingLesson onBack={() => setTrainingModule('menu')} />
             : trainingModule === 'network' ? <NetworkTrafficLesson onBack={() => setTrainingModule('menu')} />
             : trainingModule === 'live' ? <LiveTrafficCapture onBack={() => setTrainingModule('menu')} />
@@ -1851,6 +1928,7 @@ export function StudioHub({ onClose, onLaunch }: { onClose: () => void; onLaunch
               <button type="button" onClick={onClose} aria-label="Close Studio Hub" className="rounded-lg border border-line px-3 py-2 text-sm text-fg-2 hover:bg-hover">Close</button>
             </header>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-primary p-4"><div><h3 className="m-0 text-sm font-semibold text-fg">Project Library</h3><p className="mb-0 mt-1 text-[11px] text-fg-3">Save project briefs and reopen focused workspaces.</p></div><button type="button" onClick={() => setProjectLibraryOpen(true)} className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white">Open project library</button></div>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-primary p-4"><div><h3 className="m-0 text-sm font-semibold text-fg">CLI-Anything Hub</h3><p className="mb-0 mt-1 text-[11px] text-fg-3">Search community-built agent interfaces for creative and developer applications. Discovery only.</p></div><button type="button" onClick={() => setCliHubOpen(true)} className="rounded-lg border border-accent/40 bg-accent-soft px-3 py-2 text-xs font-semibold text-accent-light hover:bg-accent hover:text-white">Browse tool registry</button></div>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {STUDIOS.map(studio => (
                 <article key={studio.id} className="flex flex-col rounded-xl border border-line bg-primary/70 p-4">
