@@ -478,6 +478,25 @@ end)
     item.message.includes('permission or caller-validation guard')))
 })
 
+
+test('FiveM audit scopes every security heuristic to the complete event callback', () => {
+  const report = auditFiveMServerEvents(`
+RegisterNetEvent('shop:long-unguarded')
+local function unrelated()
+  if not IsPlayerAceAllowed(source, 'admin') then return end
+  cooldown[source] = GetGameTimer()
+end
+AddEventHandler('shop:long-unguarded', function(amount)
+  local unused0 = 0\n  local unused1 = 1\n  local unused2 = 2\n  local unused3 = 3\n  local unused4 = 4\n  local unused5 = 5\n  local unused6 = 6\n  local unused7 = 7\n  local unused8 = 8\n  local unused9 = 9\n  local unused10 = 10\n  local unused11 = 11\n  local unused12 = 12\n  local unused13 = 13\n  local unused14 = 14\n  local unused15 = 15\n  local unused16 = 16\n  local unused17 = 17\n  local unused18 = 18\n  local unused19 = 19\n  local unused20 = 20\n  local unused21 = 21\n  local unused22 = 22\n  local unused23 = 23\n  local unused24 = 24\n  local unused25 = 25\n  local unused26 = 26\n  local unused27 = 27\n  local unused28 = 28\n  local unused29 = 29\n  local unused30 = 30\n  local unused31 = 31\n  local unused32 = 32\n  local unused33 = 33\n  local unused34 = 34\n  local unused35 = 35\n  local unused36 = 36\n  local unused37 = 37\n  local unused38 = 38\n  local unused39 = 39\n  local unused40 = 40\n  local unused41 = 41
+  Player.Functions.RemoveMoney('cash', amount)
+end)
+`)
+  assert.ok(report.findings.some(item => item.event === 'shop:long-unguarded' &&
+    item.message.includes('permission or caller-validation guard')))
+  assert.ok(report.findings.some(item => item.event === 'shop:long-unguarded' &&
+    item.message.includes('per-player cooldown guard')))
+})
+
 test('FiveM authorization audit accepts invoked permission checks in conditional guards', () => {
   const report = auditFiveMServerEvents(`
 RegisterNetEvent('admin:guarded')
@@ -847,6 +866,38 @@ Remote.OnServerEvent:Connect(function(player, amount)
 end)
 `)
   assert.ok(report.findings.some(item => item.rule === 'roblox.remote.rate-limit'))
+})
+
+
+test('Roblox audit isolates complete callbacks from neighboring helper functions', () => {
+  const report = auditRobloxScripts(`
+local function unrelatedHelper(player, amount)
+  if typeof(amount) == 'number' then return true end
+  cooldowns[player] = os.clock()
+end
+Remote.OnServerEvent:Connect(function(player, amount)
+  local unused0 = 0\n  local unused1 = 1\n  local unused2 = 2\n  local unused3 = 3\n  local unused4 = 4\n  local unused5 = 5\n  local unused6 = 6\n  local unused7 = 7\n  local unused8 = 8\n  local unused9 = 9\n  local unused10 = 10\n  local unused11 = 11\n  local unused12 = 12\n  local unused13 = 13\n  local unused14 = 14\n  local unused15 = 15\n  local unused16 = 16\n  local unused17 = 17\n  local unused18 = 18\n  local unused19 = 19\n  local unused20 = 20\n  local unused21 = 21\n  local unused22 = 22\n  local unused23 = 23\n  local unused24 = 24\n  local unused25 = 25\n  local unused26 = 26\n  local unused27 = 27\n  local unused28 = 28\n  local unused29 = 29\n  local unused30 = 30\n  local unused31 = 31\n  local unused32 = 32\n  local unused33 = 33\n  local unused34 = 34\n  local unused35 = 35\n  local unused36 = 36\n  local unused37 = 37\n  local unused38 = 38\n  local unused39 = 39\n  local unused40 = 40\n  local unused41 = 41
+  Coins.Value += amount
+end)
+`)
+  assert.ok(report.findings.some(item => item.rule === 'roblox.remote.validation'))
+  assert.ok(report.findings.some(item => item.rule === 'roblox.remote.rate-limit'))
+})
+
+test('Roblox audit does not borrow validation or rate-limit evidence from a later callback', () => {
+  const report = auditRobloxScripts(`
+First.OnServerEvent:Connect(function(player, amount)
+  Coins.Value += amount
+end)
+Second.OnServerEvent:Connect(function(player, amount)
+  if typeof(amount) ~= 'number' then return end
+  cooldowns[player] = os.clock()
+  if cooldowns[player] < os.clock() then return end
+end)
+`)
+  const first = report.findings.filter(item => item.file === undefined &&
+    ['roblox.remote.validation','roblox.remote.rate-limit'].includes(item.rule))
+  assert.equal(first.length, 2)
 })
 
 test('Roblox RemoteFunction audit flags a missing obvious response but accepts return statements', () => {

@@ -206,6 +206,37 @@ export function maskLuaStrings(source: string): string {
   return output
 }
 
+
+/** Extract one anonymous Lua callback body with nested block-aware boundaries. */
+function extractLuaHandlerContext(source: string, startOffset: number, maxLines = 100): string {
+  const bounded = source.slice(startOffset)
+  const functionStart = /\bfunction\b/.exec(bounded)
+  if (!functionStart) return bounded.split(/\r?\n/).slice(0, maxLines).join('\n')
+  const tokens = [...bounded.slice(functionStart.index).matchAll(/\b(function|if|for|while|do|repeat|until|end)\b/g)]
+  const blocks: Array<{ kind: 'function' | 'if' | 'loop' | 'do' | 'repeat'; sawDo?: boolean }> = []
+  for (const token of tokens) {
+    const word = token[1]
+    if (word === 'function') blocks.push({ kind: 'function' })
+    else if (word === 'if') blocks.push({ kind: 'if' })
+    else if (word === 'for' || word === 'while') blocks.push({ kind: 'loop' })
+    else if (word === 'do') {
+      const top = blocks[blocks.length - 1]
+      if (top?.kind === 'loop' && !top.sawDo) top.sawDo = true
+      else blocks.push({ kind: 'do' })
+    } else if (word === 'repeat') blocks.push({ kind: 'repeat' })
+    else if (word === 'until') {
+      if (blocks[blocks.length - 1]?.kind === 'repeat') blocks.pop()
+    } else if (word === 'end') {
+      const closed = blocks.pop()
+      if (closed?.kind === 'function' && !blocks.some(block => block.kind === 'function')) {
+        const end = functionStart.index + (token.index ?? 0) + token[0].length
+        return bounded.slice(0, end)
+      }
+    }
+  }
+  return bounded.split(/\r?\n/).slice(0, maxLines).join('\n')
+}
+
 /** Static fxmanifest checks only; this does not evaluate Lua or launch FXServer. */
 export function auditFiveMManifest(source: string): FiveMManifestAudit {
   const code = stripLuaComments(source)
@@ -286,13 +317,13 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
           break
         }
       }
-      const context = lines.slice(index, Math.min(lines.length, index + 35, nextRegistration)).join('\n')
-      const contextCode = maskLuaStrings(context)
-      // When an explicit AddEventHandler callback exists, do not borrow
-      // authorization evidence from helper declarations between registration
-      // and the actual callback.
-      const handlerStart = contextCode.search(/\bAddEventHandler\s*\(/)
-      const eventEvidence = handlerStart >= 0 ? contextCode.slice(handlerStart) : contextCode
+      const registrationContext = lines.slice(index, Math.min(lines.length, nextRegistration)).join('\n')
+      const registrationCode = maskLuaStrings(registrationContext)
+      const handlerStart = registrationCode.search(/\bAddEventHandler\s*\(/)
+      const eventEvidence = handlerStart >= 0
+        ? extractLuaHandlerContext(registrationCode, handlerStart)
+        : extractLuaHandlerContext(registrationCode, 0)
+      const contextCode = eventEvidence
       // FiveM's global event source is only reliable until the handler yields.
       // Flag later source reads; a captured local (for example playerSource)
       // is the expected safe pattern across Wait/await boundaries.
@@ -442,9 +473,9 @@ export function auditRobloxScripts(source: string, file?: string): RobloxScriptA
       remoteHandlers.push({ name, line: index + 1, kind })
       // Keep evidence local to this handler: a later remote must not satisfy
       // validation or rate-limit checks for an earlier, unrelated callback.
-      const next = handlerMatches.find(item => item.offset > handler.offset && item.line < index + 36)
+      const next = handlerMatches.find(item => item.offset > handler.offset)
       const contextEnd = Math.min(code.length, next?.offset ?? code.length)
-      const context = code.slice(handler.offset, contextEnd).split(/\r?\n/).slice(0, 36).join('\n')
+      const context = extractLuaHandlerContext(code.slice(handler.offset, contextEnd), 0)
       if (kind === 'RemoteFunction' && !hasHandlerLevelReturn(context)) {
         add(index + 1, 'roblox.remote-function.response', 'RemoteFunction handler has no obvious return statement in its bounded source context; verify every execution path returns the response expected by the client. This is a heuristic review hint, not proof of a defect.')
       }
