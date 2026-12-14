@@ -568,6 +568,18 @@ end
 `)
   assert.ok(!nestedAndOuter.findings.some(item => item.rule === 'roblox.remote-function.response'),
     'an outer handler return should count even when a nested helper also returns')
+
+  const unrelatedAfterHandler = auditRobloxScripts(`
+Remote.OnServerInvoke = function(player)
+  processItem(player)
+end
+
+local function unrelatedHelper()
+  return true
+end
+`)
+  assert.ok(unrelatedAfterHandler.findings.some(item => item.rule === 'roblox.remote-function.response'),
+    'a later unrelated function return must not count as the handler response')
 })
 
 test('Roblox Luau audit recognizes multiline remote handler declarations', () => {

@@ -378,7 +378,10 @@ function hasHandlerLevelReturn(source: string): boolean {
     } else if (token === 'until') {
       if (blocks[blocks.length - 1]?.kind === 'repeat') blocks.pop()
     } else if (token === 'end') {
-      blocks.pop()
+      const closed = blocks.pop()
+      // Stop at the handler's closing end; later unrelated functions must not
+      // accidentally satisfy this handler's response check.
+      if (closed?.kind === 'function' && sawHandlerFunction && !blocks.some(block => block.kind === 'function')) return false
     } else if (token === 'return' && sawHandlerFunction && blocks.filter(block => block.kind === 'function').length === 1) {
       return true
     }
