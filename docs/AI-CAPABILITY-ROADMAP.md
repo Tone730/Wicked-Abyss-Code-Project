@@ -143,7 +143,7 @@ Official reference hierarchy: Roblox Creator Hub and API reference first; offici
 Existing base: FiveM/RedM skills, manifest validation, bounded server-event heuristic review, mesh/texture utilities, and resource scaffolding.
 
 Next tools to build:
-1. NUI bridge audit: callback response coverage, browser endpoint matching, strict-mode configuration, focus lifecycle, and error handling.
+1. NUI bridge audit: callback response coverage, browser endpoint matching, duplicate callback names, focus release and resource-stop cleanup, and strict-mode configuration. Runtime branch coverage and framework-specific error handling remain future work.
 2. Native signature index: search official native metadata by hash/name, runtime/API set, argument/return types, and build availability.
 3. Resource dependency graph: manifest scripts, files, data_file entries, exports, dependencies, and cross-resource references.
 4. Framework adapters: explicit ESX/QBCore/Qbox/standalone patterns with server-authoritative checks and versioned templates.

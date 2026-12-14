@@ -37,7 +37,7 @@ Building the CitizenFX source tree is a separate, heavyweight contributor workfl
 
 ## Dedicated NUI bridge audit
 
-The read-only `audit_fivem_nui` tool scans a bounded set of Lua/JavaScript/TypeScript source files for NUI callback response coverage, browser bridge endpoint names, and explicit `nui_callback_strict_mode` configuration. It does not contact FXServer or execute resource code. Findings are heuristic and require full-handler review.
+The read-only `audit_fivem_nui` tool scans a bounded set of Lua/JavaScript/TypeScript source files for NUI callback response coverage, browser bridge endpoint names, duplicate callback registrations, focus acquire/release coverage, resource-stop focus cleanup, and explicit `nui_callback_strict_mode` configuration. It does not contact FXServer or execute resource code. Focus and callback findings are heuristic review prompts: the scanner does not prove that every branch releases focus or that framework wrappers are understood.
 
 ## Static server-event review
 

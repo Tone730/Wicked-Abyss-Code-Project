@@ -645,3 +645,39 @@ local ESX = exports['es_extended']:getSharedObject()` },
   ])
   assert.deepEqual(active.map(item => item.framework), ['ESX'])
 })
+
+
+test('FiveM NUI audit flags duplicate callbacks and incomplete focus cleanup', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-fivem-nui-lifecycle-'))
+  try {
+    await fs.mkdir(path.join(root, 'html'), { recursive: true })
+    await fs.writeFile(path.join(root, 'fxmanifest.lua'), [
+      "fx_version 'cerulean'",
+      "game 'gta5'",
+      "ui_page 'html/index.html'",
+      "nui_callback_strict_mode 'true'",
+    ].join('\\n'))
+    await fs.writeFile(path.join(root, 'client.lua'), [
+      "RegisterNUICallback('close', function(_, cb)",
+      "  SetNuiFocus(false, false)",
+      "  cb({ ok = true })",
+      "end)",
+      "RegisterNUICallback('close', function(_, cb)",
+      "  cb({ ok = true })",
+      "end)",
+      "RegisterCommand('openui', function()",
+      "  SetNuiFocus(true, true)",
+      "end)",
+    ].join('\\n'))
+    const tool = findTool('audit_fivem_nui')
+    assert.ok(tool)
+    const result = await runTool(tool, { path: root }, {
+      workspace: root, signal: new AbortController().signal, onOutput() {},
+    })
+    assert.match(result.text, /fivem.nui.duplicate-callback/)
+    assert.match(result.text, /fivem.nui.resource-stop-cleanup/)
+    assert.doesNotMatch(result.text, /fivem.nui.focus-release/)
+  } finally {
+    await fs.rm(root, { recursive: true, force: true })
+  }
+})

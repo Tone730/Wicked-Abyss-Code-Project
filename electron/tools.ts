@@ -1789,6 +1789,9 @@ const auditRobloxProject: Tool = {
     let handlers = 0
     let datastoreCalls = 0
     let scanned = 0
+    let focusAcquired = false
+    let focusReleased = false
+    let resourceStopCleanup = false
     for (const file of files.slice(0, 80)) {
       if (!isInside(path.resolve(root, file), root)) continue
       const target = await fs.promises.realpath(path.join(root, file)).catch(() => null)
@@ -1840,12 +1843,36 @@ const auditFiveMNuiProject: Tool = {
       const info = await fs.promises.stat(target).catch(() => null)
       if (!info?.isFile() || info.size > 256 * 1024) continue
       const source = await fs.promises.readFile(target, 'utf8').catch(() => '')
+      if (/SetNuiFocus\s*\(\s*true\s*,/i.test(source)) focusAcquired = true
+      if (/SetNuiFocus\s*\(\s*false\s*,/i.test(source)) focusReleased = true
+      if (/AddEventHandler\s*\(\s*['"]onResourceStop['"]/i.test(source) && /SetNuiFocus\s*\(\s*false\s*,/i.test(source)) resourceStopCleanup = true
       const report = auditFiveMNui(source, file, file.toLowerCase().endsWith('.lua') ? manifest : '')
       scanned++
       callbacks.push(...report.callbacks.map(item => ({ ...item, file })))
       endpoints.push(...report.fetchEndpoints.map(item => ({ ...item, file })))
       findings.push(...report.findings)
     }
+    const callbackLocations = new Map<string, typeof callbacks>()
+    for (const callback of callbacks) {
+      const locations = callbackLocations.get(callback.name) ?? []
+      locations.push(callback)
+      callbackLocations.set(callback.name, locations)
+    }
+    for (const [name, locations] of callbackLocations) {
+      if (locations.length > 1) findings.push({
+        file: locations[1]!.file, severity: 'review', line: locations[1]!.line,
+        rule: 'fivem.nui.duplicate-callback',
+        message: `NUI callback "${name}" is registered more than once in the scanned source; verify the intended handler and avoid registration collisions.`,
+      })
+    }
+    if (focusAcquired && !focusReleased) findings.push({
+      severity: 'review', line: 1, rule: 'fivem.nui.focus-release',
+      message: 'SetNuiFocus(true, ...) was found but no SetNuiFocus(false, ...) release was found in the scanned source; verify every close, error, and teardown path releases focus.',
+    })
+    if (focusAcquired && focusReleased && !resourceStopCleanup) findings.push({
+      severity: 'review', line: 1, rule: 'fivem.nui.resource-stop-cleanup',
+      message: 'NUI focus acquire/release calls exist, but no onResourceStop handler with SetNuiFocus(false, ...) was found; verify resource shutdown cannot leave the cursor or focus stuck.',
+    })
     const registered = new Set(callbacks.map(item => item.name))
     for (const endpoint of endpoints) {
       if (!registered.has(endpoint.name)) findings.push({
@@ -1860,7 +1887,7 @@ const auditFiveMNuiProject: Tool = {
       `Browser bridge endpoints: ${endpoints.length}`,
       findings.length ? `Static NUI review findings (${findings.length}):\n${findings.slice(0, 100).map(item => `- [${item.severity.toUpperCase()}] ${item.file ?? 'fxmanifest.lua'}:${item.line} ${item.rule}: ${item.message}`).join('\n')}` : 'No heuristic NUI findings in the scanned files.',
       files.length > 80 ? 'File scan was capped at 80 files.' : '',
-      'Static heuristic only: it does not parse complete Lua/JavaScript control flow, verify runtime NUI behavior, or connect to FXServer.',
+      'Static heuristic only: it does not parse complete Lua/JavaScript control flow, verify runtime NUI behavior, or connect to FXServer. Focus and callback findings are review prompts, not proof of a defect.',
     ].filter(Boolean).join('\n') }
   },
 }
