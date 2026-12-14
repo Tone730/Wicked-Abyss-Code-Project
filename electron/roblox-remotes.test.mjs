@@ -58,7 +58,7 @@ test('reports conflicting declaration kinds for the same literal remote name', (
 
 test('matches exact remote identifiers with optional member-access whitespace', () => {
   const result = analyzeRobloxRemoteContracts([
-    { path: 'client/shop.client.lua', source: "local remote = ReplicatedStorage:WaitForChild('PurchaseItem')\\nmyremote:FireServer('false-positive')\\nremote : FireServer('valid')\\n" },
+    { path: 'client/shop.client.lua', source: "local remote = ReplicatedStorage:WaitForChild('PurchaseItem')\nmyremote:FireServer('false-positive')\nremote : FireServer('valid')\n" },
   ])
   const item = result.find(x => x.name === 'PurchaseItem')
   assert.deepEqual(item?.operations.map(x => x.operation), ['FireServer'])
