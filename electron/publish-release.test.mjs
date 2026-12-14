@@ -17,7 +17,7 @@ test('release script never auto-stages or commits user changes', () => {
 })
 
 test('publishing requires explicit confirmation of distribution rights', () => {
-  assert.match(script, /\\[switch\\]\\$ConfirmDistributionRights/)
+  assert.match(script, /\[switch\]\$ConfirmDistributionRights/)
   assert.match(script, /if \(\$Publish -and -not \$ConfirmDistributionRights\)/)
   assert.match(script, /written permission covers the modified Wicked AI code, branding, and redistribution/)
 })
