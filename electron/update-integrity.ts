@@ -57,3 +57,23 @@ export async function readBoundedResponse(response: Response, maxBytes: number):
   if (total === 0) throw new Error('Installer download is empty.')
   return Buffer.concat(chunks.map(chunk => Buffer.from(chunk)), total)
 }
+
+/** Parse the embedded build commit, including PowerShell's UTF-8 BOM output. */
+export function parseBuildCommit(raw: string): string {
+  try {
+    const data = JSON.parse(raw.replace(/^\uFEFF/, '')) as { commit?: string }
+    return (data.commit ?? '').trim()
+  } catch {
+    return ''
+  }
+}
+
+/** Return the first actual line of a commit message. */
+export function firstCommitMessageLine(message: string): string {
+  return message.split('\n')[0] ?? ''
+}
+
+/** Keep the updater's installer asset selection consistent with published filenames. */
+export function isInstallerAssetName(name: string): boolean {
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}\.exe$/i.test(name)
+}

@@ -1,5 +1,5 @@
 import { app } from 'electron'
-import { isTrustedInstallerUrl, readBoundedResponse, verifySha256Digest } from './update-integrity'
+import { firstCommitMessageLine, isInstallerAssetName, isTrustedInstallerUrl, parseBuildCommit, readBoundedResponse, verifySha256Digest } from './update-integrity'
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -24,9 +24,8 @@ function builtSha(): string {
   try {
     // PowerShell writes build.json as UTF-8 with a BOM; strip it or JSON.parse throws
     // and Check Update would always report "up to date" on an installed copy.
-    const raw = fs.readFileSync(path.join(RESOURCES, 'build.json'), 'utf8').replace(/^\\uFEFF/, '')
-    const data = JSON.parse(raw) as { commit?: string }
-    return (data.commit ?? '').trim()
+    const raw = fs.readFileSync(path.join(RESOURCES, 'build.json'), 'utf8')
+    return parseBuildCommit(raw)
   } catch {
     return ''
   }
@@ -62,7 +61,7 @@ async function downloadInstaller(): Promise<string> {
   })
   if (!res.ok) throw new Error(`GitHub respondió ${res.status}`)
   const data = await res.json() as { assets?: { name: string; browser_download_url: string; digest?: string | null }[] }
-  const asset = data.assets?.find(item => typeof item.name === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}\\.exe$/i.test(item.name))
+  const asset = data.assets?.find(item => typeof item.name === 'string' && isInstallerAssetName(item.name))
   if (!asset) throw new Error('La release no tiene un instalador con nombre válido.')
   if (!asset.digest || !/^sha256:[a-f0-9]{64}$/i.test(asset.digest)) {
     throw new Error('La release no publica un SHA-256 verificable; por seguridad, la actualización se ha detenido.')

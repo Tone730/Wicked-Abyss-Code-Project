@@ -56,3 +56,28 @@ test('rejects a streamed body that exceeds the limit without buffering it all', 
 test('rejects empty response bodies', async () => {
   await assert.rejects(readBoundedResponse(new Response(new Uint8Array()), 10), /empty/)
 })
+
+test('parses build metadata with a UTF-8 BOM', async () => {
+  const { parseBuildCommit } = await import('./update-integrity.ts')
+  assert.equal(parseBuildCommit('\\uFEFF{"commit":"abc123"}'), 'abc123')
+})
+
+test('parses build metadata without a BOM and fails closed on invalid JSON', async () => {
+  const { parseBuildCommit } = await import('./update-integrity.ts')
+  assert.equal(parseBuildCommit('{"commit":" def456 "}'), 'def456')
+  assert.equal(parseBuildCommit('not json'), '')
+})
+
+test('extracts the first commit message line', async () => {
+  const { firstCommitMessageLine } = await import('./update-integrity.ts')
+  assert.equal(firstCommitMessageLine('Fix updater\\nMore detail\\n'), 'Fix updater')
+})
+
+test('accepts Windows installer asset filenames and rejects malformed names', async () => {
+  const { isInstallerAssetName } = await import('./update-integrity.ts')
+  assert.equal(isInstallerAssetName('Wicked-AI-Setup-1.0.0.exe'), true)
+  assert.equal(isInstallerAssetName('setup.EXE'), true)
+  assert.equal(isInstallerAssetName('../setup.exe'), false)
+  assert.equal(isInstallerAssetName('setup.exe?download=1'), false)
+  assert.equal(isInstallerAssetName('.exe'), false)
+})
