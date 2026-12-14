@@ -5,6 +5,10 @@ export interface CliHubEntry {
   version?: string;
   repositoryUrl?: string;
   license?: string;
+  category?: string;
+  requirements?: string;
+  homepageUrl?: string;
+  sourceUrl?: string;
   source: "cli-hub";
   installable: false;
   reviewRequired: true;
@@ -35,13 +39,17 @@ export function normalizeCliHubEntry(input: unknown): CliHubEntry | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
   const value = input as Record<string, unknown>;
   const id = textField(value.id ?? value.slug ?? value.name, 120);
-  const name = textField(value.name ?? value.title ?? value.id, 120);
+  const name = textField(value.display_name ?? value.title ?? value.name ?? value.id, 120);
   if (!id || !name || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(id)) return null;
 
   const repositoryUrl = safeHttpsUrl(value.repositoryUrl ?? value.repository ?? value.repo ?? value.github);
+  const sourceUrl = safeHttpsUrl(value.sourceUrl ?? value.source_url);
+  const homepageUrl = safeHttpsUrl(value.homepageUrl ?? value.homepage);
   const description = textField(value.description ?? value.summary, 500);
   const version = textField(value.version, 80);
   const license = textField(value.license, 80);
+  const category = textField(value.category, 80);
+  const requirements = textField(value.requires ?? value.requirements, 300);
 
   return Object.freeze({
     id,
@@ -50,6 +58,10 @@ export function normalizeCliHubEntry(input: unknown): CliHubEntry | null {
     ...(version ? { version } : {}),
     ...(repositoryUrl ? { repositoryUrl } : {}),
     ...(license ? { license } : {}),
+    ...(category ? { category } : {}),
+    ...(requirements ? { requirements } : {}),
+    ...(homepageUrl ? { homepageUrl } : {}),
+    ...(sourceUrl ? { sourceUrl } : {}),
     source: "cli-hub",
     installable: false,
     reviewRequired: true,
@@ -57,11 +69,18 @@ export function normalizeCliHubEntry(input: unknown): CliHubEntry | null {
 }
 
 export function normalizeCliHubEntries(input: unknown): CliHubEntry[] {
+  const envelope = input && typeof input === "object" && !Array.isArray(input)
+    ? input as Record<string, unknown>
+    : undefined;
   const candidates = Array.isArray(input)
     ? input
-    : input && typeof input === "object" && Array.isArray((input as Record<string, unknown>).items)
-      ? (input as { items: unknown[] }).items
-      : [];
+    : Array.isArray(envelope?.clis)
+      ? envelope.clis
+      : Array.isArray(envelope?.items)
+        ? envelope.items
+        : Array.isArray(envelope?.tools)
+          ? envelope.tools
+          : [];
   const seen = new Set<string>();
   const entries: CliHubEntry[] = [];
   for (const candidate of candidates) {

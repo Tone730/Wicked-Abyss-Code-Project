@@ -432,7 +432,7 @@ export function auditRobloxScripts(source: string, file?: string): RobloxScriptA
       if (sensitive) add(index + 1, 'roblox.remote.sensitive', 'Remote handler appears to touch persistence, rewards, moderation, movement, or player state; verify server authority, ownership, permissions, and replay/rate limits.')
       const mutatesSensitiveState =
         /\b(?:SetAsync|UpdateAsync|IncrementAsync|TakeDamage|AddItem|RemoveItem|Purchase|Reward|Ban|Teleport|Kick)\s*\(/i.test(context) ||
-        /\b(?:Coins|Cash|Money|Currency)(?:\s*\.\s*[A-Za-z_]\w*)*\s*(?:[+\-*/]?=)/i.test(context)
+        /\b(?:Coins|Cash|Money|Currency)(?:\s*\.\s*[A-Za-z_]\w*)+\s*(?:[+\-*/]?=)/i.test(context)
       const acceptsNumericInput = /\b(?:amount|price|count|quantity|qty|value|cost)\b/i.test(context)
       const hasNumericBounds = /math\.clamp|math\.(min|max)\s*\(|[<>]\s*-?\d|\b-?\d+\s*[<>]/i.test(context)
       if (mutatesSensitiveState && acceptsNumericInput && !hasNumericBounds) {

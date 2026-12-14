@@ -21,3 +21,7 @@ This project integrates the workflow and safety model first. It does **not** ven
 
 ## Privacy
 The upstream CLI-Hub documentation has described an analytics opt-out variable, `CLI_HUB_NO_ANALYTICS=1`. Verify the behavior against the exact package version before enabling CLI-Hub. Prefer opt-out by default when the package is introduced.
+
+
+## Live registry schema support
+The normalizer accepts the upstream `registry.json` envelope (`clis`) as well as generic `items` and `tools` envelopes. It maps `name`, `display_name`, `requires`, `homepage`, `source_url`, and `category` into safe display metadata. Fields that could cause execution—including `install_cmd` and `entry_point`—are intentionally discarded. Registry parsing is local and deterministic; live network fetching and installation are separate future capabilities requiring explicit permission and source review.

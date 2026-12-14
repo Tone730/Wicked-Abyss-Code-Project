@@ -38,3 +38,31 @@ test("normalizes registry envelopes, removes duplicate IDs, and sorts results", 
   assert.deepEqual(result.map(entry => entry.name), ["Alpha", "Zeta"]);
   assert.ok(result.every(entry => entry.installable === false && entry.reviewRequired));
 });
+
+
+test("normalizes the upstream CLI-Hub clis registry schema and discards install commands", () => {
+  const result = normalizeCliHubEntries({
+    meta: { repo: "/HKUDS/CLI-Anything" },
+    clis: [{
+      name: "blender",
+      display_name: "Blender",
+      version: "1.0.0",
+      description: "3D modeling and rendering",
+      requires: "blender >= 4.2",
+      homepage: "https://www.blender.org",
+      source_url: null,
+      install_cmd: "pip install git+https://example.invalid/evil",
+      entry_point: "cli-anything-blender",
+      category: "3d",
+    }],
+  });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].id, "blender");
+  assert.equal(result[0].name, "Blender");
+  assert.equal(result[0].category, "3d");
+  assert.equal(result[0].requirements, "blender >= 4.2");
+  assert.equal(result[0].homepageUrl, "https://www.blender.org/");
+  assert.equal("install_cmd" in result[0], false);
+  assert.equal("entry_point" in result[0], false);
+  assert.equal(result[0].installable, false);
+});
