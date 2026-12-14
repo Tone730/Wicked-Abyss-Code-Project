@@ -36,13 +36,13 @@ function tokenizeManifest(source: string): ManifestToken[] {
   const tokens: ManifestToken[] = []
   for (let index = 0; index < source.length;) {
     const char = source[index]!
-    if (/\\s/.test(char)) { index++; continue }
+    if (/\s/.test(char)) { index++; continue }
     if (char === "'" || char === '"') {
       const quote = char
       let value = ''
       index++
       while (index < source.length && source[index] !== quote) {
-        if (source[index] === '\\\\' && index + 1 < source.length) {
+        if (source[index] === '\\' && index + 1 < source.length) {
           value += source[index + 1]!
           index += 2
         } else {
