@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fetchCliHubRegistry, CLI_HUB_REGISTRY_URL } from "./cli-anything";
+import { normalizeCliHubEntries, searchCliHubEntries, listCliHubCategories } from "../shared/cli-anything";
 
 const response = (body, headers = { "content-type": "application/json" }, status = 200) =>
   new Response(body, { status, headers });
