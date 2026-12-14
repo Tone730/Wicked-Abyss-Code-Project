@@ -300,7 +300,13 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
           message: 'The handler appears to read the global source after Wait/await; capture source into a local before yielding, then use the captured player ID.',
         })
       }
-      const hasGuard = /\b(IsPlayerAceAllowed|HasPermission|hasPermission|getGroup|IsPlayerBanned|isAdmin|isModerator|isWhitelisted)\b|(?:source|src)\s*==?\s*(?:0|nil)|\bassert\s*\(/i.test(contextCode)
+      // A permission helper's name is not proof of authorization. Require a
+      // call inside an if/elseif condition, an explicit server-console/source
+      // comparison in a condition, or an assertion that can stop execution.
+      const permissionCondition = /\b(?:if|elseif)\s+(?:not\s+)?(?:IsPlayerAceAllowed|HasPermission|hasPermission|getGroup|IsPlayerBanned|isAdmin|isModerator|isWhitelisted)\s*\(/i.test(contextCode)
+      const callerCondition = /\b(?:if|elseif)\s+(?:not\s+)?(?:source|src)\s*==?\s*(?:0|nil)\b/i.test(contextCode)
+      const assertionGuard = /\bassert\s*\(/i.test(contextCode)
+      const hasGuard = permissionCondition || callerCondition || assertionGuard
       if (!hasGuard) {
         findings.push({
           severity: 'review',

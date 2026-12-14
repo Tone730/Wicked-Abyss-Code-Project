@@ -399,6 +399,34 @@ end)
   assert.equal(second.length, 0)
 })
 
+test('FiveM authorization audit rejects permission names without an invoked conditional guard', () => {
+  const samples = [
+    \`RegisterNetEvent('shop:name-only')
+local hasPermission = false
+print(hasPermission)\`,
+    \`RegisterNetEvent('shop:call-only')
+hasPermission(source)\`,
+    \`RegisterNetEvent('shop:helper-name')
+local helper = hasPermission
+if helper then print('not a permission check') end\`,
+  ]
+  for (const source of samples) {
+    const report = auditFiveMServerEvents(source)
+    assert.ok(report.findings.some(item => item.message.includes('permission or caller-validation guard')))
+  }
+})
+
+test('FiveM authorization audit accepts invoked permission checks in conditional guards', () => {
+  const report = auditFiveMServerEvents(\`
+RegisterNetEvent('admin:guarded')
+AddEventHandler('admin:guarded', function()
+  if not IsPlayerAceAllowed(source, 'admin') then return end
+  print('authorized')
+end)
+\`)
+  assert.ok(!report.findings.some(item => item.message.includes('permission or caller-validation guard')))
+})
+
 test('FiveM event audit ignores security markers inside Lua strings', () => {
   const report = auditFiveMServerEvents(`
 RegisterNetEvent('shop:string-noise')
