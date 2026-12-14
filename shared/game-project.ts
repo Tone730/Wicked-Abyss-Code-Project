@@ -309,7 +309,7 @@ export function auditRobloxScripts(source: string, file?: string): RobloxScriptA
     const handler = handlerByLine.get(index + 1)
     if (handler) {
       const kind = handler.match[1] === 'OnServerInvoke' ? 'RemoteFunction' : 'RemoteEvent'
-      const beforeHandler = code.slice(Math.max(0, handler.match.index - 160), handler.match.index)
+      const beforeHandler = code.slice(Math.max(0, handler.offset - 160), handler.offset)
       const name = beforeHandler.match(/([A-Za-z_][\\w.]*)\\s*\\.\\s*$/)?.[1] ?? 'unnamed remote'
       remoteHandlers.push({ name, line: index + 1, kind })
       // Keep evidence local to this handler: a later remote must not satisfy
