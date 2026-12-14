@@ -678,6 +678,42 @@ end)
 `)
   assert.ok(!report.findings.some(item => item.rule === 'roblox.remote.ownership'))
 })
+ 
+test('Roblox remote audit rejects generic object checks as ownership proof', () => {
+  for (const guard of [
+    'if tool:IsDescendantOf(player.Character) then return end',
+    'if Players:GetPlayerFromCharacter(tool.Parent) then return end',
+  ]) {
+    const report = auditRobloxScripts(`
+Remote.OnServerEvent:Connect(function(player, tool)
+  ${guard}
+  tool:Destroy()
+end)
+`)
+    assert.ok(report.findings.some(item => item.rule === 'roblox.remote.ownership'), guard)
+  }
+})
+
+test('Roblox remote audit requires ownership guard before the sensitive mutation', () => {
+  const report = auditRobloxScripts(`
+Remote.OnServerEvent:Connect(function(player, tool)
+  tool:Destroy()
+  if not IsOwner(player, tool) then return end
+end)
+`)
+  assert.ok(report.findings.some(item => item.rule === 'roblox.remote.ownership'))
+})
+
+test('Roblox remote audit accepts a guarded CanAccess permission helper', () => {
+  const report = auditRobloxScripts(`
+Remote.OnServerEvent:Connect(function(player, tool)
+  if not CanAccess(player, tool) then return end
+  tool:Destroy()
+end)
+`)
+  assert.ok(!report.findings.some(item => item.rule === 'roblox.remote.ownership'))
+})
+
 
 test('Roblox remote audit flags repeated DataStore writes inside loops', () => {
   const report = auditRobloxScripts(`

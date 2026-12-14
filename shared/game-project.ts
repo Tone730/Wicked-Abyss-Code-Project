@@ -452,7 +452,9 @@ export function auditRobloxScripts(source: string, file?: string): RobloxScriptA
       }
       const handlesTargetOwnership = /\b(?:targetUserId|ownerUserId|userId|targetPlayer|owner|character|tool)\b/i.test(context) &&
         /\b(?:Purchase|Reward|AddItem|RemoveItem|GiveTool|TakeDamage|Teleport|SetAsync|UpdateAsync|Destroy|Parent)\b/i.test(context)
-      const checksOwnership = /\bif\b[^\n;]{0,240}(?:GetAttribute\s*\(\s*\)|Owner\.Value|ownerUserId|targetUserId)[^\n;]{0,160}(?:==|~=)[^\n;]{0,100}player\.UserId|\bif\b[^\n;]{0,240}player\.UserId[^\n;]{0,160}(?:==|~=)[^\n;]{0,100}(?:GetAttribute\s*\(\s*\)|Owner\.Value|ownerUserId|targetUserId)|\bif\b[^\n;]{0,240}(?:GetPlayerFromCharacter|IsDescendantOf|CanAccess\s*\(|IsOwner\s*\()/i.test(context)
+      const ownershipGuard = /\b(?:if|elseif)\b[^\n;]{0,240}(?:GetAttribute\s*\(\s*\)|Owner\.Value|ownerUserId|targetUserId)[^\n;]{0,160}(?:==|~=)[^\n;]{0,100}player\.UserId[^\n;]{0,80}\bthen\b|\b(?:if|elseif)\b[^\n;]{0,240}player\.UserId[^\n;]{0,160}(?:==|~=)[^\n;]{0,100}(?:GetAttribute\s*\(\s*\)|Owner\.Value|ownerUserId|targetUserId)[^\n;]{0,80}\bthen\b|\b(?:if|elseif)\b[^\n;]{0,240}(?:CanAccess|IsOwner)\s*\([^)]*\)[^\n;]{0,80}\bthen\b/i.exec(context)
+      const ownershipMutation = /\b(?:Destroy|TakeDamage|AddItem|RemoveItem|GiveTool|Purchase|Reward|Teleport|SetAsync|UpdateAsync)\s*\(|\.\s*Parent\s*=/i.exec(context)
+      const checksOwnership = Boolean(ownershipGuard && ownershipMutation && ownershipGuard.index < ownershipMutation.index)
       if (handlesTargetOwnership && !checksOwnership) {
         add(index + 1, 'roblox.remote.ownership', 'Remote handler appears to mutate or target another player-owned object without an obvious server-side ownership/permission check; derive identity from the invoking player and verify ownership on the server.')
       }
