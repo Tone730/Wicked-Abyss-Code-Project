@@ -821,6 +821,19 @@ end)
   assert.ok(!report.findings.some(item => item.rule === 'roblox.remote.rate-limit'))
 })
 
+
+test('Roblox rate-limit audit does not accept unrelated cooldown labels or clock calls', () => {
+  const report = auditRobloxScripts(`
+Remote.OnServerEvent:Connect(function(player, amount)
+  local cooldown = 5
+  local now = os.clock()
+  if amount < 0 then return end
+  Coins.Value += amount
+end)
+`)
+  assert.ok(report.findings.some(item => item.rule === 'roblox.remote.rate-limit'))
+})
+
 test('Roblox RemoteFunction audit flags a missing obvious response but accepts return statements', () => {
   const missing = auditRobloxScripts(`
 Remote.OnServerInvoke = function(player, item)

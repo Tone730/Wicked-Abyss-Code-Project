@@ -474,7 +474,19 @@ export function auditRobloxScripts(source: string, file?: string): RobloxScriptA
       if (datastoreWrites > 1 || writesInsideLoop) {
         add(index + 1, 'roblox.remote.datastore-abuse', 'Remote handler may perform repeated DataStore writes in one request or a loop; coalesce writes, enforce per-player limits, and respect request budgets.')
       }
-      const hasRateLimit = /cooldown|rate.?limit|lastRequest|lastAction|os\.clock|tick\s*\(|time\s*\(/i.test(context)
+      // A marker word or clock call alone is not a rate limiter. Require a
+      // per-player keyed state entry, a timer, and a comparison that returns
+      // before the handler continues.
+      const rateLimitTable = '(?:cooldowns?|rateLimits?|lastRequests?|lastActions?)'
+      const rateLimitPlayer = '(?:player|player\\.UserId|player\\.userId)'
+      const hasPlayerRateLimitState = new RegExp('\\b' + rateLimitTable + '\\s*\\[\\s*' + rateLimitPlayer + '\\s*\\]', 'i').test(context)
+      const hasRateLimitClock = /\b(?:os\.clock|tick|time)\s*\(/i.test(context)
+      const hasRateLimitDenial = new RegExp(
+        '\\bif\\b[^\\n;]{0,240}\\b' + rateLimitTable + '\\s*\\[\\s*' + rateLimitPlayer +
+        '\\s*\\][^\\n;]{0,160}(?:<|<=)[^\\n;]{0,100}\\breturn\\b',
+        'i',
+      ).test(context)
+      const hasRateLimit = hasPlayerRateLimitState && hasRateLimitClock && hasRateLimitDenial
       if (mutatesSensitiveState && !hasRateLimit) {
         add(index + 1, 'roblox.remote.rate-limit', 'Sensitive remote handler has no obvious per-player cooldown or rate-limit marker nearby; review spam, replay, and duplicate-action protections.')
       }
