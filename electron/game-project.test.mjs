@@ -539,7 +539,7 @@ test('Roblox Luau audit ignores fake handlers and datastore calls inside strings
     'RealRemote.OnServerInvoke = function(player, value)',
     "  if typeof(value) == 'number' then return value end",
     'end',
-  ].join('\\n'))
+  ].join('\n'))
   assert.equal(report.remoteHandlers.length, 1)
   assert.equal(report.remoteHandlers[0].name, 'RealRemote')
   assert.equal(report.remoteHandlers[0].kind, 'RemoteFunction')
@@ -549,7 +549,7 @@ test('Roblox Luau audit ignores fake handlers and datastore calls inside strings
 test('Roblox Luau audit recognizes multiple remote handlers on one line', () => {
   const report = auditRobloxScripts([
     'First.OnServerEvent:Connect(function(player) end); Second.OnServerInvoke = function(player) return true end',
-  ].join('\\n'))
+  ].join('\n'))
   assert.deepEqual(report.remoteHandlers.map(item => [item.name, item.kind]), [
     ['First', 'RemoteEvent'],
     ['Second', 'RemoteFunction'],
