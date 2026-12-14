@@ -515,6 +515,20 @@ end)
   assert.ok(!report.findings.some(item => item.rule === 'roblox.remote.rate-limit'))
 })
 
+test('Roblox Luau audit recognizes multiline remote handler declarations', () => {
+  const report = auditRobloxScripts(`
+Remote.OnServerEvent
+  :Connect(function(player, amount)
+    if typeof(amount) ~= 'number' then return end
+    Coins.Value += amount
+  end)
+`)
+  assert.equal(report.remoteHandlers.length, 1)
+  assert.equal(report.remoteHandlers[0].name, 'Remote')
+  assert.equal(report.remoteHandlers[0].line, 2)
+  assert.ok(!report.findings.some(item => item.rule === 'roblox.remote.validation'))
+})
+
 test('Roblox Luau audit ignores commented-out remote handlers', () => {
   const report = auditRobloxScripts(`
 -- FakeRemote.OnServerEvent:Connect(function(player) end)
