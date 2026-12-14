@@ -480,9 +480,8 @@ test('FiveM server event review recognizes obvious authorization guards and igno
   const report = auditFiveMServerEvents(`
 -- RegisterNetEvent('comment:fake')
 RegisterNetEvent('admin:grant')
-if IsPlayerAceAllowed(source, 'admin') then
-  print('authorized')
-end
+if not IsPlayerAceAllowed(source, 'admin') then return end
+print('authorized')
 `)
   assert.equal(report.events.length, 1)
   assert.equal(report.events[0].name, 'admin:grant')
