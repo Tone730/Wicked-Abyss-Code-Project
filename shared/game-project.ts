@@ -139,6 +139,63 @@ export function stripLuaComments(source: string): string {
   return output
 }
 
+
+/** Mask Lua string literals while preserving offsets and line numbers for static analysis. */
+function maskLuaStrings(source: string): string {
+  let output = ''
+  let index = 0
+  let state: 'code' | 'single' | 'double' | 'long' = 'code'
+  let longEnd = ''
+  while (index < source.length) {
+    const char = source[index]!
+    if (state === 'long') {
+      if (source.startsWith(longEnd, index)) {
+        output += ' '.repeat(longEnd.length)
+        index += longEnd.length
+        state = 'code'
+      } else {
+        output += char === '\n' ? '\n' : ' '
+        index++
+      }
+      continue
+    }
+    if (state === 'single' || state === 'double') {
+      if (char === '\\') {
+        output += ' '
+        if (index + 1 < source.length) {
+          const escaped = source[index + 1]!
+          output += escaped === '\n' ? '\n' : ' '
+          index += 2
+        } else index++
+      } else {
+        output += char === '\n' ? '\n' : ' '
+        if ((state === 'single' && char === "'") || (state === 'double' && char === '"')) state = 'code'
+        index++
+      }
+      continue
+    }
+    if (char === "'" || char === '"') {
+      state = char === "'" ? 'single' : 'double'
+      output += ' '
+      index++
+      continue
+    }
+    if (char === '[') {
+      const longOpen = source.slice(index).match(/^\[(=*)\[/)
+      if (longOpen) {
+        longEnd = ']' + longOpen[1] + ']'
+        output += ' '.repeat(longOpen[0].length)
+        index += longOpen[0].length
+        state = 'long'
+        continue
+      }
+    }
+    output += char
+    index++
+  }
+  return output
+}
+
 /** Static fxmanifest checks only; this does not evaluate Lua or launch FXServer. */
 export function auditFiveMManifest(source: string): FiveMManifestAudit {
   const code = stripLuaComments(source)
@@ -291,7 +348,7 @@ export interface RobloxScriptAudit {
 
 /** Heuristic Luau security and reliability review. No scripts are executed. */
 export function auditRobloxScripts(source: string, file?: string): RobloxScriptAudit {
-  const code = stripLuaComments(source)
+  const code = maskLuaStrings(stripLuaComments(source))
   const lines = code.split(/\r?\n/)
   const remoteHandlers: RobloxScriptAudit['remoteHandlers'] = []
   const datastoreCalls: RobloxScriptAudit['datastoreCalls'] = []
@@ -301,13 +358,18 @@ export function auditRobloxScripts(source: string, file?: string): RobloxScriptA
     const offset = match.index ?? 0
     return { match, offset, line: code.slice(0, offset).split(/\r?\n/).length }
   })
-  const handlerByLine = new Map(handlerMatches.map(item => [item.line, item]))
+  const handlerByLine = new Map<number, typeof handlerMatches>()
+  for (const item of handlerMatches) {
+    const sameLine = handlerByLine.get(item.line) ?? []
+    sameLine.push(item)
+    handlerByLine.set(item.line, sameLine)
+  }
   const add = (line: number, rule: string, message: string, severity: StaticScriptFinding['severity'] = 'review') =>
     findings.push({ severity, file, line, rule, message })
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]!
-    const handler = handlerByLine.get(index + 1)
-    if (handler) {
+    const handlers = handlerByLine.get(index + 1) ?? []
+    for (const handler of handlers) {
       const kind = handler.match[1] === 'OnServerInvoke' ? 'RemoteFunction' : 'RemoteEvent'
       const beforeHandler = code.slice(Math.max(0, handler.offset - 160), handler.offset)
       const name = beforeHandler.match(/([A-Za-z_][\w.]*)\s*\.\s*$/)?.[1] ?? 'unnamed remote'
