@@ -1590,7 +1590,7 @@ const inspectGameProject: Tool = {
     const root = resolvePath(str(input, 'path', false) || '.', ctx.workspace)
     const stat = await fs.promises.stat(root).catch(() => null)
     if (!stat?.isDirectory()) throw new ToolError(`Project folder not found: ${root}`)
-    const files = await fg(['**/*'], { cwd: root, ignore: IGNORE, dot: true, onlyFiles: true, suppressErrors: true })
+    const files = await fg(['**/*'], { cwd: root, ignore: IGNORE, dot: true, onlyFiles: true, suppressErrors: true, followSymbolicLinks: false })
     const names = new Set(files.map(file => file.replace(/\\/g, '/')))
     const has = (name: string) => names.has(name)
     const engines: string[] = []
