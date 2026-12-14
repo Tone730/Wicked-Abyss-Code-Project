@@ -99,6 +99,22 @@ jobs:
       - name: Run durable agent progress tests
         run: pnpm test:agent-progress
 
+      - name: Run reviewer verdict validation tests
+        run: pnpm test:reviewer-verdict
+      - name: Run reviewer workspace path boundary tests
+        run: pnpm test:reviewer-paths
+      - name: Run reviewer approval isolation tests
+        run: pnpm test:approval-scope
+      - name: Run fail-closed tool path resolution tests
+        run: pnpm test:tool-path-scope
+      - name: Run symlink-safe recursive tool scan tests
+        run: pnpm test:tool-symlink-scan
+      - name: Run symlink-safe game project inventory tests
+        run: pnpm test:game-project-scan
+      - name: Run canonical game manifest symlink boundary tests
+        run: pnpm test:game-project-manifest
+      - name: Run updater URL, digest, and download-bound tests
+        run: pnpm test:update-integrity
       - name: Run canonical workspace path boundary tests
         run: pnpm test:path-boundary
       - name: Run release-script safety tests
