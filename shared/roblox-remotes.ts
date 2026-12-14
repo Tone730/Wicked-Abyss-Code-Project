@@ -1,4 +1,4 @@
-import { stripLuaComments } from './game-project'
+import { maskLuaStrings, stripLuaComments } from './game-project'
 
 export type RobloxRemoteOperation = 'OnServerEvent' | 'OnServerInvoke' | 'FireServer' | 'InvokeServer' | 'OnClientEvent' | 'OnClientInvoke' | 'FireClient' | 'FireAllClients' | 'InvokeClient'
 export interface RobloxRemoteSourceFile { path: string; source: string }
@@ -40,8 +40,9 @@ export function analyzeRobloxRemoteContracts(files: RobloxRemoteSourceFile[]): R
       const wait = line.match(/\blocal\s+([A-Za-z_]\w*)\s*=\s*[\w.:]+\s*:\s*(?:WaitForChild|FindFirstChild)\s*\(\s*['"]([^'"]+)['"]\s*\)/)
       if (wait) aliases.set(wait[1]!, wait[2]!)
     }
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i]!
+    const operationLines = maskLuaStrings(lines.join('\n')).split(/\r?\n/)
+    for (let i = 0; i < operationLines.length; i++) {
+      const line = operationLines[i]!
       for (const [variable, name] of aliases) {
         for (const operation of operations) {
           const operationPattern = new RegExp('\\b' + variable + '\\s*[:.]\\s*' + operation + '\\b')

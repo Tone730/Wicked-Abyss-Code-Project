@@ -151,7 +151,7 @@ export function stripLuaComments(source: string): string {
 
 
 /** Mask Lua string literals while preserving offsets and line numbers for static analysis. */
-function maskLuaStrings(source: string): string {
+export function maskLuaStrings(source: string): string {
   let output = ''
   let index = 0
   let state: 'code' | 'single' | 'double' | 'long' = 'code'

@@ -64,3 +64,23 @@ test('matches exact remote identifiers with optional member-access whitespace', 
   assert.deepEqual(item?.operations.map(x => x.operation), ['FireServer'])
   assert.deepEqual(item?.operations.map(x => x.line), [3])
 })
+
+
+test('ignores remote API text inside quoted and long-bracket Lua strings', () => {
+  const result = analyzeRobloxRemoteContracts([
+    {
+      path: 'client/shop.client.lua',
+      source: [
+        "local remote = ReplicatedStorage:WaitForChild('PurchaseItem')",
+        'local quoted = "remote:FireServer()"',
+        'local block = [[',
+        'remote:FireServer()',
+        ']]',
+        'remote:FireServer()',
+      ].join('\\n'),
+    },
+  ])
+  const item = result.find(x => x.name === 'PurchaseItem')
+  assert.deepEqual(item?.operations.map(x => x.operation), ['FireServer'])
+  assert.deepEqual(item?.operations.map(x => x.line), [6])
+})
