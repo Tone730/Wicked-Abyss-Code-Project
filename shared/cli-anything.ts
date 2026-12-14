@@ -1,0 +1,74 @@
+export interface CliHubEntry {
+  id: string;
+  name: string;
+  description?: string;
+  version?: string;
+  repositoryUrl?: string;
+  license?: string;
+  source: "cli-hub";
+  installable: false;
+  reviewRequired: true;
+}
+
+const textField = (value: unknown, max = 240): string | undefined =>
+  typeof value === "string" && value.trim().length > 0 && value.trim().length <= max
+    ? value.trim()
+    : undefined;
+
+const safeHttpsUrl = (value: unknown): string | undefined => {
+  const raw = textField(value, 2048);
+  if (!raw) return undefined;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) return undefined;
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Normalize untrusted CLI-Hub metadata for display only.
+ * This deliberately never returns install commands or executable paths.
+ */
+export function normalizeCliHubEntry(input: unknown): CliHubEntry | null {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const value = input as Record<string, unknown>;
+  const id = textField(value.id ?? value.slug ?? value.name, 120);
+  const name = textField(value.name ?? value.title ?? value.id, 120);
+  if (!id || !name || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(id)) return null;
+
+  const repositoryUrl = safeHttpsUrl(value.repositoryUrl ?? value.repository ?? value.repo ?? value.github);
+  const description = textField(value.description ?? value.summary, 500);
+  const version = textField(value.version, 80);
+  const license = textField(value.license, 80);
+
+  return Object.freeze({
+    id,
+    name,
+    ...(description ? { description } : {}),
+    ...(version ? { version } : {}),
+    ...(repositoryUrl ? { repositoryUrl } : {}),
+    ...(license ? { license } : {}),
+    source: "cli-hub",
+    installable: false,
+    reviewRequired: true,
+  });
+}
+
+export function normalizeCliHubEntries(input: unknown): CliHubEntry[] {
+  const candidates = Array.isArray(input)
+    ? input
+    : input && typeof input === "object" && Array.isArray((input as Record<string, unknown>).items)
+      ? (input as { items: unknown[] }).items
+      : [];
+  const seen = new Set<string>();
+  const entries: CliHubEntry[] = [];
+  for (const candidate of candidates) {
+    const entry = normalizeCliHubEntry(candidate);
+    if (!entry || seen.has(entry.id.toLowerCase())) continue;
+    seen.add(entry.id.toLowerCase());
+    entries.push(entry);
+  }
+  return entries.sort((a, b) => a.name.localeCompare(b.name));
+}
