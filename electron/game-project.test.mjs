@@ -593,6 +593,28 @@ test('Roblox audit tool scans Luau files without executing them', async () => {
   }
 })
 
+test('Roblox audit tool includes native .luau source files', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-roblox-luau-audit-'))
+  try {
+    await fs.mkdir(path.join(root, 'src', 'server'), { recursive: true })
+    await fs.writeFile(path.join(root, 'src', 'server', 'main.server.luau'), [
+      "Remote.OnServerEvent:Connect(function(player, amount)",
+      "  Coins.Value += amount",
+      "end)",
+    ].join('\\n'))
+    const tool = findTool('audit_roblox_project')
+    assert.ok(tool)
+    const result = await runTool(tool, { path: root }, {
+      workspace: root, signal: new AbortController().signal, onOutput() {},
+    })
+    assert.match(result.text, /Luau files scanned: 1\\/1/)
+    assert.match(result.text, /Remote server handlers: 1/)
+    assert.match(result.text, /roblox.remote.validation/)
+  } finally {
+    await fs.rm(root, { recursive: true, force: true })
+  }
+})
+
 test('FiveM NUI audit tool matches browser endpoints to Lua callbacks', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-fivem-nui-'))
   try {
