@@ -79,7 +79,10 @@ test('rejects dangling symlinks instead of treating them as missing destinations
   } finally { fs.rmSync(f.root, { recursive: true, force: true }) }
 })
 
-test('fails closed when workspace cannot be resolved', () => {
-  const root = path.join(os.tmpdir(), 'wicked-missing-workspace', 'absent')
-  assert.equal(isPathInside(path.join(root, 'file.txt'), root), false)
+test('supports a not-yet-created workspace root while resolving both paths canonically', () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'wicked-missing-workspace-'))
+  try {
+    const root = path.join(parent, 'absent')
+    assert.equal(isPathInside(path.join(root, 'file.txt'), root), true)
+  } finally { fs.rmSync(parent, { recursive: true, force: true }) }
 })

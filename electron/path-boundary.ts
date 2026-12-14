@@ -25,9 +25,9 @@ function resolveForBoundary(target: string): string | null {
 
 export function isPathInside(target: string, workspace: string): boolean {
   try {
-    const root = fs.realpathSync.native(workspace)
+    const root = resolveForBoundary(workspace)
     const resolvedTarget = resolveForBoundary(target)
-    if (!resolvedTarget) return false
+    if (!root || !resolvedTarget) return false
     const relative = path.relative(root, resolvedTarget)
     return relative === '' || (
       relative !== '..' &&
