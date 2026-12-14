@@ -1,5 +1,4 @@
 import fs from 'node:fs'
-import path from 'node:path'
 import { isPathInside } from './path-boundary'
 
 /** True when any reviewer read path cannot be proven to resolve inside the workspace. */
