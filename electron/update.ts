@@ -22,8 +22,7 @@ export interface UpdateStatus {
  */
 function builtSha(): string {
   try {
-    // PowerShell writes build.json as UTF-8 with a BOM; strip it or JSON.parse throws
-    // and Check Update would always report "up to date" on an installed copy.
+    // Accept an optional UTF-8 BOM; the current publisher writes BOM-less UTF-8.
     const raw = fs.readFileSync(path.join(RESOURCES, 'build.json'), 'utf8')
     return parseBuildCommit(raw)
   } catch {

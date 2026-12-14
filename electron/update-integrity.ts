@@ -58,7 +58,7 @@ export async function readBoundedResponse(response: Response, maxBytes: number):
   return Buffer.concat(chunks.map(chunk => Buffer.from(chunk)), total)
 }
 
-/** Parse the embedded build commit, including PowerShell's UTF-8 BOM output. */
+/** Parse the embedded build commit, tolerating an optional UTF-8 BOM. */
 export function parseBuildCommit(raw: string): string {
   try {
     const data = JSON.parse(raw.replace(/^\uFEFF/, '')) as { commit?: string }
