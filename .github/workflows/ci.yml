@@ -93,6 +93,8 @@ jobs:
         run: pnpm test:provider-compat
       - name: Run encrypted provider credential vault tests
         run: pnpm test:provider-credentials
+      - name: Run legacy and branded user profile preservation tests
+        run: pnpm test:user-data-path
 
       - name: Run durable agent progress tests
         run: pnpm test:agent-progress
