@@ -74,3 +74,34 @@ test('caps the number of analyzed resources', () => {
   assert.equal(graph.resources.length, 2)
   assert.equal(graph.capped, true)
 })
+
+test('ignores dependency and provider text inside Lua long-bracket strings', () => {
+  const graph = analyzeFiveMResourceGraph([
+    {
+      path: 'resources/core',
+      manifest: [
+        "description [=[",
+        "dependency 'ghost-resource'",
+        "dependencies { 'ghost-library' }",
+        "provide 'ghost-alias'",
+        "]=]",
+        "provide 'core-legacy'",
+      ].join(String.fromCharCode(10)),
+    },
+    {
+      path: 'resources/app',
+      manifest: [
+        "dependency 'core'",
+        "dependency 'core-legacy'",
+      ].join(String.fromCharCode(10)),
+    },
+  ])
+  assert.deepEqual(graph.resources.find(resource => resource.name === 'core')?.provides, ['core-legacy'])
+  assert.deepEqual(graph.resources.find(resource => resource.name === 'core')?.dependencies, [])
+  assert.deepEqual(graph.resources.find(resource => resource.name === 'app')?.dependencies, ['core', 'core-legacy'])
+  assert.deepEqual(graph.missingDependencies, [])
+  assert.deepEqual(graph.edges, [
+    { from: 'app', to: 'core', dependency: 'core' },
+    { from: 'app', to: 'core', dependency: 'core-legacy' },
+  ])
+})

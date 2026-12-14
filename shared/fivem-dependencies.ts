@@ -24,6 +24,40 @@ export interface FiveMResourceGraph {
 
 const resourceName = (value: string) => value.replace(/\\/g, '/').split('/').filter(Boolean).at(-1) ?? value
 
+/**
+ * Hide Lua long-bracket strings while preserving offsets and line breaks.
+ * Short quoted strings remain intact because manifest directives use them
+ * for their literal dependency and provider names.
+ */
+function maskLuaLongBracketStrings(source: string): string {
+  const chars = source.split('')
+  let quote: "'" | '"' | null = null
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i]!
+    if (quote) {
+      if (char === '\\\\') i++
+      else if (char === quote) quote = null
+      continue
+    }
+    if (char === "'" || char === '"') {
+      quote = char
+      continue
+    }
+    if (char !== '[') continue
+    const opener = source.slice(i).match(/^\\[(=*)\\[/)
+    if (!opener) continue
+    const closing = ']' + opener[1] + ']'
+    const contentStart = i + opener[0].length
+    const closeAt = source.indexOf(closing, contentStart)
+    const end = closeAt < 0 ? source.length : closeAt + closing.length
+    for (let offset = i; offset < end; offset++) {
+      if (chars[offset] !== '\\n' && chars[offset] !== '\\r') chars[offset] = ' '
+    }
+    i = end - 1
+  }
+  return chars.join('')
+}
+
 /** Build a static dependency graph from a bounded set of local fxmanifest files. */
 export function analyzeFiveMResourceGraph(
   inputs: FiveMResourceInput[],
@@ -32,17 +66,17 @@ export function analyzeFiveMResourceGraph(
   const capped = inputs.length > maxResources
   const selected = inputs.slice(0, Math.max(0, maxResources))
   const resources: FiveMResourceNode[] = selected.map(input => {
-    const code = stripLuaComments(input.manifest)
+    const code = maskLuaLongBracketStrings(stripLuaComments(input.manifest))
     const dependencies = new Set<string>()
     const provides = new Set<string>()
-    for (const match of code.matchAll(/\bdependency\s*\(?\s*(['"])([^'"]+)\1\s*\)?/gi)) dependencies.add(match[2]!)
-    for (const match of code.matchAll(/\bdependencies\s*\{([^}]*)\}/gi)) {
-      for (const item of match[1]!.matchAll(/(['"])([^'"]+)\1/g)) dependencies.add(item[2]!)
+    for (const match of code.matchAll(/\\bdependency\\s*\\(?\\s*(['"])([^'"]+)\\1\\s*\\)?/gi)) dependencies.add(match[2]!)
+    for (const match of code.matchAll(/\\bdependencies\\s*\\{([^}]*)\\}/gi)) {
+      for (const item of match[1]!.matchAll(/(['"])([^'"]+)\\1/g)) dependencies.add(item[2]!)
     }
-    for (const match of code.matchAll(/\bprovide\s*\(?\s*(['"])([^'"]+)\1\s*\)?/gi)) provides.add(match[2]!)
+    for (const match of code.matchAll(/\\bprovide\\s*\\(?\\s*(['"])([^'"]+)\\1\\s*\\)?/gi)) provides.add(match[2]!)
     return {
       name: resourceName(input.path),
-      path: input.path.replace(/\\/g, '/'),
+      path: input.path.replace(/\\\\/g, '/'),
       provides: [...provides].sort(),
       dependencies: [...dependencies].sort(),
     }
