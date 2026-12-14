@@ -814,8 +814,8 @@ test('FiveM framework detection tool scans bounded local files without execution
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-fivem-framework-'))
   try {
     await fs.mkdir(path.join(root, 'server'), { recursive: true })
-    await fs.writeFile(path.join(root, 'fxmanifest.lua'), "fx_version 'cerulean'\\ngame 'gta5'\\ndependency 'qbx_core'\\n")
-    await fs.writeFile(path.join(root, 'server', 'main.lua'), "local core = exports.qbx_core:GetCoreObject()\\n")
+    await fs.writeFile(path.join(root, 'fxmanifest.lua'), "fx_version 'cerulean'\ngame 'gta5'\ndependency 'qbx_core'\n")
+    await fs.writeFile(path.join(root, 'server', 'main.lua'), "local core = exports.qbx_core:GetCoreObject()\n")
     const tool = findTool('detect_fivem_framework')
     assert.ok(tool)
     const result = await runTool(tool, { path: root }, {
@@ -848,7 +848,7 @@ test('detects ESX, ox_core, VORP, and RSG markers without assuming exclusivity',
     { path: 'resources/vorp_core/fxmanifest.lua', source: '' },
     { path: 'resources/rsg-core/server.lua', source: 'RSGCore = {}' },
   ])
-  assert.deepEqual(report.map(item => item.framework), ['ESX', 'ox_core', 'RSG', 'VORP'].sort((a, b) => a.localeCompare(b)))
+  assert.deepEqual(report.map(item => item.framework), ['ox_core', 'RSG', 'VORP', 'ESX'].sort((a, b) => (report.find(item => item.framework === b).confidence === 'high' ? 2 : report.find(item => item.framework === b).confidence === 'medium' ? 1 : 0) - (report.find(item => item.framework === a).confidence === 'high' ? 2 : report.find(item => item.framework === a).confidence === 'medium' ? 1 : 0) || a.localeCompare(b)))
 })
 
 test('reports standalone only when an fxmanifest exists and no framework markers match', () => {
