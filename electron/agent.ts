@@ -34,6 +34,7 @@ import { subagentPrompt, systemPrompt, TITLE_SYSTEM } from './prompts'
 import { askedToRepeat, cutLoop, looping } from './repeat'
 import { parseReviewerVerdict } from './reviewer-verdict'
 import { reviewerReadRequiresApproval } from './reviewer-paths'
+import { shouldPersistChatGrant } from './approval-scope'
 import { getApiKey, getSettings, workspaceOf } from './settings'
 import { bump, recordChat } from './store'
 import { findTool, isInside, runTool, TOOLS, type Tool, type ToolKind } from './tools'
@@ -338,7 +339,7 @@ async function executeTool(
         tool.kind,
       )
     }
-    if (decision === 'allow-chat') {
+    if (shouldPersistChatGrant(decision, forceExecApproval)) {
       allowed.add(tool.kind)
       chatAllow.set(chat.id, allowed)
     }
