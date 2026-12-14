@@ -286,7 +286,7 @@ test('Lua comment stripping preserves comment markers inside long-bracket string
     ']=]',
     "--[=[ this is a real comment with FakeRemote.OnServerEvent ]=]",
     "RealRemote.OnServerInvoke = function() return true end",
-  ].join('\n')
+  ].join(String.fromCharCode(10))
   const cleaned = stripLuaComments(source)
   assert.match(cleaned, /-- this is string content/)
   assert.doesNotMatch(cleaned, /real comment with FakeRemote/)
