@@ -568,7 +568,7 @@ export function detectFiveMFrameworks(files: Array<{ path: string; source?: stri
     const markerEvidence = new Set<string>()
     const pathEvidence = new Set<string>()
     const dependencyPattern = new RegExp(
-      "(?:^|\\n)\\s*dependency\\s+['"]" + definition.dependency + "['"]|\\bdependencies\\s*\\{[^}]*['"]" + definition.dependency + "['"]",
+      "(?:^|\\n)\\s*dependency\\s+['\"]" + definition.dependency + "['\"]|\\bdependencies\\s*\\{[^}]*['\"]" + definition.dependency + "['\"]",
       'i',
     )
     for (const file of files) {
