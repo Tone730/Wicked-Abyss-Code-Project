@@ -1,5 +1,21 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 
+const TRUSTED_INSTALLER_HOSTS = new Set([
+  'github.com',
+  'release-assets.githubusercontent.com',
+  'objects.githubusercontent.com',
+])
+
+/** GitHub release assets may redirect to GitHub's dedicated asset hosts only. */
+export function isTrustedInstallerUrl(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && !url.username && !url.password && !url.port && TRUSTED_INSTALLER_HOSTS.has(url.hostname.toLowerCase())
+  } catch {
+    return false
+  }
+}
+
 /** Verify a GitHub release asset digest before the installer is ever launched. */
 export function verifySha256Digest(bytes: Uint8Array, digest: string | null | undefined): boolean {
   if (!digest || !/^sha256:[a-f0-9]{64}$/i.test(digest)) return false

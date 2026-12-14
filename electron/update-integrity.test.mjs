@@ -1,10 +1,22 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import test from 'node:test'
-import { readBoundedResponse, verifySha256Digest } from './update-integrity.ts'
+import { isTrustedInstallerUrl, readBoundedResponse, verifySha256Digest } from './update-integrity.ts'
 
 const payload = Buffer.from('Wicked AI update integrity fixture')
 const digest = `sha256:${createHash('sha256').update(payload).digest('hex')}`
+
+test('accepts only HTTPS GitHub release asset hosts', () => {
+  assert.equal(isTrustedInstallerUrl('https://github.com/Tone730/repo/releases/download/v1/app.exe'), true)
+  assert.equal(isTrustedInstallerUrl('https://release-assets.githubusercontent.com/asset'), true)
+  assert.equal(isTrustedInstallerUrl('https://objects.githubusercontent.com/asset'), true)
+  assert.equal(isTrustedInstallerUrl('http://github.com/app.exe'), false)
+  assert.equal(isTrustedInstallerUrl('https://evil.example/app.exe'), false)
+  assert.equal(isTrustedInstallerUrl('https://github.com.evil.example/app.exe'), false)
+  assert.equal(isTrustedInstallerUrl('https://user:pass@github.com/app.exe'), false)
+  assert.equal(isTrustedInstallerUrl('https://github.com:8443/app.exe'), false)
+  assert.equal(isTrustedInstallerUrl('not a URL'), false)
+})
 
 test('accepts the exact SHA-256 digest for installer bytes', () => {
   assert.equal(verifySha256Digest(payload, digest), true)
