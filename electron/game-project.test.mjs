@@ -531,6 +531,24 @@ end)
   assert.ok(!report.findings.some(item => item.rule === 'roblox.remote.rate-limit'))
 })
 
+test('Roblox RemoteFunction audit flags a missing obvious response but accepts return statements', () => {
+  const missing = auditRobloxScripts(`
+Remote.OnServerInvoke = function(player, item)
+  if not player then return end
+  processItem(item)
+end
+`)
+  assert.ok(missing.findings.some(item => item.rule === 'roblox.remote-function.response'))
+
+  const responding = auditRobloxScripts(`
+Remote.OnServerInvoke = function(player, item)
+  if not player then return false end
+  return processItem(item)
+end
+`)
+  assert.ok(!responding.findings.some(item => item.rule === 'roblox.remote-function.response'))
+})
+
 test('Roblox Luau audit recognizes multiline remote handler declarations', () => {
   const report = auditRobloxScripts(`
 Remote.OnServerEvent

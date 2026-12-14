@@ -389,6 +389,9 @@ export function auditRobloxScripts(source: string, file?: string): RobloxScriptA
       const next = handlerMatches.find(item => item.offset > handler.offset && item.line < index + 36)
       const contextEnd = Math.min(code.length, next?.offset ?? code.length)
       const context = code.slice(handler.offset, contextEnd).split(/\r?\n/).slice(0, 36).join('\n')
+      if (kind === 'RemoteFunction' && !/\\breturn\\b/.test(context)) {
+        add(index + 1, 'roblox.remote-function.response', 'RemoteFunction handler has no obvious return statement in its bounded source context; verify every execution path returns the response expected by the client. This is a heuristic review hint, not proof of a defect.')
+      }
       const hasValidation = /\btypeof\s*\(|\btype\s*\(|math\.clamp|math\.floor|math\.max|math\.min|\bIsA\s*\(|\bGetRankInGroup\s*\(|\bassert\s*\(/i.test(context)
       const sensitive = /\b(?:SetAsync|UpdateAsync|IncrementAsync|FireAllClients|Kick|TakeDamage|AddItem|RemoveItem|Coins|Cash|Money|Currency|Purchase|Reward|Admin|Ban|Teleport)\b/i.test(context)
       if (!hasValidation) add(index + 1, 'roblox.remote.validation', 'Remote server handler has no obvious argument/type/range validation nearby; validate every client-supplied value on the server.')
