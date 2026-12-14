@@ -504,6 +504,29 @@ local code = loadstring(source)
 })
 
 
+test('Roblox remote audit does not mistake variable names for state mutations', () => {
+  const report = auditRobloxScripts(\`
+Remote.OnServerEvent:Connect(function(player, amount)
+  local Coins = amount
+  local Purchase = 'preview'
+  print(Coins, Purchase)
+end)
+\`)
+  assert.ok(!report.findings.some(item => item.rule === 'roblox.remote.numeric-bounds'))
+  assert.ok(!report.findings.some(item => item.rule === 'roblox.remote.rate-limit'))
+})
+
+test('Roblox remote audit still detects actual currency mutations and persistence calls', () => {
+  const report = auditRobloxScripts(\`
+Remote.OnServerEvent:Connect(function(player, amount)
+  Coins.Value += amount
+  store:SetAsync(player.UserId, amount)
+end)
+\`)
+  assert.ok(report.findings.some(item => item.rule === 'roblox.remote.numeric-bounds'))
+  assert.ok(report.findings.some(item => item.rule === 'roblox.remote.rate-limit'))
+})
+
 test('Roblox remote audit flags unbounded sensitive numeric input and missing rate limits', () => {
   const report = auditRobloxScripts(`
 Remote.OnServerEvent:Connect(function(player, amount)
