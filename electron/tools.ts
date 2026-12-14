@@ -1642,8 +1642,8 @@ const validateGameProject: Tool = {
     if (!stat?.isDirectory()) throw new ToolError(`Game project folder not found: ${root}`)
     const requested = str(input, 'engine', false) || 'auto'
     const [rojo, cfx] = await Promise.all([
-      fs.promises.readFile(path.join(root, 'default.project.json'), 'utf8').catch(() => undefined),
-      fs.promises.readFile(path.join(root, 'fxmanifest.lua'), 'utf8').catch(() => undefined),
+      readGameProjectManifest(root, 'default.project.json').then(value => value || undefined),
+      readGameProjectManifest(root, 'fxmanifest.lua').then(value => value || undefined),
     ])
     const parsed = inspectGameProjectManifest(requested as 'auto' | 'roblox' | 'fivem' | 'redm', { rojo, cfx })
     const engine = parsed.engine

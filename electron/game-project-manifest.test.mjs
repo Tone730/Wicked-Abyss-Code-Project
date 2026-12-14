@@ -44,3 +44,21 @@ test('allows an in-project manifest symlink', async t => withTempDirs(async ({ p
 test('returns empty text for a missing manifest', async () => withTempDirs(async ({ project }) => {
   assert.equal(await readGameProjectManifest(project), '')
 }))
+
+
+test('rejects an external Roblox project manifest symlink', async t => withTempDirs(async ({ project, outside }) => {
+  const external = path.join(outside, 'default.project.json')
+  await fs.writeFile(external, '{"name":"External"}')
+  try { await fs.symlink(external, path.join(project, 'default.project.json'), 'file') }
+  catch (error) {
+    if (['EPERM', 'EACCES', 'ENOTSUP', 'ENOSYS'].includes(error?.code)) return t.skip('File symlinks are unavailable in this environment')
+    throw error
+  }
+  assert.equal(await readGameProjectManifest(project, 'default.project.json'), '')
+}))
+
+test('reads an in-project Roblox project manifest', async () => withTempDirs(async ({ project }) => {
+  const manifest = path.join(project, 'default.project.json')
+  await fs.writeFile(manifest, '{"name":"Local"}')
+  assert.equal(await readGameProjectManifest(project, 'default.project.json'), '{"name":"Local"}')
+}))
