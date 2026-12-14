@@ -11,3 +11,33 @@ export function verifySha256Digest(bytes: Uint8Array, digest: string | null | un
     return false
   }
 }
+
+/** Read a response incrementally and cancel as soon as its byte budget is exceeded. */
+export async function readBoundedResponse(response: Response, maxBytes: number): Promise<Buffer> {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1) throw new Error('Invalid download size limit.')
+  const declared = Number(response.headers.get('content-length') ?? 0)
+  if (declared > maxBytes) {
+    await response.body?.cancel()
+    throw new Error('Installer download exceeds the allowed size.')
+  }
+  if (!response.body) throw new Error('Installer download has no response body.')
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > maxBytes) {
+        await reader.cancel()
+        throw new Error('Installer download exceeds the allowed size.')
+      }
+      chunks.push(value)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  if (total === 0) throw new Error('Installer download is empty.')
+  return Buffer.concat(chunks.map(chunk => Buffer.from(chunk)), total)
+}

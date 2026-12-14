@@ -1,5 +1,5 @@
 import { app } from 'electron'
-import { verifySha256Digest } from './update-integrity'
+import { readBoundedResponse, verifySha256Digest } from './update-integrity'
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -62,8 +62,8 @@ async function downloadInstaller(): Promise<string> {
   })
   if (!res.ok) throw new Error(`GitHub respondió ${res.status}`)
   const data = await res.json() as { assets?: { name: string; browser_download_url: string; digest?: string | null }[] }
-  const asset = data.assets?.find(item => item.name.endsWith('.exe'))
-  if (!asset) throw new Error('La release no tiene instalador.')
+  const asset = data.assets?.find(item => typeof item.name === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}\.exe$/i.test(item.name))
+  if (!asset) throw new Error('La release no tiene un instalador con nombre válido.')
   if (!asset.digest || !/^sha256:[a-f0-9]{64}$/i.test(asset.digest)) {
     throw new Error('La release no publica un SHA-256 verificable; por seguridad, la actualización se ha detenido.')
   }
@@ -73,9 +73,7 @@ async function downloadInstaller(): Promise<string> {
   }
   const file = await fetch(assetUrl, { headers: { 'User-Agent': 'Wicked AI' } })
   if (!file.ok) throw new Error(`No se pudo bajar el instalador (${file.status}).`)
-  const contentLength = Number(file.headers.get('content-length') ?? 0)
-  if (contentLength > 512 * 1024 * 1024) throw new Error('El instalador supera el límite de descarga de 512 MB.')
-  const bytes = Buffer.from(await file.arrayBuffer())
+  const bytes = await readBoundedResponse(file, 512 * 1024 * 1024)
   if (bytes.length === 0 || bytes.length > 512 * 1024 * 1024) throw new Error('El tamaño del instalador no es válido.')
   if (!verifySha256Digest(bytes, asset.digest)) {
     throw new Error('La verificación SHA-256 del instalador ha fallado; no se ejecutará.')
