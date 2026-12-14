@@ -303,10 +303,10 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
       // A permission helper's name is not proof of authorization. Require a
       // call inside an if/elseif condition, an explicit server-console/source
       // comparison in a condition, or an assertion that can stop execution.
-      const permissionCondition = /\b(?:if|elseif)\s+(?:not\s+)?(?:IsPlayerAceAllowed|HasPermission|hasPermission|getGroup|IsPlayerBanned|isAdmin|isModerator|isWhitelisted)\s*\(/i.test(contextCode)
-      const callerCondition = /\b(?:if|elseif)\s+(?:not\s+)?(?:source|src)\s*==?\s*(?:0|nil)\b/i.test(contextCode)
-      const assertionGuard = /\bassert\s*\(/i.test(contextCode)
-      const hasGuard = permissionCondition || callerCondition || assertionGuard
+      const permissionGuard = /\b(?:if|elseif)\s+not\s+(?:IsPlayerAceAllowed|HasPermission|hasPermission|getGroup|IsPlayerBanned|isAdmin|isModerator|isWhitelisted)\s*\([^)]*\)\s+then\s*[\s\S]{0,120}?\breturn\b[\s\S]{0,40}?\bend\b/i.test(contextCode)
+      const callerGuard = /\b(?:if|elseif)\s+(?:source|src)\s*~=\s*0\s+then\s*[\s\S]{0,120}?\breturn\b[\s\S]{0,40}?\bend\b/i.test(contextCode)
+      const assertionGuard = /\bassert\s*\(\s*(?:IsPlayerAceAllowed|HasPermission|hasPermission|isAdmin|isModerator|isWhitelisted)\s*\(/i.test(contextCode)
+      const hasGuard = permissionGuard || callerGuard || assertionGuard
       if (!hasGuard) {
         findings.push({
           severity: 'review',

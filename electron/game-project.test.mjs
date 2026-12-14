@@ -427,6 +427,41 @@ end)
   assert.ok(!report.findings.some(item => item.message.includes('permission or caller-validation guard')))
 })
 
+test('FiveM authorization audit rejects permission checks that do not stop unauthorized execution', () => {
+  const report = auditFiveMServerEvents(`
+RegisterNetEvent('shop:weak-guard')
+AddEventHandler('shop:weak-guard', function(price)
+  if IsPlayerAceAllowed(source, 'admin') then
+    print('authorized')
+  end
+  Player.Functions.RemoveMoney('cash', price)
+end)
+`)
+  assert.ok(report.findings.some(item => item.message.includes('permission or caller-validation guard')))
+})
+
+test('FiveM authorization audit only accepts explicit console-only caller guards', () => {
+  const weak = auditFiveMServerEvents(`
+RegisterNetEvent('admin:weak-console-check')
+if source == 0 then print('console') end
+`)
+  assert.ok(weak.findings.some(item => item.message.includes('permission or caller-validation guard')))
+
+  const strong = auditFiveMServerEvents(`
+RegisterNetEvent('admin:console-only')
+if source ~= 0 then return end
+`)
+  assert.ok(!strong.findings.some(item => item.message.includes('permission or caller-validation guard')))
+})
+
+test('FiveM authorization audit accepts an explicit asserted permission result', () => {
+  const report = auditFiveMServerEvents(`
+RegisterNetEvent('admin:asserted')
+assert(IsPlayerAceAllowed(source, 'admin'))
+`)
+  assert.ok(!report.findings.some(item => item.message.includes('permission or caller-validation guard')))
+})
+
 test('FiveM event audit ignores security markers inside Lua strings', () => {
   const report = auditFiveMServerEvents(`
 RegisterNetEvent('shop:string-noise')
