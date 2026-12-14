@@ -3,15 +3,13 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { selectUserDataPath } from './user-data-path'
 
-// Reuse the legacy profile during rebranding so chats, settings, and credentials survive.
+// Preserve existing chats, settings, and credentials across the app rebrand.
+// Selection is non-destructive: no profile data is copied, merged, or deleted.
 const legacyUserData = path.join(app.getPath('appData'), 'AbyssCode')
 const wickedUserData = path.join(app.getPath('appData'), 'Wicked AI')
-const wickedProfileIsEmpty = !fs.existsSync(wickedUserData)
-  || (fs.statSync(wickedUserData).isDirectory() && fs.readdirSync(wickedUserData).length === 0)
-if (fs.existsSync(legacyUserData) && wickedProfileIsEmpty) {
-  app.setPath('userData', legacyUserData)
-}
+app.setPath('userData', selectUserDataPath(legacyUserData, wickedUserData))
 
 export const isDev = !app.isPackaged
 
