@@ -51,9 +51,9 @@ test('detects cycles by resource identity despite unrelated duplicate names', ()
 
 test('reports self-dependencies and ambiguous provider aliases without inventing edges', () => {
   const graph = analyzeFiveMResourceGraph([
-    { path: 'resources/core', manifest: "provide 'shared-api'\\ndependency 'core'\\n" },
-    { path: 'resources/legacy', manifest: "provide 'shared-api'\\n" },
-    { path: 'resources/consumer', manifest: "dependency 'shared-api'\\n" },
+    { path: 'resources/core', manifest: ["provide 'shared-api'", "dependency 'core'"].join(String.fromCharCode(10)) },
+    { path: 'resources/legacy', manifest: "provide 'shared-api'" },
+    { path: 'resources/consumer', manifest: "dependency 'shared-api'" },
   ])
   assert.deepEqual(graph.missingDependencies, [])
   assert.deepEqual(graph.ambiguousDependencies, [{
@@ -62,7 +62,7 @@ test('reports self-dependencies and ambiguous provider aliases without inventing
     candidates: ['resources/core', 'resources/legacy'],
   }])
   assert.deepEqual(graph.cycles, [['core', 'core']])
-  assert.deepEqual(graph.edges, [])
+  assert.deepEqual(graph.edges, [{ from: 'core', to: 'core', dependency: 'core' }])
 })
 
 test('caps the number of analyzed resources', () => {
