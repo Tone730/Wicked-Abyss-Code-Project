@@ -685,7 +685,7 @@ test('FiveM NUI audit flags duplicate callbacks and incomplete focus cleanup', a
       "game 'gta5'",
       "ui_page 'html/index.html'",
       "nui_callback_strict_mode 'true'",
-    ].join('\\n'))
+    ].join('\n'))
     await fs.writeFile(path.join(root, 'client.lua'), [
       "RegisterNUICallback('close', function(_, cb)",
       "  SetNuiFocus(false, false)",
@@ -697,7 +697,7 @@ test('FiveM NUI audit flags duplicate callbacks and incomplete focus cleanup', a
       "RegisterCommand('openui', function()",
       "  SetNuiFocus(true, true)",
       "end)",
-    ].join('\\n'))
+    ].join('\n'))
     const tool = findTool('audit_fivem_nui')
     assert.ok(tool)
     const result = await runTool(tool, { path: root }, {
