@@ -298,12 +298,12 @@ export function auditRobloxScripts(source: string, file?: string): RobloxScriptA
       // validation or rate-limit checks for an earlier, unrelated callback.
       let nextHandler = lines.length
       for (let cursor = index + 1; cursor < Math.min(lines.length, index + 36); cursor++) {
-        if (/\\b(?:OnServerEvent|OnServerInvoke)\\s*[:=]/.test(lines[cursor]!)) {
+        if (/\b(?:OnServerEvent|OnServerInvoke)\s*[:=]/.test(lines[cursor]!)) {
           nextHandler = cursor
           break
         }
       }
-      const context = lines.slice(index, Math.min(lines.length, index + 36, nextHandler)).join('\\n')
+      const context = lines.slice(index, Math.min(lines.length, index + 36, nextHandler)).join('\n')
       const hasValidation = /\btypeof\s*\(|\btype\s*\(|math\.clamp|math\.floor|math\.max|math\.min|\bIsA\s*\(|\bGetRankInGroup\s*\(|\bassert\s*\(/i.test(context)
       const sensitive = /\b(?:SetAsync|UpdateAsync|IncrementAsync|FireAllClients|Kick|TakeDamage|AddItem|RemoveItem|Coins|Cash|Money|Currency|Purchase|Reward|Admin|Ban|Teleport)\b/i.test(context)
       if (!hasValidation) add(index + 1, 'roblox.remote.validation', 'Remote server handler has no obvious argument/type/range validation nearby; validate every client-supplied value on the server.')
