@@ -73,9 +73,17 @@ The app continues to use an existing legacy model folder at `%LOCALAPPDATA%\Abys
 
 ## Existing user-data compatibility
 
-When upgrading an existing installation, Wicked AI reuses the previous `AbyssCode` application-data directory if it exists and a new Wicked AI data directory has not already been created. This preserves existing settings, chats, encrypted credentials, plugins, and other user data rather than silently starting with an empty profile.
+Wicked AI selects its application-data profile without copying, merging, overwriting, or deleting either profile:
 
-The default new project folder is `Documents\Wicked AI`. Previously selected workspace folders remain unchanged.
+- If \`%APPDATA%\Wicked AI\` is a directory containing entries, it is used.
+- Otherwise, if \`%APPDATA%\AbyssCode\` is a directory, the legacy directory is reused. This includes the case where the new Wicked AI directory exists but is empty.
+- If the legacy directory is missing or is not a directory, the Wicked AI directory is selected.
+
+If both profiles contain data, the populated Wicked AI profile takes priority and the legacy profile is left untouched; the two profiles are not merged. Before upgrading or changing installations, make a separate backup of important projects and, if desired, the application-data folder. Do not treat profile selection as a backup or recovery mechanism.
+
+**Encrypted credentials:** API keys and provider credentials are protected with Electron \`safeStorage\`, which uses the operating system's account-backed encryption (DPAPI on Windows). Credentials are expected to remain usable during an ordinary upgrade under the same Windows user account, but copying the profile to another Windows account or PC may make the encrypted values undecryptable. Keep a secure copy of credentials or be prepared to enter them again after moving to another account or machine. Never put API keys in project files or source control.
+
+The default new project folder is \`Documents\\Wicked AI\`. Previously selected workspace folders remain unchanged.
 
 ## Project status and roadmap
 
