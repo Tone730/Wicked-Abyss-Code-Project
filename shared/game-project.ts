@@ -356,6 +356,36 @@ export interface RobloxScriptAudit {
   findings: StaticScriptFinding[]
 }
 
+/** Find returns belonging to the outer handler, excluding nested function bodies. */
+function hasHandlerLevelReturn(source: string): boolean {
+  const tokens = source.match(/[A-Za-z_][\w]*|[^\s]/g) ?? []
+  const blocks: Array<{ kind: 'function' | 'if' | 'loop' | 'do' | 'repeat'; sawDo?: boolean }> = []
+  let sawHandlerFunction = false
+  for (const token of tokens) {
+    if (token === 'function') {
+      blocks.push({ kind: 'function' })
+      sawHandlerFunction = true
+    } else if (token === 'if') {
+      blocks.push({ kind: 'if' })
+    } else if (token === 'for' || token === 'while') {
+      blocks.push({ kind: 'loop' })
+    } else if (token === 'do') {
+      const loop = blocks[blocks.length - 1]
+      if (loop?.kind === 'loop' && !loop.sawDo) loop.sawDo = true
+      else blocks.push({ kind: 'do' })
+    } else if (token === 'repeat') {
+      blocks.push({ kind: 'repeat' })
+    } else if (token === 'until') {
+      if (blocks[blocks.length - 1]?.kind === 'repeat') blocks.pop()
+    } else if (token === 'end') {
+      blocks.pop()
+    } else if (token === 'return' && sawHandlerFunction && blocks.filter(block => block.kind === 'function').length === 1) {
+      return true
+    }
+  }
+  return false
+}
+
 /** Heuristic Luau security and reliability review. No scripts are executed. */
 export function auditRobloxScripts(source: string, file?: string): RobloxScriptAudit {
   const code = maskLuaStrings(stripLuaComments(source))
@@ -390,7 +420,7 @@ export function auditRobloxScripts(source: string, file?: string): RobloxScriptA
       const contextEnd = Math.min(code.length, next?.offset ?? code.length)
       const context = code.slice(handler.offset, contextEnd).split(/\r?\n/).slice(0, 36).join('\n')
       if (kind === 'RemoteFunction' && !/\breturn\b/.test(context)) {
-        add(index + 1, 'roblox.remote-function.response', 'RemoteFunction handler has no obvious return statement in its bounded source context; verify every execution path returns the response expected by the client. This is a heuristic review hint, not proof of a defect.')
+      if (kind === 'RemoteFunction' && !hasHandlerLevelReturn(context)) {
       }
       const hasValidation = /\btypeof\s*\(|\btype\s*\(|math\.clamp|math\.floor|math\.max|math\.min|\bIsA\s*\(|\bGetRankInGroup\s*\(|\bassert\s*\(/i.test(context)
       const sensitive = /\b(?:SetAsync|UpdateAsync|IncrementAsync|FireAllClients|Kick|TakeDamage|AddItem|RemoveItem|Coins|Cash|Money|Currency|Purchase|Reward|Admin|Ban|Teleport)\b/i.test(context)

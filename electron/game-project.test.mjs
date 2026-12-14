@@ -546,6 +546,28 @@ Remote.OnServerInvoke = function(player, item)
 end
 `)
   assert.ok(!responding.findings.some(item => item.rule === 'roblox.remote-function.response'))
+
+  const nestedOnly = auditRobloxScripts(`
+Remote.OnServerInvoke = function(player)
+  local helper = function()
+    return true
+  end
+  helper()
+end
+`)
+  assert.ok(nestedOnly.findings.some(item => item.rule === 'roblox.remote-function.response'),
+    'a nested helper return must not count as the handler response')
+
+  const nestedAndOuter = auditRobloxScripts(`
+Remote.OnServerInvoke = function(player)
+  local helper = function()
+    return true
+  end
+  return helper()
+end
+`)
+  assert.ok(!nestedAndOuter.findings.some(item => item.rule === 'roblox.remote-function.response'),
+    'an outer handler return should count even when a nested helper also returns')
 })
 
 test('Roblox Luau audit recognizes multiline remote handler declarations', () => {
