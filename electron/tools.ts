@@ -1836,7 +1836,7 @@ const auditFiveMNuiProject: Tool = {
     const rootStat = await fs.promises.stat(root).catch(() => null)
     if (!rootStat?.isDirectory()) throw new ToolError(`FiveM resource folder not found: ${root}`)
     const rootReal = await fs.promises.realpath(root).catch(() => root)
-    const manifest = await fs.promises.readFile(path.join(root, 'fxmanifest.lua'), 'utf8').catch(() => '')
+    const manifest = await readGameProjectManifest(root)
     const files = await fg(['**/*.lua', '**/*.js', '**/*.ts'], { cwd: root, ignore: IGNORE, onlyFiles: true, dot: true, suppressErrors: true, followSymbolicLinks: false, unique: true })
     const callbacks: Array<{ name: string; file: string; line: number; responds: boolean }> = []
     const endpoints: Array<{ name: string; file: string; line: number }> = []
