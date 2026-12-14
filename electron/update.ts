@@ -1,4 +1,5 @@
 import { app } from 'electron'
+import { verifySha256Digest } from './update-integrity'
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -60,13 +61,29 @@ async function downloadInstaller(): Promise<string> {
     headers: { 'User-Agent': 'Wicked AI', Accept: 'application/vnd.github+json' },
   })
   if (!res.ok) throw new Error(`GitHub respondió ${res.status}`)
-  const data = await res.json() as { assets?: { name: string; browser_download_url: string }[] }
+  const data = await res.json() as { assets?: { name: string; browser_download_url: string; digest?: string | null }[] }
   const asset = data.assets?.find(item => item.name.endsWith('.exe'))
   if (!asset) throw new Error('La release no tiene instalador.')
-  const file = await fetch(asset.browser_download_url, { headers: { 'User-Agent': 'Wicked AI' } })
+  if (!asset.digest || !/^sha256:[a-f0-9]{64}$/i.test(asset.digest)) {
+    throw new Error('La release no publica un SHA-256 verificable; por seguridad, la actualización se ha detenido.')
+  }
+  const assetUrl = new URL(asset.browser_download_url)
+  if (assetUrl.protocol !== 'https:' || assetUrl.hostname !== 'github.com') {
+    throw new Error('La URL del instalador no es un enlace HTTPS de GitHub.')
+  }
+  const file = await fetch(assetUrl, { headers: { 'User-Agent': 'Wicked AI' } })
   if (!file.ok) throw new Error(`No se pudo bajar el instalador (${file.status}).`)
+  const contentLength = Number(file.headers.get('content-length') ?? 0)
+  if (contentLength > 512 * 1024 * 1024) throw new Error('El instalador supera el límite de descarga de 512 MB.')
+  const bytes = Buffer.from(await file.arrayBuffer())
+  if (bytes.length === 0 || bytes.length > 512 * 1024 * 1024) throw new Error('El tamaño del instalador no es válido.')
+  if (!verifySha256Digest(bytes, asset.digest)) {
+    throw new Error('La verificación SHA-256 del instalador ha fallado; no se ejecutará.')
+  }
   const dest = path.join(os.tmpdir(), asset.name)
-  fs.writeFileSync(dest, Buffer.from(await file.arrayBuffer()))
+  const temp = `${dest}.${process.pid}.download`
+  fs.writeFileSync(temp, bytes, { flag: 'w' })
+  fs.renameSync(temp, dest)
   return dest
 }
 
