@@ -1821,7 +1821,7 @@ const auditFiveMNuiProject: Tool = {
   kind: 'read',
   schema: {
     name: 'audit_fivem_nui',
-    description: 'Audit a FiveM/RedM resource NUI bridge: Lua callback responses, browser fetch endpoint matching, and NUI callback strict-mode configuration. Read-only; never contacts a server.',
+    description: 'Audit a FiveM/RedM resource NUI bridge: callback responses, browser endpoint matching, duplicate callback registrations, focus lifecycle cleanup, and strict-mode configuration. Read-only; never contacts a server.',
     input_schema: { type: 'object', properties: { path: { type: 'string', description: 'FiveM/RedM resource folder, relative to workspace or absolute.' } }, required: ['path'] },
   },
   paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
@@ -1836,6 +1836,9 @@ const auditFiveMNuiProject: Tool = {
     const endpoints: Array<{ name: string; file: string; line: number }> = []
     const findings: Array<{ file?: string; severity: string; line: number; rule: string; message: string }> = []
     let scanned = 0
+    let focusAcquired = false
+    let focusReleased = false
+    let resourceStopCleanup = false
     for (const file of files.slice(0, 80)) {
       if (!isInside(path.resolve(root, file), root)) continue
       const target = await fs.promises.realpath(path.join(root, file)).catch(() => null)
