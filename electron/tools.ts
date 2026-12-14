@@ -9,6 +9,7 @@ import { tr } from './i18n'
 import { expandHome } from './paths'
 import { isPathInside } from './path-boundary'
 import { readGameProjectManifest } from './game-project-manifest'
+import { readContainedProjectFile } from './contained-project-file'
 import { openInBrowser, browserRead, browserEval, browserClick, browserConsole } from './browser'
 import { findUi, readUi } from './library'
 import { readWebKit } from './webkit'
@@ -701,9 +702,8 @@ const registerMediaAsset: Tool = {
     if (!realRoot || !realFile) throw new ToolError('Project folder or asset file could not be resolved.')
     const relative = path.relative(realRoot, realFile)
     if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) throw new ToolError('Registered asset must resolve to a file inside the media project folder.')
-    const manifestPath = path.join(realRoot, 'project.json')
     const [manifestSource, stat] = await Promise.all([
-      fs.promises.readFile(manifestPath, 'utf8').catch(() => null),
+      readContainedProjectFile(realRoot, 'project.json'),
       fs.promises.stat(realFile).catch(() => null),
     ])
     if (manifestSource === null) throw new ToolError('Wicked AI project.json not found. Create a media project first.')
@@ -1222,9 +1222,10 @@ const framesToAscii: Tool = {
     const inputDir = resolvePath(str(input, 'input_dir'), ctx.workspace)
     const destination = resolvePath(str(input, 'output'), ctx.workspace)
     if (!['.txt', '.html'].includes(path.extname(destination).toLowerCase())) throw new ToolError('Output must use .txt or .html.')
-    const manifestPath = path.join(inputDir, 'frames.json')
-    const manifestSource = await fs.promises.readFile(manifestPath, 'utf8').catch(() => null)
-    if (manifestSource === null) throw new ToolError('frames.json not found. Use extract_video_frames to create a numbered frame folder first.')
+    const realInputDir = await fs.promises.realpath(inputDir).catch(() => null)
+    if (!realInputDir) throw new ToolError('Frame folder could not be resolved.')
+    const manifestSource = await readContainedProjectFile(realInputDir, 'frames.json')
+    if (manifestSource === null) throw new ToolError('frames.json not found inside the frame folder. Use extract_video_frames to create a numbered frame folder first.')
     let manifest: { format?: string; samplingFps?: number; frames?: Array<{ file?: string }> }
     try { manifest = JSON.parse(manifestSource) } catch { throw new ToolError('frames.json is not valid JSON.') }
     const format = manifest.format
@@ -1244,8 +1245,9 @@ const framesToAscii: Tool = {
     if (ramp.length < 2 || ramp.length > 128) throw new ToolError('Character ramp must contain 2–128 characters.')
     const count = Math.min(maxFrames, names.length)
     for (const name of names.slice(0, count)) {
-      const stat = await fs.promises.stat(path.join(inputDir, name)).catch(() => null)
-      if (!stat?.isFile()) throw new ToolError(`Frame image is missing: ${name}`)
+      const realFrame = await fs.promises.realpath(path.join(realInputDir, name)).catch(() => null)
+      const stat = realFrame ? await fs.promises.stat(realFrame).catch(() => null) : null
+      if (!realFrame || !isPathInside(realFrame, realInputDir) || !stat?.isFile()) throw new ToolError(`Frame image is missing or resolves outside the frame folder: ${name}`)
     }
     if (!fs.existsSync(path.dirname(destination))) throw new ToolError('Output folder does not exist.')
     if (await fs.promises.stat(destination).catch(() => null) && input.overwrite !== true) throw new ToolError(`Output already exists: ${destination}`)
@@ -1253,7 +1255,7 @@ const framesToAscii: Tool = {
     const frames: string[] = []
     let pending: Uint8Array = new Uint8Array(0)
     let stderr = ''
-    const pattern = path.join(inputDir, `frame-%05d.${format}`)
+    const pattern = path.join(realInputDir, `frame-%05d.${format}`)
     const child = spawn('ffmpeg', [
       '-nostdin', '-hide_banner', '-loglevel', 'error', '-framerate', String(fps), '-start_number', '1', '-i', pattern,
       '-vf', `scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2,format=gray`,
