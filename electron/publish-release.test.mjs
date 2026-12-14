@@ -16,6 +16,12 @@ test('release script never auto-stages or commits user changes', () => {
   assert.doesNotMatch(script, /git add\s+-A|git commit\s+-m/)
 })
 
+test('publishing requires explicit confirmation of distribution rights', () => {
+  assert.match(script, /\\[switch\\]\\$ConfirmDistributionRights/)
+  assert.match(script, /if \\(\\$Publish -and -not \\$ConfirmDistributionRights\\)/)
+  assert.match(script, /written permission covers the modified Wicked AI code, branding, and redistribution/)
+})
+
 test('publishing requires main and an exact local version tag at HEAD', () => {
   assert.match(script, /if \(\$branch -ne 'main'\)/)
   assert.match(script, /\$tagCommit -ne \$head/)

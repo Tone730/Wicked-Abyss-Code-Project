@@ -99,6 +99,8 @@ jobs:
 
       - name: Run canonical workspace path boundary tests
         run: pnpm test:path-boundary
+      - name: Run release-script safety tests
+        run: pnpm test:release-script
 
       - name: Run reverse-engineering case workflow tests
         run: pnpm test:re-case

@@ -2,7 +2,8 @@
 #
 #   pnpm release                         build locally; never push or publish
 #   pnpm release -- -SkipBuild           use an existing local installer
-#   pnpm release -- -Publish             publish the exact main-branch commit/tag
+#   pnpm release -- -Publish -ConfirmDistributionRights
+#                                        publish the exact approved main-branch commit/tag
 #   pnpm release -- -Publish -IncludeModel
 #                                        explicitly include separately stored model parts
 #
@@ -12,6 +13,7 @@
 param(
   [switch]$SkipBuild,
   [switch]$Publish,
+  [switch]$ConfirmDistributionRights,
   [switch]$IncludeModel,
   [switch]$NoModel,
   [string]$Version = ''
@@ -31,6 +33,9 @@ function Run($log, [scriptblock]$block) {
 }
 
 if ($IncludeModel -and $NoModel) { Fail 'Use either -IncludeModel or -NoModel, not both.' }
+if ($Publish -and -not $ConfirmDistributionRights) {
+  Fail 'Before publishing, confirm written permission covers the modified Wicked AI code, branding, and redistribution by passing -ConfirmDistributionRights.'
+}
 
 if (-not $Version) {
   $Version = (Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version
