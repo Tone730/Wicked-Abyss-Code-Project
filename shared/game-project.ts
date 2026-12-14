@@ -95,7 +95,7 @@ export function stripLuaComments(source: string): string {
     }
     if (state === 'long-comment' || state === 'long-string') {
       if (source.startsWith(longEnd, index)) {
-        output += ' '.repeat(longEnd.length)
+        output += state === 'long-string' ? longEnd : ' '.repeat(longEnd.length)
         index += longEnd.length
         state = 'code'
       } else {
@@ -119,7 +119,7 @@ export function stripLuaComments(source: string): string {
       continue
     }
     if (char === '[') {
-      const longOpen = source.slice(index).match(/^\\[(=*)\\[/)
+      const longOpen = source.slice(index).match(/^\[(=*)\[/)
       if (longOpen) {
         longEnd = ']' + longOpen[1] + ']'
         output += longOpen[0]
