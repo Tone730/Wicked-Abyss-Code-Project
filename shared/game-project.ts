@@ -296,11 +296,11 @@ export function auditRobloxScripts(source: string, file?: string): RobloxScriptA
   const remoteHandlers: RobloxScriptAudit['remoteHandlers'] = []
   const datastoreCalls: RobloxScriptAudit['datastoreCalls'] = []
   const findings: StaticScriptFinding[] = []
-  const handlerPattern = /\\b(OnServerEvent|OnServerInvoke)\\s*[:=]/g
-  const handlerMatches = [...code.matchAll(handlerPattern)].map(match => ({
-    match,
-    line: code.slice(0, match.index).split(/\\r?\\n/).length,
-  }))
+  const handlerPattern = /\b(OnServerEvent|OnServerInvoke)\s*[:=]/g
+  const handlerMatches = [...code.matchAll(handlerPattern)].map(match => {
+    const offset = match.index ?? 0
+    return { match, offset, line: code.slice(0, offset).split(/\r?\n/).length }
+  })
   const handlerByLine = new Map(handlerMatches.map(item => [item.line, item]))
   const add = (line: number, rule: string, message: string, severity: StaticScriptFinding['severity'] = 'review') =>
     findings.push({ severity, file, line, rule, message })
@@ -310,13 +310,13 @@ export function auditRobloxScripts(source: string, file?: string): RobloxScriptA
     if (handler) {
       const kind = handler.match[1] === 'OnServerInvoke' ? 'RemoteFunction' : 'RemoteEvent'
       const beforeHandler = code.slice(Math.max(0, handler.offset - 160), handler.offset)
-      const name = beforeHandler.match(/([A-Za-z_][\\w.]*)\\s*\\.\\s*$/)?.[1] ?? 'unnamed remote'
+      const name = beforeHandler.match(/([A-Za-z_][\w.]*)\s*\.\s*$/)?.[1] ?? 'unnamed remote'
       remoteHandlers.push({ name, line: index + 1, kind })
       // Keep evidence local to this handler: a later remote must not satisfy
       // validation or rate-limit checks for an earlier, unrelated callback.
-      const next = handlerMatches.find(item => item.match.index > handler.match.index && item.line < index + 36)
-      const contextEnd = Math.min(code.length, next?.match.index ?? code.length)
-      const context = code.slice(handler.match.index, contextEnd).split(/\\r?\\n/).slice(0, 36).join('\\n')
+      const next = handlerMatches.find(item => item.offset > handler.offset && item.line < index + 36)
+      const contextEnd = Math.min(code.length, next?.offset ?? code.length)
+      const context = code.slice(handler.offset, contextEnd).split(/\r?\n/).slice(0, 36).join('\n')
       const hasValidation = /\btypeof\s*\(|\btype\s*\(|math\.clamp|math\.floor|math\.max|math\.min|\bIsA\s*\(|\bGetRankInGroup\s*\(|\bassert\s*\(/i.test(context)
       const sensitive = /\b(?:SetAsync|UpdateAsync|IncrementAsync|FireAllClients|Kick|TakeDamage|AddItem|RemoveItem|Coins|Cash|Money|Currency|Purchase|Reward|Admin|Ban|Teleport)\b/i.test(context)
       if (!hasValidation) add(index + 1, 'roblox.remote.validation', 'Remote server handler has no obvious argument/type/range validation nearby; validate every client-supplied value on the server.')
