@@ -334,13 +334,24 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
           message: 'Sensitive event logic references a client-supplied amount, price, count, quantity, or value without an obvious numeric conversion and range check; reject NaN, negative, fractional, and out-of-policy values.',
         })
       }
-      const hasRateLimit = /\b(?:cooldown|rate[_-]?limit|GetGameTimer\s*\(|os\.time\s*\(|last[_A-Za-z]*Action)\b/i.test(contextCode)
+      // A timer or variable named "cooldown" is not sufficient evidence.
+      // Require a per-player key, a time comparison, and a denial path.
+      const cooldownTable = '(?:cooldown|rateLimit|rate_limit|lastAction|last[A-Za-z]*Action)'
+      const playerKey = '(?:source|src|playerSource)'
+      const hasPlayerCooldown = new RegExp('\\\\b' + cooldownTable + '\\\\s*\\\\[\\\\s*' + playerKey + '\\\\s*\\\\]', 'i').test(contextCode)
+      const hasClock = /\\b(?:GetGameTimer|os\\.time)\\s*\\(/i.test(contextCode)
+      const hasCooldownDenial = new RegExp(
+        '\\\\bif\\\\b[\\\\s\\\\S]{0,240}\\\\b' + cooldownTable + '\\\\s*\\\\[\\\\s*' + playerKey +
+        '\\\\s*\\\\][\\\\s\\\\S]{0,240}(?:<|<=)[\\\\s\\\\S]{0,100}\\\\breturn\\\\b',
+        'i',
+      ).test(contextCode)
+      const hasRateLimit = hasPlayerCooldown && hasClock && hasCooldownDenial
       if (mutatesSensitiveState && !hasRateLimit) {
         findings.push({
           severity: 'review',
           event: name,
           line: index + 1,
-          message: 'Sensitive state-changing event has no obvious cooldown or rate-limit marker nearby; review spam, replay, and duplicate-purchase protections.',
+          message: 'Sensitive state-changing event has no obvious per-player cooldown guard keyed to the invoking player, backed by a timer comparison and an early denial path; review spam and duplicate-effect protections.',
         })
       }
     }

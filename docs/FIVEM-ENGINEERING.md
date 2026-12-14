@@ -67,7 +67,7 @@ The server-event audit also flags a handler that appears to read the global `sou
 
 ## Sensitive event input and abuse review
 
-The FiveM server-event heuristic additionally flags state-changing event contexts that appear to use client-provided numeric values without an obvious conversion/range check, and sensitive mutations without a recognizable cooldown/rate-limit marker. These are review prompts only: the scanner does not infer the full handler boundary or Lua control flow, and framework wrappers or helper functions can hide protections. Confirm checks on every execution path, enforce server-derived identity and authoritative prices/inventory, and add idempotency where repeated requests could duplicate effects.
+The FiveM server-event heuristic additionally flags state-changing event contexts that appear to use client-provided numeric values without an obvious conversion/range check. Its cooldown signal is intentionally stricter than a keyword scan: it looks for a per-player cooldown table keyed by `source`, `src`, or a captured `playerSource`, a `GetGameTimer()`/`os.time()` clock, and a comparison that returns early when the cooldown has not elapsed. A timer call or a variable named `cooldown` alone does not count. These are review prompts only: the scanner does not infer the full handler boundary or Lua control flow, and framework wrappers or helper functions can hide protections. Confirm checks on every execution path, enforce server-derived identity and authoritative prices/inventory, and add request idempotency where repeated requests could duplicate effects. A detected cooldown is not proof of replay protection.
 
 
 ## Local server.cfg audit

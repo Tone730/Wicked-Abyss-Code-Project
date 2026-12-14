@@ -357,6 +357,53 @@ end)
   assert.ok(!report.findings.some(item => item.message.includes('cooldown or rate-limit')))
 })
 
+test('FiveM event audit does not accept timer or cooldown labels without a per-player denial guard', () => {
+  const timerOnly = auditFiveMServerEvents(`
+RegisterNetEvent('shop:timer-only')
+AddEventHandler('shop:timer-only', function(price)
+  local now = GetGameTimer()
+  Player.Functions.RemoveMoney('cash', price)
+end)
+`)
+  assert.ok(timerOnly.findings.some(item => item.message.includes('per-player cooldown guard')))
+
+  const labelOnly = auditFiveMServerEvents(`
+RegisterNetEvent('shop:label-only')
+AddEventHandler('shop:label-only', function(price)
+  local cooldown = 1000
+  local now = os.time()
+  Player.Functions.RemoveMoney('cash', price)
+end)
+`)
+  assert.ok(labelOnly.findings.some(item => item.message.includes('per-player cooldown guard')))
+
+  const noDenial = auditFiveMServerEvents(`
+RegisterNetEvent('shop:no-denial')
+AddEventHandler('shop:no-denial', function(price)
+  local now = GetGameTimer()
+  cooldown[source] = now
+  Player.Functions.RemoveMoney('cash', price)
+end)
+`)
+  assert.ok(noDenial.findings.some(item => item.message.includes('per-player cooldown guard')))
+})
+
+test('FiveM event audit accepts a timer-backed per-player early-return cooldown', () => {
+  const report = auditFiveMServerEvents(`
+RegisterNetEvent('shop:buy')
+AddEventHandler('shop:buy', function(item, price)
+  local amount = tonumber(price)
+  if not amount or amount < 1 or amount > 500 then return end
+  local now = GetGameTimer()
+  if cooldown[source] and now - cooldown[source] < 1000 then return end
+  cooldown[source] = now
+  Player.Functions.RemoveMoney('cash', amount)
+  Player.Functions.AddItem(item, 1)
+end)
+`)
+  assert.ok(!report.findings.some(item => item.message.includes('per-player cooldown guard')))
+})
+
 test('FiveM event review flags global source reads after a yield', () => {
   const unsafe = auditFiveMServerEvents(`
 RegisterNetEvent('player:lookup')
