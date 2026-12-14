@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, protocol, session, shell, type IpcMainInvokeEvent } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
+import { resolveInterfaceFilePath } from './interface-file'
 import type { AgentEvent, ApprovalDecision, ChatMode, ModelInfo, SendInput, Settings } from '../shared/types'
 import * as agent from './agent'
 import { closeMcp } from './mcp'
@@ -67,10 +68,11 @@ protocol.registerSchemesAsPrivileged([
 function serveInterface(): void {
   const root = path.join(APP_ROOT, 'dist')
   protocol.handle(SCHEME, async request => {
-    const url = new URL(request.url)
-    const file = path.normalize(path.join(root, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)))
-    if (url.host !== 'app' || !file.startsWith(root + path.sep)) return new Response('Not found', { status: 404 })
     try {
+      const url = new URL(request.url)
+      if (url.host !== 'app') return new Response('Not found', { status: 404 })
+      const file = resolveInterfaceFilePath(root, url.pathname)
+      if (!file) return new Response('Not found', { status: 404 })
       const body = await fs.promises.readFile(file)
       return new Response(body, { headers: { 'content-type': MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream' } })
     } catch {
