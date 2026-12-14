@@ -702,6 +702,7 @@ const registerMediaAsset: Tool = {
     if (!realRoot || !realFile) throw new ToolError('Project folder or asset file could not be resolved.')
     const relative = path.relative(realRoot, realFile)
     if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) throw new ToolError('Registered asset must resolve to a file inside the media project folder.')
+    const manifestPath = path.join(realRoot, 'project.json')
     const [manifestSource, stat] = await Promise.all([
       readContainedProjectFile(realRoot, 'project.json'),
       fs.promises.stat(realFile).catch(() => null),
