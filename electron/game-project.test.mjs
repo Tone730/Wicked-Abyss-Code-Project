@@ -648,6 +648,37 @@ end)
   assert.ok(!report.findings.some(item => item.rule === 'roblox.remote.ownership'))
 })
 
+test('Roblox remote audit does not accept a bare player UserId as ownership proof', () => {
+  const report = auditRobloxScripts(`
+Remote.OnServerEvent:Connect(function(player, targetUserId, tool)
+  local requestedBy = player.UserId
+  local owner = targetUserId
+  tool:Destroy()
+end)
+`)
+  assert.ok(report.findings.some(item => item.rule === 'roblox.remote.ownership'))
+})
+
+test('Roblox remote audit accepts an explicit Owner value comparison', () => {
+  const report = auditRobloxScripts(`
+Remote.OnServerEvent:Connect(function(player, tool)
+  if tool.Owner.Value ~= player.UserId then return end
+  tool:Destroy()
+end)
+`)
+  assert.ok(!report.findings.some(item => item.rule === 'roblox.remote.ownership'))
+})
+
+test('Roblox remote audit accepts a server ownership helper inside a guard', () => {
+  const report = auditRobloxScripts(`
+Remote.OnServerEvent:Connect(function(player, tool)
+  if not IsOwner(player, tool) then return end
+  tool:Destroy()
+end)
+`)
+  assert.ok(!report.findings.some(item => item.rule === 'roblox.remote.ownership'))
+})
+
 test('Roblox remote audit flags repeated DataStore writes inside loops', () => {
   const report = auditRobloxScripts(`
 Remote.OnServerEvent:Connect(function(player, amount)
