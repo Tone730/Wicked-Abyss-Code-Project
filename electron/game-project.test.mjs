@@ -919,3 +919,23 @@ test('FiveM NUI audit flags duplicate callbacks and incomplete focus cleanup', a
     await fs.rm(root, { recursive: true, force: true })
   }
 })
+
+
+test('FiveM framework confidence separates API evidence from resource path hints', () => {
+  const pathOnly = detectFiveMFrameworks([
+    { path: 'resources/[core]/qbx_core/fxmanifest.lua', source: "fx_version 'cerulean'" },
+  ])
+  assert.equal(pathOnly[0]?.framework, 'Qbox')
+  assert.equal(pathOnly[0]?.confidence, 'low')
+
+  const documentedOnly = detectFiveMFrameworks([
+    { path: 'README.md', source: "This resource uses QBCore and exports['qb-core']." },
+  ])
+  assert.deepEqual(documentedOnly, [])
+
+  const confirmed = detectFiveMFrameworks([
+    { path: 'resources/job/fxmanifest.lua', source: "dependency 'qbx_core'" },
+    { path: 'resources/job/server.lua', source: 'local player = exports.qbx_core:GetPlayer(source)' },
+  ])
+  assert.equal(confirmed.find(item => item.framework === 'Qbox')?.confidence, 'high')
+})

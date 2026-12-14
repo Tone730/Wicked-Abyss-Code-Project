@@ -509,36 +509,90 @@ export interface FiveMFrameworkEvidence {
   evidence: string[]
 }
 
-/** Identify common FiveM/RedM frameworks from bounded local project text and paths. */
+/** Identify common FiveM/RedM frameworks using local API, manifest, and path evidence. */
 export function detectFiveMFrameworks(files: Array<{ path: string; source?: string }>): FiveMFrameworkEvidence[] {
-  const definitions: Array<{ framework: FiveMFrameworkEvidence['framework']; patterns: RegExp[] }> = [
-    { framework: 'Qbox', patterns: [/\bqbx_core\b/i, /\bqbox\b/i, /exports\s*\.\s*qbx_core/i] },
-    { framework: 'QBCore', patterns: [/\bqb-core\b/i, /\bQBCore\b/, /exports\s*\[?['"]qb-core['"]\]?/i] },
-    { framework: 'ESX', patterns: [/\bes_extended\b/i, /\bESX\.GetPlayerFromId\b/, /\bESX\.RegisterServerCallback\b/] },
-    { framework: 'ox_core', patterns: [/\box_core\b/i, /\bOx\.GetPlayer\b/, /exports\s*\.\s*ox_core/i] },
-    { framework: 'VORP', patterns: [/\bvorp_core\b/i, /\bVORPcore\b/i, /\bvorp_inventory\b/i] },
-    { framework: 'RSG', patterns: [/\brsg-core\b/i, /\bRSGCore\b/, /\brsg_inventory\b/i] },
+  type Framework = Exclude<FiveMFrameworkEvidence['framework'], 'standalone'>
+  const definitions: Array<{
+    framework: Framework
+    strong: RegExp[]
+    markers: RegExp[]
+    path: RegExp
+    dependency: string
+  }> = [
+    {
+      framework: 'Qbox',
+      dependency: 'qbx_core',
+      strong: [/exports\s*(?:\.\s*qbx_core|\[\s*['"]qbx_core['"]\s*\])\s*:/i, /\bqbx_core\s*:\s*(?:GetCoreObject|GetPlayer)\b/i],
+      markers: [/\bqbx_core\b/i, /\bqbox\b/i],
+      path: /(?:^|[/\\])(?:qbx_core|qbox)(?:[/\\]|$)/i,
+    },
+    {
+      framework: 'QBCore',
+      dependency: 'qb-core',
+      strong: [/exports\s*\[\s*['"]qb-core['"]\s*\]\s*:\s*GetCoreObject\b/i, /\bQBCore\.(?:Functions|Shared|Config)\b/],
+      markers: [/\bQBCore\b/, /\bqb-core\b/i],
+      path: /(?:^|[/\\])qb-core(?:[/\\]|$)/i,
+    },
+    {
+      framework: 'ESX',
+      dependency: 'es_extended',
+      strong: [/exports\s*\[\s*['"]es_extended['"]\s*\]\s*:\s*getSharedObject\b/i, /\bESX\.(?:GetPlayerFromId|RegisterServerCallback|GetConfig)\b/i],
+      markers: [/\bes_extended\b/i, /\bESX\b/],
+      path: /(?:^|[/\\])es_extended(?:[/\\]|$)/i,
+    },
+    {
+      framework: 'ox_core',
+      dependency: 'ox_core',
+      strong: [/exports\s*\.\s*ox_core\s*:\s*GetPlayer\b/i, /\bOx\.(?:GetPlayer|GetGroup|GetCharacter)\b/],
+      markers: [/\box_core\b/i],
+      path: /(?:^|[/\\])ox_core(?:[/\\]|$)/i,
+    },
+    {
+      framework: 'VORP',
+      dependency: 'vorp_core',
+      strong: [/exports\s*(?:\.\s*vorp_core|\[\s*['"]vorp_core['"]\s*\])\s*:/i, /\bVORPcore\.(?:getUser|getUserByCharId)\b/i],
+      markers: [/\bvorp_core\b/i, /\bVORPcore\b/i, /\bvorp_inventory\b/i],
+      path: /(?:^|[/\\])(?:vorp_core|vorp_inventory)(?:[/\\]|$)/i,
+    },
+    {
+      framework: 'RSG',
+      dependency: 'rsg-core',
+      strong: [/exports\s*\[\s*['"]rsg-core['"]\s*\]\s*:\s*GetCoreObject\b/i, /\bRSGCore\.(?:Functions|Shared)\b/],
+      markers: [/\brsg-core\b/i, /\bRSGCore\b/, /\brsg_inventory\b/i],
+      path: /(?:^|[/\\])(?:rsg-core|rsg_inventory)(?:[/\\]|$)/i,
+    },
   ]
   const results: FiveMFrameworkEvidence[] = []
   for (const definition of definitions) {
-    const evidence = new Set<string>()
+    const strongEvidence = new Set<string>()
+    const markerEvidence = new Set<string>()
+    const pathEvidence = new Set<string>()
+    const dependencyPattern = new RegExp(
+      "(?:^|\\n)\\s*dependency\\s+['"]" + definition.dependency + "['"]|\\bdependencies\\s*\\{[^}]*['"]" + definition.dependency + "['"]",
+      'i',
+    )
     for (const file of files) {
-      // Resource paths are independent evidence; Lua source is comment-stripped
-      // so documentation/examples cannot create false framework detections.
-      const source = /(?:\.lua|fxmanifest\.lua)$/i.test(file.path)
-        ? stripLuaComments(file.source ?? '')
-        : (file.source ?? '')
-      const text = file.path + '\n' + source
-      if (definition.patterns.some(pattern => pattern.test(text))) evidence.add(file.path)
+      if (definition.path.test(file.path)) pathEvidence.add(file.path)
+      if (!/(?:\.lua|fxmanifest\.lua)$/i.test(file.path)) continue
+      const text = stripLuaComments(file.source ?? '')
+      const isManifest = /(?:^|[/\\])fxmanifest\.lua$/i.test(file.path)
+      const strongMatch = definition.strong.some(pattern => pattern.test(text)) ||
+        (isManifest && dependencyPattern.test(text))
+      if (strongMatch) strongEvidence.add(file.path)
+      else if (definition.markers.some(pattern => pattern.test(text))) markerEvidence.add(file.path)
     }
-    if (evidence.size) results.push({
-      framework: definition.framework,
-      confidence: evidence.size >= 2 ? 'high' : 'medium',
-      evidence: [...evidence].slice(0, 12),
-    })
+    const evidence = [...new Set([...strongEvidence, ...markerEvidence, ...pathEvidence])].slice(0, 12)
+    if (evidence.length) {
+      const confidence: FiveMFrameworkEvidence['confidence'] =
+        strongEvidence.size >= 2 ? 'high'
+          : strongEvidence.size >= 1 || markerEvidence.size >= 2 ? 'medium'
+            : 'low'
+      results.push({ framework: definition.framework, confidence, evidence })
+    }
   }
-  if (!results.length && files.some(file => /(^|\/)fxmanifest\.lua$/i.test(file.path))) {
+  if (!results.length && files.some(file => /(?:^|[/\\])fxmanifest\.lua$/i.test(file.path))) {
     results.push({ framework: 'standalone', confidence: 'low', evidence: ['fxmanifest.lua present; no recognized framework markers found'] })
   }
-  return results.sort((a, b) => (b.confidence === 'high' ? 2 : 1) - (a.confidence === 'high' ? 2 : 1) || a.framework.localeCompare(b.framework))
+  return results.sort((a, b) => (b.confidence === 'high' ? 2 : b.confidence === 'medium' ? 1 : 0) -
+    (a.confidence === 'high' ? 2 : a.confidence === 'medium' ? 1 : 0) || a.framework.localeCompare(b.framework))
 }
