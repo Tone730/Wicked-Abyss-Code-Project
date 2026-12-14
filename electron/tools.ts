@@ -10,6 +10,7 @@ import { expandHome } from './paths'
 import { isPathInside } from './path-boundary'
 import { readGameProjectManifest } from './game-project-manifest'
 import { readContainedProjectFile } from './contained-project-file'
+import { resolveContainedScanFile } from './contained-scan-file'
 import { openInBrowser, browserRead, browserEval, browserClick, browserConsole } from './browser'
 import { findUi, readUi } from './library'
 import { readWebKit } from './webkit'
@@ -508,9 +509,16 @@ const globTool: Tool = {
   async run(input, ctx) {
     const cwd = resolvePath(str(input, 'path', false) || '.', ctx.workspace)
     const files = await fg(str(input, 'pattern'), { cwd, ignore: IGNORE, dot: true, onlyFiles: true, stats: true, suppressErrors: true, followSymbolicLinks: false })
-    files.sort((a, b) => (b.stats?.mtimeMs ?? 0) - (a.stats?.mtimeMs ?? 0))
-    const shown = files.slice(0, 200).map(f => f.path)
-    const more = files.length > 200 ? `\n${moreText(files.length - 200)}` : ''
+    const canonicalCwd = await fs.promises.realpath(cwd).catch(() => null)
+    if (!canonicalCwd) throw new ToolError(`Cannot resolve scan folder: ${cwd}`)
+    const contained = []
+    for (const file of files) {
+      const resolved = await resolveContainedScanFile(canonicalCwd, file.path)
+      if (resolved) contained.push(file)
+    }
+    contained.sort((a, b) => (b.stats?.mtimeMs ?? 0) - (a.stats?.mtimeMs ?? 0))
+    const shown = contained.slice(0, 200).map(f => f.path)
+    const more = contained.length > 200 ? `\n${moreText(contained.length - 200)}` : ''
     return { text: shown.length ? `${shown.join('\n')}${more}` : tr('Sin resultados.', 'No results.') }
   },
 }
@@ -542,16 +550,20 @@ const grepTool: Tool = {
     const target = resolvePath(str(input, 'path', false) || '.', ctx.workspace)
     const stat = await fs.promises.stat(target).catch(() => null)
     if (!stat) throw new ToolError(tr(`No existe: ${target}`, `Not found: ${target}`))
-    const base = stat.isDirectory() ? target : path.dirname(target)
+    const canonicalTarget = await fs.promises.realpath(target).catch(() => null)
+    if (!canonicalTarget) throw new ToolError(`Cannot resolve search target: ${target}`)
+    const base = stat.isDirectory() ? canonicalTarget : path.dirname(canonicalTarget)
     const files = stat.isDirectory()
-      ? await fg(str(input, 'glob', false) || '**/*', { cwd: target, ignore: IGNORE, dot: true, onlyFiles: true, suppressErrors: true, followSymbolicLinks: false })
-      : [path.basename(target)]
+      ? await fg(str(input, 'glob', false) || '**/*', { cwd: canonicalTarget, ignore: IGNORE, dot: true, onlyFiles: true, suppressErrors: true, followSymbolicLinks: false })
+      : [path.basename(canonicalTarget)]
     const matches: string[] = []
     let scanned = 0
     for (const rel of files) {
       if (ctx.signal.aborted || matches.length >= 200 || scanned >= 20_000) break
-      const file = path.join(base, rel)
-      const size = await fs.promises.stat(file).then(s => s.size).catch(() => 0)
+      const resolved = await resolveContainedScanFile(base, rel)
+      if (!resolved) continue
+      const file = resolved.path
+      const size = resolved.size
       if (size === 0 || size > 2 * 1024 * 1024 || IMAGE_EXT.test(file)) continue
       const buf = await fs.promises.readFile(file).catch(() => null)
       if (!buf || isBinary(buf)) continue
