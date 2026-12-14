@@ -850,7 +850,7 @@ test('detects Qbox and QBCore from independent resource evidence', () => {
     { path: 'resources/[jobs]/job/client.lua', source: "local player = exports.qbx_core:GetPlayerData()\n" },
     { path: 'resources/[legacy]/qb-core/fxmanifest.lua', source: "dependency 'qb-core'\n" },
   ])
-  assert.deepEqual(report.map(item => item.framework), ['Qbox', 'QBCore'])
+  assert.deepEqual(report.map(item => item.framework), ['QBCore', 'Qbox'])
   assert.equal(report.find(item => item.framework === 'Qbox').confidence, 'high')
   assert.equal(report.find(item => item.framework === 'QBCore').confidence, 'medium')
 })
