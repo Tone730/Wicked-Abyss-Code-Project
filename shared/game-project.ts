@@ -204,6 +204,7 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
   const events: FiveMEventAudit['events'] = []
   const findings: FiveMEventAudit['findings'] = []
   const registration = /\b(RegisterNetEvent|RegisterServerEvent)\s*\(\s*(['"])([^'"]+)\2\s*\)/g
+  const registrationBoundary = /\b(?:RegisterNetEvent|RegisterServerEvent)\s*\(\s*(['"])([^'"]+)\1\s*\)/
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]!
     for (const match of line.matchAll(registration)) {
@@ -213,7 +214,7 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
       // later guarded event cannot hide an unguarded earlier handler.
       let nextRegistration = lines.length
       for (let cursor = index + 1; cursor < Math.min(lines.length, index + 35); cursor++) {
-        if (registration.test(lines[cursor]!)) {
+        if (registrationBoundary.test(lines[cursor]!)) {
           nextRegistration = cursor
           break
         }
