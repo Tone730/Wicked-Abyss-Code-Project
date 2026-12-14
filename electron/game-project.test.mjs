@@ -278,6 +278,22 @@ test('Lua comment stripping preserves comment markers inside quoted strings', ()
 })
 
 
+test('Lua comment stripping preserves comment markers inside long-bracket strings', () => {
+  const source = [
+    'local sample = [=[',
+    '  -- this is string content, not a Lua comment',
+    "  FakeRemote.OnServerEvent:Connect(function() end)",
+    ']=]',
+    "--[=[ this is a real comment with FakeRemote.OnServerEvent ]=]",
+    "RealRemote.OnServerInvoke = function() return true end",
+  ].join('\\n')
+  const cleaned = stripLuaComments(source)
+  assert.match(cleaned, /-- this is string content/)
+  assert.doesNotMatch(cleaned, /real comment with FakeRemote/)
+  const audit = auditRobloxScripts(source)
+  assert.deepEqual(audit.remoteHandlers.map(handler => handler.name), ['RealRemote'])
+})
+
 test('FiveM manifest path collection ignores commented-out script declarations', () => {
   const result = inspectGameProjectManifest('fivem', {
     cfx: "fx_version 'cerulean'\ngame 'gta5'\n-- client_script 'ghost.lua'\nclient_script 'real.lua'\n",

@@ -83,7 +83,7 @@ export interface FiveMManifestAudit {
 export function stripLuaComments(source: string): string {
   let output = ''
   let index = 0
-  let state: 'code' | 'single' | 'double' | 'line' | 'long' = 'code'
+  let state: 'code' | 'single' | 'double' | 'line' | 'long-comment' | 'long-string' = 'code'
   let longEnd = ''
   while (index < source.length) {
     const char = source[index]!
@@ -93,13 +93,13 @@ export function stripLuaComments(source: string): string {
       index++
       continue
     }
-    if (state === 'long') {
+    if (state === 'long-comment' || state === 'long-string') {
       if (source.startsWith(longEnd, index)) {
         output += ' '.repeat(longEnd.length)
         index += longEnd.length
         state = 'code'
       } else {
-        output += char === '\n' ? '\n' : ' '
+        output += state === 'long-string' || char === '\n' ? char : ' '
         index++
       }
       continue
@@ -118,6 +118,16 @@ export function stripLuaComments(source: string): string {
       index++
       continue
     }
+    if (char === '[') {
+      const longOpen = source.slice(index).match(/^\\[(=*)\\[/)
+      if (longOpen) {
+        longEnd = ']' + longOpen[1] + ']'
+        output += longOpen[0]
+        index += longOpen[0].length
+        state = 'long-string'
+        continue
+      }
+    }
     if (char === '-' && next === '-') {
       const longOpen = source.slice(index + 2).match(/^\[(=*)\[/)
       if (longOpen) {
@@ -125,7 +135,7 @@ export function stripLuaComments(source: string): string {
         const length = 2 + longOpen[0].length
         output += ' '.repeat(length)
         index += length
-        state = 'long'
+        state = 'long-comment'
       } else {
         output += '  '
         index += 2
