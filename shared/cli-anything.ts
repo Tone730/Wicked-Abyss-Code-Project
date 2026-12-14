@@ -91,3 +91,26 @@ export function normalizeCliHubEntries(input: unknown): CliHubEntry[] {
   }
   return entries.sort((a, b) => a.name.localeCompare(b.name));
 }
+
+
+/** Search only normalized display metadata; never interprets registry commands. */
+export function searchCliHubEntries(
+  entries: readonly CliHubEntry[],
+  query = "",
+  category = "",
+): CliHubEntry[] {
+  const needle = query.trim().toLocaleLowerCase();
+  const selectedCategory = category.trim().toLocaleLowerCase();
+  return entries.filter(entry => {
+    if (selectedCategory && (entry.category ?? "").toLocaleLowerCase() !== selectedCategory) return false;
+    if (!needle) return true;
+    return [entry.id, entry.name, entry.description, entry.category, entry.requirements]
+      .some(value => value?.toLocaleLowerCase().includes(needle));
+  });
+}
+
+/** Stable, alphabetically sorted category list for a filter control. */
+export function listCliHubCategories(entries: readonly CliHubEntry[]): string[] {
+  return [...new Set(entries.map(entry => entry.category?.trim()).filter((value): value is string => Boolean(value)))]
+    .sort((a, b) => a.localeCompare(b));
+}

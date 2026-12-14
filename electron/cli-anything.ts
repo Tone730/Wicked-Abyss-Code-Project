@@ -13,7 +13,7 @@ export async function fetchCliHubRegistry(fetchImpl: typeof fetch = fetch): Prom
     cache: "no-store",
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
-  if (!response.ok) throw new Error(\`CLI-Hub registry request failed (HTTP \${response.status}).\`);
+  if (!response.ok) throw new Error(`CLI-Hub registry request failed (HTTP ${response.status}).`);
   if (!response.headers.get("content-type")?.toLowerCase().includes("json")) {
     throw new Error("CLI-Hub returned a non-JSON response.");
   }

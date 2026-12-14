@@ -60,3 +60,16 @@ test("rejects invalid JSON and empty registries", async () => {
     /no valid entries/,
   );
 });
+
+
+test("searches registry entries by metadata and optional category", () => {
+  const entries = normalizeCliHubEntries({ clis: [
+    { name: "blender", display_name: "Blender", description: "3D modeling", category: "3d" },
+    { name: "gimp", display_name: "GIMP", description: "Image editing", category: "image" },
+    { name: "krita", display_name: "Krita", description: "Digital painting", category: "image" },
+  ] });
+  assert.deepEqual(searchCliHubEntries(entries, "editing").map(item => item.id), ["gimp"]);
+  assert.deepEqual(searchCliHubEntries(entries, "", "image").map(item => item.id), ["gimp", "krita"]);
+  assert.deepEqual(listCliHubCategories(entries), ["3d", "image"]);
+  assert.deepEqual(searchCliHubEntries(entries, "3d", "image"), []);
+});

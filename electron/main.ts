@@ -8,6 +8,7 @@ import { attachBrowser, browserGo, browserNavigate, browserOpenExternal, browser
 import * as chats from './chats'
 import { ApiError, listModels } from './deepseek'
 import { fetchCliHubRegistry } from './cli-anything'
+import { searchCliHubEntries, listCliHubCategories } from '../shared/cli-anything'
 import { tr } from './i18n'
 import { libraryRoot } from './library'
 import { downloadLocalModel, installLocalRuntime, localDiagnostics, stopLocal } from './local'
@@ -662,7 +663,8 @@ function registerIpc(): void {
   })
 
   // CLI-Hub: fixed upstream registry, read-only metadata only.
-  handle('cli-hub:list', () => fetchCliHubRegistry())
+  handle('cli-hub:list', async (query = '', category = '') => searchCliHubEntries(await fetchCliHubRegistry(), String(query), String(category)))
+  handle('cli-hub:categories', async () => listCliHubCategories(await fetchCliHubRegistry()))
 
   // misc
   handle('prompt:quick', () => quickPrompt().text)

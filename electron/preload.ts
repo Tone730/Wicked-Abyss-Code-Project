@@ -25,7 +25,8 @@ function listen<T>(channel: string, cb: (payload: T) => void): () => void {
 
 const api = {
   cliHub: {
-    list: () => invoke<import('../shared/cli-anything').CliHubEntry[]>('cli-hub:list'),
+    list: (query = '', category = '') => invoke<import('../shared/cli-anything').CliHubEntry[]>('cli-hub:list', query, category),
+    categories: () => invoke<string[]>('cli-hub:categories'),
   },
   netcapture: {
     listInterfaces: () => invoke<{ id: string; name: string }[]>('netcapture:list'),
