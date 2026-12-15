@@ -1308,3 +1308,24 @@ test('FiveM framework confidence separates API evidence from resource path hints
   ])
   assert.equal(confirmed.find(item => item.framework === 'Qbox')?.confidence, 'high')
 })
+
+test('framework detection ignores documentation, comments, and quoted fake API text', () => {
+  const result = detectFiveMFrameworks([
+    { path: 'README.md', source: 'QBCore.Functions.GetPlayer and qbx_core' },
+    { path: 'docs/framework.lua', source: "-- QBCore.Functions.GetPlayer\nlocal note = 'QBX.PlayerData'" },
+    { path: 'client/main.lua', source: "local note = [[QBCore.Functions.GetPlayer]]\n-- qbx_core: GetPlayer\nprint('hello')" },
+    { path: 'fxmanifest.lua', source: "fx_version 'cerulean'\ngame 'gta5'\n" },
+  ])
+  assert.deepEqual(result.map(item => item.framework), ['standalone'])
+})
+
+test('framework detection reports mixed QBCore and Qbox evidence independently', () => {
+  const result = detectFiveMFrameworks([
+    { path: 'fxmanifest.lua', source: "fx_version 'cerulean'\ngame 'gta5'\ndependency 'qb-core'\ndependency 'qbx_core'" },
+    { path: 'client/qb.lua', source: 'local player = QBCore.Functions.GetPlayerData()' },
+    { path: 'server/qbx.lua', source: 'local player = qbx_core:GetPlayer(source)' },
+  ])
+  assert.deepEqual(result.map(item => item.framework).sort(), ['QBCore', 'Qbox'])
+  assert.equal(result.find(item => item.framework === 'QBCore')?.confidence, 'high')
+  assert.equal(result.find(item => item.framework === 'Qbox')?.confidence, 'medium')
+})
