@@ -581,8 +581,8 @@ export function auditFiveMNui(source: string, file?: string, manifest = ''): Fiv
   for (const line of lines) {
     lineOffsets.push(sourceOffset)
     sourceOffset += line.length
-    if (code[sourceOffset] === '\\r' && code[sourceOffset + 1] === '\\n') sourceOffset += 2
-    else if (code[sourceOffset] === '\\n') sourceOffset += 1
+    if (code[sourceOffset] === '\r' && code[sourceOffset + 1] === '\n') sourceOffset += 2
+    else if (code[sourceOffset] === '\n') sourceOffset += 1
   }
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]!
