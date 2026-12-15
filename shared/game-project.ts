@@ -576,11 +576,19 @@ export function auditFiveMNui(source: string, file?: string, manifest = ''): Fiv
   const findings: StaticScriptFinding[] = []
   const add = (line: number, rule: string, message: string, severity: StaticScriptFinding['severity'] = 'review') =>
     findings.push({ severity, file, line, rule, message })
+  const lineOffsets: number[] = []
+  let sourceOffset = 0
+  for (const line of lines) {
+    lineOffsets.push(sourceOffset)
+    sourceOffset += line.length
+    if (code[sourceOffset] === '\\r' && code[sourceOffset + 1] === '\\n') sourceOffset += 2
+    else if (code[sourceOffset] === '\\n') sourceOffset += 1
+  }
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]!
     const callback = line.match(/\bRegisterNUICallback\s*\(\s*(['"])([^'"]+)\1/i)
     if (callback) {
-      const callbackOffset = lines.slice(0, index).reduce((total, entry) => total + entry.length + 1, 0)
+      const callbackOffset = lineOffsets[index]!
       const context = extractLuaHandlerContext(code, callbackOffset, 45)
       // A cb(...) inside a nested helper function does not answer the NUI request.
       const responds = hasDirectLuaFunctionCall(context, 'cb')
