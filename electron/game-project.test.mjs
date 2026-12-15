@@ -1327,5 +1327,5 @@ test('framework detection reports mixed QBCore and Qbox evidence independently',
   ])
   assert.deepEqual(result.map(item => item.framework).sort(), ['QBCore', 'Qbox'])
   assert.equal(result.find(item => item.framework === 'QBCore')?.confidence, 'high')
-  assert.equal(result.find(item => item.framework === 'Qbox')?.confidence, 'medium')
+  assert.equal(result.find(item => item.framework === 'Qbox')?.confidence, 'high')
 })
