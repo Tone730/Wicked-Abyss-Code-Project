@@ -1337,3 +1337,35 @@ test('framework detection reports mixed QBCore and Qbox evidence independently',
   assert.equal(result.find(item => item.framework === 'QBCore')?.confidence, 'high')
   assert.equal(result.find(item => item.framework === 'Qbox')?.confidence, 'high')
 })
+
+test('FiveM NUI resource-stop cleanup is scoped to the matching handler after unrelated events', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-fivem-nui-stop-scope-'))
+  try {
+    await fs.writeFile(path.join(root, 'fxmanifest.lua'), "fx_version 'cerulean'\ngame 'gta5'\nnui_callback_strict_mode 'true'\n")
+    await fs.writeFile(path.join(root, 'client.lua'), [
+      'SetNuiFocus(true, true)',
+      'SetNuiFocus(false, false)',
+      "AddEventHandler('some:otherEvent', function() print('unrelated') end)",
+      "AddEventHandler('onResourceStop', function(resourceName)",
+      "  if resourceName == GetCurrentResourceName() then print('missing cleanup') end",
+      'end)',
+    ].join('\n'))
+    const tool = findTool('audit_fivem_nui')
+    assert.ok(tool)
+    const context = { workspace: root, signal: new AbortController().signal, onOutput() {} }
+    const missing = await runTool(tool, { path: root }, context)
+    assert.match(missing.text, /fivem.nui.resource-stop-cleanup/)
+    await fs.writeFile(path.join(root, 'client.lua'), [
+      'SetNuiFocus(true, true)',
+      'SetNuiFocus(false, false)',
+      "AddEventHandler('some:otherEvent', function() print('unrelated') end)",
+      "AddEventHandler('onResourceStop', function(resourceName)",
+      '  if resourceName == GetCurrentResourceName() then SetNuiFocus(false, false) end',
+      'end)',
+    ].join('\n'))
+    const present = await runTool(tool, { path: root }, context)
+    assert.doesNotMatch(present.text, /fivem.nui.resource-stop-cleanup/)
+  } finally {
+    await fs.rm(root, { recursive: true, force: true })
+  }
+})
