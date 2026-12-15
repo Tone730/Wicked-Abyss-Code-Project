@@ -17,6 +17,7 @@ test('FiveM recursive scanners reject workspace roots that resolve through symli
 test('FiveM NUI lifecycle checks mask Lua comments and string literals', () => {
   assert.match(source, /const luaLifecycleCode = isLua \? maskLuaStrings\(stripLuaComments\(source\)\) : ''/)
   assert.match(source, /maskLuaStrings\\(stripLuaComments\\(source\\)\\)/)
-  assert.match(source, /const stopHandler =/)
+  assert.match(source, /const stopHandlers =/)
+  assert.match(source, /const handlerCode = luaLifecycleCode.slice/)
   assert.match(source, /onResourceStop/)
 })
