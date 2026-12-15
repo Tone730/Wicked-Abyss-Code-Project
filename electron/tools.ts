@@ -26,7 +26,7 @@ import { webFetch, webSearch } from './web'
 import { buildAsciiPlayerHtml, buildAsciiRenderFilters, parseAsciiSequence, parseFfmpegShowInfoTimestamp, videoFrameToAscii } from '../shared/video-ascii'
 import { formatSubtitles, parseSubtitles } from '../shared/subtitles'
 import { analyzeObjBounds, analyzeMtlMaterials, analyzeObjLod, analyzeObjMaterials, analyzeObjTopology, analyzeObjUvs, parseMtlTexturePath, inspectTextureImage, transformObjUvs, cleanupObjMesh, transformObjMesh, generateCollisionProxy, generateGameMesh, validateObj, type GameMeshShape } from '../shared/game-assets'
-import { auditFiveMManifest, auditFiveMServerEvents, auditFiveMNui, auditRobloxScripts, detectFiveMFrameworks, inspectGameProjectManifest, stripLuaComments } from '../shared/game-project'
+import { auditFiveMManifest, auditFiveMServerEvents, auditFiveMNui, auditRobloxScripts, detectFiveMFrameworks, inspectGameProjectManifest, maskLuaStrings, stripLuaComments } from '../shared/game-project'
 import { analyzeFiveMResourceGraph } from '../shared/fivem-dependencies'
 import { auditFiveMServerConfig } from '../shared/fivem-server-config'
 import { analyzeHarToOpenApi } from '../shared/har-openapi'
@@ -1868,10 +1868,17 @@ const auditFiveMNuiProject: Tool = {
       const info = await fs.promises.stat(target).catch(() => null)
       if (!info?.isFile() || info.size > 256 * 1024) continue
       const source = await fs.promises.readFile(target, 'utf8').catch(() => '')
-      if (/SetNuiFocus\s*\(\s*true\s*,/i.test(source)) focusAcquired = true
-      if (/SetNuiFocus\s*\(\s*false\s*,/i.test(source)) focusReleased = true
-      if (/AddEventHandler\s*\(\s*['"]onResourceStop['"]/i.test(source) && /SetNuiFocus\s*\(\s*false\s*,/i.test(source)) resourceStopCleanup = true
-      const report = auditFiveMNui(source, file, file.toLowerCase().endsWith('.lua') ? manifest : '')
+      const isLua = file.toLowerCase().endsWith('.lua')
+      const luaLifecycleCode = isLua ? maskLuaStrings(stripLuaComments(source)) : ''
+      const luaLifecycleDeclarations = isLua ? stripLuaComments(source) : ''
+      if (isLua && /SetNuiFocus\s*\(\s*true\s*,/i.test(luaLifecycleCode)) focusAcquired = true
+      if (isLua && /SetNuiFocus\s*\(\s*false\s*,/i.test(luaLifecycleCode)) focusReleased = true
+      const stopHandler = /\bAddEventHandler\s*\(/i.exec(luaLifecycleCode)
+      if (stopHandler) {
+        const declaration = luaLifecycleDeclarations.slice(stopHandler.index + stopHandler[0].length)
+        if (/^\s*\(\s*(['"])onResourceStop\1\s*,/i.test(declaration) && /SetNuiFocus\s*\(\s*false\s*,/i.test(luaLifecycleCode)) resourceStopCleanup = true
+      }
+      const report = auditFiveMNui(source, file, isLua ? manifest : '')
       scanned++
       callbacks.push(...report.callbacks.map(item => ({ ...item, file })))
       endpoints.push(...report.fetchEndpoints.map(item => ({ ...item, file })))
