@@ -1369,3 +1369,22 @@ test('FiveM NUI resource-stop cleanup is scoped to the matching handler after un
     await fs.rm(root, { recursive: true, force: true })
   }
 })
+
+
+test('FiveM NUI callback response audit handles CRLF source offsets', () => {
+  const source = [
+    '-- preceding comment',
+    'local function unrelatedHelper()',
+    '  print("not a callback response")',
+    'end',
+    "RegisterNUICallback('nestedOnly', function(data, cb)",
+    '  local function deferredResponse()',
+    '    cb({ ok = true })',
+    '  end',
+    '  SaveProfile(data)',
+    'end)',
+  ].join('\r\n')
+  const report = auditFiveMNui(source, 'client.lua')
+  assert.deepEqual(report.callbacks.map(item => [item.name, item.responds]), [['nestedOnly', false]])
+  assert.ok(report.findings.some(item => item.rule === 'fivem.nui.callback-response'))
+})
