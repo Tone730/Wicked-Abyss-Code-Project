@@ -301,18 +301,23 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
   const lines = code.split(/\r?\n/)
   const events: FiveMEventAudit['events'] = []
   const findings: FiveMEventAudit['findings'] = []
-  const registration = /\b(RegisterNetEvent|RegisterServerEvent)\s*\(\s*(['"])([^'"]+)\2\s*\)/g
-  const registrationBoundary = /\b(?:RegisterNetEvent|RegisterServerEvent)\s*\(\s*(['"])([^'"]+)\1\s*\)/
+  // Match call syntax only in executable Lua code, then read the literal
+  // event name from the original line at the same offset.
+  const registrationStart = /\b(RegisterNetEvent|RegisterServerEvent)\s*\(/g
+  const registrationBoundary = /\b(?:RegisterNetEvent|RegisterServerEvent)\s*\(/
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index]!
-    for (const match of line.matchAll(registration)) {
-      const name = match[3]!
-      events.push({ name, line: index + 1, registration: match[1]! })
+    const executableLine = maskLuaStrings(line)
+    for (const match of executableLine.matchAll(registrationStart)) {
+      const declaration = line.slice(match.index ?? 0).match(/^(RegisterNetEvent|RegisterServerEvent)\s*\(\s*(['"])([^'"]+)\2\s*\)/)
+      if (!declaration) continue
+      const name = declaration[3]!
+      events.push({ name, line: index + 1, registration: declaration[1]! })
       // Keep this event's evidence separate from the next registration so a
       // later guarded event cannot hide an unguarded earlier handler.
       let nextRegistration = lines.length
       for (let cursor = index + 1; cursor < Math.min(lines.length, index + 35); cursor++) {
-        if (registrationBoundary.test(lines[cursor]!)) {
+        if (registrationBoundary.test(maskLuaStrings(lines[cursor]!))) {
           nextRegistration = cursor
           break
         }
