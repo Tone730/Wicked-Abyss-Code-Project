@@ -1873,10 +1873,15 @@ const auditFiveMNuiProject: Tool = {
       const luaLifecycleDeclarations = isLua ? stripLuaComments(source) : ''
       if (isLua && /SetNuiFocus\s*\(\s*true\s*,/i.test(luaLifecycleCode)) focusAcquired = true
       if (isLua && /SetNuiFocus\s*\(\s*false\s*,/i.test(luaLifecycleCode)) focusReleased = true
-      const stopHandler = /\bAddEventHandler\s*\(/i.exec(luaLifecycleCode)
-      if (stopHandler) {
-        const declaration = luaLifecycleDeclarations.slice(stopHandler.index + stopHandler[0].length)
-        if (/^\s*\(\s*(['"])onResourceStop\1\s*,/i.test(declaration) && /SetNuiFocus\s*\(\s*false\s*,/i.test(luaLifecycleCode)) resourceStopCleanup = true
+      const stopHandlers = [...luaLifecycleCode.matchAll(/\bAddEventHandler\s*\(/gi)]
+      for (let index = 0; index < stopHandlers.length; index++) {
+        const handler = stopHandlers[index]!
+        const declaration = luaLifecycleDeclarations.slice(handler.index + handler[0].length)
+        if (!/^\s*\(\s*(['"])onResourceStop\1\s*,/i.test(declaration)) continue
+        const nextHandler = stopHandlers[index + 1]
+        const handlerEnd = nextHandler?.index ?? luaLifecycleCode.length
+        const handlerCode = luaLifecycleCode.slice(handler.index, handlerEnd)
+        if (/SetNuiFocus\s*\(\s*false\s*,/i.test(handlerCode)) resourceStopCleanup = true
       }
       const report = auditFiveMNui(source, file, isLua ? manifest : '')
       scanned++
