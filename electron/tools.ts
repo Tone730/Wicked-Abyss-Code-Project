@@ -1878,10 +1878,11 @@ const auditFiveMNuiProject: Tool = {
         const handler = stopHandlers[index]!
         const declaration = luaLifecycleDeclarations.slice(handler.index + handler[0].length)
         if (!/^\s*\(\s*(['"])onResourceStop\1\s*,/i.test(declaration)) continue
-        const nextHandler = stopHandlers[index + 1]
-        const handlerEnd = nextHandler?.index ?? luaLifecycleCode.length
-        const handlerCode = luaLifecycleCode.slice(handler.index, handlerEnd)
-        if (/SetNuiFocus\s*\(\s*false\s*,/i.test(handlerCode)) resourceStopCleanup = true
+        // Inspect only this event handler's function body. Looking ahead to the
+        // next AddEventHandler call can accidentally borrow a focus release
+        // from unrelated code that happens to appear later in the file.
+        const handlerCode = extractLuaHandlerContext(luaLifecycleCode, handler.index)
+        if (/SetNuiFocus\\s*\\(\\s*false\\s*,/i.test(handlerCode)) resourceStopCleanup = true
       }
       const report = auditFiveMNui(source, file, isLua ? manifest : '')
       scanned++
