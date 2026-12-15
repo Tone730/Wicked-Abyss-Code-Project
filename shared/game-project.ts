@@ -208,7 +208,7 @@ export function maskLuaStrings(source: string): string {
 
 
 /** Extract one anonymous Lua callback body with nested block-aware boundaries. */
-function extractLuaHandlerContext(source: string, startOffset: number, maxLines = 100): string {
+export function extractLuaHandlerContext(source: string, startOffset: number, maxLines = 100): string {
   const bounded = source.slice(startOffset)
   const functionStart = /\bfunction\b/.exec(bounded)
   if (!functionStart) return bounded.split(/\r?\n/).slice(0, maxLines).join('\n')
