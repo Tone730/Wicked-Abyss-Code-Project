@@ -1931,7 +1931,8 @@ const analyzeFiveMResourceGraphTool: Tool = {
     if (!isInside(root, ctx.workspace)) throw new ToolError('Resource dependency scan must stay inside the current workspace.')
     const rootStat = await fs.promises.stat(root).catch(() => null)
     if (!rootStat?.isDirectory()) throw new ToolError(`Resource folder not found: ${root}`)
-    const rootReal = await fs.promises.realpath(root)
+    const [workspaceReal, rootReal] = await Promise.all([fs.promises.realpath(ctx.workspace), fs.promises.realpath(root)])
+    if (!isInside(rootReal, workspaceReal)) throw new ToolError('Resource dependency scan root resolves outside the current workspace.')
     const manifests = await fg(['**/fxmanifest.lua'], {
       cwd: root, onlyFiles: true, dot: true,
       ignore: [...IGNORE, '**/cache/**', '**/logs/**', '**/server-data/**', '**/node_modules/**'],
@@ -1978,7 +1979,8 @@ const detectFiveMFrameworkTool: Tool = {
     if (!isInside(root, ctx.workspace)) throw new ToolError('Framework scan must stay inside the current workspace.')
     const rootStat = await fs.promises.stat(root).catch(() => null)
     if (!rootStat?.isDirectory()) throw new ToolError(`FiveM project folder not found: ${root}`)
-    const rootReal = await fs.promises.realpath(root)
+    const [workspaceReal, rootReal] = await Promise.all([fs.promises.realpath(ctx.workspace), fs.promises.realpath(root)])
+    if (!isInside(rootReal, workspaceReal)) throw new ToolError('Framework scan root resolves outside the current workspace.')
     const candidates = await fg(['**/fxmanifest.lua', '**/*.lua', '**/*.json', '**/*.cfg', '**/*.md'], {
       cwd: root, onlyFiles: true, dot: true, ignore: [...IGNORE, '**/cache/**', '**/logs/**', '**/server-data/**'],
       followSymbolicLinks: false, suppressErrors: true, unique: true,
