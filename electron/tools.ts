@@ -1850,7 +1850,8 @@ const auditFiveMNuiProject: Tool = {
     const root = resolvePath(str(input, 'path'), ctx.workspace)
     const rootStat = await fs.promises.stat(root).catch(() => null)
     if (!rootStat?.isDirectory()) throw new ToolError(`FiveM resource folder not found: ${root}`)
-    const rootReal = await fs.promises.realpath(root).catch(() => root)
+    const [workspaceReal, rootReal] = await Promise.all([fs.promises.realpath(ctx.workspace), fs.promises.realpath(root)])
+    if (!isInside(rootReal, workspaceReal)) throw new ToolError('NUI audit root resolves outside the current workspace.')
     const manifest = await readGameProjectManifest(root)
     const files = await fg(['**/*.lua', '**/*.js', '**/*.ts'], { cwd: root, ignore: IGNORE, onlyFiles: true, dot: true, suppressErrors: true, followSymbolicLinks: false, unique: true })
     const callbacks: Array<{ name: string; file: string; line: number; responds: boolean }> = []
