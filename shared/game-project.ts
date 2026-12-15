@@ -313,16 +313,24 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
       if (!declaration) continue
       const name = declaration[3]!
       events.push({ name, line: index + 1, registration: declaration[1]! })
-      // Keep this event's evidence separate from the next registration so a
-      // later guarded event cannot hide an unguarded earlier handler.
-      let nextRegistration = lines.length
-      for (let cursor = index + 1; cursor < Math.min(lines.length, index + 35); cursor++) {
-        if (registrationBoundary.test(maskLuaStrings(lines[cursor]!))) {
-          nextRegistration = cursor
-          break
+      // Keep this event's evidence separate from the next registration,
+      // including when multiple declarations share one physical source line.
+      const matchEnd = (match.index ?? 0) + match[0].length
+      const remainder = line.slice(matchEnd)
+      const sameLineBoundary = registrationBoundary.exec(maskLuaStrings(remainder))
+      let registrationContext: string
+      if (sameLineBoundary?.index !== undefined) {
+        registrationContext = remainder.slice(0, sameLineBoundary.index)
+      } else {
+        let nextRegistration = lines.length
+        for (let cursor = index + 1; cursor < Math.min(lines.length, index + 35); cursor++) {
+          if (registrationBoundary.test(maskLuaStrings(lines[cursor]!))) {
+            nextRegistration = cursor
+            break
+          }
         }
+        registrationContext = [remainder, ...lines.slice(index + 1, nextRegistration)].join('\n')
       }
-      const registrationContext = lines.slice(index, Math.min(lines.length, nextRegistration)).join('\n')
       const registrationCode = maskLuaStrings(registrationContext)
       const handlerStart = registrationCode.search(/\bAddEventHandler\s*\(/)
       const eventEvidence = handlerStart >= 0
