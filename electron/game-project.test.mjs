@@ -302,6 +302,16 @@ test('FiveM manifest path collection ignores commented-out script declarations',
 })
 
 
+test('FiveM server event audit ignores registrations embedded in Lua strings', () => {
+  const report = auditFiveMServerEvents([
+    'local documentation = "RegisterNetEvent(\\'fake:shop\\')"',
+    "local longDocumentation = [[RegisterServerEvent('fake:admin')]]",
+    "RegisterNetEvent('real:shop')",
+    "AddEventHandler('real:shop', function() print('safe') end)",
+  ].join('\n'))
+  assert.deepEqual(report.events.map(event => event.name), ['real:shop'])
+})
+
 test('FiveM server event review flags unguarded remote economy events for human review', () => {
   const report = auditFiveMServerEvents(`
 RegisterNetEvent('shop:buy')
