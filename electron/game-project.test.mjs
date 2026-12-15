@@ -1371,6 +1371,28 @@ test('FiveM NUI resource-stop cleanup is scoped to the matching handler after un
 })
 
 
+test('FiveM NUI resource-stop cleanup cannot borrow focus release from later unrelated code', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-fivem-nui-stop-false-positive-'))
+  try {
+    await fs.writeFile(path.join(root, 'fxmanifest.lua'), "fx_version 'cerulean'\ngame 'gta5'\nnui_callback_strict_mode 'true'\n")
+    await fs.writeFile(path.join(root, 'client.lua'), [
+      'SetNuiFocus(true, true)',
+      "AddEventHandler('onResourceStop', function(resourceName)",
+      "  if resourceName == GetCurrentResourceName() then print('no focus cleanup here') end",
+      'end)',
+      'SetNuiFocus(false, false)',
+    ].join('\n'))
+    const tool = findTool('audit_fivem_nui')
+    assert.ok(tool)
+    const result = await runTool(tool, { path: root }, {
+      workspace: root, signal: new AbortController().signal, onOutput() {},
+    })
+    assert.match(result.text, /fivem.nui.resource-stop-cleanup/)
+  } finally {
+    await fs.rm(root, { recursive: true, force: true })
+  }
+})
+
 test('FiveM NUI callback response audit handles CRLF source offsets', () => {
   const source = [
     '-- preceding comment',
