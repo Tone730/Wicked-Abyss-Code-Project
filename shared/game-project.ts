@@ -546,6 +546,28 @@ export interface FiveMNuiAudit {
 }
 
 /** Static NUI callback and browser bridge review. It never contacts a FiveM server. */
+function hasDirectLuaFunctionCall(source: string, functionName: string): boolean {
+  const code = maskLuaStrings(source)
+  const tokens = [...code.matchAll(/\b(function|if|for|while|do|repeat|until|end)\b|\b[A-Za-z_][A-Za-z0-9_]*\s*\(/g)]
+  const blocks: Array<{ kind: 'function' | 'if' | 'loop' | 'do' | 'repeat'; sawDo?: boolean }> = []
+  for (const token of tokens) {
+    const value = token[0]!.trim().match(/^[A-Za-z_][A-Za-z0-9_]*/)![0]
+    if (value === functionName && blocks.filter(block => block.kind === 'function').length === 1) return true
+    if (value === 'function') blocks.push({ kind: 'function' })
+    else if (value === 'if') blocks.push({ kind: 'if' })
+    else if (value === 'for' || value === 'while') blocks.push({ kind: 'loop' })
+    else if (value === 'do') {
+      const top = blocks[blocks.length - 1]
+      if (top?.kind === 'loop' && !top.sawDo) top.sawDo = true
+      else blocks.push({ kind: 'do' })
+    } else if (value === 'repeat') blocks.push({ kind: 'repeat' })
+    else if (value === 'until') {
+      if (blocks[blocks.length - 1]?.kind === 'repeat') blocks.pop()
+    } else if (value === 'end') blocks.pop()
+  }
+  return false
+}
+
 export function auditFiveMNui(source: string, file?: string, manifest = ''): FiveMNuiAudit {
   const code = stripLuaComments(source)
   const lines = code.split(/\r?\n/)
@@ -558,16 +580,10 @@ export function auditFiveMNui(source: string, file?: string, manifest = ''): Fiv
     const line = lines[index]!
     const callback = line.match(/\bRegisterNUICallback\s*\(\s*(['"])([^'"]+)\1/i)
     if (callback) {
-      // A later callback's cb(...) must not satisfy this callback's response check.
-      let nextCallback = lines.length
-      for (let cursor = index + 1; cursor < Math.min(lines.length, index + 45); cursor++) {
-        if (/\bRegisterNUICallback\s*\(\s*(['"])[^'"]+\1/i.test(lines[cursor]!)) {
-          nextCallback = cursor
-          break
-        }
-      }
-      const context = lines.slice(index, Math.min(lines.length, index + 45, nextCallback)).join('\n')
-      const responds = /\bcb\s*\(/.test(context)
+      const callbackOffset = lines.slice(0, index).reduce((total, entry) => total + entry.length + 1, 0)
+      const context = extractLuaHandlerContext(code, callbackOffset, 45)
+      // A cb(...) inside a nested helper function does not answer the NUI request.
+      const responds = hasDirectLuaFunctionCall(context, 'cb')
       callbacks.push({ name: callback[2]!, line: index + 1, responds })
       if (!responds) add(index + 1, 'fivem.nui.callback-response', 'NUI callback has no obvious cb(...) response nearby; every callback path should reply to avoid a stalled browser request.')
       if (/RegisterNUICallback\s*\(\s*['"](?:save|admin|delete|grant|purchase|money|inventory)/i.test(line)) add(index + 1, 'fivem.nui.sensitive', 'Sensitive NUI callback name detected; enforce server-side authorization and validate data instead of trusting the browser.')
