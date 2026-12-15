@@ -397,8 +397,7 @@ AddEventHandler('shop:buy', function(item, price)
   local now = GetGameTimer()
   if cooldown[source] and now - cooldown[source] < 1000 then return end
   cooldown[source] = now
-  Player.Functions.RemoveMoney('cash', amount)
-  Player.Functions.AddItem(item, 1)
+  Player.Functions.RemoveMoney('cash', amount)  Player.Functions.AddItem(item, 1)
 end)
 `)
   assert.ok(!report.findings.some(item => item.message.includes('per-player cooldown guard')))
@@ -797,8 +796,7 @@ end)
 test('Roblox remote audit rejects generic object checks as ownership proof', () => {
   for (const guard of [
     'if tool:IsDescendantOf(player.Character) then return end',
-    'if Players:GetPlayerFromCharacter(tool.Parent) then return end',
-  ]) {
+    'if Players:GetPlayerFromCharacter(tool.Parent) then return end',  ]) {
     const report = auditRobloxScripts(`
 Remote.OnServerEvent:Connect(function(player, tool)
   ${guard}
@@ -1079,14 +1077,14 @@ end)
 })
 
 test('FiveM NUI callback response audit ignores cb calls hidden inside nested helpers', () => {
-  const report = auditFiveMNui(\`
+  const report = auditFiveMNui(`
 RegisterNUICallback('nestedOnly', function(data, cb)
   local function deferredResponse()
     cb({ ok = true })
   end
   SaveProfile(data)
 end)
-\`, 'client.lua')
+`, 'client.lua')
   assert.deepEqual(report.callbacks.map(item => [item.name, item.responds]), [['nestedOnly', false]])
   assert.ok(report.findings.some(item => item.rule === 'fivem.nui.callback-response'))
 })
@@ -1197,8 +1195,7 @@ test('FiveM framework detection tool scans bounded local files without execution
   try {
     await fs.mkdir(path.join(root, 'server'), { recursive: true })
     await fs.writeFile(path.join(root, 'fxmanifest.lua'), "fx_version 'cerulean'\ngame 'gta5'\ndependency 'qbx_core'\n")
-    await fs.writeFile(path.join(root, 'server', 'main.lua'), "local core = exports.qbx_core:GetCoreObject()\n")
-    const tool = findTool('detect_fivem_framework')
+    await fs.writeFile(path.join(root, 'server', 'main.lua'), "local core = exports.qbx_core:GetCoreObject()\n")    const tool = findTool('detect_fivem_framework')
     assert.ok(tool)
     const result = await runTool(tool, { path: root }, {
       workspace: root, signal: new AbortController().signal, onOutput() {},
