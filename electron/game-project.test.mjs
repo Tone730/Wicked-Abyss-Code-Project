@@ -397,8 +397,7 @@ AddEventHandler('shop:buy', function(item, price)
   local now = GetGameTimer()
   if cooldown[source] and now - cooldown[source] < 1000 then return end
   cooldown[source] = now
-  Player.Functions.RemoveMoney('cash', amount)  Player.Functions.AddItem(item, 1)
-end)
+  Player.Functions.RemoveMoney('cash', amount)  Player.Functions.AddItem(item, 1)end)
 `)
   assert.ok(!report.findings.some(item => item.message.includes('per-player cooldown guard')))
 })
@@ -797,8 +796,7 @@ test('Roblox remote audit rejects generic object checks as ownership proof', () 
   for (const guard of [
     'if tool:IsDescendantOf(player.Character) then return end',
     'if Players:GetPlayerFromCharacter(tool.Parent) then return end',  ]) {
-    const report = auditRobloxScripts(`
-Remote.OnServerEvent:Connect(function(player, tool)
+    const report = auditRobloxScripts(`Remote.OnServerEvent:Connect(function(player, tool)
   ${guard}
   tool:Destroy()
 end)
@@ -1195,10 +1193,10 @@ test('FiveM framework detection tool scans bounded local files without execution
   try {
     await fs.mkdir(path.join(root, 'server'), { recursive: true })
     await fs.writeFile(path.join(root, 'fxmanifest.lua'), "fx_version 'cerulean'\ngame 'gta5'\ndependency 'qbx_core'\n")
-    await fs.writeFile(path.join(root, 'server', 'main.lua'), "local core = exports.qbx_core:GetCoreObject()\n")    const tool = findTool('detect_fivem_framework')
+    await fs.writeFile(path.join(root, 'server', 'main.lua'), "local core = exports.qbx_core:GetCoreObject()\n")
+    const tool = findTool('detect_fivem_framework')
     assert.ok(tool)
-    const result = await runTool(tool, { path: root }, {
-      workspace: root, signal: new AbortController().signal, onOutput() {},
+    const result = await runTool(tool, { path: root }, {      workspace: root, signal: new AbortController().signal, onOutput() {},
     })
     assert.match(result.text, /Qbox/)
     assert.match(result.text, /high confidence/)
