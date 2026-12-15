@@ -8,7 +8,8 @@ test('game project inventory does not follow symbolic links', () => {
 })
 
 test('FiveM recursive scanners reject workspace roots that resolve through symlinks outside the workspace', () => {
-  assert.equal((source.match(/const \[workspaceReal, rootReal\] = await Promise\.all\(\[fs\.promises\.realpath\(ctx\.workspace\), fs\.promises\.realpath\(root\)\]\)/g) || []).length, 2)
+  assert.equal((source.match(/const \[workspaceReal, rootReal\] = await Promise\.all\(\[fs\.promises\.realpath\(ctx\.workspace\), fs\.promises\.realpath\(root\)\]\)/g) || []).length, 3)
   assert.match(source, /Framework scan root resolves outside the current workspace/)
   assert.match(source, /Resource dependency scan root resolves outside the current workspace/)
+  assert.match(source, /NUI audit root resolves outside the current workspace/)
 })
