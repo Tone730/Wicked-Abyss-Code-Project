@@ -374,7 +374,7 @@ export function auditFiveMServerEvents(source: string): FiveMEventAudit {
       }
       const mutatesSensitiveState = /\b(?:AddMoney|RemoveMoney|AddItem|RemoveItem|SetJob|GiveWeapon|RemoveWeapon|Bank|Withdraw|Deposit|SetPlayerData|SaveResourceFile|ExecuteCommand)\s*\(/i.test(contextCode)
       const acceptsNumericInput = /\b(?:amount|price|count|quantity|qty|value|cost)\b/i.test(contextCode)
-      const hasNumericConversion = /\btonumber\s*\(|type\s*\([^)]*(?:amount|price|count|quantity|qty|value|cost)[^)]*\)\s*==\s*['"]number['"]/i.test(contextCode)
+      const hasNumericConversion = /\btonumber\s*\(|type\s*\([^)]*(?:amount|price|count|quantity|qty|value|cost)[^)]*\)\s*==\s*['"]number['"]|math\.clamp\s*\(/i.test(contextCode)
       const hasNumericBounds = /\b(?:amount|price|count|quantity|qty|value|cost)\s*(?:<|>|<=|>=)|(?:<|>|<=|>=)\s*\b(?:amount|price|count|quantity|qty|value|cost)\b|math\.clamp\s*\(/i.test(contextCode)
       const validatesNumericInput = hasNumericConversion && hasNumericBounds
       if (mutatesSensitiveState && acceptsNumericInput && !validatesNumericInput) {
