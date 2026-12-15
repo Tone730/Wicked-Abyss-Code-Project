@@ -1882,7 +1882,7 @@ const auditFiveMNuiProject: Tool = {
         // next AddEventHandler call can accidentally borrow a focus release
         // from unrelated code that happens to appear later in the file.
         const handlerCode = extractLuaHandlerContext(luaLifecycleCode, handler.index)
-        if (/SetNuiFocus\\s*\\(\\s*false\\s*,/i.test(handlerCode)) resourceStopCleanup = true
+        if (/SetNuiFocus\s*\(\s*false\s*,/i.test(handlerCode)) resourceStopCleanup = true
       }
       const report = auditFiveMNui(source, file, isLua ? manifest : '')
       scanned++
