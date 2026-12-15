@@ -433,6 +433,20 @@ end)
   assert.ok(!safe.findings.some(item => item.message.includes('global source after Wait/await')))
 })
 
+test('FiveM server event audit separates registrations sharing one source line', () => {
+  const report = auditFiveMServerEvents([
+    "RegisterNetEvent('shop:unguarded'); AddEventHandler('shop:unguarded', function(price)",
+    "  Player.Functions.RemoveMoney('cash', price)",
+    "end); RegisterNetEvent('admin:guarded'); AddEventHandler('admin:guarded', function()",
+    "  if not IsPlayerAceAllowed(source, 'admin') then return end",
+    "end)",
+  ].join('\n'))
+  const shop = report.findings.filter(item => item.event === 'shop:unguarded')
+  const admin = report.findings.filter(item => item.event === 'admin:guarded')
+  assert.ok(shop.some(item => item.message.includes('permission or caller-validation guard')))
+  assert.equal(admin.length, 0)
+})
+
 test('FiveM server event review keeps authorization evidence inside each registration', () => {
   const report = auditFiveMServerEvents(`
 RegisterNetEvent('shop:unguarded')
