@@ -351,6 +351,23 @@ end)
   assert.ok(report.findings.some(item => item.message.includes('per-player cooldown guard')))
 })
 
+test('FiveM numeric conversion without bounds remains a review finding', () => {
+  const samples = [
+    "local amount = tonumber(price)",
+    "if type(price) == 'number' then print('numeric') end",
+  ]
+  for (const validation of samples) {
+    const report = auditFiveMServerEvents([
+      "RegisterNetEvent('shop:weak-validation')",
+      "AddEventHandler('shop:weak-validation', function(price)",
+      "  " + validation,
+      "  Player.Functions.RemoveMoney('cash', price)",
+      "end)",
+    ].join('\n'))
+    assert.ok(report.findings.some(item => item.message.includes('numeric conversion and range check')))
+  }
+})
+
 test('FiveM event review recognizes explicit numeric bounds and cooldown markers', () => {
   const report = auditFiveMServerEvents(`
 RegisterNetEvent('shop:buy')
