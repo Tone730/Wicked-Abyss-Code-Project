@@ -1078,6 +1078,19 @@ end)
   assert.equal(report.findings.filter(item => item.rule === 'fivem.nui.callback-response').length, 1)
 })
 
+test('FiveM NUI callback response audit ignores cb calls hidden inside nested helpers', () => {
+  const report = auditFiveMNui(\`
+RegisterNUICallback('nestedOnly', function(data, cb)
+  local function deferredResponse()
+    cb({ ok = true })
+  end
+  SaveProfile(data)
+end)
+\`, 'client.lua')
+  assert.deepEqual(report.callbacks.map(item => [item.name, item.responds]), [['nestedOnly', false]])
+  assert.ok(report.findings.some(item => item.rule === 'fivem.nui.callback-response'))
+})
+
 test('FiveM NUI audit finds unmatched browser bridge endpoints', () => {
   const report = auditFiveMNui("RegisterNUICallback('loadProfile', function(data, cb) cb({ ok = true }) end)\\nfetch('https://${GetParentResourceName()}/loadInventory', { method: 'POST' })", 'html/app.js', `
 fx_version 'cerulean'
