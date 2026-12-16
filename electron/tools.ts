@@ -1877,7 +1877,7 @@ const auditFiveMNuiProject: Tool = {
       for (let index = 0; index < stopHandlers.length; index++) {
         const handler = stopHandlers[index]!
         const declaration = luaLifecycleDeclarations.slice(handler.index + handler[0].length)
-        if (!/^\s*\(\s*(['"])onResourceStop\1\s*,/i.test(declaration)) continue
+        if (!/^\s*(['"])onResourceStop\1\s*,/i.test(declaration)) continue
         // Inspect only this event handler's function body. Looking ahead to the
         // next AddEventHandler call can accidentally borrow a focus release
         // from unrelated code that happens to appear later in the file.
