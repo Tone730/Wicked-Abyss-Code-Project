@@ -59,3 +59,29 @@ test('does not infer package manager from nested lockfiles belonging to another 
   })
   assert.equal(report.package?.packageManager, null)
 })
+
+test('detects framework dependencies and reports build readiness without exposing commands', () => {
+  const report = analyzeProjectInventory({
+    files: ['package.json', 'pnpm-lock.yaml', '.github/workflows/ci.yml', 'src/main.ts'],
+    packageJson: {
+      name: 'web-app',
+      scripts: { build: 'vite build', test: 'vitest run', lint: 'eslint .', typecheck: 'tsc --noEmit' },
+      dependencies: { react: '^19', 'react-dom': '^19' },
+      devDependencies: { vite: '^8' },
+    },
+  })
+  assert.deepEqual(report.frameworks, ['React', 'Vite'])
+  assert.deepEqual(report.readiness.map(item => item.status), ['available', 'available', 'available', 'available', 'available'])
+  const markdown = formatProjectInventory(report)
+  assert.match(markdown, /React/)
+  assert.match(markdown, /Build script: AVAILABLE/)
+  assert.doesNotMatch(markdown, /vite build|vitest run|eslint \\.|tsc --noEmit/)
+})
+
+test('marks absent Node scripts as missing and unreadable package metadata as unknown', () => {
+  const nodeReport = analyzeProjectInventory({ files: ['package.json'], packageJson: { name: 'bare' } })
+  assert.deepEqual(nodeReport.readiness.slice(0, 4).map(item => item.status), ['missing', 'missing', 'missing', 'missing'])
+  const otherReport = analyzeProjectInventory({ files: ['Cargo.toml', 'src/main.rs'] })
+  assert.deepEqual(otherReport.readiness.slice(0, 4).map(item => item.status), ['unknown', 'unknown', 'unknown', 'unknown'])
+  assert.equal(otherReport.readiness[4]?.status, 'missing')
+})

@@ -13,6 +13,8 @@ export interface ProjectInventory {
   testCandidates: string[]
   documentation: string[]
   automation: string[]
+  frameworks: string[]
+  readiness: Array<{ name: string; status: 'available' | 'missing' | 'unknown'; evidence: string }>
   package: {
     name: string | null
     packageManager: string | null
@@ -97,6 +99,26 @@ export function analyzeProjectInventory(input: ProjectInventoryInput): ProjectIn
     }
   }
 
+  const dependencyNames = new Set([...(packageInfo?.dependencies ?? []), ...(packageInfo?.devDependencies ?? [])])
+  const frameworkSignals: Array<[string, string[]]> = [
+    ['React', ['react']], ['Next.js', ['next']], ['Vite', ['vite']], ['Electron', ['electron']],
+    ['Vue', ['vue']], ['Nuxt', ['nuxt']], ['Svelte', ['svelte']], ['SvelteKit', ['@sveltejs/kit']],
+    ['Angular', ['@angular/core']], ['Express', ['express']], ['Fastify', ['fastify']],
+    ['NestJS', ['@nestjs/core']], ['Astro', ['astro']], ['Remix', ['@remix-run/react']],
+  ]
+  const frameworks = frameworkSignals.filter(([, packages]) => packages.some(name => dependencyNames.has(name))).map(([name]) => name)
+  const hasCi = automation.some(file => file.startsWith('.github/workflows/') ||
+    /(^|\/)(\.gitlab-ci\.yml|Jenkinsfile|azure-pipelines\.yml)$/i.test(file) ||
+    /(^|\/)\.circleci\/config\.yml$/i.test(file))
+  const hasScript = (pattern: RegExp) => Boolean(packageInfo?.scripts.some(name => pattern.test(name)))
+  const readiness: ProjectInventory['readiness'] = [
+    { name: 'Build script', status: packageInfo ? (hasScript(/^build(:|$)/i) ? 'available' : 'missing') : 'unknown', evidence: packageInfo ? (hasScript(/^build(:|$)/i) ? 'A build script name is declared in package.json.' : 'No build script name was found in package.json.') : 'No readable Node package metadata was available.' },
+    { name: 'Test script', status: packageInfo ? (hasScript(/^(test|check)(:|$)/i) ? 'available' : 'missing') : 'unknown', evidence: packageInfo ? (hasScript(/^(test|check)(:|$)/i) ? 'A test/check script name is declared in package.json.' : 'No test/check script name was found in package.json.') : 'No readable Node package metadata was available.' },
+    { name: 'Lint script', status: packageInfo ? (hasScript(/^lint(:|$)/i) ? 'available' : 'missing') : 'unknown', evidence: packageInfo ? (hasScript(/^lint(:|$)/i) ? 'A lint script name is declared in package.json.' : 'No lint script name was found in package.json.') : 'No readable Node package metadata was available.' },
+    { name: 'Type-check script', status: packageInfo ? (hasScript(/^(typecheck|type-check|check-types)(:|$)/i) ? 'available' : 'missing') : 'unknown', evidence: packageInfo ? (hasScript(/^(typecheck|type-check|check-types)(:|$)/i) ? 'A type-check script name is declared in package.json.' : 'No type-check script name was found in package.json.') : 'No readable Node package metadata was available.' },
+    { name: 'CI workflow', status: hasCi ? 'available' : 'missing', evidence: hasCi ? 'A recognized CI workflow/configuration file was found.' : 'No recognized CI workflow/configuration file was found in the scanned files.' },
+  ]
+
   const warnings: string[] = []
   if (rootLockfileManagers.size > 1) warnings.push('Multiple package-manager lockfiles were found at the project root; confirm which package manager is authoritative.')
   if (!files.length) warnings.push('No eligible files were found; confirm the selected workspace root.')
@@ -112,7 +134,7 @@ export function analyzeProjectInventory(input: ProjectInventoryInput): ProjectIn
     languages: [...languageCounts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
     manifests: unique(manifests), entrypointCandidates: unique(entrypointCandidates),
     testCandidates: unique(testCandidates), documentation: unique(documentation), automation: unique(automation),
-    package: packageInfo, warnings,
+    frameworks, readiness, package: packageInfo, warnings,
   }
 }
 
@@ -153,6 +175,7 @@ export function formatProjectInventory(report: ProjectInventory): string {
     ...(report.automation.length ? report.automation.map(file => '- ' + file) : ['- None detected.']),
     '',
   ]
+  lines.push('## Detected frameworks and tools', '', ...(report.frameworks.length ? report.frameworks.map(name => '- ' + name) : ['- No supported framework dependency was identified.']), '', '## Build readiness signals', '', ...report.readiness.map(item => '- ' + item.name + ': ' + item.status.toUpperCase() + ' — ' + item.evidence), '')
   if (report.package) {
     lines.push('## Node package metadata', '', '- Name: ' + (report.package.name ?? 'not declared'),
       '- Package manager: ' + (report.package.packageManager ?? 'not declared'),
