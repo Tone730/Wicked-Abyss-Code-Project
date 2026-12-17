@@ -1381,7 +1381,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       'First verify the selected package manager matches the project lockfile and that this exact script is declared in package.json. If there are conflicting lockfiles or the script is missing, stop and ask the user.',
       'Do not execute anything until the user explicitly approves the run_command request in the Wicked AI approval dialog. Never bypass or pre-authorize that approval.',
       'Do not install dependencies, change lockfiles, modify files, or automatically fix failures. Run only this one requested script, capture its output and exit code, then summarize the result and any next safe step.',
-    ].join('\\n\\n'), selectedProject.workspacePath)
+    ].join('\n\n'), selectedProject.workspacePath)
   }
 
   const exportProjectInventoryReport = () => {
