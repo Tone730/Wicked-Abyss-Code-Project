@@ -1384,6 +1384,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       'Exact command the user approved once: ' + launch.command,
       'The user explicitly confirmed this exact command in the Project Health dialog. This authorization applies to this one command only.',
       'First verify the selected package manager matches the project lockfile and that this exact script is declared in package.json. If there are conflicting lockfiles or the script is missing, stop and tell the user.',
+      'Inspect package.json for pre- and post-lifecycle hooks that the package manager may execute. If either exists, stop, show the hook names, and ask for separate explicit confirmation before running anything.',
       'If Wicked AI displays an additional command-approval dialog, wait for the user to approve it. Never bypass any approval.',
       'Do not install dependencies, change lockfiles, modify files, or automatically fix failures. Run only this one requested script, capture its output and exit code, then summarize the result and any next safe step.',
     ].join('\n\n'), selectedProject.workspacePath)
