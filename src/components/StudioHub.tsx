@@ -3,7 +3,7 @@ import { STUDIOS, STUDIO_STATUS_LABEL } from '../studios/catalog'
 import { buildNetworkEvidenceTimeline } from '../studios/networkEvidence'
 import { hasExternalProjectFileChange } from '../studios/projectEditorSafety'
 import { parseProjectEditorRecovery, type ProjectEditorTab } from '../studios/projectEditorRecovery'
-import { formatProjectInventory } from '../../shared/project-inventory'
+import { createProjectHealthReport } from '../studios/projectHealthReport'
 import { getProjectLinePosition } from '../studios/projectLineNavigation'
 import { createProjectScriptLaunch } from '../studios/projectScriptLaunch'
 import hljs from 'highlight.js/lib/common'
@@ -1392,17 +1392,19 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
 
   const exportProjectInventoryReport = () => {
     if (!selectedProject || !workspaceDiagnostics) return
-    const report = [
-      '# Wicked AI — Project Health Report',
-      '',
-      '- Project: ' + selectedProject.name,
-      '- Generated: ' + new Date().toISOString(),
-      '- Scan result: ' + workspaceDiagnostics.files + ' files, ' + workspaceDiagnostics.directories + ' folders, ' + (workspaceDiagnostics.totalBytes / 1024 / 1024).toFixed(1) + ' MB',
-      '- Scan complete: ' + (!workspaceDiagnostics.truncated ? 'yes' : 'no — the 5,000-entry scan limit was reached'),
-      '- package.json metadata: ' + workspaceDiagnostics.packageJsonStatus,
-      '',
-      formatProjectInventory(workspaceDiagnostics.inventory),
-    ].join('\n')
+    const report = createProjectHealthReport({
+      projectName: selectedProject.name,
+      files: workspaceDiagnostics.files,
+      directories: workspaceDiagnostics.directories,
+      totalBytes: workspaceDiagnostics.totalBytes,
+      truncated: workspaceDiagnostics.truncated,
+      packageJsonStatus: workspaceDiagnostics.packageJsonStatus,
+      unreadable: workspaceDiagnostics.unreadable,
+      skippedLinks: workspaceDiagnostics.skippedLinks,
+      largeFiles: workspaceDiagnostics.largeFiles,
+      ignoredFolders: workspaceDiagnostics.ignoredFolders,
+      inventory: workspaceDiagnostics.inventory,
+    })
     const blob = new Blob([report], { type: 'text/markdown;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')

@@ -992,3 +992,12 @@ The Project Health panel can now offer buttons for declared standard scripts (bu
 - Test command: `pnpm test:project-health-report`. The dedicated test is included in both the package test chain and the CI workflow.
 - A follow-up repository inspection caught that the first integration commit did not retain the package/CI wiring. This correction restores both; do not consider the report regression test CI-verified until the new workflow completes.
 - Status: feature implementation committed; exact-commit CI and Windows installer packaging pending. Desktop manual QA remains outstanding.
+
+
+### Project Health report export — source and tests restored
+
+- The desktop StudioHub export now calls the shared pure report builder in `src/studios/projectHealthReport.ts`.
+- The builder includes scan completeness, unreadable entries, skipped symbolic links, large-file metadata, excluded folders, scan scope, and the existing project inventory.
+- Report fields are line-sanitized; the absolute workspace path and file contents are not included.
+- Regression coverage: `src/studios/projectHealthReport.test.mjs`, invoked by `pnpm test:project-health-report` and included in the main package test chain and CI.
+- A CI failure exposed that the first commits had added the test command but not the implementation/test files or StudioHub integration. This commit restores the missing source files and actual UI wiring. Treat CI and installer as pending until the new run completes; desktop manual QA is still outstanding.
