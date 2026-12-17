@@ -500,6 +500,7 @@ Tasks:
 **Goal:** make the core product valuable even before every specialist studio is finished.
 
 Tasks:
+- [ ] Harden local editor recovery snapshots: validate workspace-relative paths, deduplicate tabs, cap restored tab count and total draft size, and reject malformed recovery records. (Implementation and focused tests added in the current batch; do not check off until exact-commit CI passes.)
 - Add a clear task planner: goal, steps, files likely affected, risks, and verification plan.
 - Add project-aware file search/indexing with ignore rules and bounded resource use.
 - Improve context selection so the agent sees relevant files without dumping huge repositories into prompts.

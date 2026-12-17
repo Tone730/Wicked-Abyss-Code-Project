@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { STUDIOS, STUDIO_STATUS_LABEL } from '../studios/catalog'
 import { buildNetworkEvidenceTimeline } from '../studios/networkEvidence'
 import { hasExternalProjectFileChange } from '../studios/projectEditorSafety'
+import { parseProjectEditorRecovery, type ProjectEditorTab } from '../studios/projectEditorRecovery'
 import hljs from 'highlight.js/lib/common'
 import 'highlight.js/styles/github-dark.css'
 
@@ -1194,29 +1195,9 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
 type StudioProject = { id: string; name: string; description: string; updatedAt: number; workspacePath?: string }
 const STUDIO_PROJECTS_KEY = 'wicked-ai.studio-projects.v1'
 const PROJECT_EDITOR_RECOVERY_PREFIX = 'wicked-ai.project-editor-recovery.v1:'
-type ProjectEditorTab = { path: string; content: string; savedContent: string }
-
-function readProjectEditorRecovery(projectId: string): { folder: string; activePath: string; tabs: ProjectEditorTab[] } | null {
+function readProjectEditorRecovery(projectId: string): ReturnType<typeof parseProjectEditorRecovery> {
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(PROJECT_EDITOR_RECOVERY_PREFIX + projectId) || 'null')
-    if (!raw || typeof raw !== 'object') return null
-    const value = raw as Record<string, unknown>
-    if (!Array.isArray(value.tabs)) return null
-    const tabs: ProjectEditorTab[] = []
-    let totalSize = 0
-    for (const item of value.tabs.slice(0, 20)) {
-      if (!item || typeof item !== 'object') continue
-      const tab = item as Record<string, unknown>
-      if (typeof tab.path !== 'string' || !tab.path || typeof tab.content !== 'string' || typeof tab.savedContent !== 'string') continue
-      totalSize += tab.content.length + tab.savedContent.length
-      if (totalSize > 2_000_000) break
-      tabs.push({ path: tab.path, content: tab.content, savedContent: tab.savedContent })
-    }
-    return {
-      folder: typeof value.folder === 'string' ? value.folder : '',
-      activePath: typeof value.activePath === 'string' ? value.activePath : '',
-      tabs,
-    }
+    return parseProjectEditorRecovery(localStorage.getItem(PROJECT_EDITOR_RECOVERY_PREFIX + projectId))
   } catch { return null }
 }
 

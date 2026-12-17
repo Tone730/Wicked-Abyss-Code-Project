@@ -76,6 +76,7 @@
     "test:game-project-manifest": "node --experimental-strip-types --experimental-loader ./scripts/ts-extension-loader.mjs --test electron/game-project-manifest.test.mjs",
     "test:contained-project-file": "node --experimental-strip-types --test electron/contained-project-file.test.mjs",
     "test:project-editor-safety": "node --experimental-strip-types --test electron/project-editor-safety.test.mjs",
+    "test:project-editor-recovery": "node --experimental-strip-types --test electron/project-editor-recovery.test.mjs",
     "test:project-file-write": "node --experimental-strip-types --test electron/project-file-write.test.mjs"
   },
   "dependencies": {
