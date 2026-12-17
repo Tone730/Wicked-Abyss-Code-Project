@@ -982,3 +982,11 @@ The Project Health panel can now offer buttons for declared standard scripts (bu
 - Artifact expires 2026-12-31 unless retained by GitHub.
 - This proves automated packaging and artifact publication only. Installation, launch, update behavior, and manual QA on Wick remain pending; do not describe the app as manually tested or fully release-ready.
 - Project-script launch is a user-confirmed, focused workflow; it is not a general automatic build runner. Confirm the safety prompt and separate command approval behavior in manual desktop QA.
+
+
+### Workspace switching correction — implemented, awaiting exact-commit CI
+
+- Commit `20f9e391e13bc2e6cf593cf9afd60d36b8ab7b08` added `resolveChatWorkspace` and three focused regression tests. The active chat's own workspace now takes precedence over the global preference when rendering the workspace chip. Selecting a folder from an empty chat creates a new chat bound to that folder rather than silently changing the existing chat's workspace.
+- Commit `2e64bbcb840640e835876a6cfb9823cb24a16d54` tightened picker cancellation: it uses the dedicated `pickProjectFolder()` API, which returns `null` when cancelled, and updates the global preference only after a real folder selection. This avoids treating the unchanged global settings view as a newly selected folder.
+- Automated tests added: `pnpm test:chat-workspace` (three cases: active chat precedence, settings fallback, default fallback). The CI workflow includes a dedicated step for this test.
+- **Verification status:** implementation and regression tests are committed; exact-commit CI has not yet passed. Run #1894 for the parent commit was cancelled by a newer push. Do not mark this feature CI-verified or manually verified until a workflow completes successfully on the current commit. No Windows installation or Wick manual QA has been performed for this change.
