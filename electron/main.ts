@@ -499,12 +499,13 @@ function registerIpc(): void {
     if (buffer.includes(0)) throw new Error('This looks like a binary file and cannot be edited as text.')
     return { content: buffer.toString('utf8'), size: stat.size }
   })
-  handle('workspace:project-files:write', async (rootInput: string, relativeInput: string, content: string) => {
+  handle('workspace:project-files:write', async (rootInput: string, relativeInput: string, content: string, expectedContent: string) => {
     if (typeof content !== 'string' || Buffer.byteLength(content, 'utf8') > 1024 * 1024) throw new Error('Project editor saves are limited to 1 MB.')
+    if (typeof expectedContent !== 'string' || Buffer.byteLength(expectedContent, 'utf8') > 1024 * 1024) throw new Error('The original project file contents are required to safely save.')
     const { target } = await resolveProjectFile(rootInput, relativeInput)
     const stat = await fs.promises.stat(target)
     if (!stat.isFile()) throw new Error('Choose an existing file to save.')
-    const size = await atomicWriteProjectFile(target, content)
+    const size = await atomicWriteProjectFile(target, content, expectedContent)
     return { saved: true, size }
   })
 

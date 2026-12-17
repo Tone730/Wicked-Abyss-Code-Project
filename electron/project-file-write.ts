@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto'
  * The final rename is atomic on supported local filesystems, preventing a
  * crash or interrupted write from leaving a half-written project file.
  */
-export async function atomicWriteProjectFile(target: string, content: string): Promise<number> {
+export async function atomicWriteProjectFile(target: string, content: string, expectedContent: string): Promise<number> {
   const directory = path.dirname(target)
   const temporary = path.join(directory, '.' + path.basename(target) + '.' + randomUUID() + '.wicked-tmp')
   const existing = await fs.promises.stat(target)
@@ -19,6 +19,12 @@ export async function atomicWriteProjectFile(target: string, content: string): P
     await handle.sync()
     await handle.close()
     handle = undefined
+    // Recheck immediately before replacement so a concurrent editor's changes
+    // are not silently overwritten after the renderer's earlier read.
+    const currentContent = await fs.promises.readFile(target, 'utf8')
+    if (currentContent !== expectedContent) {
+      throw new Error('Project file changed on disk during save; refusing to overwrite it.')
+    }
     await fs.promises.rename(temporary, target)
     return Buffer.byteLength(content, 'utf8')
   } catch (error) {

@@ -1010,3 +1010,12 @@ The Project Health panel can now offer buttons for declared standard scripts (bu
 - The task prompt records whether hooks were detected and which ones were separately approved; it forbids running any additional script.
 - Regression tests cover both hooks, script-specific matching, absent hooks, unsafe manifest keys, package-manager selection, and non-execution.
 - CI step label updated to make lifecycle-hook coverage explicit. Exact-commit CI and Windows installer verification are pending.
+
+
+### Project editor final-write conflict guard — implemented, CI pending
+
+- The Electron main process now requires the renderer's original on-disk text when saving a project file and passes it to the atomic writer.
+- After writing and syncing the same-directory temporary file, the writer rereads the target immediately before rename. If the target no longer matches the expected original text, it refuses the replacement, preserves the external edit, and cleans up the temporary file.
+- Single-file Save and Save All pass each tab's saved baseline through the preload IPC boundary. The existing renderer-side conflict check remains as an earlier, user-friendly check.
+- Regression coverage verifies a stale draft cannot replace an intervening external edit and that the temporary file is removed. Existing atomic-write tests remain in the dedicated project-file-write test command, already included in the package test chain and CI.
+- Limitation: this last-moment read/check narrows the race window but is not an operating-system compare-and-swap; a separate writer could still change the target between the final read and rename. Manual Windows desktop QA remains required.

@@ -1566,7 +1566,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
         setMessage('Not saved: ' + openedFile + ' changed on disk after it was opened. Close and reopen the file to review the newer version before editing again.')
         return
       }
-      await window.abyss.workspace.writeProjectFile(selectedProject.workspacePath, openedFile, fileContent)
+      await window.abyss.workspace.writeProjectFile(selectedProject.workspacePath, openedFile, fileContent, savedContent)
       setSavedContent(fileContent)
       setOpenTabs(current => current.map(tab => tab.path === openedFile ? { ...tab, savedContent: fileContent } : tab))
       setMessage('Saved ' + openedFile + '.')
@@ -1589,7 +1589,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
           conflictPaths.push(tab.path)
           continue
         }
-        await window.abyss.workspace.writeProjectFile(selectedProject.workspacePath, tab.path, snapshot)
+        await window.abyss.workspace.writeProjectFile(selectedProject.workspacePath, tab.path, snapshot, tab.savedContent)
         savedCount += 1
         setOpenTabs(current => current.map(item => item.path === tab.path
           ? { ...item, savedContent: snapshot }
