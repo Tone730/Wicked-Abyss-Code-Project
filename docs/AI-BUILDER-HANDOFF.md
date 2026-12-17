@@ -891,9 +891,21 @@ Start here, in order:
 9. Update this handoff and the roadmap with actual verified results and the new commit SHA.
 10. Continue to the next milestone; do not stop at another plan or status report.
 
-### First recommended engineering target
+### Completed engineering target — Project Health & Build Readiness
 
-The existing Project Explorer already has a bounded read-only diagnostics scan and `shared/project-inventory.ts` already detects manifests, language families, entrypoint/test candidates, and Node package metadata. Prefer integrating and completing this existing capability over building a duplicate analyzer. Keep package metadata reads size-bounded, reject symlinked package files, show script names only, and never execute project-provided scripts without explicit owner approval.
+The Project Explorer now has a bounded read-only diagnostics scan, an exportable Markdown inventory report, framework dependency recognition, and evidence-based readiness signals for build, test, lint, type-check, and CI configuration. Readiness is descriptive only: package script names are shown, script bodies/commands are never exposed by the report, and no project command is run. Framework detection is based on declared package dependency names and does not prove that a framework is actively used at runtime.
+
+Keep package metadata reads size-bounded, reject symlinked package files, and never execute project-provided scripts without explicit owner approval. The next engineering priority is the Core Workflow Completion pass below.
+
+### Verified automated progress snapshot — 2026-12-16
+
+- Branch: `wicked-ai-foundation`
+- Commit: `5927068bca4229313f126c28c3eefe36afa724d3` (Project Health & Build Readiness baseline)
+- GitHub Actions run [#1881](https://github.com/Tone730/Wicked-Abyss-Code-Project/actions/runs/49966876264): both `validate` and `windows-installer` completed successfully.
+- Windows x64 artifact: `wicked-ai-windows-x64-installer`, 112,931,495 bytes, artifact ID `17075724338`, SHA-256 `f3e00f793d8f8d37f4c3deaf7c353d9f38cbab9b5ae58181a02f9e7a34c6ba68`.
+- The artifact expires 2026-12-31 unless retained by GitHub.
+- This proves CI packaging only; installation, launch, and manual QA on Wick remain pending.
+
 
 After confirming the current CI baseline, prioritize a **Core Workflow Completion pass**:
 - Map all visible studio cards/buttons to their actual implementation.

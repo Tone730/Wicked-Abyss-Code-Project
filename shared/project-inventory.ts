@@ -68,7 +68,7 @@ export function analyzeProjectInventory(input: ProjectInventoryInput): ProjectIn
     for (let i = 1; i < segments.length; i++) directories.add(segments.slice(0, i).join('/'))
     if (MANIFEST_NAMES.has(base) || /\.(sln|csproj)$/i.test(base)) manifests.push(file)
     if (/^(README|CONTRIBUTING|ARCHITECTURE|CHANGELOG)(\.|$)/i.test(base) || /\.(md|mdx|rst|adoc)$/i.test(base)) documentation.push(file)
-    if (/^\.github\/workflows\//.test(file) || /(^|\/)(Dockerfile|Makefile|justfile|\.gitlab-ci\.yml)$/i.test(file)) automation.push(file)
+    if (/^\.github\/workflows\//.test(file) || /(^|\/)(Dockerfile|Makefile|justfile|\.gitlab-ci\.yml|Jenkinsfile|azure-pipelines\.yml)$/i.test(file) || /(^|\/)\.circleci\/config\.yml$/i.test(file)) automation.push(file)
     if (/^(src\/)?(main|index|app|server|cli|program)\.(ts|tsx|js|jsx|mjs|cjs|py|rs|go|java|cs)$/i.test(file) ||
         /(^|\/)(main|index|app|server|cli|program)\.(ts|tsx|js|jsx|mjs|cjs|py|rs|go|java|cs)$/i.test(file)) entrypointCandidates.push(file)
     if (/(^|\/)(__tests__|tests?|spec)\//i.test(file) || /\.(test|spec)\.[^.]+$/i.test(file)) testCandidates.push(file)
