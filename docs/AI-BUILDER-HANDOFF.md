@@ -969,3 +969,16 @@ The Project Health panel can now offer buttons for declared standard scripts (bu
 - Artifact expires 2026-12-31 unless retained by GitHub.
 - This CI result does not include the subsequent approved project-script launch feature; run CI again on the final feature commit.
 - CI packaging does not establish installation, launch, or manual QA on Wick.
+
+
+### Verified automated progress snapshot — 2026-12-17 (project-script launch + Windows installer)
+
+- Branch: `wicked-ai-foundation`
+- Feature commit: `e540872dd6ba3ca987784e529317e122aed9c085` (guard optional package metadata in project script controls).
+- GitHub Actions run [#1891](https://github.com/Tone730/Wicked-Abyss-Code-Project/actions/runs/50140547037): both `validate` and `windows-installer` completed successfully.
+- Validation passed TypeScript checking, approved project-script launch policy tests, editor search-result navigation tests, existing project inventory/external-change/recovery/atomic-write tests, and renderer/Electron bundle builds. The broader existing network, AI-provider, creative-media, Roblox/FiveM, API, and reverse-engineering test suite also passed.
+- Windows packaging passed PowerShell release-script syntax validation, icon generation, Windows x64 installer build, and artifact upload.
+- Windows x64 artifact: `wicked-ai-windows-x64-installer`, 112,933,987 bytes, artifact ID `17155778174`, SHA-256 `3510f16c296ae81f04e54f672a628e792c86323617d81eb016e98acef8684aa9`.
+- Artifact expires 2026-12-31 unless retained by GitHub.
+- This proves automated packaging and artifact publication only. Installation, launch, update behavior, and manual QA on Wick remain pending; do not describe the app as manually tested or fully release-ready.
+- Project-script launch is a user-confirmed, focused workflow; it is not a general automatic build runner. Confirm the safety prompt and separate command approval behavior in manual desktop QA.
