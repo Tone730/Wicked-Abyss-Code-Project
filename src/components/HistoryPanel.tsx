@@ -60,8 +60,9 @@ function ChatRow({ chat, active }: { chat: ChatSummary; active: boolean }) {
           className="h-7 min-w-0 flex-1 rounded-md border border-line-strong bg-canvas px-2 text-[13px] text-fg outline-none"
         />
       ) : (
-        <span className="min-w-0 flex-1 truncate" title={progress?.checkpoint}>{chat.title || t('history.untitled')}</span>
-        {!editing && progress && (
+        <>
+          <span className="min-w-0 flex-1 truncate" title={progress?.checkpoint}>{chat.title || t('history.untitled')}</span>
+          {!editing && progress && (
           <span title={progress.checkpoint} className={cx(
             'shrink-0 rounded px-1.5 py-0.5 text-[9px] font-medium',
             progress.status === 'running' ? 'bg-accent/10 text-accent-light'
@@ -71,7 +72,8 @@ function ChatRow({ chat, active }: { chat: ChatSummary; active: boolean }) {
           )}>
             {t(`task.status.${progress.status}`)} · {progress.stepsCompleted}
           </span>
-        )}
+          )}
+        </>
       )}
       {!editing && (
         <div className="absolute right-1 hidden items-center gap-0.5 rounded-md bg-panel pl-1 group-hover:flex">
