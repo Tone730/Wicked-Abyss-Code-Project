@@ -16,7 +16,7 @@ export const STUDIOS: StudioDefinition[] = [
     description: 'Build, edit, debug, test, and manage software projects.',
     status: 'foundation',
     capabilities: ['Workspace and file tools', 'AI coding agent', 'Terminal and browser'],
-    launchPrompt: 'Open Development Studio. First inspect the current project workspace and its existing files, scripts, tests, and git state. Report what is already implemented, identify the most useful small next improvement, then make and test that change. Do not claim a feature works unless you verify it. Preserve existing user files and do not access or modify any production VPS.',
+    launchPrompt: 'Open Development Studio and drive the selected project toward a complete, demonstrable workflow. First inspect the workspace, repository state, existing files, scripts, tests, and current UI-to-backend wiring; do not repeat checks already established in this session. Build a concise feature-to-UI map and identify the highest-impact incomplete user journey. Then work through that journey in a substantial, coherent batch: finish the UI, backend/IPC wiring, error and cancellation paths, persistence where required, focused regression tests, and documentation. Prefer completing one end-to-end capability over adding isolated helpers or another plan. Preserve existing behavior and user data, inspect diffs, run focused tests and the full available validation suite, and report exact commit/test evidence plus anything still needing manual QA. Never claim unverified behavior. Do not access or modify any production VPS.',
   },
   {
     id: 'reverse-engineering',
