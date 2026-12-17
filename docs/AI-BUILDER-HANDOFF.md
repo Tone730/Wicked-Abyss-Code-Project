@@ -953,3 +953,8 @@ This target is deliberately chosen because a dependable core workflow makes ever
 ### Completed engineering target — project editor search-result line navigation
 
 A review found that the editor's deferred search-result navigation split file contents on the literal two-character sequence \\n rather than actual newline characters. This could calculate incorrect line offsets when opening a search result. The implementation now uses a shared, pure line-position helper with regression coverage for LF, CRLF, empty files, and out-of-range requests. The focused test is part of the full CI test chain. CI verification is pending for the commit that contains this fix.
+
+
+### Completed engineering target — approved project build/test/lint launch
+
+The Project Health panel can now offer buttons for declared standard scripts (build, test, lint, and type-check variants). A click opens a focused AI task with the exact working directory and package-manager command. The task explicitly requires a fresh user approval through the existing `run_command` approval dialog, verifies the declared script and lockfile manager first, and forbids dependency installation, lockfile edits, auto-fixes, or follow-up commands without another approval. Script names are constrained to a conservative safe character set; no package script body is read or executed by diagnostics. Automated policy tests and CI coverage are included.

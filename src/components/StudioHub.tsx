@@ -5,6 +5,7 @@ import { hasExternalProjectFileChange } from '../studios/projectEditorSafety'
 import { parseProjectEditorRecovery, type ProjectEditorTab } from '../studios/projectEditorRecovery'
 import { formatProjectInventory } from '../../shared/project-inventory'
 import { getProjectLinePosition } from '../studios/projectLineNavigation'
+import { createProjectScriptLaunch } from '../studios/projectScriptLaunch'
 import hljs from 'highlight.js/lib/common'
 import 'highlight.js/styles/github-dark.css'
 
@@ -1364,6 +1365,25 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     } finally { setDiagnosticsBusy(false) }
   }
 
+  const launchProjectScript = (scriptName: string) => {
+    if (!selectedProject?.workspacePath || !workspaceDiagnostics?.inventory.package) return
+    const launch = createProjectScriptLaunch(scriptName, workspaceDiagnostics.inventory.package.packageManager)
+    if (!launch) {
+      setMessage('This script name or package-manager selection is not safe to launch. Review the project manifest and package-manager lockfiles first.')
+      return
+    }
+    onLaunch([
+      'Run one existing project script using the standard Wicked AI command-approval workflow.',
+      'Project: ' + selectedProject.name,
+      'Working directory: ' + selectedProject.workspacePath,
+      'Script name: ' + launch.script,
+      'Exact command to request approval for: ' + launch.command,
+      'First verify the selected package manager matches the project lockfile and that this exact script is declared in package.json. If there are conflicting lockfiles or the script is missing, stop and ask the user.',
+      'Do not execute anything until the user explicitly approves the run_command request in the Wicked AI approval dialog. Never bypass or pre-authorize that approval.',
+      'Do not install dependencies, change lockfiles, modify files, or automatically fix failures. Run only this one requested script, capture its output and exit code, then summarize the result and any next safe step.',
+    ].join('\\n\\n'), selectedProject.workspacePath)
+  }
+
   const exportProjectInventoryReport = () => {
     if (!selectedProject || !workspaceDiagnostics) return
     const report = [
@@ -1821,6 +1841,12 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
             <p className="mb-1 mt-0 text-[10px] font-semibold text-fg">{workspaceDiagnostics.inventory.package.name || 'Unnamed package'} · {workspaceDiagnostics.inventory.package.packageManager || 'Package manager not identified'}</p>
             <p className="mb-1 mt-0 text-[9px] text-fg-3">Available scripts (names only; never run automatically)</p>
             <div className="flex flex-wrap gap-1">{workspaceDiagnostics.inventory.package.scripts.length ? workspaceDiagnostics.inventory.package.scripts.map(script => <span key={script} className="rounded bg-hover px-2 py-1 font-mono text-[9px] text-fg-2">{script}</span>) : <span className="text-[9px] text-fg-3">No package scripts declared.</span>}</div>
+          </div>}
+          {workspaceDiagnostics.inventory.package && <div className="mb-2 rounded-md border border-accent/25 bg-accent/5 p-2">
+            <p className="mb-1 mt-0 text-[9px] font-semibold text-fg-2">Run a project check</p>
+            <p className="mb-2 mt-0 text-[9px] text-fg-3">Choose a declared script. Wicked AI will ask for explicit command approval before anything runs.</p>
+            <div className="flex flex-wrap gap-1.5">{workspaceDiagnostics.inventory.package.scripts.filter(script => /^(build|test|lint|typecheck|type-check|check-types)(:.*)?$/i.test(script)).slice(0, 8).map(script => <button key={script} type="button" onClick={() => launchProjectScript(script)} disabled={fileBusy} className="rounded-md border border-accent/30 px-2 py-1 text-[9px] text-accent-light hover:bg-accent/10 disabled:opacity-40">Ask AI to run {script}</button>)}</div>
+            {!workspaceDiagnostics.inventory.package.scripts.some(script => /^(build|test|lint|typecheck|type-check|check-types)(:.*)?$/i.test(script)) && <p className="mb-0 mt-1 text-[9px] text-fg-3">No standard build, test, lint, or type-check script was detected.</p>}
           </div>}
           {workspaceDiagnostics.packageJsonStatus === 'invalid' && <p className="mb-2 mt-0 text-[9px] text-amber-300">package.json could not be read as valid JSON.</p>}
           {workspaceDiagnostics.packageJsonStatus === 'too-large' && <p className="mb-2 mt-0 text-[9px] text-amber-300">package.json exceeds the 256 KB metadata-read limit.</p>}
