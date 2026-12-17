@@ -29,6 +29,10 @@ const es = {
   'history.week': 'Últimos 7 días',
   'history.older': 'Anteriores',
   'history.untitled': 'Nuevo chat',
+  'task.status.running': 'En curso',
+  'task.status.paused': 'En pausa',
+  'task.status.failed': 'Falló',
+  'task.status.completed': 'Completado',
 
   'header.workspace': 'Carpeta de trabajo',
   'header.change_workspace': 'Cambiar carpeta de trabajo',
@@ -290,6 +294,10 @@ const en: Record<Key, string> = {
   'history.week': 'Last 7 days',
   'history.older': 'Older',
   'history.untitled': 'New chat',
+  'task.status.running': 'Working',
+  'task.status.paused': 'Paused',
+  'task.status.failed': 'Failed',
+  'task.status.completed': 'Done',
 
   'header.workspace': 'Working folder',
   'header.change_workspace': 'Change working folder',

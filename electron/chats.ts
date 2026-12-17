@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Chat, ChatMode, ChatSummary } from '../shared/types'
+import { summarizeChat } from '../shared/chat-summary'
 import { recoverInterruptedTask } from '../shared/agent-progress'
 import { ensureDir, userPath, writeFileAtomic } from './paths'
 
@@ -18,7 +19,7 @@ function fileOf(id: string): string {
 }
 
 function summary(chat: Chat): ChatSummary {
-  return { id: chat.id, title: chat.title, mode: chat.mode, updatedAt: chat.updatedAt }
+  return summarizeChat(chat)
 }
 
 function rebuildIndex(): ChatSummary[] {
@@ -37,6 +38,16 @@ function loadIndex(): ChatSummary[] {
   try {
     const parsed = JSON.parse(fs.readFileSync(INDEX(), 'utf8'))
     index = Array.isArray(parsed) ? parsed : rebuildIndex()
+    // Upgrade older indexes with the durable progress already stored in each chat file.
+    let changed = false
+    index = index.map(entry => {
+      const chat = load(entry.id)
+      if (!chat) return entry
+      const upgraded = summary(chat)
+      if (JSON.stringify(entry) !== JSON.stringify(upgraded)) changed = true
+      return upgraded
+    })
+    if (changed) writeFileAtomic(INDEX(), JSON.stringify(index))
   } catch {
     index = rebuildIndex()
   }

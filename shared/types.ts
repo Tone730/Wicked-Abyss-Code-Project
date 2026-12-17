@@ -137,6 +137,8 @@ export interface ChatSummary {
   title: string
   mode: ChatMode
   updatedAt: number
+  /** Latest durable agent checkpoint, available in the history list without opening the chat. */
+  taskProgress?: TaskProgress
 }
 
 // ── Sending ─────────────────────────────────────────────────────────────────

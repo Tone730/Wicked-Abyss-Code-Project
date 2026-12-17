@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { startTaskProgress, advanceTaskProgress, finishTaskProgress, recoverInterruptedTask } from '../shared/agent-progress.ts'
+import { summarizeChat } from '../shared/chat-summary.ts'
 
 test('task progress starts with a durable running checkpoint', () => {
   const progress = startTaskProgress(100)
@@ -32,4 +33,23 @@ test('restart recovery pauses stale running tasks without changing terminal stat
   assert.match(recovered.checkpoint, /cannot be resumed exactly/)
   assert.equal(recoverInterruptedTask(finishTaskProgress(progress, 'completed'), 600).status, 'completed')
   assert.equal(recoverInterruptedTask(finishTaskProgress(progress, 'failed'), 600).status, 'failed')
+})
+
+
+test('chat history summaries retain the latest durable task status and checkpoint', () => {
+  const chat = {
+    id: 'chat-id', title: 'Build a project', mode: 'chat', updatedAt: 900,
+    taskProgress: finishTaskProgress(startTaskProgress(100), 'paused', 'Waiting for the next session.', 800),
+  }
+  const summary = summarizeChat(chat)
+  assert.equal(summary.id, chat.id)
+  assert.equal(summary.updatedAt, 900)
+  assert.equal(summary.taskProgress?.status, 'paused')
+  assert.equal(summary.taskProgress?.checkpoint, 'Waiting for the next session.')
+  assert.equal(summary.taskProgress?.stepsCompleted, 0)
+})
+
+test('chat history summaries omit progress for chats that have never run a task', () => {
+  const summary = summarizeChat({ id: 'chat-id', title: '', mode: 'chat', updatedAt: 1 })
+  assert.equal(Object.hasOwn(summary, 'taskProgress'), false)
 })

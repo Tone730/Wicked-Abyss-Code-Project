@@ -839,6 +839,14 @@ A manual QA row is not complete until the actual packaged app and documented env
 
 ## 10. Release definition — what “ready to use” means
 
+### Verified automated progress snapshot — 2026-12-17
+
+- Commit: `d31b7dd2b11fe3eea33f2201ebd94a4e2b185cce`.
+- GitHub Actions run [#1884](https://github.com/Tone730/Wicked-Abyss-Code-Project/actions/runs/49968202205): `validate` and `windows-installer` both completed successfully.
+- Windows x64 artifact: `wicked-ai-windows-x64-installer`, 112,932,729 bytes, artifact ID `17077126940`, SHA-256 `a56e0641c38cb4703acb12777413dfeeaf073b288305dc7d05129c319dc5f8e5`.
+- Artifact expires 2026-12-31 unless retained by GitHub.
+- This proves CI packaging only; installation, launch, and manual QA on Wick remain pending.
+
 ### Verified automated progress snapshot — 2026-12-16
 
 The current branch head at the time of this snapshot was `b2da036a200ef9fa6ba2e6a9d4ae29f9ed0032bc`. GitHub Actions run [#1875](https://github.com/Tone730/Wicked-Abyss-Code-Project/actions/runs/49963678907) completed successfully on that exact commit. Both jobs passed:
@@ -890,6 +898,10 @@ Start here, in order:
 8. Run focused tests, full CI, and Windows packaging. Fix real regressions rather than weakening tests.
 9. Update this handoff and the roadmap with actual verified results and the new commit SHA.
 10. Continue to the next milestone; do not stop at another plan or status report.
+
+### Completed engineering target — durable task visibility in chat history
+
+The chat-history index now carries the latest durable task progress (status, completed model-step count, timestamps, and bounded checkpoint). Existing history indexes are upgraded from their chat JSON records on first load, so older installs gain status visibility without losing chats. The history panel displays localized Running, Paused, Failed, or Done indicators with the checkpoint available as a tooltip. Chats with no task history remain unchanged. Tests cover summary preservation and omission when progress is absent.
 
 ### Completed engineering target — Project Health & Build Readiness
 

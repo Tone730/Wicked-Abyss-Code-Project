@@ -166,7 +166,7 @@ export function ChatView() {
                   : 'border-line-2 bg-elevated text-fg-3',
             )}
           >
-            {chat.taskProgress.status === 'running' ? 'Working · ' : chat.taskProgress.status === 'paused' ? 'Paused · ' : chat.taskProgress.status === 'failed' ? 'Needs attention · ' : 'Completed · '}
+            {t(`task.status.${chat.taskProgress.status}`)} · 
             {chat.taskProgress.stepsCompleted} steps
           </span>
         )}
