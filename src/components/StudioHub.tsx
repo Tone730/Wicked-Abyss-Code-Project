@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { STUDIOS, STUDIO_STATUS_LABEL } from '../studios/catalog'
 import { buildNetworkEvidenceTimeline } from '../studios/networkEvidence'
+import { hasExternalProjectFileChange } from '../studios/projectEditorSafety'
 import hljs from 'highlight.js/lib/common'
 import 'highlight.js/styles/github-dark.css'
 
@@ -1506,9 +1507,16 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   }
 
   const saveProjectFile = async () => {
-    if (!selectedProject?.workspacePath || !openedFile) return
+    if (!selectedProject?.workspacePath || !openedFile || fileBusy) return
     setFileBusy(true)
     try {
+      // Compare against the last disk version we loaded. Never silently replace
+      // edits made by another editor or process while this tab was open.
+      const disk = await window.abyss.workspace.readProjectFile(selectedProject.workspacePath, openedFile)
+      if (hasExternalProjectFileChange(disk.content, savedContent, fileContent)) {
+        setMessage('Not saved: ' + openedFile + ' changed on disk after it was opened. Close and reopen the file to review the newer version before editing again.')
+        return
+      }
       await window.abyss.workspace.writeProjectFile(selectedProject.workspacePath, openedFile, fileContent)
       setSavedContent(fileContent)
       setOpenTabs(current => current.map(tab => tab.path === openedFile ? { ...tab, savedContent: fileContent } : tab))
@@ -1518,14 +1526,20 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   }
 
   const saveAllProjectFiles = async () => {
-    if (!selectedProject?.workspacePath) return
+    if (!selectedProject?.workspacePath || fileBusy) return
     const dirtyTabs = openTabs.filter(tab => tab.content !== tab.savedContent)
     if (dirtyTabs.length === 0) return
     setFileBusy(true)
     let savedCount = 0
+    const conflictPaths: string[] = []
     try {
       for (const tab of dirtyTabs) {
         const snapshot = tab.content
+        const disk = await window.abyss.workspace.readProjectFile(selectedProject.workspacePath, tab.path)
+        if (hasExternalProjectFileChange(disk.content, tab.savedContent, snapshot)) {
+          conflictPaths.push(tab.path)
+          continue
+        }
         await window.abyss.workspace.writeProjectFile(selectedProject.workspacePath, tab.path, snapshot)
         savedCount += 1
         setOpenTabs(current => current.map(item => item.path === tab.path
@@ -1533,7 +1547,9 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
           : item))
         if (tab.path === openedFile) setSavedContent(snapshot)
       }
-      setMessage('Saved ' + savedCount + ' of ' + dirtyTabs.length + ' modified open file(s).')
+      setMessage(conflictPaths.length
+        ? 'Saved ' + savedCount + ' file(s). Skipped ' + conflictPaths.length + ' file(s) changed on disk: ' + conflictPaths.join(', ') + '. Close and reopen those files to review the newer versions.'
+        : 'Saved all ' + savedCount + ' modified open file(s).')
     } catch (error) {
       setMessage((error instanceof Error ? error.message : 'Could not save the next project file.') + ' Saved ' + savedCount + ' of ' + dirtyTabs.length + ' files; remaining changes are still marked unsaved.')
     } finally { setFileBusy(false) }

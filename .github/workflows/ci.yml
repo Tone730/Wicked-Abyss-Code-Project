@@ -145,6 +145,8 @@ jobs:
         run: pnpm test:openapi-validation
       - name: Run read-only project inventory tests
         run: pnpm test:project-inventory
+      - name: Run project editor external-change protection tests
+        run: pnpm test:project-editor-safety
       - name: Build renderer and Electron bundles
         run: pnpm build
   windows-installer:
