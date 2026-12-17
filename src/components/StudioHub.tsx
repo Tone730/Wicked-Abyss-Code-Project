@@ -4,6 +4,7 @@ import { buildNetworkEvidenceTimeline } from '../studios/networkEvidence'
 import { hasExternalProjectFileChange } from '../studios/projectEditorSafety'
 import { parseProjectEditorRecovery, type ProjectEditorTab } from '../studios/projectEditorRecovery'
 import { formatProjectInventory } from '../../shared/project-inventory'
+import { getProjectLinePosition } from '../studios/projectLineNavigation'
 import hljs from 'highlight.js/lib/common'
 import 'highlight.js/styles/github-dark.css'
 
@@ -1463,9 +1464,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
 
   useEffect(() => {
     if (pendingSearchLine === null || !openedFile || fileBusy) return
-    const lines = fileContent.split('\n')
-    const line = Math.min(Math.max(1, pendingSearchLine), lines.length)
-    const offset = lines.slice(0, line - 1).reduce((total, value) => total + value.length + 1, 0)
+    const { line, offset } = getProjectLinePosition(fileContent, pendingSearchLine)
     const editor = editorRef.current
     if (!editor) return
     editor.focus()
