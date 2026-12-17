@@ -85,6 +85,10 @@ If both profiles contain data, the populated Wicked AI profile takes priority an
 
 The default new project folder is \`Documents\\Wicked AI\`. Previously selected workspace folders remain unchanged.
 
+## AI-agent continuation rules
+
+When another AI or developer continues this repository, read [the AI Builder Handoff](docs/AI-BUILDER-HANDOFF.md) and follow its **Mandatory living checklist, feature tracking, and research loop**. Maintain checklists as work progresses: add new features and verification tasks, update changed acceptance criteria, and remove or mark superseded items with a reason. Verify each completed item with recorded tests, exact commit/CI evidence, and separate manual QA status before checking it off. Keep Now / Next / Later research lists current, suggest useful expansions and tools to investigate, and report completed, unverified, added, removed, and blocked work honestly. Never mark Wick testing complete until the owner confirms it.
+
 ## Project status and roadmap
 
 - [AI Builder Handoff & Completion Blueprint](docs/AI-BUILDER-HANDOFF.md) — detailed instructions for another AI/developer, verified baseline, current capabilities, unfinished work, priorities, expansion ideas, safety rules, and release acceptance criteria.

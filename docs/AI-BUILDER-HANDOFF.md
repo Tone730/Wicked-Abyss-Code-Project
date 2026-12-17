@@ -34,6 +34,119 @@ You are continuing an existing application, not starting a new one. Your job is 
 
 ### Expected delivery style
 
+### Mandatory living checklist, feature tracking, and research loop
+
+**This section is an operating contract, not optional advice.** Every AI agent continuing Wicked AI must maintain the checklists in this handoff and the relevant roadmap as it works. Do not leave the owner or the next AI to reconstruct what was done.
+
+#### A. Keep a living checklist
+
+At the start of a work session:
+- [ ] Read this operating contract and the current project status/checklists.
+- [ ] Fetch the latest branch head; inspect changes since the last recorded checkpoint.
+- [ ] Check the latest CI run for the exact head and identify any active jobs before pushing.
+- [ ] Review only the relevant source, tests, and docs; do not repeat completed investigations without a concrete reason.
+- [ ] Choose a coherent, user-visible task and define its acceptance criteria before editing.
+
+For every feature, bug, integration, or release task, create or update a checklist item in the appropriate roadmap/handoff section. Use this lifecycle:
+
+- [ ] **Not started** — scoped and waiting.
+- [ ] **In progress** — implementation is actively underway; name the current blocker if one exists.
+- [ ] **Implemented** — code/UI wiring exists, but behavior has not yet passed its required verification.
+- [ ] **Tested** — focused automated tests pass; record the exact command and result.
+- [ ] **CI verified** — the full relevant CI job passes on the exact commit SHA; link the run.
+- [ ] **Manually verified** — the actual workflow was exercised on the stated OS/device/tool versions; record who/where and the result.
+- [ ] **Released** — packaged artifact exists, artifact link/checksum/version are recorded, and release notes/known issues are present.
+
+Use checkboxes carefully: a checked box means the stated acceptance criteria are met with evidence. A feature is not "done" just because code was written, a component renders, a mock/demo works, a typecheck passes, or an artifact builds. Keep automated verification distinct from manual verification. Never infer that the owner tested on Wick; only mark that after the owner explicitly reports the test and its result.
+
+#### B. Add, update, and remove checklist items as the product changes
+
+Whenever work adds, changes, splits, defers, or removes a feature:
+1. Add a checklist item for each new user-visible capability, integration, dependency, test, or release requirement.
+2. Update the existing item if scope or acceptance criteria changed; do not leave contradictory duplicates.
+3. If a feature is intentionally removed, remove its active completion checkbox and record it in a short **Removed / superseded** note with the reason, affected workflows, and migration/compatibility impact. Do not quietly erase history or present removed functionality as available.
+4. If work is deferred, move it to **Later / research** with the reason, dependencies, and a clear condition for restarting it.
+5. If a feature is replaced, link the old item to the replacement and verify that no callers, docs, tests, or navigation still depend on the old path.
+6. Update README, roadmap, feature-status labels, and handoff together when the user-facing product truth changes.
+
+Do not inflate the checklist with tiny implementation details. Track user-visible outcomes and meaningful engineering gates; link detailed subtasks or tests where needed.
+
+#### C. Verify every completed item before checking it off
+
+For each checklist item that moves to a completed state, record:
+- What changed and the relevant file/module or UI entry point.
+- The acceptance criteria that were actually met.
+- Exact verification command(s), test names/counts, and pass/fail result.
+- CI run URL and exact commit SHA, when CI applies.
+- Platform, app build/version, external tool/model version, and manual steps for manual QA.
+- Remaining limitations, unsupported cases, and known follow-up work.
+
+Use the narrowest relevant test first, then typecheck/build/full CI as appropriate. Add regression tests for defects. For UI workflows, test the actual path end-to-end rather than only testing a helper. For integrations, test missing-tool, permission-denied, timeout, cancellation, invalid-response, and offline states where relevant. If verification cannot be performed, leave the item unchecked and say exactly what is blocked.
+
+Never:
+- Mark an item complete based on an assumption or an unrun test.
+- Reuse CI success from an older commit as proof for a newer commit.
+- Claim Windows runtime/manual QA from Linux CI.
+- Claim an external tool or model integration works just because its adapter or settings field exists.
+- Hide a regression by deleting or weakening a valid test.
+
+#### D. Maintain three practical lists
+
+Keep the project backlog organized into:
+- **Now:** the current coherent batch and its acceptance criteria.
+- **Next:** the highest-value tasks that should follow once Now is verified.
+- **Later / research:** optional expansions, unresolved design choices, external dependencies, and experiments.
+
+At the end of each substantial batch, reconcile the lists: check off only verified outcomes, add newly discovered work, remove stale/duplicate items, and move deferred items with a reason. Keep a concise **Latest verified checkpoint** containing branch, exact commit, CI run, artifact state, tests passed/failed, and manual QA state. Never leave stale SHA/run/artifact details presented as current.
+
+#### E. Give useful product ideas and expansion recommendations
+
+Do not only execute the literal next ticket. While inspecting a workflow, identify useful gaps and propose concrete improvements that fit the Wicked AI vision. Add suggestions to the appropriate **Later / research** section with:
+- User problem and proposed improvement.
+- Expected benefit and priority (P0–P3).
+- Estimated complexity (S/M/L/XL) and likely cost (free/open-source, optional paid API, hardware, or external service).
+- Required tools, data, permissions, platform support, and dependencies.
+- Privacy/security/licensing risks.
+- A small proof-of-concept and measurable acceptance criteria.
+- Whether it is a core requirement, optional differentiator, or speculative idea.
+
+Prefer ideas that complete workflows, improve reliability, save user time, enable offline use, or create a demonstrable deliverable. Do not add features just to increase the feature count. Do not introduce a paid service or dependency without explaining a no-cost/local alternative where feasible.
+
+#### F. Research tools, projects, and technical approaches before integrating them
+
+Maintain a research queue. For each candidate, inspect its official documentation/repository, maintenance activity, supported OS/architectures, license, security model, dependency footprint, installation method, offline behavior, API/CLI availability, and compatibility with Wicked AI. Record the source URL, date checked, findings, decision (adopt / prototype / defer / reject), and reason. Verify current facts rather than treating this seed list as an endorsement.
+
+Initial research candidates (evaluate only when relevant to the active task):
+
+| Area | Tools / projects to research | What to establish |
+|---|---|---|
+| Desktop quality and automation | Electron security and IPC guidance, Playwright, Vitest / Node test runner, electron-builder | Secure preload boundaries, repeatable UI smoke tests, packaging and update integrity |
+| AI coding and agents | Aider, Continue, OpenHands, LangGraph, MCP SDK and official protocol docs | Provider/model abstraction, patch review, tool permissions, resumable workflows, connector interoperability |
+| Local inference | llama.cpp, Ollama, LM Studio, Hugging Face model cards | Runtime compatibility, GGUF support, model licenses, hardware/RAM estimates, offline operation |
+| Creative media | FFmpeg, Blender, ImageMagick, Krita, OpenTimelineIO | Real import/edit/export pipelines, codecs, project formats, licensing, headless automation |
+| Reverse engineering | Ghidra, REA, x64dbg, Detect It Easy, dnSpyEx, System Informer | Supported analysis workflows, file formats, plugin/API availability, safe static analysis and licensing |
+| Network defense and training | Wireshark/TShark, Zeek, Suricata, Arkime, tcpreplay (isolated lab only) | PCAP parsing, metadata extraction, detection rules, synthetic training data, safe lab-only replay |
+| Game development | Roblox Studio/Luau tooling, FiveM/RedM Cfx.re docs, Blender, glTF/FBX tooling | Official asset/resource formats, validation, export/import fidelity, server/client boundaries |
+| API and CLI engineering | API Anything, CLI-Anything, OpenAPI tooling, Bruno, Insomnia, HTTPie | Spec generation, auth handling, reproducible tests, connector generation, secrets hygiene |
+| Software supply chain | OSV, GitHub Dependabot, CodeQL, Syft, Grype | Dependency risk, license inventory, SBOMs, vulnerability scanning, release provenance |
+
+Use official upstream sources first. Community tools can be useful, but verify the repository owner, release history, license, and security posture. Never download or execute an unknown tool, model, plugin, sample, or binary on the owner's PC or a production server. Prototype integrations in an isolated disposable environment and keep optional tools optional.
+
+#### G. Required end-of-batch report
+
+After each substantial batch, update the checklist and report in this format:
+
+- **Completed and verified:** outcomes with evidence and commit SHA.
+- **Implemented, not yet verified:** code present; list the remaining test or manual check.
+- **Added to checklist:** newly discovered work and why it matters.
+- **Removed / superseded:** items removed or replaced and the reason.
+- **Research / expansion ideas:** best new ideas, likely tools, cost/complexity, and next experiment.
+- **Current blockers:** exact blocker and what would unblock it.
+- **Next batch:** one coherent, highest-value user-facing outcome.
+
+Then continue to the next meaningful task when authorized. Do not stop after producing this report if tools and authorization allow further work.
+
+
 For each substantial batch:
 - State the exact problem and intended behavior.
 - Implement the feature or fix in the repository.
