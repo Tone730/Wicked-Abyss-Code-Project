@@ -1372,14 +1372,19 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       setMessage('This script name or package-manager selection is not safe to launch. Review the project manifest and package-manager lockfiles first.')
       return
     }
+    const confirmed = window.confirm(
+      'Run "' + launch.command + '" once in "' + selectedProject.workspacePath + '"? This executes code defined by the project. No dependencies will be installed.'
+    )
+    if (!confirmed) return
     onLaunch([
-      'Run one existing project script using the standard Wicked AI command-approval workflow.',
+      'Run one existing project script using the standard Wicked AI command workflow.',
       'Project: ' + selectedProject.name,
       'Working directory: ' + selectedProject.workspacePath,
       'Script name: ' + launch.script,
-      'Exact command to request approval for: ' + launch.command,
-      'First verify the selected package manager matches the project lockfile and that this exact script is declared in package.json. If there are conflicting lockfiles or the script is missing, stop and ask the user.',
-      'Do not execute anything until the user explicitly approves the run_command request in the Wicked AI approval dialog. Never bypass or pre-authorize that approval.',
+      'Exact command the user approved once: ' + launch.command,
+      'The user explicitly confirmed this exact command in the Project Health dialog. This authorization applies to this one command only.',
+      'First verify the selected package manager matches the project lockfile and that this exact script is declared in package.json. If there are conflicting lockfiles or the script is missing, stop and tell the user.',
+      'If Wicked AI displays an additional command-approval dialog, wait for the user to approve it. Never bypass any approval.',
       'Do not install dependencies, change lockfiles, modify files, or automatically fix failures. Run only this one requested script, capture its output and exit code, then summarize the result and any next safe step.',
     ].join('\n\n'), selectedProject.workspacePath)
   }
@@ -1844,8 +1849,8 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
           </div>}
           {workspaceDiagnostics.inventory.package && <div className="mb-2 rounded-md border border-accent/25 bg-accent/5 p-2">
             <p className="mb-1 mt-0 text-[9px] font-semibold text-fg-2">Run a project check</p>
-            <p className="mb-2 mt-0 text-[9px] text-fg-3">Choose a declared script. Wicked AI will ask for explicit command approval before anything runs.</p>
-            <div className="flex flex-wrap gap-1.5">{workspaceDiagnostics.inventory.package.scripts.filter(script => /^(build|test|lint|typecheck|type-check|check-types)(:.*)?$/i.test(script)).slice(0, 8).map(script => <button key={script} type="button" onClick={() => launchProjectScript(script)} disabled={fileBusy} className="rounded-md border border-accent/30 px-2 py-1 text-[9px] text-accent-light hover:bg-accent/10 disabled:opacity-40">Ask AI to run {script}</button>)}</div>
+            <p className="mb-2 mt-0 text-[9px] text-fg-3">Choose a declared script. You must confirm each run before the agent receives the command; the app may also show its normal command-approval dialog.</p>
+            <div className="flex flex-wrap gap-1.5">{workspaceDiagnostics.inventory.package.scripts.filter(script => /^(build|test|lint|typecheck|type-check|check-types)(:.*)?$/i.test(script)).slice(0, 8).map(script => <button key={script} type="button" onClick={() => launchProjectScript(script)} disabled={fileBusy} className="rounded-md border border-accent/30 px-2 py-1 text-[9px] text-accent-light hover:bg-accent/10 disabled:opacity-40">Run {script} with AI</button>)}</div>
             {!workspaceDiagnostics.inventory.package.scripts.some(script => /^(build|test|lint|typecheck|type-check|check-types)(:.*)?$/i.test(script)) && <p className="mb-0 mt-1 text-[9px] text-fg-3">No standard build, test, lint, or type-check script was detected.</p>}
           </div>}
           {workspaceDiagnostics.packageJsonStatus === 'invalid' && <p className="mb-2 mt-0 text-[9px] text-amber-300">package.json could not be read as valid JSON.</p>}
