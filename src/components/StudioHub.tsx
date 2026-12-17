@@ -3,6 +3,7 @@ import { STUDIOS, STUDIO_STATUS_LABEL } from '../studios/catalog'
 import { buildNetworkEvidenceTimeline } from '../studios/networkEvidence'
 import { hasExternalProjectFileChange } from '../studios/projectEditorSafety'
 import { parseProjectEditorRecovery, type ProjectEditorTab } from '../studios/projectEditorRecovery'
+import { formatProjectInventory } from '../../shared/project-inventory'
 import hljs from 'highlight.js/lib/common'
 import 'highlight.js/styles/github-dark.css'
 
@@ -1362,6 +1363,32 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     } finally { setDiagnosticsBusy(false) }
   }
 
+  const exportProjectInventoryReport = () => {
+    if (!selectedProject || !workspaceDiagnostics) return
+    const report = [
+      '# Wicked AI — Project Health Report',
+      '',
+      '- Project: ' + selectedProject.name,
+      '- Generated: ' + new Date().toISOString(),
+      '- Scan result: ' + workspaceDiagnostics.files + ' files, ' + workspaceDiagnostics.directories + ' folders, ' + (workspaceDiagnostics.totalBytes / 1024 / 1024).toFixed(1) + ' MB',
+      '- Scan complete: ' + (!workspaceDiagnostics.truncated ? 'yes' : 'no — the 5,000-entry scan limit was reached'),
+      '- package.json metadata: ' + workspaceDiagnostics.packageJsonStatus,
+      '',
+      formatProjectInventory(workspaceDiagnostics.inventory),
+    ].join('\n')
+    const blob = new Blob([report], { type: 'text/markdown;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    const safeName = selectedProject.name.replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'project'
+    anchor.href = url
+    anchor.download = safeName + '-wicked-ai-inventory.md'
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setMessage('Project report exported. Review its relative paths and dependency metadata before sharing.')
+  }
+
   const searchProjectWorkspace = async () => {
     if (!selectedProject?.workspacePath || projectSearch.trim().length < 2) return
     setProjectSearchBusy(true)
@@ -1785,7 +1812,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
           <p className="mb-0 mt-2 text-[9px] text-fg-3">Read-only scan. Dependency/build folders are excluded; no files are changed or uploaded.</p>
         </div>}
         {workspaceDiagnostics && <div className="mb-3 rounded-lg border border-line bg-panel p-3">
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h5 className="m-0 text-[10px] font-semibold text-fg">Project health &amp; build readiness</h5><span className="text-[9px] text-fg-3">Detected, not executed</span></div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h5 className="m-0 text-[10px] font-semibold text-fg">Project health &amp; build readiness</h5><div className="flex items-center gap-2"><span className="text-[9px] text-fg-3">Detected, not executed</span><button type="button" onClick={exportProjectInventoryReport} className="rounded border border-line px-2 py-1 text-[9px] text-fg-2 hover:bg-hover">Export report</button></div></div>
           <p className="mb-2 mt-0 text-[9px] text-fg-3">{workspaceDiagnostics.inventory.fileCount.toLocaleString()} eligible files · {workspaceDiagnostics.inventory.languages.slice(0, 4).map(item => item.name).join(', ') || 'No recognized languages yet'}</p>
           {workspaceDiagnostics.inventory.manifests.length > 0 && <div className="mb-2"><p className="mb-1 mt-0 text-[9px] font-semibold text-fg-2">Project manifests</p><div className="flex flex-wrap gap-1">{workspaceDiagnostics.inventory.manifests.slice(0, 8).map(file => <span key={file} className="rounded bg-hover px-2 py-1 font-mono text-[9px] text-fg-2">{file}</span>)}</div></div>}
           {workspaceDiagnostics.inventory.package && <div className="mb-2 rounded-md border border-line p-2">

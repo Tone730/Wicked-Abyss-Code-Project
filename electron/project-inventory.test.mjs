@@ -22,7 +22,11 @@ test('maps project structure, languages, manifests, tests, and package scripts',
   assert.ok(report.testCandidates.includes('tests/app.test.ts'))
   assert.ok(report.automation.includes('.github/workflows/ci.yml'))
   assert.deepEqual(report.package?.scripts, ['build', 'test'])
-  assert.match(formatProjectInventory(report), /No commands, builds, tests, network requests/)
+  const markdown = formatProjectInventory(report)
+  assert.match(markdown, /No commands, builds, tests, network requests/)
+  assert.match(markdown, /Scripts: build, test/)
+  assert.doesNotMatch(markdown, /vite build|vitest/)
+  assert.match(markdown, /Environment files, credentials, source contents/)
 })
 
 test('does not infer package details when no package manifest data is supplied', () => {

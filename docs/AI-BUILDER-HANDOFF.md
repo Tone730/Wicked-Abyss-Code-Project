@@ -511,6 +511,7 @@ Tasks:
 - Add recovery for interrupted tasks.
 - Add Git integration: branch/status/diff/log/commit with approval for mutations.
 - [ ] Complete Project Health & Build Readiness in Project Explorer: expose bounded structural inventory, root package manager, declared scripts, manifest/entrypoint/test candidates, and actionable warnings; never execute project scripts without explicit approval. (Current batch wires read-only inventory into diagnostics; await exact-commit CI before marking complete.)
+- [ ] Add an exportable Project Health report for AI handoff, with explicit scan completeness and privacy/scope notes. (Markdown export button implemented in Project Explorer; await exact-commit CI.)
 - Add one-click project test/build profiles and persist user-defined commands.
 - Produce a final report with changed files, commands run, test results, and known limitations.
 
