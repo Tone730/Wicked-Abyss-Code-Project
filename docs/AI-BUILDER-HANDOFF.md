@@ -723,6 +723,16 @@ A manual QA row is not complete until the actual packaged app and documented env
 
 ## 10. Release definition — what “ready to use” means
 
+### Verified automated progress snapshot — 2026-12-16
+
+The current branch head at the time of this snapshot was `b2da036a200ef9fa6ba2e6a9d4ae29f9ed0032bc`. GitHub Actions run [#1875](https://github.com/Tone730/Wicked-Abyss-Code-Project/actions/runs/49963678907) completed successfully on that exact commit. Both jobs passed:
+
+- `validate`: TypeScript type-check, focused test suites, creative-media rendering, game/project validation, provider and model tests, security/path-boundary tests, reverse-engineering tests, API/HAR tests, and renderer/Electron production bundle.
+- `windows-installer`: release-script syntax validation, Windows x64 installer build, and installer artifact upload.
+
+This is automated CI evidence, not a substitute for manual testing of the packaged application on a supported Windows PC. The checked items below are limited to workflows explicitly covered by passing automated tests. Any item requiring an actual interactive desktop session remains unchecked.
+
+
 Do not call Wicked AI launch-ready merely because the build succeeds.
 
 A release candidate should satisfy all of the following:
@@ -737,11 +747,11 @@ A release candidate should satisfy all of the following:
 - [ ] Core studio navigation does not expose dead-end buttons or misleading placeholders.
 - [ ] Each studio clearly labels implemented, experimental, planned, and unavailable functions.
 - [ ] Main creative media workflow creates and validates a real output.
-- [ ] Network case workflow saves, reopens, and exports a reproducible report.
-- [ ] Reverse-engineering static workflow works on benign fixtures.
-- [ ] Game project and asset workflows preserve original files.
-- [ ] Security boundaries and permission denials are tested.
-- [ ] Full CI and Windows installer job pass on the exact release commit.
+- [x] Network case workflow saves, reopens, and exports a reproducible report. (Automated persistence, append, verification, tamper-detection, path-validation, and export tests passed in CI; manual desktop QA remains pending.)
+- [x] Reverse-engineering static workflow works on benign fixtures. (PE/ELF/Mach-O analysis, string extraction, and case/report tests passed in CI; manual desktop QA remains pending.)
+- [x] Game project and asset workflows preserve original files. (Scaffold, manifest, mesh, path-containment, and related regression tests passed in CI; manual desktop QA remains pending.)
+- [x] Security boundaries and permission denials are tested. (Automated approval-isolation, workspace-boundary, symlink, path-resolution, and updater-safety tests passed in CI; manual desktop QA remains pending.)
+- [x] Full CI and Windows installer job pass on the exact documented branch head `b2da036` (run #1875). Re-run on the eventual release commit.
 - [ ] Manual QA is documented on a supported Windows environment.
 - [ ] Release notes, checksums, known issues, and rollback instructions exist.
 - [ ] No production VPS or unrelated personal machine was touched.
