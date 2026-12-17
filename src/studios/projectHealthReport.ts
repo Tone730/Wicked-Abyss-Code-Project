@@ -1,4 +1,4 @@
-import { formatProjectInventory, type ProjectInventory } from '../../shared/project-inventory'
+import { formatProjectInventory, type ProjectInventory } from '../../shared/project-inventory.ts'
 
 export interface ProjectHealthReportInput {
   projectName: string
