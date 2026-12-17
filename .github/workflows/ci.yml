@@ -144,7 +144,7 @@ jobs:
         run: pnpm test:har-openapi
       - name: Verify offline OpenAPI structural validation
         run: pnpm test:openapi-validation
-      - name: Run approved project script launch policy tests
+      - name: Run approved project script launch and lifecycle-hook policy tests
         run: pnpm test:project-script-launch
       - name: Run active chat workspace resolution tests
         run: pnpm test:chat-workspace

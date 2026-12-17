@@ -1001,3 +1001,12 @@ The Project Health panel can now offer buttons for declared standard scripts (bu
 - Report fields are line-sanitized; the absolute workspace path and file contents are not included.
 - Regression coverage: `src/studios/projectHealthReport.test.mjs`, invoked by `pnpm test:project-health-report` and included in the main package test chain and CI.
 - A CI failure exposed that the first commits had added the test command but not the implementation/test files or StudioHub integration. This commit restores the missing source files and actual UI wiring. Treat CI and installer as pending until the new run completes; desktop manual QA is still outstanding.
+
+
+### Project script lifecycle-hook authorization hardening
+
+- `createProjectScriptLaunch` now detects exact `pre<name>` and `post<name>` script keys from the already-read package manifest.
+- StudioHub presents a second, separate confirmation naming any detected lifecycle hooks before it dispatches the AI task. Declining either confirmation stops launch.
+- The task prompt records whether hooks were detected and which ones were separately approved; it forbids running any additional script.
+- Regression tests cover both hooks, script-specific matching, absent hooks, unsafe manifest keys, package-manager selection, and non-execution.
+- CI step label updated to make lifecycle-hook coverage explicit. Exact-commit CI and Windows installer verification are pending.

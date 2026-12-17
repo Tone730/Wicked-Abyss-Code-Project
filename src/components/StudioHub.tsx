@@ -1367,7 +1367,11 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
 
   const launchProjectScript = (scriptName: string) => {
     if (!selectedProject?.workspacePath || !workspaceDiagnostics?.inventory.package) return
-    const launch = createProjectScriptLaunch(scriptName, workspaceDiagnostics.inventory.package.packageManager)
+    const launch = createProjectScriptLaunch(
+      scriptName,
+      workspaceDiagnostics.inventory.package.packageManager,
+      workspaceDiagnostics.inventory.package.scripts,
+    )
     if (!launch) {
       setMessage('This script name or package-manager selection is not safe to launch. Review the project manifest and package-manager lockfiles first.')
       return
@@ -1376,6 +1380,15 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       'Run "' + launch.command + '" once in "' + selectedProject.workspacePath + '"? This executes code defined by the project. No dependencies will be installed.'
     )
     if (!confirmed) return
+    if (launch.lifecycleHooks.length > 0) {
+      const hookList = launch.lifecycleHooks.map(name => '• ' + name).join('\n')
+      const hooksConfirmed = window.confirm(
+        'This package declares lifecycle hooks that may run with "' + launch.command + '":\n\n' +
+        hookList +
+        '\n\nThese hooks are project-defined code and may run automatically before or after the selected script. Approve this command and these hooks?'
+      )
+      if (!hooksConfirmed) return
+    }
     onLaunch([
       'Run one existing project script using the standard Wicked AI command workflow.',
       'Project: ' + selectedProject.name,
@@ -1383,6 +1396,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       'Script name: ' + launch.script,
       'Exact command the user approved once: ' + launch.command,
       'The user explicitly confirmed this exact command in the Project Health dialog. This authorization applies to this one command only.',
+      'Declared lifecycle hooks detected for this script: ' + (launch.lifecycleHooks.length ? launch.lifecycleHooks.join(', ') : 'none'). If hooks are listed, the user separately confirmed those exact hooks in the Project Health dialog. Do not run any other script or lifecycle hook.
       'First verify the selected package manager matches the project lockfile and that this exact script is declared in package.json. If there are conflicting lockfiles or the script is missing, stop and tell the user.',
       'Inspect package.json for pre- and post-lifecycle hooks that the package manager may execute. If either exists, stop, show the hook names, and ask for separate explicit confirmation before running anything.',
       'If Wicked AI displays an additional command-approval dialog, wait for the user to approve it. Never bypass any approval.',
