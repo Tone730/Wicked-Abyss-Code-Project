@@ -510,6 +510,7 @@ Tasks:
 - Add cancellation that stops downstream tools/subprocesses and records final state.
 - Add recovery for interrupted tasks.
 - Add Git integration: branch/status/diff/log/commit with approval for mutations.
+- [ ] Complete Project Health & Build Readiness in Project Explorer: expose bounded structural inventory, root package manager, declared scripts, manifest/entrypoint/test candidates, and actionable warnings; never execute project scripts without explicit approval. (Current batch wires read-only inventory into diagnostics; await exact-commit CI before marking complete.)
 - Add one-click project test/build profiles and persist user-defined commands.
 - Produce a final report with changed files, commands run, test results, and known limitations.
 
@@ -890,6 +891,8 @@ Start here, in order:
 10. Continue to the next milestone; do not stop at another plan or status report.
 
 ### First recommended engineering target
+
+The existing Project Explorer already has a bounded read-only diagnostics scan and `shared/project-inventory.ts` already detects manifests, language families, entrypoint/test candidates, and Node package metadata. Prefer integrating and completing this existing capability over building a duplicate analyzer. Keep package metadata reads size-bounded, reject symlinked package files, show script names only, and never execute project-provided scripts without explicit owner approval.
 
 After confirming the current CI baseline, prioritize a **Core Workflow Completion pass**:
 - Map all visible studio cards/buttons to their actual implementation.

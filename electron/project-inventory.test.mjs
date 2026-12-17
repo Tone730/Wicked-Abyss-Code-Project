@@ -30,3 +30,28 @@ test('does not infer package details when no package manifest data is supplied',
   assert.equal(report.package, null)
   assert.ok(report.manifests.includes('Cargo.toml'))
 })
+
+test('infers a single root package manager from its lockfile when package.json omits it', () => {
+  const report = analyzeProjectInventory({
+    files: ['package.json', 'pnpm-lock.yaml', 'src/main.ts'],
+    packageJson: { name: 'lockfile-app', scripts: { test: 'vitest' } },
+  })
+  assert.equal(report.package?.packageManager, 'pnpm')
+})
+
+test('does not guess when multiple root package-manager lockfiles conflict', () => {
+  const report = analyzeProjectInventory({
+    files: ['package.json', 'pnpm-lock.yaml', 'package-lock.json'],
+    packageJson: { name: 'ambiguous-app' },
+  })
+  assert.equal(report.package?.packageManager, null)
+  assert.ok(report.warnings.some(warning => warning.includes('Multiple package-manager lockfiles')))
+})
+
+test('does not infer package manager from nested lockfiles belonging to another package', () => {
+  const report = analyzeProjectInventory({
+    files: ['package.json', 'examples/demo/yarn.lock'],
+    packageJson: { name: 'root-app' },
+  })
+  assert.equal(report.package?.packageManager, null)
+})

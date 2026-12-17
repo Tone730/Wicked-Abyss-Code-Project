@@ -38,6 +38,7 @@ import { hashCaptureFile, isCaptureRunning, listCaptureInterfaces, readCaptureFi
 import { appendNetworkCaseNote, exportNetworkCasePackage, listNetworkCases, readNetworkCase, saveNetworkCase, verifyNetworkCase } from './network-case-store'
 import { checkForUpdate, installUpdate } from './update'
 import { atomicWriteProjectFile } from './project-file-write'
+import { analyzeProjectInventory } from '../shared/project-inventory'
 
 // Automated tests of the unpackaged app: isolated profile, and a window that
 // stays hidden so it cannot be clicked by accident while the test drives it.
@@ -391,6 +392,7 @@ function registerIpc(): void {
     if (!rootInfo.isDirectory()) throw new Error('Choose a project folder.')
     const ignored = new Set(['.git', 'node_modules', 'dist', 'build', 'coverage', '.next', '.cache', 'vendor'])
     const largeFiles: { path: string; size: number }[] = []
+    const inventoryFiles: string[] = []
     const queue = [{ absolute: root, relative: '' }]
     let files = 0
     let directories = 0
@@ -414,6 +416,7 @@ function registerIpc(): void {
           queue.push({ absolute, relative })
         } else if (entry.isFile()) {
           files += 1
+          inventoryFiles.push(relative)
           if (directories + files >= 5000) truncated = true
           try {
             const stat = await fs.promises.stat(absolute)
@@ -425,10 +428,29 @@ function registerIpc(): void {
       }
       if (truncated) break
     }
+    let packageJson: unknown
+    let packageJsonStatus: 'not-found' | 'read' | 'invalid' | 'too-large' | 'unavailable' = 'not-found'
+    if (inventoryFiles.includes('package.json')) {
+      try {
+        const packagePath = path.join(root, 'package.json')
+        const packageInfo = await fs.promises.lstat(packagePath)
+        if (packageInfo.isSymbolicLink() || !packageInfo.isFile()) packageJsonStatus = 'unavailable'
+        else if (packageInfo.size > 256 * 1024) packageJsonStatus = 'too-large'
+        else {
+          const packageBuffer = await fs.promises.readFile(packagePath)
+          if (packageBuffer.includes(0)) packageJsonStatus = 'invalid'
+          else {
+            packageJson = JSON.parse(packageBuffer.toString('utf8')) as unknown
+            packageJsonStatus = 'read'
+          }
+        }
+      } catch { packageJsonStatus = 'invalid' }
+    }
+    const inventory = analyzeProjectInventory({ files: inventoryFiles, packageJson })
     return {
       root, files, directories, totalBytes, unreadable, skippedLinks, truncated,
       largeFiles: largeFiles.sort((a, b) => b.size - a.size).slice(0, 20),
-      ignoredFolders: Array.from(ignored),
+      ignoredFolders: Array.from(ignored), inventory, packageJsonStatus,
     }
   })
   handle('workspace:project-files:search', async (rootInput: string, queryInput: string) => {
