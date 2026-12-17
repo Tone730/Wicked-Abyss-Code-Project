@@ -87,7 +87,9 @@ The default new project folder is \`Documents\\Wicked AI\`. Previously selected 
 
 ## Project status and roadmap
 
-See [docs/WICKED_AI_ROADMAP.md](docs/WICKED_AI_ROADMAP.md) for milestones, planned integrations, and current implementation status.
+- [AI Builder Handoff & Completion Blueprint](docs/AI-BUILDER-HANDOFF.md) — detailed instructions for another AI/developer, verified baseline, current capabilities, unfinished work, priorities, expansion ideas, safety rules, and release acceptance criteria.
+- [Product roadmap](docs/WICKED_AI_ROADMAP.md) — milestones, planned integrations, and current implementation status.
+- [Multi-provider capability roadmap](docs/AI-CAPABILITY-ROADMAP.md) — provider-neutral AI and agent architecture.
 
 ## Acknowledgements
 
