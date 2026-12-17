@@ -990,3 +990,12 @@ The Project Health panel can now offer buttons for declared standard scripts (bu
 - Commit `2e64bbcb840640e835876a6cfb9823cb24a16d54` tightened picker cancellation: it uses the dedicated `pickProjectFolder()` API, which returns `null` when cancelled, and updates the global preference only after a real folder selection. This avoids treating the unchanged global settings view as a newly selected folder.
 - Automated tests added: `pnpm test:chat-workspace` (three cases: active chat precedence, settings fallback, default fallback). The CI workflow includes a dedicated step for this test.
 - **Verification status:** implementation and regression tests are committed; exact-commit CI has not yet passed. Run #1894 for the parent commit was cancelled by a newer push. Do not mark this feature CI-verified or manually verified until a workflow completes successfully on the current commit. No Windows installation or Wick manual QA has been performed for this change.
+
+
+### Project Health report completeness — implemented, pending CI
+
+- Added a pure report builder at `src/studios/projectHealthReport.ts` and regression coverage at `src/studios/projectHealthReport.test.mjs`.
+- The exported Markdown report now records scan completeness, unreadable entries, skipped symbolic links, large-file metadata, and excluded folder names in addition to the existing project inventory.
+- The report explicitly describes the read-only/bounded scan and intentionally omits the absolute workspace path. It does not copy source contents, environment values, credentials, lockfile contents, or binary payloads.
+- Test command: `pnpm test:project-health-report`. The dedicated test is wired into the package test chain and CI workflow.
+- Status: implementation and tests committed; exact-commit CI and Windows installer packaging are pending. Do not mark manually verified until exercised in the desktop app.
