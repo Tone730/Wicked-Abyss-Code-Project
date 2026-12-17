@@ -20,7 +20,7 @@ function WorkspaceChip() {
   const t = useT()
   const chat = useApp(s => s.chat)
   const settings = useApp(s => s.settings)
-  const setSettingsView = useApp(s => s.setSettingsView)
+  const updateSettings = useApp(s => s.updateSettings)
   const newChat = useApp(s => s.newChat)
   if (!chat || !settings) return null
   const empty = chat.messages.length === 0
@@ -31,10 +31,10 @@ function WorkspaceChip() {
         type="button"
         onClick={async () => {
           if (empty) {
-            const nextSettings = await window.abyss.workspace.pick()
-            if (!nextSettings.workspace || nextSettings.workspace === chat.workspace) return
-            setSettingsView(nextSettings)
-            await newChat(chat.mode, nextSettings.workspace)
+            const selectedWorkspace = await window.abyss.workspace.pickProjectFolder()
+            if (!selectedWorkspace || selectedWorkspace === chat.workspace) return
+            await updateSettings({ workspace: selectedWorkspace })
+            await newChat(chat.mode, selectedWorkspace)
           } else void window.abyss.workspace.open(path)
         }}
         className="no-drag inline-flex h-7 max-w-[260px] cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-[rgba(255,255,255,0.02)] px-2.5 text-[12px] text-fg-2 transition-colors hover:border-line-strong hover:text-fg"
