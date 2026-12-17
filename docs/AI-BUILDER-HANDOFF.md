@@ -950,11 +950,22 @@ This target is deliberately chosen because a dependable core workflow makes ever
 **Final instruction:** Build Wicked AI into a cohesive, dependable product. Preserve what already works, finish complete user journeys, test the actual behavior, document limitations honestly, and keep the owner’s data and infrastructure safe. A long feature list is not a finished product; working end-to-end workflows are the measure of progress.
 
 
-### Completed engineering target — project editor search-result line navigation
+### Verified engineering target — project editor search-result line navigation
 
-A review found that the editor's deferred search-result navigation split file contents on the literal two-character sequence \\n rather than actual newline characters. This could calculate incorrect line offsets when opening a search result. The implementation now uses a shared, pure line-position helper with regression coverage for LF, CRLF, empty files, and out-of-range requests. The focused test is part of the full CI test chain. CI verification is pending for the commit that contains this fix.
+A review found that the editor's deferred search-result navigation split file contents on the literal two-character sequence \\n rather than actual newline characters. This could calculate incorrect line offsets when opening a search result. The implementation now uses a shared, pure line-position helper with regression coverage for LF, CRLF, empty files, and out-of-range requests. The focused test is part of the full CI test chain and passed on commit `6dda985dea4ac10631a9b5b6c22f7dbef811e192` in GitHub Actions run [#1888](https://github.com/Tone730/Wicked-Abyss-Code-Project/actions/runs/50127706512).
 
 
-### Completed engineering target — approved project build/test/lint launch
+### Implemented engineering target — approved project build/test/lint launch (CI pending)
 
-The Project Health panel can now offer buttons for declared standard scripts (build, test, lint, and type-check variants). A click opens a focused AI task with the exact working directory and package-manager command. The task explicitly requires a fresh user approval through the existing `run_command` approval dialog, verifies the declared script and lockfile manager first, and forbids dependency installation, lockfile edits, auto-fixes, or follow-up commands without another approval. Script names are constrained to a conservative safe character set; no package script body is read or executed by diagnostics. Automated policy tests and CI coverage are included.
+The Project Health panel can now offer buttons for declared standard scripts (build, test, lint, and type-check variants). A click opens a focused AI task with the exact working directory and package-manager command. The task explicitly requires a fresh user approval through the existing `run_command` approval dialog, verifies the declared script and lockfile manager first, and forbids dependency installation, lockfile edits, auto-fixes, or follow-up commands without another approval. Script names are constrained to a conservative safe character set; no package script body is read or executed by diagnostics. Automated policy tests and a dedicated CI step are included; verify both on the exact commit before treating this workflow as release-ready.
+
+
+### Verified automated progress snapshot — 2026-12-17
+
+- Branch: `wicked-ai-foundation`
+- Commit: `6dda985dea4ac10631a9b5b6c22f7dbef811e192` (project editor search-result line navigation)
+- GitHub Actions run [#1888](https://github.com/Tone730/Wicked-Abyss-Code-Project/actions/runs/50127706512): `validate` and `windows-installer` both succeeded. The validation job included the new line-navigation regression test.
+- Windows x64 artifact: `wicked-ai-windows-x64-installer`, 112,932,979 bytes, artifact ID `17150587054`, SHA-256 `9f9c0a216e54115e9ec4ac9ec83b75ba314badd1d00417ffd1f6759a4f37b426`.
+- Artifact expires 2026-12-31 unless retained by GitHub.
+- This CI result does not include the subsequent approved project-script launch feature; run CI again on the final feature commit.
+- CI packaging does not establish installation, launch, or manual QA on Wick.
