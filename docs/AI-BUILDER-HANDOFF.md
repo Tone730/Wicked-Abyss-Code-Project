@@ -948,3 +948,8 @@ This target is deliberately chosen because a dependable core workflow makes ever
 ---
 
 **Final instruction:** Build Wicked AI into a cohesive, dependable product. Preserve what already works, finish complete user journeys, test the actual behavior, document limitations honestly, and keep the owner’s data and infrastructure safe. A long feature list is not a finished product; working end-to-end workflows are the measure of progress.
+
+
+### Completed engineering target — project editor search-result line navigation
+
+A review found that the editor's deferred search-result navigation split file contents on the literal two-character sequence \\n rather than actual newline characters. This could calculate incorrect line offsets when opening a search result. The implementation now uses a shared, pure line-position helper with regression coverage for LF, CRLF, empty files, and out-of-range requests. The focused test is part of the full CI test chain. CI verification is pending for the commit that contains this fix.

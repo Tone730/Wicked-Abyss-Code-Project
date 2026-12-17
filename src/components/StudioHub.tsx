@@ -1463,7 +1463,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
 
   useEffect(() => {
     if (pendingSearchLine === null || !openedFile || fileBusy) return
-    const lines = fileContent.split('\\n')
+    const lines = fileContent.split('\n')
     const line = Math.min(Math.max(1, pendingSearchLine), lines.length)
     const offset = lines.slice(0, line - 1).reduce((total, value) => total + value.length + 1, 0)
     const editor = editorRef.current
