@@ -982,3 +982,13 @@ The Project Health panel can now offer buttons for declared standard scripts (bu
 - Artifact expires 2026-12-31 unless retained by GitHub.
 - This proves automated packaging and artifact publication only. Installation, launch, update behavior, and manual QA on Wick remain pending; do not describe the app as manually tested or fully release-ready.
 - Project-script launch is a user-confirmed, focused workflow; it is not a general automatic build runner. Confirm the safety prompt and separate command approval behavior in manual desktop QA.
+
+
+### Project Health report completeness — implemented, CI wiring corrected
+
+- Added a pure report builder at `src/studios/projectHealthReport.ts` and regression coverage at `src/studios/projectHealthReport.test.mjs`.
+- The exported Markdown report now records scan completeness, unreadable entries, skipped symbolic links, large-file metadata, and excluded folder names in addition to the existing project inventory.
+- The report documents the bounded, read-only scan and intentionally omits the absolute workspace path. It does not copy source contents, environment values, credentials, lockfile contents, or binary payloads.
+- Test command: `pnpm test:project-health-report`. The dedicated test is included in both the package test chain and the CI workflow.
+- A follow-up repository inspection caught that the first integration commit did not retain the package/CI wiring. This correction restores both; do not consider the report regression test CI-verified until the new workflow completes.
+- Status: feature implementation committed; exact-commit CI and Windows installer packaging pending. Desktop manual QA remains outstanding.
