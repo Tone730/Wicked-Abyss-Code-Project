@@ -37,6 +37,7 @@ import { stopAllBackground } from './tools'
 import { hashCaptureFile, isCaptureRunning, listCaptureInterfaces, readCaptureFile, startMetadataCapture, stopMetadataCapture } from './netcapture'
 import { appendNetworkCaseNote, exportNetworkCasePackage, listNetworkCases, readNetworkCase, saveNetworkCase, verifyNetworkCase } from './network-case-store'
 import { checkForUpdate, installUpdate } from './update'
+import { atomicWriteProjectFile } from './project-file-write'
 
 // Automated tests of the unpackaged app: isolated profile, and a window that
 // stays hidden so it cannot be clicked by accident while the test drives it.
@@ -481,8 +482,8 @@ function registerIpc(): void {
     const { target } = await resolveProjectFile(rootInput, relativeInput)
     const stat = await fs.promises.stat(target)
     if (!stat.isFile()) throw new Error('Choose an existing file to save.')
-    await fs.promises.writeFile(target, content, { encoding: 'utf8', flag: 'w' })
-    return { saved: true, size: Buffer.byteLength(content, 'utf8') }
+    const size = await atomicWriteProjectFile(target, content)
+    return { saved: true, size }
   })
 
   handle('workspace:project-files:create', async (rootInput: string, relativeInput: string) => {

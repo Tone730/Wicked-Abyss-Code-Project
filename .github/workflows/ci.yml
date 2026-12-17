@@ -147,6 +147,8 @@ jobs:
         run: pnpm test:project-inventory
       - name: Run project editor external-change protection tests
         run: pnpm test:project-editor-safety
+      - name: Run atomic project file write tests
+        run: pnpm test:project-file-write
       - name: Build renderer and Electron bundles
         run: pnpm build
   windows-installer:
