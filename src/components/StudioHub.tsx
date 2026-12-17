@@ -1396,9 +1396,9 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       'Script name: ' + launch.script,
       'Exact command the user approved once: ' + launch.command,
       'The user explicitly confirmed this exact command in the Project Health dialog. This authorization applies to this one command only.',
-      'Declared lifecycle hooks detected for this script: ' + (launch.lifecycleHooks.length ? launch.lifecycleHooks.join(', ') : 'none'). If hooks are listed, the user separately confirmed those exact hooks in the Project Health dialog. Do not run any other script or lifecycle hook.
+      'Declared lifecycle hooks detected for this script: ' + (launch.lifecycleHooks.length ? launch.lifecycleHooks.join(', ') : 'none') + '. If hooks are listed, the user separately confirmed those exact hooks in the Project Health dialog. Do not run any other script or lifecycle hook.',
       'First verify the selected package manager matches the project lockfile and that this exact script is declared in package.json. If there are conflicting lockfiles or the script is missing, stop and tell the user.',
-      'Inspect package.json for pre- and post-lifecycle hooks that the package manager may execute. If either exists, stop, show the hook names, and ask for separate explicit confirmation before running anything.',
+      'Re-read package.json and verify the declared lifecycle hooks exactly match the list above. If the manifest changed, a hook is missing from the list, or any additional hook would run, stop and ask the user again. Do not rely on an AI-only approval.',
       'If Wicked AI displays an additional command-approval dialog, wait for the user to approve it. Never bypass any approval.',
       'Do not install dependencies, change lockfiles, modify files, or automatically fix failures. Run only this one requested script, capture its output and exit code, then summarize the result and any next safe step.',
     ].join('\n\n'), selectedProject.workspacePath)
