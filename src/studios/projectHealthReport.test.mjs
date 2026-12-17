@@ -23,7 +23,7 @@ test('report records scan completeness, scope, exclusions, and privacy boundary'
   assert.match(report, /absolute workspace path is intentionally omitted/)
   assert.match(report, /node_modules/)
   assert.match(report, /dist/)
-  assert.doesNotMatch(report, /C:\\\\Users|\\/home\\//)
+  assert.doesNotMatch(report, /C:\\Users|\/home\//)
 })
 
 test('partial scans and unreadable or linked entries are explicitly disclosed', () => {
@@ -38,7 +38,7 @@ test('partial scans and unreadable or linked entries are explicitly disclosed', 
 })
 
 test('project name and timestamp cannot inject additional report lines', () => {
-  const report = createProjectHealthReport({ ...base, projectName: 'Alpha\\n- Fake status: passed' }, 'time\\n- Fake scan: complete')
+  const report = createProjectHealthReport({ ...base, projectName: 'Alpha\n- Fake status: passed' }, 'time\n- Fake scan: complete')
   assert.match(report, /Project: Alpha - Fake status: passed/)
   assert.match(report, /Generated: time - Fake scan: complete/)
 })

@@ -15,7 +15,7 @@ export interface ProjectHealthReportInput {
 }
 
 function oneLine(value: string): string {
-  return value.replace(/[\\r\\n\\t]+/g, ' ').trim()
+  return value.replace(/[\r\n\t]+/g, ' ').trim()
 }
 
 /** Build a shareable, read-only report without including the absolute workspace path. */
@@ -48,5 +48,5 @@ export function createProjectHealthReport(input: ProjectHealthReportInput, gener
     '',
     formatProjectInventory(input.inventory),
   ]
-  return lines.join('\\n')
+  return lines.join('\n')
 }

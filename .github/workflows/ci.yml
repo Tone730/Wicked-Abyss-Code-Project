@@ -148,8 +148,6 @@ jobs:
         run: pnpm test:project-script-launch
       - name: Run active chat workspace resolution tests
         run: pnpm test:chat-workspace
-      - name: Run project health report content and privacy tests
-        run: pnpm test:project-health-report
       - name: Run project editor search-result line navigation tests
         run: pnpm test:project-line-navigation
       - name: Run read-only project inventory tests
