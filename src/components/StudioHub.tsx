@@ -1299,6 +1299,11 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   }
 
   const linkFolder = async (project: StudioProject) => {
+    // Keep the active editor bound to its original disk location until its explorer is closed.
+    if (selectedProject?.id === project.id) {
+      setMessage('Close this project explorer before changing its linked folder. This keeps open tabs and saves attached to the original folder.')
+      return
+    }
     try {
       const folder = await window.abyss.workspace.pickProjectFolder()
       if (!folder) return
