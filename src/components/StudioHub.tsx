@@ -1506,6 +1506,8 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     const existing = openTabs.find(tab => tab.path === relative)
     if (existing) {
       openFileRequestRef.current += 1
+      // Cancel any older pending read; its finally block is now stale.
+      if (!allowBusy) setFileBusy(false)
       setOpenedFile(existing.path)
       setCursorPosition({ line: 1, column: 1 })
       setFileContent(existing.content)
