@@ -1251,6 +1251,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   const diagnosticsRequestRef = useRef(0)
   const projectSearchRequestRef = useRef(0)
   const openFileRequestRef = useRef(0)
+  const saveInProgressRef = useRef(false)
   const [pendingSearchLine, setPendingSearchLine] = useState<number | null>(null)
   const [cursorPosition, setCursorPosition] = useState({ line: 1, column: 1 })
   const goToLineInputRef = useRef<HTMLInputElement | null>(null)
@@ -1313,6 +1314,10 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   const browseProject = async (project: StudioProject, relative = '') => {
     if (!project.workspacePath) return
     const switchingProject = selectedProject?.id !== project.id
+    if (switchingProject && saveInProgressRef.current) {
+      setMessage('Wait for the current save to finish before switching projects. Your editor changes are still being saved.')
+      return
+    }
     let targetFolder = relative
     if (switchingProject) {
       const dirtyCount = openTabs.filter(tab => tab.content !== tab.savedContent).length
@@ -1352,6 +1357,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
             return disk.content !== tab.savedContent ? tab.path : ''
           } catch { return tab.path }
         })).then(conflicts => {
+          if (contextEpoch !== projectContextEpochRef.current || activeProjectIdRef.current !== project.id) return
           const changed = conflicts.filter(Boolean)
           if (changed.length) setRecoveryNotice('Recovered drafts are preserved. ' + changed.length + ' file(s) differ from the last saved version on disk; review before saving: ' + changed.join(', '))
         })
@@ -1492,7 +1498,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   }
 
   const openProjectFile = async (relative: string) => {
-    if (!selectedProject?.workspacePath) return
+    if (!selectedProject?.workspacePath || saveInProgressRef.current) return
     const existing = openTabs.find(tab => tab.path === relative)
     if (existing) {
       openFileRequestRef.current += 1
@@ -1615,7 +1621,8 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   }
 
   const saveProjectFile = async () => {
-    if (!selectedProject?.workspacePath || !openedFile || fileBusy) return
+    if (!selectedProject?.workspacePath || !openedFile || fileBusy || saveInProgressRef.current) return
+    saveInProgressRef.current = true
     setFileBusy(true)
     try {
       // Compare against the last disk version we loaded. Never silently replace
@@ -1630,13 +1637,14 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       setOpenTabs(current => current.map(tab => tab.path === openedFile ? { ...tab, savedContent: fileContent } : tab))
       setMessage('Saved ' + openedFile + '.')
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not save project file.') }
-    finally { setFileBusy(false) }
+    finally { saveInProgressRef.current = false; setFileBusy(false) }
   }
 
   const saveAllProjectFiles = async () => {
-    if (!selectedProject?.workspacePath || fileBusy) return
+    if (!selectedProject?.workspacePath || fileBusy || saveInProgressRef.current) return
     const dirtyTabs = openTabs.filter(tab => tab.content !== tab.savedContent)
     if (dirtyTabs.length === 0) return
+    saveInProgressRef.current = true
     setFileBusy(true)
     let savedCount = 0
     const conflictPaths: string[] = []
@@ -1660,7 +1668,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
         : 'Saved all ' + savedCount + ' modified open file(s).')
     } catch (error) {
       setMessage((error instanceof Error ? error.message : 'Could not save the next project file.') + ' Saved ' + savedCount + ' of ' + dirtyTabs.length + ' files; remaining changes are still marked unsaved.')
-    } finally { setFileBusy(false) }
+    } finally { saveInProgressRef.current = false; setFileBusy(false) }
   }
 
   const renameProjectEntry = async (entry: { name: string; path: string }) => {
@@ -1731,7 +1739,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   }
 
   const switchProjectTab = (direction: 1 | -1) => {
-    if (openTabs.length < 2) return
+    if (saveInProgressRef.current || openTabs.length < 2) return
     const currentIndex = openTabs.findIndex(tab => tab.path === openedFile)
     const nextIndex = currentIndex < 0
       ? 0
