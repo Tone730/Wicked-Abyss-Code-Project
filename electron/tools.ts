@@ -34,6 +34,7 @@ import { validateOpenApiDocument } from '../shared/openapi-validation'
 import { analyzeProjectInventory, formatProjectInventory } from '../shared/project-inventory'
 import { discoverRobloxToolchain } from '../shared/roblox-toolchain'
 import { analyzeRobloxRemoteContracts } from '../shared/roblox-remotes'
+import { inspectFileType } from '../shared/file-intelligence'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -294,6 +295,54 @@ export function stopAllBackground(): void {
 
 // ── tools ───────────────────────────────────────────────────────────────────
 
+const inspectFile: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'inspect_file',
+    description: 'Identify an arbitrary file by its content signature, not just its extension. Reports detected format, MIME type, category, confidence, size, and safe next-step guidance. Reads only a bounded header; never executes or modifies the file.',
+    input_schema: {
+      type: 'object',
+      properties: { path: { type: 'string', description: 'File path, absolute or relative to the workspace.' } },
+      required: ['path'],
+    },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const file = resolvePath(str(input, 'path'), ctx.workspace)
+    const stat = await fs.promises.stat(file).catch(() => null)
+    if (!stat?.isFile()) throw new ToolError(`File not found or not a regular file: ${file}`)
+    const handle = await fs.promises.open(file, 'r')
+    let sample: Buffer
+    try {
+      const buffer = Buffer.alloc(Math.min(64 * 1024, stat.size))
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0)
+      sample = buffer.subarray(0, bytesRead)
+    } finally {
+      await handle.close()
+    }
+    if (ctx.signal.aborted) throw new ToolError('File inspection was cancelled.')
+    const report = inspectFileType(sample, file)
+    const extension = path.extname(file) || '(none)'
+    const lines = [
+      `File: ${path.basename(file)}`,
+      `Path: ${file}`,
+      `Size: ${stat.size} bytes (${(stat.size / 1048576).toFixed(2)} MiB)`,
+      `Extension: ${extension}`,
+      `Detected format: ${report.format}`,
+      `MIME: ${report.mime}`,
+      `Category: ${report.category}`,
+      `Detection confidence: ${report.confidence}`,
+      `Handling: ${report.note}`,
+      'Inspection read at most the first 64 KiB. The file was not executed, extracted, or modified.',
+    ]
+    if (report.confidence === 'text-encoding' && stat.size > 0) {
+      const preview = sample.toString('utf8').replace(/\u0000/g, '').slice(0, 4_000)
+      lines.push('', 'Text preview (first 4,000 characters maximum):', preview)
+    }
+    return { text: lines.join('\n') }
+  },
+}
+
 const readFile: Tool = {
   kind: 'read',
   schema: {
@@ -332,7 +381,7 @@ const readFile: Tool = {
     }
     const buf = await fs.promises.readFile(file)
     if (isBinary(buf)) {
-      return { text: tr(`${file} es un archivo binario (${stat.size} bytes); no se puede mostrar como texto.`, `${file} is a binary file (${stat.size} bytes); it cannot be shown as text.`) }
+      return { text: tr(`${file} es un archivo binario (${stat.size} bytes); no se puede mostrar como texto.`, `${file} is a binary file (${stat.size} bytes); use inspect_file to identify it and choose a compatible parser.`) }
     }
     const lines = buf.toString('utf8').split(/\r?\n/)
     const start = Math.max(1, Math.floor(num(input, 'offset') ?? 1))
@@ -3913,7 +3962,7 @@ const inspectProjectInventory: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, auditRobloxProject, auditRobloxRemoteContractsTool, auditFiveMNuiProject, analyzeFiveMResourceGraphTool, detectFiveMFrameworkTool, auditFiveMServerConfigTool, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, discoverRobloxToolchainTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, captureReToolInventory, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
+  inspectFile, readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, auditRobloxProject, auditRobloxRemoteContractsTool, auditFiveMNuiProject, analyzeFiveMResourceGraphTool, detectFiveMFrameworkTool, auditFiveMServerConfigTool, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, discoverRobloxToolchainTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, captureReToolInventory, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
