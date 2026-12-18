@@ -67,10 +67,8 @@ try {
   await shot('01-inicio-sin-conectar')
   check('cambia a español', true)
 
-  // Connect Wicked AI → Wicked AI API
-  await win.getByRole('button', { name: 'Connect Wicked AI' }).first().click()
-  await win.waitForSelector('[role="dialog"]')
-  await win.locator('[role="dialog"]').getByRole('button', { name: 'Connect Wicked AI' }).click()
+  // The provider connection form is inline (not a modal) and localized.
+  await win.getByRole('button', { name: /Conectar API de DeepSeek|Connect DeepSeek API/ }).click()
   await win.getByPlaceholder('Pega tu clave aquí').fill('sk-bad-key-1234567890')
   await win.getByRole('button', { name: 'Conectar', exact: true }).click()
   await win.waitForSelector('text=no es válida', { timeout: 10_000 })
@@ -78,7 +76,7 @@ try {
   await win.getByPlaceholder('Pega tu clave aquí').fill('sk-test-abysscode-1234567890')
   await shot('02-connect-api')
   await win.getByRole('button', { name: 'Conectar', exact: true }).click()
-  await win.locator('[role="dialog"]').getByText('Conectado').first().waitFor({ timeout: 10_000 })
+  await win.getByText('Conectado', { exact: false }).first().waitFor({ timeout: 10_000 })
   await sleep(400)
   await shot('03-conectado')
   check('conecta con una clave válida', true)
