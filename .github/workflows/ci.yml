@@ -108,6 +108,9 @@ jobs:
         run: pnpm test:approval-scope
       - name: Run fail-closed tool path resolution tests
         run: pnpm test:tool-path-scope
+      - name: Run universal file identification tests
+        run: pnpm test:file-intelligence
+
       - name: Run contained scan-file boundary tests
         run: pnpm test:contained-scan-file
       - name: Run contained project-file boundary tests
