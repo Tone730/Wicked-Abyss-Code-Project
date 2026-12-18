@@ -223,6 +223,19 @@ jobs:
       - name: Build Windows x64 installer
         run: pnpm dist
 
+      - name: Run Electron end-to-end workflow
+        run: pnpm e2e wicked-ai-e2e-shots
+        timeout-minutes: 15
+
+      - name: Upload Electron end-to-end screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wicked-ai-e2e-screenshots
+          path: wicked-ai-e2e-shots/
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
