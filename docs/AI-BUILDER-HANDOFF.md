@@ -1019,3 +1019,16 @@ The Project Health panel can now offer buttons for declared standard scripts (bu
 - Single-file Save and Save All pass each tab's saved baseline through the preload IPC boundary. The existing renderer-side conflict check remains as an earlier, user-friendly check.
 - Regression coverage verifies a stale draft cannot replace an intervening external edit and that the temporary file is removed. Existing atomic-write tests remain in the dedicated project-file-write test command, already included in the package test chain and CI.
 - Limitation: this last-moment read/check narrows the race window but is not an operating-system compare-and-swap; a separate writer could still change the target between the final read and rename. Manual Windows desktop QA remains required.
+
+
+
+### Verified automated progress snapshot — 2026-12-17 (late external-edit save guard)
+
+- Branch: `wicked-ai-foundation`
+- Commit: `00c412e5dfefec6ac4e02901c1d11ecd7a5bb834` (project editor final-write conflict guard).
+- GitHub Actions run [#50168304698](https://github.com/Tone730/Wicked-Abyss-Code-Project/actions/runs/50168304698): both `validate` and `windows-installer` completed successfully.
+- Validation includes TypeScript checking, the full configured test chain (including `test:project-file-write`), and renderer/Electron bundle builds.
+- Windows x64 artifact: `wicked-ai-windows-x64-installer`, 112,934,568 bytes, artifact ID `17169027726`, SHA-256 `7121afb364446836f9898817d87dca049ecf671b4be4517c92eb164fc4a0e28a`.
+- Artifact expires 2026-12-31 unless retained by GitHub.
+- The final-write guard now passes automated regression coverage: stale editor content is rejected when the file has changed on disk, the external edit is preserved, and the temporary file is removed.
+- CI packaging does not establish installation, launch, update behavior, or manual QA on Wick. Those checks remain outstanding.
