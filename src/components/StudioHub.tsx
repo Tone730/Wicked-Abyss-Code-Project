@@ -1244,6 +1244,13 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   const [projectSearchBusy, setProjectSearchBusy] = useState(false)
   const [workspaceDiagnostics, setWorkspaceDiagnostics] = useState<Awaited<ReturnType<typeof window.abyss.workspace.diagnoseProject>> | null>(null)
   const [diagnosticsBusy, setDiagnosticsBusy] = useState(false)
+  // Ignore late IPC responses from a project that is no longer active.
+  const activeProjectIdRef = useRef<string | null>(null)
+  const projectContextEpochRef = useRef(0)
+  const fileListRequestRef = useRef(0)
+  const diagnosticsRequestRef = useRef(0)
+  const projectSearchRequestRef = useRef(0)
+  const openFileRequestRef = useRef(0)
   const [pendingSearchLine, setPendingSearchLine] = useState<number | null>(null)
   const [cursorPosition, setCursorPosition] = useState({ line: 1, column: 1 })
   const goToLineInputRef = useRef<HTMLInputElement | null>(null)
@@ -1306,6 +1313,19 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   const browseProject = async (project: StudioProject, relative = '') => {
     if (!project.workspacePath) return
     const switchingProject = selectedProject?.id !== project.id
+    if (activeProjectIdRef.current !== project.id) {
+      activeProjectIdRef.current = project.id
+      projectContextEpochRef.current += 1
+      diagnosticsRequestRef.current += 1
+      projectSearchRequestRef.current += 1
+      openFileRequestRef.current += 1
+      setWorkspaceDiagnostics(null)
+      setProjectSearchResults([])
+      setDiagnosticsBusy(false)
+      setProjectSearchBusy(false)
+    }
+    const contextEpoch = projectContextEpochRef.current
+    const listRequest = ++fileListRequestRef.current
     let targetFolder = relative
     if (switchingProject) {
       const dirtyCount = openTabs.filter(tab => tab.content !== tab.savedContent).length
@@ -1340,29 +1360,44 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     setFileFilter('')
     setFileBusy(true)
     try {
-      setEntries(await window.abyss.workspace.listProjectFiles(project.workspacePath, targetFolder))
+      const result = await window.abyss.workspace.listProjectFiles(project.workspacePath, targetFolder)
+      if (listRequest !== fileListRequestRef.current || contextEpoch !== projectContextEpochRef.current) return
+      setEntries(result)
     } catch (error) {
+      if (listRequest !== fileListRequestRef.current || contextEpoch !== projectContextEpochRef.current) return
       if (switchingProject && targetFolder) {
         targetFolder = ''
         setFolder('')
         try {
-          setEntries(await window.abyss.workspace.listProjectFiles(project.workspacePath, ''))
+          const fallback = await window.abyss.workspace.listProjectFiles(project.workspacePath, '')
+          if (listRequest !== fileListRequestRef.current || contextEpoch !== projectContextEpochRef.current) return
+          setEntries(fallback)
           setMessage('The previous project folder could not be restored, so the explorer opened at the project root.')
-        } catch (fallbackError) { setMessage(fallbackError instanceof Error ? fallbackError.message : 'Could not list project files.') }
+        } catch (fallbackError) {
+          if (listRequest === fileListRequestRef.current && contextEpoch === projectContextEpochRef.current) setMessage(fallbackError instanceof Error ? fallbackError.message : 'Could not list project files.')
+        }
       } else setMessage(error instanceof Error ? error.message : 'Could not list project files.')
-    } finally { setFileBusy(false) }
+    } finally {
+      if (listRequest === fileListRequestRef.current && contextEpoch === projectContextEpochRef.current) setFileBusy(false)
+    }
   }
 
   const diagnoseProjectWorkspace = async () => {
-    if (!selectedProject?.workspacePath) return
+    if (!selectedProject?.workspacePath || activeProjectIdRef.current !== selectedProject.id) return
+    const projectId = selectedProject.id
+    const contextEpoch = projectContextEpochRef.current
+    const request = ++diagnosticsRequestRef.current
     setDiagnosticsBusy(true)
     try {
       const result = await window.abyss.workspace.diagnoseProject(selectedProject.workspacePath)
+      if (request !== diagnosticsRequestRef.current || contextEpoch !== projectContextEpochRef.current || activeProjectIdRef.current !== projectId) return
       setWorkspaceDiagnostics(result)
       setMessage('Workspace scan complete: ' + result.files.toLocaleString() + ' files and ' + result.directories.toLocaleString() + ' folders checked.')
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Workspace diagnostics failed.')
-    } finally { setDiagnosticsBusy(false) }
+      if (request === diagnosticsRequestRef.current && contextEpoch === projectContextEpochRef.current && activeProjectIdRef.current === projectId) setMessage(error instanceof Error ? error.message : 'Workspace diagnostics failed.')
+    } finally {
+      if (request === diagnosticsRequestRef.current && contextEpoch === projectContextEpochRef.current && activeProjectIdRef.current === projectId) setDiagnosticsBusy(false)
+    }
   }
 
   const launchProjectScript = (scriptName: string) => {
@@ -1437,14 +1472,21 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   }
 
   const searchProjectWorkspace = async () => {
-    if (!selectedProject?.workspacePath || projectSearch.trim().length < 2) return
+    if (!selectedProject?.workspacePath || projectSearch.trim().length < 2 || activeProjectIdRef.current !== selectedProject.id) return
+    const projectId = selectedProject.id
+    const contextEpoch = projectContextEpochRef.current
+    const request = ++projectSearchRequestRef.current
     setProjectSearchBusy(true)
     try {
       const results = await window.abyss.workspace.searchProjectFiles(selectedProject.workspacePath, projectSearch)
+      if (request !== projectSearchRequestRef.current || contextEpoch !== projectContextEpochRef.current || activeProjectIdRef.current !== projectId) return
       setProjectSearchResults(results)
       setMessage(results.length ? 'Found ' + results.length + ' matching line(s).' : 'No matching lines found in the indexed project files.')
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'Project search failed.') }
-    finally { setProjectSearchBusy(false) }
+    } catch (error) {
+      if (request === projectSearchRequestRef.current && contextEpoch === projectContextEpochRef.current && activeProjectIdRef.current === projectId) setMessage(error instanceof Error ? error.message : 'Project search failed.')
+    } finally {
+      if (request === projectSearchRequestRef.current && contextEpoch === projectContextEpochRef.current && activeProjectIdRef.current === projectId) setProjectSearchBusy(false)
+    }
   }
 
   const openProjectFile = async (relative: string) => {
@@ -1458,9 +1500,13 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       setShowHighlightedPreview(false)
       return
     }
+    const projectId = selectedProject.id
+    const contextEpoch = projectContextEpochRef.current
+    const request = ++openFileRequestRef.current
     setFileBusy(true)
     try {
       const result = await window.abyss.workspace.readProjectFile(selectedProject.workspacePath, relative)
+      if (request !== openFileRequestRef.current || contextEpoch !== projectContextEpochRef.current || activeProjectIdRef.current !== projectId) return
       setOpenedFile(relative)
       setCursorPosition({ line: 1, column: 1 })
       setShowHighlightedPreview(false)
@@ -1468,8 +1514,14 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       setSavedContent(result.content)
       setOpenTabs(current => [...current, { path: relative, content: result.content, savedContent: result.content }])
       setMessage('Opened ' + relative + '.')
-    } catch (error) { setPendingSearchLine(null); setMessage(error instanceof Error ? error.message : 'Could not open project file.') }
-    finally { setFileBusy(false) }
+    } catch (error) {
+      if (request === openFileRequestRef.current && contextEpoch === projectContextEpochRef.current && activeProjectIdRef.current === projectId) {
+        setPendingSearchLine(null)
+        setMessage(error instanceof Error ? error.message : 'Could not open project file.')
+      }
+    } finally {
+      if (request === openFileRequestRef.current && contextEpoch === projectContextEpochRef.current && activeProjectIdRef.current === projectId) setFileBusy(false)
+    }
   }
 
   const findNextInProjectFile = () => {
