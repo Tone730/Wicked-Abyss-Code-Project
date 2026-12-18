@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { isPathInside } from './path-boundary'
+import { isPathInside } from './path-boundary.ts'
 
 /** Resolve a scan result to a regular file whose canonical target remains inside the canonical scan root. */
 export async function resolveContainedScanFile(root: string, relativePath: string): Promise<{ path: string; size: number } | null> {
