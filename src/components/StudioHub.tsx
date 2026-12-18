@@ -499,6 +499,8 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   const captureStarting = useRef(false)
   const pendingStartPackets = useRef<LivePacket[]>([])
   const stoppedDuringStart = useRef<string | null>(null)
+  // Prevent the initial status probe from overwriting a newer user action.
+  const captureStatusRequestRef = useRef(0)
   const [running, setRunning] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -675,7 +677,10 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
 
   useEffect(() => {
     void refresh()
-    void window.abyss.netcapture.status().then(status => setRunning(status.running)).catch(() => undefined)
+    const statusRequest = captureStatusRequestRef.current
+    void window.abyss.netcapture.status().then(status => {
+      if (statusRequest === captureStatusRequestRef.current) setRunning(status.running)
+    }).catch(() => undefined)
     void window.abyss.netcapture.listCases().then(setSavedCases).catch(() => undefined)
   }, [])
 
@@ -915,6 +920,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   }
 
   const importCapture = async () => {
+    captureStatusRequestRef.current += 1
     setBusy(true); setError(''); setMessage('')
     try {
       const result = await window.abyss.netcapture.importFile(includeDnsNames)
@@ -937,6 +943,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
   }
 
   const start = async () => {
+    captureStatusRequestRef.current += 1
     setBusy(true); setError(''); setMessage('')
     captureStarting.current = true
     pendingStartPackets.current = []
@@ -967,6 +974,7 @@ function LiveTrafficCapture({ onBack }: { onBack: () => void }) {
     } finally { setBusy(false) }
   }
   const stop = async () => {
+    captureStatusRequestRef.current += 1
     setBusy(true)
     setError('')
     try {
