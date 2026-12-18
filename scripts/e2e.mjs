@@ -67,8 +67,10 @@ try {
   await shot('01-inicio-sin-conectar')
   check('cambia a español', true)
 
-  // The provider connection form is inline (not a modal) and localized.
-  await win.getByRole('button', { name: /Conectar API de DeepSeek|Connect DeepSeek API/ }).click()
+  // Reopen settings and enter the Connection tab before configuring a provider.
+  await win.getByRole('button', { name: 'Ajustes', exact: true }).click()
+  await win.getByRole('tab', { name: 'Conexión' }).click()
+  await win.getByRole('button', { name: /Conectar API de DeepSeek/ }).click()
   await win.getByPlaceholder('Pega tu clave aquí').fill('sk-bad-key-1234567890')
   await win.getByRole('button', { name: 'Conectar', exact: true }).click()
   await win.waitForSelector('text=no es válida', { timeout: 10_000 })
