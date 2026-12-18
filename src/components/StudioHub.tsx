@@ -1244,6 +1244,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   const [projectSearchBusy, setProjectSearchBusy] = useState(false)
   const [workspaceDiagnostics, setWorkspaceDiagnostics] = useState<Awaited<ReturnType<typeof window.abyss.workspace.diagnoseProject>> | null>(null)
   const [diagnosticsBusy, setDiagnosticsBusy] = useState(false)
+  const [workspaceDiagnosticsStale, setWorkspaceDiagnosticsStale] = useState(false)
   // Ignore late IPC responses from a project that is no longer active.
   const activeProjectIdRef = useRef<string | null>(null)
   const projectContextEpochRef = useRef(0)
@@ -1330,6 +1331,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       projectSearchRequestRef.current += 1
       openFileRequestRef.current += 1
       setWorkspaceDiagnostics(null)
+      setWorkspaceDiagnosticsStale(false)
       setProjectSearchResults([])
       setDiagnosticsBusy(false)
       setProjectSearchBusy(false)
@@ -1343,6 +1345,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       setOpenTabs(restoredTabs)
       setRecentlyClosedTabs([])
       setWorkspaceDiagnostics(null)
+      setWorkspaceDiagnosticsStale(false)
       setOpenedFile(restoredTabs.some(tab => tab.path === recovery?.activePath) ? recovery!.activePath : '')
       const activeTab = restoredTabs.find(tab => tab.path === recovery?.activePath)
       setFileContent(activeTab?.content ?? '')
@@ -1391,7 +1394,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   }
 
   const diagnoseProjectWorkspace = async () => {
-    if (!selectedProject?.workspacePath || activeProjectIdRef.current !== selectedProject.id) return
+    if (fileBusy || !selectedProject?.workspacePath || activeProjectIdRef.current !== selectedProject.id) return
     const projectId = selectedProject.id
     const contextEpoch = projectContextEpochRef.current
     const request = ++diagnosticsRequestRef.current
@@ -1400,6 +1403,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       const result = await window.abyss.workspace.diagnoseProject(selectedProject.workspacePath)
       if (request !== diagnosticsRequestRef.current || contextEpoch !== projectContextEpochRef.current || activeProjectIdRef.current !== projectId) return
       setWorkspaceDiagnostics(result)
+      setWorkspaceDiagnosticsStale(false)
       setMessage('Workspace scan complete: ' + result.files.toLocaleString() + ' files and ' + result.directories.toLocaleString() + ' folders checked.')
     } catch (error) {
       if (request === diagnosticsRequestRef.current && contextEpoch === projectContextEpochRef.current && activeProjectIdRef.current === projectId) setMessage(error instanceof Error ? error.message : 'Workspace diagnostics failed.')
@@ -1671,10 +1675,13 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     } finally { saveInProgressRef.current = false; setFileBusy(false) }
   }
 
-  const invalidateProjectSearch = () => {
+  const invalidateProjectWorkspaceReads = () => {
     projectSearchRequestRef.current += 1
     setProjectSearchBusy(false)
     setProjectSearchResults([])
+    diagnosticsRequestRef.current += 1
+    setDiagnosticsBusy(false)
+    if (workspaceDiagnostics) setWorkspaceDiagnosticsStale(true)
   }
 
   const renameProjectEntry = async (entry: { name: string; path: string }) => {
@@ -1684,7 +1691,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     const cleanName = nextName.trim()
     if (!cleanName || cleanName === entry.name) return
     setFileBusy(true)
-    invalidateProjectSearch()
+    invalidateProjectWorkspaceReads()
     try {
       const result = await window.abyss.workspace.renameProjectEntry(selectedProject.workspacePath, entry.path, cleanName)
       const nextPathFor = (value: string) => value === entry.path || value.startsWith(entry.path + '/') ? result.path + value.slice(entry.path.length) : value
@@ -1714,7 +1721,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     const description = entry.directory ? 'empty folder' : 'file'
     if (!window.confirm('Delete ' + description + ' "' + entry.name + '"? This cannot be undone. Folders must be empty.')) return
     setFileBusy(true)
-    invalidateProjectSearch()
+    invalidateProjectWorkspaceReads()
     try {
       await window.abyss.workspace.deleteProjectEntry(selectedProject.workspacePath, entry.path)
       setOpenTabs(current => current.filter(tab => tab.path !== entry.path && !(entry.directory && tab.path.startsWith(entry.path + '/'))))
@@ -1737,7 +1744,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     if (!name) { setMessage('Enter a folder name first.'); return }
     const relative = folder ? folder + '/' + name : name
     setFileBusy(true)
-    invalidateProjectSearch()
+    invalidateProjectWorkspaceReads()
     try {
       await window.abyss.workspace.createProjectDirectory(selectedProject.workspacePath, relative)
       setNewFolderName('')
@@ -1881,7 +1888,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     if (!name) { setMessage('Enter a file name first.'); return }
     const relative = folder ? folder + '/' + name : name
     setFileBusy(true)
-    invalidateProjectSearch()
+    invalidateProjectWorkspaceReads()
     try {
       await window.abyss.workspace.createProjectFile(selectedProject.workspacePath, relative)
       setNewFileName('')
@@ -1921,7 +1928,8 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h4 className="m-0 text-xs font-semibold text-fg">Project Explorer · {selectedProject.name}</h4><p className="mb-0 mt-1 truncate text-[10px] text-fg-3">{selectedProject.workspacePath}</p></div><button type="button" disabled={fileBusy} onClick={() => { if (fileBusy || (fileContent !== savedContent && !window.confirm('Discard unsaved changes?'))) return; setSelectedProject(null); setEntries([]); setOpenedFile('') }} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2">Close explorer</button></div>
         {recoveryNotice && <p role="status" className="mb-3 rounded-lg border border-line bg-hover/60 px-3 py-2 text-[10px] leading-relaxed text-fg-2">{recoveryNotice}</p>}
         {workspaceDiagnostics && <div className="mb-3 rounded-lg border border-line bg-panel p-3">
-          <div className="mb-2 flex items-center justify-between gap-2"><h5 className="m-0 text-[10px] font-semibold text-fg">Workspace diagnostics</h5><button type="button" onClick={() => setWorkspaceDiagnostics(null)} className="text-[10px] text-fg-3 hover:text-fg">Dismiss</button></div>
+          <div className="mb-2 flex items-center justify-between gap-2"><h5 className="m-0 text-[10px] font-semibold text-fg">Workspace diagnostics</h5><button type="button" onClick={() => { setWorkspaceDiagnostics(null); setWorkspaceDiagnosticsStale(false) }} className="text-[10px] text-fg-3 hover:text-fg">Dismiss</button></div>
+          {workspaceDiagnosticsStale && <p role="status" className="mb-2 mt-0 rounded border border-line bg-hover/60 px-2 py-1 text-[9px] text-fg-2">Project files changed since this scan. Run Diagnose again before relying on this report.</p>}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div><p className="m-0 text-[9px] text-fg-3">Files</p><p className="m-0 text-xs font-semibold tabular-nums text-fg">{workspaceDiagnostics.files.toLocaleString()}</p></div>
             <div><p className="m-0 text-[9px] text-fg-3">Folders</p><p className="m-0 text-xs font-semibold tabular-nums text-fg">{workspaceDiagnostics.directories.toLocaleString()}</p></div>
@@ -1958,7 +1966,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
           {workspaceDiagnostics.inventory.warnings.length > 0 && <div className="mt-2 border-t border-line pt-2">{workspaceDiagnostics.inventory.warnings.slice(0, 4).map(warning => <p key={warning} className="mb-1 mt-0 text-[9px] text-amber-200">{warning}</p>)}</div>}
           <p className="mb-0 mt-2 text-[9px] text-fg-3">Wicked AI reads only relative file names and limited package.json metadata (up to 256 KB). It does not read scripts' source, execute commands, or upload project contents.</p>
         </div>}
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-[10px]"><button type="button" disabled={!folder || fileBusy} onClick={() => { if (fileContent !== savedContent && !window.confirm('Discard unsaved changes?')) return; void browseProject(selectedProject, folder.split('/').slice(0, -1).join('/')) }} className="rounded-lg border border-line px-2 py-1 text-fg-2 disabled:opacity-40">↑ Up</button><div className="flex min-w-0 flex-wrap items-center gap-1 font-mono text-fg-3"><button type="button" disabled={fileBusy} onClick={() => void browseProject(selectedProject, '')} className="rounded px-1 hover:bg-hover hover:text-fg">/</button>{folder.split('/').filter(Boolean).map((part, index, parts) => <span key={parts.slice(0, index + 1).join('/')} className="flex items-center gap-1"><span>/</span><button type="button" disabled={fileBusy} onClick={() => void browseProject(selectedProject, parts.slice(0, index + 1).join('/'))} className="rounded px-1 hover:bg-hover hover:text-fg">{part}</button></span>)}</div><button type="button" disabled={fileBusy} onClick={() => void browseProject(selectedProject, folder)} className="rounded-lg border border-line px-2 py-1 text-fg-2">Refresh</button><button type="button" disabled={diagnosticsBusy} onClick={() => void diagnoseProjectWorkspace()} className="rounded-lg border border-line px-2 py-1 text-fg-2 disabled:opacity-40">{diagnosticsBusy ? "Checking…" : "Diagnose"}</button></div>
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-[10px]"><button type="button" disabled={!folder || fileBusy} onClick={() => { if (fileContent !== savedContent && !window.confirm('Discard unsaved changes?')) return; void browseProject(selectedProject, folder.split('/').slice(0, -1).join('/')) }} className="rounded-lg border border-line px-2 py-1 text-fg-2 disabled:opacity-40">↑ Up</button><div className="flex min-w-0 flex-wrap items-center gap-1 font-mono text-fg-3"><button type="button" disabled={fileBusy} onClick={() => void browseProject(selectedProject, '')} className="rounded px-1 hover:bg-hover hover:text-fg">/</button>{folder.split('/').filter(Boolean).map((part, index, parts) => <span key={parts.slice(0, index + 1).join('/')} className="flex items-center gap-1"><span>/</span><button type="button" disabled={fileBusy} onClick={() => void browseProject(selectedProject, parts.slice(0, index + 1).join('/'))} className="rounded px-1 hover:bg-hover hover:text-fg">{part}</button></span>)}</div><button type="button" disabled={fileBusy} onClick={() => void browseProject(selectedProject, folder)} className="rounded-lg border border-line px-2 py-1 text-fg-2">Refresh</button><button type="button" disabled={fileBusy || diagnosticsBusy} onClick={() => void diagnoseProjectWorkspace()} className="rounded-lg border border-line px-2 py-1 text-fg-2 disabled:opacity-40">{diagnosticsBusy ? "Checking…" : "Diagnose"}</button></div>
         <div className="mb-3 flex flex-wrap items-center gap-2"><input aria-label="New file name" value={newFileName} onChange={event => setNewFileName(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void createProjectFile() }} maxLength={240} placeholder="New file name (e.g. notes.md)" disabled={fileBusy} className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 text-[10px] text-fg" /><button type="button" disabled={fileBusy || !newFileName.trim()} onClick={() => void createProjectFile()} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2 disabled:opacity-40">Create file</button></div>
         <div className="mb-3 flex flex-wrap items-center gap-2"><input aria-label="New folder name" value={newFolderName} onChange={event => setNewFolderName(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void createProjectDirectory() }} maxLength={240} placeholder="New folder name" disabled={fileBusy} className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 text-[10px] text-fg" /><button type="button" disabled={fileBusy || !newFolderName.trim()} onClick={() => void createProjectDirectory()} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2 disabled:opacity-40">Create folder</button></div>
         <div className="mb-3 rounded-lg border border-line p-2"><div className="flex flex-wrap gap-2"><input aria-label="Search all project files" value={projectSearch} onChange={event => setProjectSearch(event.target.value)} disabled={fileBusy} onKeyDown={event => { if (event.key === 'Enter') void searchProjectWorkspace() }} placeholder="Search text across project files…" className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 text-[10px] text-fg" /><button type="button" disabled={fileBusy || projectSearchBusy || projectSearch.trim().length < 2} onClick={() => void searchProjectWorkspace()} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2 disabled:opacity-40">{projectSearchBusy ? 'Searching…' : 'Search project'}</button><button type="button" disabled={!projectSearchResults.length} onClick={() => setProjectSearchResults([])} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-3 disabled:opacity-40">Clear</button></div>{projectSearchResults.length > 0 && <div className="mt-2 max-h-44 overflow-y-auto rounded-md bg-panel p-1">{projectSearchResults.map((result, index) => <button key={result.path + ':' + result.line + ':' + index} type="button" disabled={fileBusy} onClick={() => { setPendingSearchLine(result.line); void openProjectFile(result.path) }} className="block w-full rounded px-2 py-1.5 text-left hover:bg-hover"><span className="block truncate font-mono text-[9px] text-accent-light">{result.path}:{result.line}</span><span className="block truncate font-mono text-[9px] text-fg-2">{result.preview}</span></button>)}</div>}<p className="mb-0 mt-1 text-[9px] text-fg-3">Searches up to 2,000 files; skips dependency/build folders and binary or oversized files. Maximum 300 matching lines.</p></div>
