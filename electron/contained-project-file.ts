@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import { isPathInside } from './path-boundary'
+import { isPathInside } from './path-boundary.ts'
 
 /** Read an existing regular file only when its canonical target remains inside the canonical project root. */
 export async function readContainedProjectFile(root: string, filename: string): Promise<string | null> {
