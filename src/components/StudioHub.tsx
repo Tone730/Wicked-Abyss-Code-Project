@@ -1497,8 +1497,8 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     }
   }
 
-  const openProjectFile = async (relative: string) => {
-    if (!selectedProject?.workspacePath || fileBusy || saveInProgressRef.current) return
+  const openProjectFile = async (relative: string, allowBusy = false) => {
+    if (!selectedProject?.workspacePath || (!allowBusy && fileBusy) || saveInProgressRef.current) return
     const existing = openTabs.find(tab => tab.path === relative)
     if (existing) {
       openFileRequestRef.current += 1
@@ -1877,7 +1877,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
       setNewFileName('')
       setMessage('Created ' + relative + '.')
       await browseProject(selectedProject, folder)
-      await openProjectFile(relative)
+      await openProjectFile(relative, true)
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not create project file.') }
     finally { setFileBusy(false) }
   }
