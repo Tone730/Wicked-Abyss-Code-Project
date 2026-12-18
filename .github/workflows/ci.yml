@@ -108,6 +108,12 @@ jobs:
         run: pnpm test:approval-scope
       - name: Run fail-closed tool path resolution tests
         run: pnpm test:tool-path-scope
+      - name: Run contained scan-file boundary tests
+        run: pnpm test:contained-scan-file
+      - name: Run contained project-file boundary tests
+        run: pnpm test:contained-project-file
+      - name: Run CLI Anything registry tests
+        run: pnpm test:cli-anything
       - name: Run symlink-safe recursive tool scan tests
         run: pnpm test:tool-symlink-scan
       - name: Run symlink-safe game project inventory tests
