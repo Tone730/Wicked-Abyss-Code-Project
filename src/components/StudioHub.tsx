@@ -1480,7 +1480,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   }
 
   const searchProjectWorkspace = async () => {
-    if (!selectedProject?.workspacePath || projectSearch.trim().length < 2 || activeProjectIdRef.current !== selectedProject.id) return
+    if (!selectedProject?.workspacePath || fileBusy || projectSearch.trim().length < 2 || activeProjectIdRef.current !== selectedProject.id) return
     const projectId = selectedProject.id
     const contextEpoch = projectContextEpochRef.current
     const request = ++projectSearchRequestRef.current
@@ -1671,6 +1671,12 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     } finally { saveInProgressRef.current = false; setFileBusy(false) }
   }
 
+  const invalidateProjectSearch = () => {
+    projectSearchRequestRef.current += 1
+    setProjectSearchBusy(false)
+    setProjectSearchResults([])
+  }
+
   const renameProjectEntry = async (entry: { name: string; path: string }) => {
     if (!selectedProject?.workspacePath) return
     const nextName = window.prompt('Rename ' + entry.name + ' to:', entry.name)
@@ -1678,6 +1684,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     const cleanName = nextName.trim()
     if (!cleanName || cleanName === entry.name) return
     setFileBusy(true)
+    invalidateProjectSearch()
     try {
       const result = await window.abyss.workspace.renameProjectEntry(selectedProject.workspacePath, entry.path, cleanName)
       const nextPathFor = (value: string) => value === entry.path || value.startsWith(entry.path + '/') ? result.path + value.slice(entry.path.length) : value
@@ -1707,6 +1714,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     const description = entry.directory ? 'empty folder' : 'file'
     if (!window.confirm('Delete ' + description + ' "' + entry.name + '"? This cannot be undone. Folders must be empty.')) return
     setFileBusy(true)
+    invalidateProjectSearch()
     try {
       await window.abyss.workspace.deleteProjectEntry(selectedProject.workspacePath, entry.path)
       setOpenTabs(current => current.filter(tab => tab.path !== entry.path && !(entry.directory && tab.path.startsWith(entry.path + '/'))))
@@ -1729,6 +1737,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     if (!name) { setMessage('Enter a folder name first.'); return }
     const relative = folder ? folder + '/' + name : name
     setFileBusy(true)
+    invalidateProjectSearch()
     try {
       await window.abyss.workspace.createProjectDirectory(selectedProject.workspacePath, relative)
       setNewFolderName('')
@@ -1872,6 +1881,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     if (!name) { setMessage('Enter a file name first.'); return }
     const relative = folder ? folder + '/' + name : name
     setFileBusy(true)
+    invalidateProjectSearch()
     try {
       await window.abyss.workspace.createProjectFile(selectedProject.workspacePath, relative)
       setNewFileName('')
@@ -1951,7 +1961,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
         <div className="mb-3 flex flex-wrap items-center gap-2 text-[10px]"><button type="button" disabled={!folder || fileBusy} onClick={() => { if (fileContent !== savedContent && !window.confirm('Discard unsaved changes?')) return; void browseProject(selectedProject, folder.split('/').slice(0, -1).join('/')) }} className="rounded-lg border border-line px-2 py-1 text-fg-2 disabled:opacity-40">↑ Up</button><div className="flex min-w-0 flex-wrap items-center gap-1 font-mono text-fg-3"><button type="button" disabled={fileBusy} onClick={() => void browseProject(selectedProject, '')} className="rounded px-1 hover:bg-hover hover:text-fg">/</button>{folder.split('/').filter(Boolean).map((part, index, parts) => <span key={parts.slice(0, index + 1).join('/')} className="flex items-center gap-1"><span>/</span><button type="button" disabled={fileBusy} onClick={() => void browseProject(selectedProject, parts.slice(0, index + 1).join('/'))} className="rounded px-1 hover:bg-hover hover:text-fg">{part}</button></span>)}</div><button type="button" disabled={fileBusy} onClick={() => void browseProject(selectedProject, folder)} className="rounded-lg border border-line px-2 py-1 text-fg-2">Refresh</button><button type="button" disabled={diagnosticsBusy} onClick={() => void diagnoseProjectWorkspace()} className="rounded-lg border border-line px-2 py-1 text-fg-2 disabled:opacity-40">{diagnosticsBusy ? "Checking…" : "Diagnose"}</button></div>
         <div className="mb-3 flex flex-wrap items-center gap-2"><input aria-label="New file name" value={newFileName} onChange={event => setNewFileName(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void createProjectFile() }} maxLength={240} placeholder="New file name (e.g. notes.md)" disabled={fileBusy} className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 text-[10px] text-fg" /><button type="button" disabled={fileBusy || !newFileName.trim()} onClick={() => void createProjectFile()} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2 disabled:opacity-40">Create file</button></div>
         <div className="mb-3 flex flex-wrap items-center gap-2"><input aria-label="New folder name" value={newFolderName} onChange={event => setNewFolderName(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void createProjectDirectory() }} maxLength={240} placeholder="New folder name" disabled={fileBusy} className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 text-[10px] text-fg" /><button type="button" disabled={fileBusy || !newFolderName.trim()} onClick={() => void createProjectDirectory()} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2 disabled:opacity-40">Create folder</button></div>
-        <div className="mb-3 rounded-lg border border-line p-2"><div className="flex flex-wrap gap-2"><input aria-label="Search all project files" value={projectSearch} onChange={event => setProjectSearch(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void searchProjectWorkspace() }} placeholder="Search text across project files…" className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 text-[10px] text-fg" /><button type="button" disabled={projectSearchBusy || projectSearch.trim().length < 2} onClick={() => void searchProjectWorkspace()} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2 disabled:opacity-40">{projectSearchBusy ? 'Searching…' : 'Search project'}</button><button type="button" disabled={!projectSearchResults.length} onClick={() => setProjectSearchResults([])} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-3 disabled:opacity-40">Clear</button></div>{projectSearchResults.length > 0 && <div className="mt-2 max-h-44 overflow-y-auto rounded-md bg-panel p-1">{projectSearchResults.map((result, index) => <button key={result.path + ':' + result.line + ':' + index} type="button" disabled={fileBusy} onClick={() => { setPendingSearchLine(result.line); void openProjectFile(result.path) }} className="block w-full rounded px-2 py-1.5 text-left hover:bg-hover"><span className="block truncate font-mono text-[9px] text-accent-light">{result.path}:{result.line}</span><span className="block truncate font-mono text-[9px] text-fg-2">{result.preview}</span></button>)}</div>}<p className="mb-0 mt-1 text-[9px] text-fg-3">Searches up to 2,000 files; skips dependency/build folders and binary or oversized files. Maximum 300 matching lines.</p></div>
+        <div className="mb-3 rounded-lg border border-line p-2"><div className="flex flex-wrap gap-2"><input aria-label="Search all project files" value={projectSearch} onChange={event => setProjectSearch(event.target.value)} disabled={fileBusy} onKeyDown={event => { if (event.key === 'Enter') void searchProjectWorkspace() }} placeholder="Search text across project files…" className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 text-[10px] text-fg" /><button type="button" disabled={fileBusy || projectSearchBusy || projectSearch.trim().length < 2} onClick={() => void searchProjectWorkspace()} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-2 disabled:opacity-40">{projectSearchBusy ? 'Searching…' : 'Search project'}</button><button type="button" disabled={!projectSearchResults.length} onClick={() => setProjectSearchResults([])} className="rounded-lg border border-line px-3 py-2 text-[10px] text-fg-3 disabled:opacity-40">Clear</button></div>{projectSearchResults.length > 0 && <div className="mt-2 max-h-44 overflow-y-auto rounded-md bg-panel p-1">{projectSearchResults.map((result, index) => <button key={result.path + ':' + result.line + ':' + index} type="button" disabled={fileBusy} onClick={() => { setPendingSearchLine(result.line); void openProjectFile(result.path) }} className="block w-full rounded px-2 py-1.5 text-left hover:bg-hover"><span className="block truncate font-mono text-[9px] text-accent-light">{result.path}:{result.line}</span><span className="block truncate font-mono text-[9px] text-fg-2">{result.preview}</span></button>)}</div>}<p className="mb-0 mt-1 text-[9px] text-fg-3">Searches up to 2,000 files; skips dependency/build folders and binary or oversized files. Maximum 300 matching lines.</p></div>
         <div className="mb-2 flex flex-wrap items-center gap-2"><input ref={fileFilterInputRef} aria-label="Filter files in current folder" value={fileFilter} onChange={event => setFileFilter(event.target.value)} disabled={fileBusy} onKeyDown={event => { if (event.key === 'Escape') { setFileFilter(''); editorRef.current?.focus() } else if (event.key === 'Enter' && !fileBusy) { const match = entries.find(entry => entry.name.toLowerCase().includes(fileFilter.trim().toLowerCase())); if (match) { if (match.directory) void browseProject(selectedProject!, match.path); else void openProjectFile(match.path) } } }} placeholder="Filter files in this folder… (Ctrl/Cmd+P)" className="min-w-0 flex-1 rounded-lg border border-line bg-panel px-3 py-2 text-[10px] text-fg" /><span className="text-[9px] text-fg-3">{entries.filter(entry => entry.name.toLowerCase().includes(fileFilter.trim().toLowerCase())).length} / {entries.length} items</span></div>
         <div className="grid gap-3 md:grid-cols-[minmax(180px,0.8fr)_minmax(0,1.2fr)]">
           <div className="max-h-64 overflow-y-auto rounded-lg border border-line p-2">{fileBusy && <p className="text-[10px] text-fg-3">Loading…</p>}{entries.filter(entry => entry.name.toLowerCase().includes(fileFilter.trim().toLowerCase())).sort((left, right) => Number(right.directory) - Number(left.directory) || left.name.localeCompare(right.name)).map(entry => <div key={entry.path} className="flex items-center gap-1 rounded-md hover:bg-hover"><button key={entry.path} type="button" disabled={fileBusy} onClick={() => { if (fileContent !== savedContent && !window.confirm('Discard unsaved changes?')) return; if (entry.directory) void browseProject(selectedProject, entry.path); else void openProjectFile(entry.path) }} className="flex min-w-0 flex-1 items-center justify-between gap-2 px-2 py-1.5 text-left text-[10px] text-fg-2"><span className="truncate">{entry.directory ? '📁 ' : '📄 '}{entry.name}</span><span className="shrink-0 text-fg-3">{entry.directory ? '' : entry.size.toLocaleString() + ' B'}</span></button><button type="button" disabled={fileBusy} onClick={() => void renameProjectEntry(entry)} aria-label={'Rename ' + entry.name} title="Rename" className="shrink-0 rounded px-2 py-1 text-[10px] text-fg-3 hover:text-fg disabled:opacity-40">Rename</button><button type="button" disabled={fileBusy} onClick={() => void deleteProjectEntry(entry)} aria-label={'Delete ' + entry.name} title={entry.directory ? "Delete empty folder" : "Delete file"} className="shrink-0 rounded px-2 py-1 text-[10px] text-fg-3 hover:text-red-300 disabled:opacity-40">Delete</button></div>)}{!entries.length && !fileBusy && <p className="text-[10px] text-fg-3">This folder is empty.</p>}{entries.length > 0 && !entries.some(entry => entry.name.toLowerCase().includes(fileFilter.trim().toLowerCase())) && <p className="px-2 py-3 text-[10px] text-fg-3">No files or folders match “{fileFilter}”.</p>}</div>
