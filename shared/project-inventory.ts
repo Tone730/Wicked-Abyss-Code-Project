@@ -18,6 +18,7 @@ export interface ProjectInventory {
   package: {
     name: string | null
     packageManager: string | null
+    packageManagerConflict: boolean
     scripts: string[]
     dependencies: string[]
     devDependencies: string[]
@@ -82,6 +83,13 @@ export function analyzeProjectInventory(input: ProjectInventoryInput): ProjectIn
   if (files.includes('package-lock.json')) rootLockfileManagers.add('npm')
   if (files.includes('bun.lock') || files.includes('bun.lockb')) rootLockfileManagers.add('bun')
 
+  const declaredManagerRaw = pkg && typeof pkg === 'object' && !Array.isArray(pkg) && typeof (pkg as Record<string, unknown>).packageManager === 'string'
+    ? String((pkg as Record<string, unknown>).packageManager).split('@')[0]?.trim().toLowerCase() ?? ''
+    : ''
+  const lockfileManagerConflict = rootLockfileManagers.size > 1
+  const declaredLockfileMismatch = rootLockfileManagers.size === 1 && Boolean(declaredManagerRaw) && !rootLockfileManagers.has(declaredManagerRaw)
+  const packageManagerConflict = lockfileManagerConflict || declaredLockfileMismatch
+
   let packageInfo: ProjectInventory['package'] = null
   const pkg = input.packageJson
   if (pkg && typeof pkg === 'object' && !Array.isArray(pkg)) {
@@ -94,7 +102,8 @@ export function analyzeProjectInventory(input: ProjectInventoryInput): ProjectIn
       ? Object.keys(record.devDependencies as Record<string, unknown>).sort() : []
     packageInfo = {
       name: typeof record.name === 'string' ? record.name : null,
-      packageManager: typeof record.packageManager === 'string' ? record.packageManager : rootLockfileManagers.size === 1 ? [...rootLockfileManagers][0]! : null,
+      packageManager: packageManagerConflict ? null : typeof record.packageManager === 'string' ? record.packageManager : rootLockfileManagers.size === 1 ? [...rootLockfileManagers][0]! : null,
+      packageManagerConflict,
       scripts, dependencies, devDependencies,
     }
   }
@@ -120,7 +129,8 @@ export function analyzeProjectInventory(input: ProjectInventoryInput): ProjectIn
   ]
 
   const warnings: string[] = []
-  if (rootLockfileManagers.size > 1) warnings.push('Multiple package-manager lockfiles were found at the project root; confirm which package manager is authoritative.')
+  if (lockfileManagerConflict) warnings.push('Multiple package-manager lockfiles were found at the project root; script execution is disabled until the conflict is resolved.')
+  if (declaredLockfileMismatch) warnings.push('The package.json packageManager field conflicts with the root lockfile; script execution is disabled until they agree.')
   if (!files.length) warnings.push('No eligible files were found; confirm the selected workspace root.')
   if (!manifests.length) warnings.push('No recognized dependency or build manifest was found.')
   if (!testCandidates.length) warnings.push('No test files were identified by filename or directory convention; tests may still exist in other forms.')
@@ -179,6 +189,7 @@ export function formatProjectInventory(report: ProjectInventory): string {
   if (report.package) {
     lines.push('## Node package metadata', '', '- Name: ' + (report.package.name ?? 'not declared'),
       '- Package manager: ' + (report.package.packageManager ?? 'not declared'),
+      '- Package-manager lockfile conflict: ' + (report.package.packageManagerConflict ? 'yes — script execution blocked' : 'no detected conflict'),
       '- Scripts: ' + (report.package.scripts.join(', ') || 'none declared'),
       '- Runtime dependencies: ' + report.package.dependencies.length,
       '- Development dependencies: ' + report.package.devDependencies.length, '')

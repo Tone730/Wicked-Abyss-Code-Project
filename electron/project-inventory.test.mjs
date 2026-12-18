@@ -22,6 +22,7 @@ test('maps project structure, languages, manifests, tests, and package scripts',
   assert.ok(report.testCandidates.includes('tests/app.test.ts'))
   assert.ok(report.automation.includes('.github/workflows/ci.yml'))
   assert.deepEqual(report.package?.scripts, ['build', 'test'])
+  assert.equal(report.package?.packageManagerConflict, false)
   const markdown = formatProjectInventory(report)
   assert.match(markdown, /No commands, builds, tests, network requests/)
   assert.match(markdown, /Scripts: build, test/)
@@ -41,6 +42,7 @@ test('infers a single root package manager from its lockfile when package.json o
     packageJson: { name: 'lockfile-app', scripts: { test: 'vitest' } },
   })
   assert.equal(report.package?.packageManager, 'pnpm')
+  assert.equal(report.package?.packageManagerConflict, false)
 })
 
 test('does not guess when multiple root package-manager lockfiles conflict', () => {
@@ -49,7 +51,19 @@ test('does not guess when multiple root package-manager lockfiles conflict', () 
     packageJson: { name: 'ambiguous-app' },
   })
   assert.equal(report.package?.packageManager, null)
+  assert.equal(report.package?.packageManagerConflict, true)
   assert.ok(report.warnings.some(warning => warning.includes('Multiple package-manager lockfiles')))
+})
+
+test('blocks script readiness when package.json packageManager disagrees with the root lockfile', () => {
+  const report = analyzeProjectInventory({
+    files: ['package.json', 'pnpm-lock.yaml'],
+    packageJson: { name: 'mismatched-app', packageManager: 'npm@10.0.0', scripts: { test: 'vitest' } },
+  })
+  assert.equal(report.package?.packageManager, null)
+  assert.equal(report.package?.packageManagerConflict, true)
+  assert.ok(report.warnings.some(warning => warning.includes('package.json packageManager field conflicts')))
+  assert.match(formatProjectInventory(report), /script execution blocked/)
 })
 
 test('does not infer package manager from nested lockfiles belonging to another package', () => {
