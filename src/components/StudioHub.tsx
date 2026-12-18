@@ -1313,6 +1313,11 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
   const browseProject = async (project: StudioProject, relative = '') => {
     if (!project.workspacePath) return
     const switchingProject = selectedProject?.id !== project.id
+    let targetFolder = relative
+    if (switchingProject) {
+      const dirtyCount = openTabs.filter(tab => tab.content !== tab.savedContent).length
+      if (dirtyCount > 0 && !window.confirm('Switch projects and close ' + openTabs.length + ' open tab(s), including ' + dirtyCount + ' with unsaved changes? Save or cancel first if you need those edits.')) return
+    }
     if (activeProjectIdRef.current !== project.id) {
       activeProjectIdRef.current = project.id
       projectContextEpochRef.current += 1
@@ -1326,10 +1331,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     }
     const contextEpoch = projectContextEpochRef.current
     const listRequest = ++fileListRequestRef.current
-    let targetFolder = relative
     if (switchingProject) {
-      const dirtyCount = openTabs.filter(tab => tab.content !== tab.savedContent).length
-      if (dirtyCount > 0 && !window.confirm('Switch projects and close ' + openTabs.length + ' open tab(s), including ' + dirtyCount + ' with unsaved changes? Save or cancel first if you need those edits.')) return
       const recovery = readProjectEditorRecovery(project.id)
       if (!targetFolder && recovery?.folder) targetFolder = recovery.folder
       const restoredTabs = recovery?.tabs ?? []
@@ -1493,6 +1495,7 @@ function ProjectLibrary({ onBack, onLaunch }: { onBack: () => void; onLaunch: (p
     if (!selectedProject?.workspacePath) return
     const existing = openTabs.find(tab => tab.path === relative)
     if (existing) {
+      openFileRequestRef.current += 1
       setOpenedFile(existing.path)
       setCursorPosition({ line: 1, column: 1 })
       setFileContent(existing.content)
