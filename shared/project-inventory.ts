@@ -83,6 +83,7 @@ export function analyzeProjectInventory(input: ProjectInventoryInput): ProjectIn
   if (files.includes('package-lock.json')) rootLockfileManagers.add('npm')
   if (files.includes('bun.lock') || files.includes('bun.lockb')) rootLockfileManagers.add('bun')
 
+  const pkg = input.packageJson
   const declaredManagerRaw = pkg && typeof pkg === 'object' && !Array.isArray(pkg) && typeof (pkg as Record<string, unknown>).packageManager === 'string'
     ? String((pkg as Record<string, unknown>).packageManager).split('@')[0]?.trim().toLowerCase() ?? ''
     : ''
@@ -91,7 +92,6 @@ export function analyzeProjectInventory(input: ProjectInventoryInput): ProjectIn
   const packageManagerConflict = lockfileManagerConflict || declaredLockfileMismatch
 
   let packageInfo: ProjectInventory['package'] = null
-  const pkg = input.packageJson
   if (pkg && typeof pkg === 'object' && !Array.isArray(pkg)) {
     const record = pkg as Record<string, unknown>
     const scripts = record.scripts && typeof record.scripts === 'object' && !Array.isArray(record.scripts)
