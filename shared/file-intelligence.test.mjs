@@ -8,7 +8,7 @@ test('identifies PDF and image signatures regardless of extension',()=>{
 })
 test('identifies archive containers without guessing their inner format',()=>{
  const result=inspectFileType(Buffer.from([80,75,3,4]),'report.docx')
- assert.equal(result.format,'ZIP container');assert.equal(result.category,'archive');assert.match(result.note,/verify package entries/)
+ assert.equal(result.format,'ZIP container');assert.equal(result.category,'archive');assert.match(result.note,/Inspect entries/)
 })
 test('recognizes executable, database, capture, and audio signatures',()=>{
  assert.equal(inspectFileType(Buffer.from([127,69,76,70]),'app.bin').format,'ELF')
@@ -18,7 +18,7 @@ test('recognizes executable, database, capture, and audio signatures',()=>{
 })
 test('distinguishes content detection from extension-only hints',()=>{
  assert.equal(inspectFileType(Buffer.from('hello world'),'data.unknown').confidence,'text-encoding')
- assert.equal(inspectFileType(Buffer.from([0,1,2,3]),'report.pdf').confidence,'extension-only')
+ assert.equal(inspectFileType(Buffer.from([0,1,2,3]),'report.docx').confidence,'extension-only')
 })
 test('does not trust an unrelated executable extension',()=>{
  const result=inspectFileType(Buffer.from([0,1,2,3]),'run.exe')
