@@ -37,6 +37,7 @@ import { analyzeRobloxRemoteContracts } from '../shared/roblox-remotes'
 import { inspectFileType } from '../shared/file-intelligence'
 import { inspectZipArchive } from '../shared/archive-inspection'
 import { previewZipEntry } from '../shared/archive-preview'
+import { previewOfficeDocument } from '../shared/office-preview'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -420,6 +421,42 @@ const previewArchiveEntry: Tool = {
       'Preview is in-memory only; no files were written or executed.',
       '',
       preview.text,
+    ].join('\\n') }
+  },
+}
+\n
+const previewOfficeDocumentTool: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'preview_office_document',
+    description: 'Extract bounded text from DOCX, PPTX, or XLSX in memory. Reads document paragraphs, slide text, spreadsheet cells, and formula text without executing macros, formulas, scripts, or embedded objects. No files are written.',
+    input_schema: { type: 'object', properties: {
+      path: { type: 'string', description: 'Office document path inside the current workspace.' },
+    }, required: ['path'], additionalProperties: false },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const file = resolvePath(str(input, 'path'), ctx.workspace)
+    const format = path.extname(file).slice(1).toLowerCase()
+    if (!['docx', 'pptx', 'xlsx'].includes(format)) throw new ToolError('Supported formats are DOCX, PPTX, and XLSX. Legacy binary Office files are not supported.')
+    const workspaceReal = await fs.promises.realpath(ctx.workspace)
+    const fileReal = await fs.promises.realpath(file).catch(() => null)
+    if (!fileReal || !isInside(fileReal, workspaceReal)) throw new ToolError('Office document must resolve to a file inside the current workspace.')
+    const stat = await fs.promises.stat(fileReal)
+    if (!stat.isFile() || stat.size > 256 * 1024 * 1024) throw new ToolError('Office document must be a regular file no larger than 256 MiB.')
+    const data = await fs.promises.readFile(fileReal)
+    if (ctx.signal.aborted) throw new ToolError('Office document preview was cancelled.')
+    let preview
+    try { preview = previewOfficeDocument(data, format as 'docx' | 'pptx' | 'xlsx') }
+    catch (error) { throw new ToolError(error instanceof Error ? error.message : String(error)) }
+    return { text: [
+      'Office document: ' + path.basename(file),
+      'Format: ' + preview.format.toUpperCase(),
+      'Parts processed: ' + preview.parts,
+      'Truncated: ' + (preview.truncated ? 'yes (1 MiB output cap)' : 'no'),
+      'Safety: in-memory text extraction only; macros, formulas, scripts, and embedded objects were not executed.',
+      '',
+      preview.text || '(No readable text found.)',
     ].join('\\n') }
   },
 }
@@ -4043,7 +4080,7 @@ const inspectProjectInventory: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  inspectFile, inspectArchive, previewArchiveEntry, readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, auditRobloxProject, auditRobloxRemoteContractsTool, auditFiveMNuiProject, analyzeFiveMResourceGraphTool, detectFiveMFrameworkTool, auditFiveMServerConfigTool, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, discoverRobloxToolchainTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, captureReToolInventory, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
+  inspectFile, inspectArchive, previewArchiveEntry, previewOfficeDocumentTool, readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, auditRobloxProject, auditRobloxRemoteContractsTool, auditFiveMNuiProject, analyzeFiveMResourceGraphTool, detectFiveMFrameworkTool, auditFiveMServerConfigTool, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, discoverRobloxToolchainTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, captureReToolInventory, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
