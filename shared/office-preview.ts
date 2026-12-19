@@ -29,6 +29,7 @@ function xmlText(xml: string): string {
 
 function getPart(data: Buffer, name: string): string {
   const result = previewZipEntry(data, name)
+  if (/<!DOCTYPE|<!ENTITY/i.test(result.text)) throw new Error('XML document types and entities are not accepted.')
   if (Buffer.byteLength(result.text, 'utf8') > MAX_XML_PART) throw new Error('Office XML part exceeds the 4 MiB parsing limit.')
   return result.text
 }
