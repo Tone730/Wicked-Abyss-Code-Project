@@ -108,6 +108,8 @@ jobs:
         run: pnpm test:reviewer-paths
       - name: Run reviewer approval isolation tests
         run: pnpm test:approval-scope
+      - name: Run desktop control permission boundary tests
+        run: pnpm test:desktop-control-policy
       - name: Run fail-closed tool path resolution tests
         run: pnpm test:tool-path-scope
       - name: Run universal file identification tests
