@@ -131,7 +131,7 @@ test('emergency stop revokes queued grants, blocks new requests, and retains act
   assert.equal(await coordinator.recordResult('key-7', 'press-key', true, 1_350), true)
   assert.equal((await coordinator.request('click-8', 'click', enabled, 1_400)).status, 'blocked')
   const outcomes = (await readDesktopAuditRecords(auditPath)).map(item => item.outcome)
-  assert.deepEqual(outcomes, ['approved', 'emergency-stop', 'completed', 'blocked'])
+  assert.deepEqual(outcomes, ['approved', 'emergency-stop', 'emergency-stop', 'blocked', 'completed', 'blocked'])
 })
 
 test('process termination is surfaced only as a containment action', async () => {
