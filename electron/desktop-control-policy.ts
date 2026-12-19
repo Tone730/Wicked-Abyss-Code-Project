@@ -61,12 +61,14 @@ export function decideDesktopPermission(
 }
 
 /** Only a fresh, affirmative user decision authorizes one action. */
-export function isFreshDesktopApproval(value: unknown): value is 'allow-once' {
-  return value === 'allow-once'
+export function isFreshDesktopApproval(value: unknown): value is 'allow' | 'allow-once' {
+  // 'allow' is the existing one-action decision emitted by the approval UI.
+  // 'allow-chat' is deliberately excluded: a persistent chat grant is not fresh consent.
+  return value === 'allow' || value === 'allow-once'
 }
 /**
  * Enforce a fresh approval at the action boundary.
- * Call this immediately before a native action; never cache its result.
+ * Call this immediately before a native action; never cache its result.\n * The caller must supply the decision from this exact pending approval request.
  */
 export function authorizeDesktopAction(
   action: DesktopAction,
