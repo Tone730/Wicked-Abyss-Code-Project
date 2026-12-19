@@ -82,6 +82,6 @@ export function previewZipEntry(data: Buffer, requestedName: string): ArchivePre
   if (crc32(output) !== expectedCrc) throw new Error('Entry CRC verification failed.')
   const sample = output.subarray(0, MAX_OUTPUT)
   const text = sample.toString('utf8')
-  if (text.includes('\\u0000')) throw new Error('Entry appears to be binary; text preview was refused.')
+  if (output.includes(0)) throw new Error('Entry appears to be binary; text preview was refused.')
   return { name: requestedName, text, bytes: output.length, truncated: false }
 }
