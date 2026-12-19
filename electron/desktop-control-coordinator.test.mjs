@@ -119,15 +119,19 @@ test('cancellation revokes pending and approved tickets', async () => {
   assert.equal(await coordinator.consumeApproval('click-6', 'click', 2_300), false)
 })
 
-test('emergency stop revokes pending and approved tickets and blocks new requests', async () => {
-  const { coordinator } = await setup()
+test('emergency stop revokes queued grants, blocks new requests, and retains active execution tracking', async () => {
+  const { coordinator, auditPath } = await setup()
   await coordinator.request('click-7', 'click', enabled, 1_000)
   await coordinator.request('key-7', 'press-key', enabled, 1_000)
   assert.equal(await coordinator.decide('key-7', 'press-key', true, 1_100), true)
+  assert.equal(await coordinator.consumeApproval('key-7', 'press-key', 1_150), true)
   await coordinator.emergencyStop(1_200)
   assert.equal(coordinator.isEmergencyStopped(), true)
   assert.equal(await coordinator.consumeApproval('key-7', 'press-key', 1_300), false)
+  assert.equal(await coordinator.recordResult('key-7', 'press-key', true, 1_350), true)
   assert.equal((await coordinator.request('click-8', 'click', enabled, 1_400)).status, 'blocked')
+  const outcomes = (await readDesktopAuditRecords(auditPath)).map(item => item.outcome)
+  assert.deepEqual(outcomes, ['approved', 'emergency-stop', 'completed', 'blocked'])
 })
 
 test('process termination is surfaced only as a containment action', async () => {
