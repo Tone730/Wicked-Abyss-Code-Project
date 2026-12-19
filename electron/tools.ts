@@ -421,10 +421,10 @@ const previewArchiveEntry: Tool = {
       'Preview is in-memory only; no files were written or executed.',
       '',
       preview.text,
-    ].join('\\n') }
+    ].join('\n') }
   },
 }
-\n
+
 const previewOfficeDocumentTool: Tool = {
   kind: 'read',
   schema: {
