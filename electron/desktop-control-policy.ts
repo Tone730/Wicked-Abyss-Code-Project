@@ -88,7 +88,7 @@ export class DesktopApprovalLedger {
   }
 
   issue(requestId: string, action: DesktopAction, now = Date.now()): DesktopApprovalTicket {
-    if (!requestId.trim() || requestId.length > 200) throw new TypeError('A valid approval request ID is required.')
+    if (typeof requestId !== 'string' || !requestId.trim() || requestId.length > 200) throw new TypeError('A valid approval request ID is required.')
     if (this.tickets.has(requestId)) throw new Error('An approval already exists for this request.')
     const ticket = Object.freeze({ requestId, action, expiresAt: now + this.ttlMs })
     this.tickets.set(requestId, ticket)
