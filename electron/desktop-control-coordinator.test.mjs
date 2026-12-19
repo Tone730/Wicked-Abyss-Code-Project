@@ -26,6 +26,18 @@ test('requests require a fresh action-specific decision', async () => {
   }
 })
 
+test('untrusted action names and malformed permission contexts are rejected', async () => {
+  const { coordinator } = await setup()
+  await assert.rejects(
+    coordinator.request('bad-action', 'run-command', enabled, 1_000),
+    /valid desktop action/
+  )
+  await assert.rejects(
+    coordinator.request('bad-context', 'click', { enabled: 'yes', sessionApproved: true }, 1_000),
+    /valid desktop permission context/
+  )
+})
+
 test('disabled desktop control is blocked and audited', async () => {
   const { coordinator, auditPath } = await setup()
   const result = await coordinator.request('click-1', 'click', { enabled: false, sessionApproved: false })
@@ -44,6 +56,13 @@ test('approval is bound to the exact action and is one-use', async () => {
   await coordinator.request('click-1', 'click', enabled, 1_000)
   assert.equal(await coordinator.decide('click-1', 'type-text', true, 1_100), false)
   assert.equal(await coordinator.decide('click-1', 'click', true, 1_100), false)
+})
+
+test('an invalid approval action cannot mint or retain a grant', async () => {
+  const { coordinator } = await setup()
+  await coordinator.request('invalid-decision', 'click', enabled, 1_000)
+  assert.equal(await coordinator.decide('invalid-decision', 'run-command', true, 1_100), false)
+  assert.equal(await coordinator.consumeApproval('invalid-decision', 'click', 1_200), false)
 })
 
 test('denial does not mint an execution grant', async () => {
