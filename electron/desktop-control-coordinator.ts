@@ -1,10 +1,10 @@
-import { appendDesktopAuditRecord } from './desktop-control-audit'
+import { appendDesktopAuditRecord } from './desktop-control-audit.ts'
 import {
   decideDesktopPermission,
   DesktopApprovalLedger,
   type DesktopAction,
   type DesktopPermissionContext,
-} from './desktop-control-policy'
+} from './desktop-control-policy.ts'
 
 interface PendingApproval {
   requestId: string
