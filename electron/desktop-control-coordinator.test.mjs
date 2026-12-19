@@ -127,3 +127,14 @@ test('process termination is surfaced only as a containment action', async () =>
     { status: 'containment-action', action: 'stop-process' }
   )
 })
+
+test('expired approval prompts are pruned before the queue capacity check', async () => {
+  const { coordinator } = await setup()
+  for (let index = 0; index < 100; index += 1) {
+    const result = await coordinator.request(`queued-${index}`, 'click', enabled, 1_000)
+    assert.equal(result.status, 'approval-required')
+  }
+  const admitted = await coordinator.request('after-expiry', 'capture-screen', enabled, 7_001)
+  assert.equal(admitted.status, 'approval-required')
+  assert.equal(await coordinator.decide('queued-0', 'click', true, 7_002), false)
+})
