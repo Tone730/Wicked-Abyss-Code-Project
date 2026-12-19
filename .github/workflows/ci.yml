@@ -113,6 +113,9 @@ jobs:
       - name: Run universal file identification tests
         run: pnpm test:file-intelligence
 
+      - name: Run bounded archive inspection tests
+        run: pnpm test:archive-inspection
+
       - name: Run contained scan-file boundary tests
         run: pnpm test:contained-scan-file
       - name: Run contained project-file boundary tests
