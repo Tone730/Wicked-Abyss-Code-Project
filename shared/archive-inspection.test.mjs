@@ -49,7 +49,7 @@ test('previews a stored entry in memory and verifies its CRC', () => {
 test('refuses traversal entries and corrupted payloads', () => {
   assert.throws(() => previewZipEntry(zip('../outside.txt'), '../outside.txt'), /unsafe paths/)
   const broken = zip()
-  broken[31] = 'H'.charCodeAt(0)
+  broken[39] = 'H'.charCodeAt(0)
   assert.throws(() => previewZipEntry(broken, 'hello.txt'), /CRC|size/)
 })
 test('requires an exact entry name', () => {
