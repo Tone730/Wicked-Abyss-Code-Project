@@ -64,6 +64,7 @@ export class DesktopControlCoordinator {
       throw new TypeError('A valid desktop request ID and timestamp are required.')
     }
     if (!validAction(action)) throw new TypeError('A valid desktop action is required.')
+    await this.expirePending(now)
     if (!context || typeof context !== 'object' || typeof context.enabled !== 'boolean' || typeof context.sessionApproved !== 'boolean' ||
         (context.emergencyStopped !== undefined && typeof context.emergencyStopped !== 'boolean')) {
       throw new TypeError('A valid desktop permission context is required.')
@@ -100,7 +101,8 @@ export class DesktopControlCoordinator {
     approved: boolean,
     now = Date.now(),
   ): Promise<boolean> {
-    if (!validRequestId(requestId)) return false
+    if (!validRequestId(requestId) || !Number.isFinite(now)) return false
+    await this.expirePending(now)
     const pending = this.pending.get(requestId)
     if (!pending) return false
     if (!validAction(action) || pending.action !== action) {
@@ -171,6 +173,13 @@ export class DesktopControlCoordinator {
 
   isEmergencyStopped(): boolean {
     return this.emergencyStopped
+  }
+
+  /** Remove stale approval prompts before capacity checks or decisions. */
+  private async expirePending(now: number): Promise<void> {
+    const expired = [...this.pending.values()].filter(item => now > item.expiresAt)
+    for (const item of expired) this.pending.delete(item.requestId)
+    await Promise.all(expired.map(item => this.audit(item.requestId, item.action, 'denied', now).catch(() => undefined)))
   }
 
   private audit(
