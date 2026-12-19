@@ -35,7 +35,8 @@ import { analyzeProjectInventory, formatProjectInventory } from '../shared/proje
 import { discoverRobloxToolchain } from '../shared/roblox-toolchain'
 import { analyzeRobloxRemoteContracts } from '../shared/roblox-remotes'
 import { inspectFileType } from '../shared/file-intelligence'
-import { inspectZipArchive } from '../shared/archive-inspection'\nimport { previewZipEntry } from '../shared/archive-preview'
+import { inspectZipArchive } from '../shared/archive-inspection'
+import { previewZipEntry } from '../shared/archive-preview'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -382,7 +383,7 @@ const inspectArchive: Tool = {
       '',
       'Metadata only: no decompression, extraction, writes, or execution occurred.',
     ]
-    return { text: lines.join('\\n') }
+    return { text: lines.join('\n') }
   },
 }
 
@@ -422,7 +423,8 @@ const previewArchiveEntry: Tool = {
     ].join('\\n') }
   },
 }
-\nconst readFile: Tool = {
+
+const readFile: Tool = {
   kind: 'read',
   schema: {
     name: 'read_file',
