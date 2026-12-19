@@ -200,7 +200,7 @@ try {
   // Settings: logos, credits, language
   await win.getByRole('button', { name: 'Ajustes' }).click()
   await win.getByRole('tab', { name: 'Logos' }).click()
-  await win.getByText('Wicked AI identity', { exact: true }).waitFor({ timeout: 10_000 })
+  await win.getByText('Wicked AI logo selection', { exact: true }).waitFor({ timeout: 10_000 })
   await sleep(500)
   await shot('14-wicked-ai-brand')
   check('la identidad Wicked AI se muestra', (await win.getByAltText('Wicked AI').count()) > 0)
