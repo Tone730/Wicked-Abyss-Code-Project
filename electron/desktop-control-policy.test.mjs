@@ -48,3 +48,25 @@ test('only explicit allow-once is accepted as a fresh approval', () => {
     assert.equal(isFreshDesktopApproval(value), false)
   }
 })
+
+import { authorizeDesktopAction } from './desktop-control-policy.ts'
+
+test('one-time approval authorizes exactly the requested action boundary', () => {
+  const result = authorizeDesktopAction('click', enabled, 'allow-once')
+  assert.equal(result.allowed, true)
+  assert.equal(result.approval, 'per-action')
+})
+
+test('one-time approval cannot bypass disabled desktop control', () => {
+  const result = authorizeDesktopAction('click', { enabled: false, sessionApproved: false }, 'allow-once')
+  assert.equal(result.allowed, false)
+})
+
+test('one-time approval cannot bypass emergency stop', () => {
+  const result = authorizeDesktopAction('click', { ...enabled, emergencyStopped: true }, 'allow-once')
+  assert.equal(result.allowed, false)
+})
+
+test('one-time approval does not change the default deny decision', () => {
+  assert.equal(authorizeDesktopAction('click', enabled, undefined).allowed, false)
+})
