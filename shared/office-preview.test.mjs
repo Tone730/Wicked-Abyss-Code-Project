@@ -54,7 +54,7 @@ function zip(entries) {
 test('extracts DOCX paragraph text without executing embedded content', () => {
   const data = zip([['word/document.xml', '<w:document><w:body><w:p><w:r><w:t>Hello &amp; world</w:t></w:r></w:p><w:p><w:r><w:t>Second paragraph</w:t></w:r></w:p></w:body></w:document>']])
   const result = previewOfficeDocument(data, 'docx')
-  assert.equal(result.text, 'Hello & world\\nSecond paragraph')
+  assert.equal(result.text, 'Hello & world\nSecond paragraph')
   assert.equal(result.format, 'docx')
 })
 
@@ -64,7 +64,7 @@ test('extracts PPTX slide text in slide order', () => {
     ['ppt/slides/slide1.xml', '<a:p><a:r><a:t>First</a:t></a:r></a:p>'],
   ])
   const result = previewOfficeDocument(data, 'pptx')
-  assert.equal(result.text, 'First\\n\\nSecond')
+  assert.equal(result.text, 'First\n\nSecond')
   assert.equal(result.parts, 2)
 })
 
@@ -75,7 +75,7 @@ test('extracts XLSX shared strings and labels formulas without calculating them'
   ])
   const result = previewOfficeDocument(data, 'xlsx')
   assert.match(result.text, /A1=Revenue/)
-  assert.match(result.text, /B1==SUM\\(B2:B4\\) \\[cached: 12\\]/)
+  assert.match(result.text, /B1==SUM\(B2:B4\) \[cached: 12\]/)
 })
 
 test('rejects XML entity declarations', () => {
