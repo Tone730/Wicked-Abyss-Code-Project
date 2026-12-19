@@ -84,3 +84,16 @@ test('approval lifetime is bounded to prevent stale grants', () => {
   assert.throws(() => new DesktopApprovalLedger(0), /lifetime/)
   assert.throws(() => new DesktopApprovalLedger(120_001), /lifetime/)
 })
+
+test('invalid actions and timestamps cannot create approval tickets', () => {
+  const ledger = new DesktopApprovalLedger()
+  assert.throws(() => ledger.issue('request-7', 'not-a-desktop-action', 1_000), /valid desktop action/)
+  assert.throws(() => ledger.issue('request-8', 'click', Number.NaN), /timestamp/)
+})
+
+test('non-finite consumption timestamps fail closed and burn the ticket', () => {
+  const ledger = new DesktopApprovalLedger()
+  ledger.issue('request-9', 'click', 1_000)
+  assert.equal(ledger.consume('request-9', 'click', Number.NaN), false)
+  assert.equal(ledger.consume('request-9', 'click', 1_001), false)
+})
