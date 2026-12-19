@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { decideDesktopPermission, isFreshDesktopApproval } from './desktop-control-policy.ts'
+import { decideDesktopPermission, DesktopApprovalLedger } from './desktop-control-policy.ts'
 
 const enabled = { enabled: true, sessionApproved: true }
 
@@ -42,33 +42,45 @@ test('stop-process is always permitted as a containment action', () => {
   assert.equal(decideDesktopPermission('stop-process', { enabled: false, sessionApproved: false }).allowed, true)
 })
 
-test('only explicit allow-once is accepted as a fresh approval', () => {
-  assert.equal(isFreshDesktopApproval('allow-once'), true)
-  assert.equal(isFreshDesktopApproval('allow'), true)
-  assert.equal(isFreshDesktopApproval('allow-chat'), false)
-  for (const value of ['allow-chat', 'deny', true, null, undefined]) {
-    assert.equal(isFreshDesktopApproval(value), false)
-  }
+
+test('approval tickets are bound to a request and one action', () => {
+  const ledger = new DesktopApprovalLedger()
+  ledger.issue('request-1', 'click', 1_000)
+  assert.equal(ledger.consume('request-1', 'click', 1_001), true)
+  assert.equal(ledger.consume('request-1', 'click', 1_002), false)
 })
 
-import { authorizeDesktopAction } from './desktop-control-policy.ts'
-
-test('one-time approval authorizes exactly the requested action boundary', () => {
-  const result = authorizeDesktopAction('click', enabled, 'allow')
-  assert.equal(result.allowed, true)
-  assert.equal(result.approval, 'per-action')
+test('an action mismatch burns the ticket instead of allowing replay', () => {
+  const ledger = new DesktopApprovalLedger()
+  ledger.issue('request-2', 'type-text', 1_000)
+  assert.equal(ledger.consume('request-2', 'click', 1_001), false)
+  assert.equal(ledger.consume('request-2', 'type-text', 1_002), false)
 })
 
-test('one-time approval cannot bypass disabled desktop control', () => {
-  const result = authorizeDesktopAction('click', { enabled: false, sessionApproved: false }, 'allow-once')
-  assert.equal(result.allowed, false)
+test('expired approval tickets are rejected and consumed', () => {
+  const ledger = new DesktopApprovalLedger(1_000)
+  ledger.issue('request-3', 'capture-screen', 5_000)
+  assert.equal(ledger.consume('request-3', 'capture-screen', 6_001), false)
+  assert.equal(ledger.size, 0)
 })
 
-test('one-time approval cannot bypass emergency stop', () => {
-  const result = authorizeDesktopAction('click', { ...enabled, emergencyStopped: true }, 'allow-once')
-  assert.equal(result.allowed, false)
+test('duplicate request IDs cannot mint multiple tickets', () => {
+  const ledger = new DesktopApprovalLedger()
+  ledger.issue('request-4', 'click', 10_000)
+  assert.throws(() => ledger.issue('request-4', 'press-key', 10_001), /already exists/)
 })
 
-test('one-time approval does not change the default deny decision', () => {
-  assert.equal(authorizeDesktopAction('click', enabled, undefined).allowed, false)
+test('tickets can be revoked and cleared during cancellation or emergency stop', () => {
+  const ledger = new DesktopApprovalLedger()
+  ledger.issue('request-5', 'click', 1_000)
+  assert.equal(ledger.revoke('request-5'), true)
+  ledger.issue('request-6', 'scroll', 1_000)
+  ledger.clear()
+  assert.equal(ledger.size, 0)
+  assert.equal(ledger.consume('request-6', 'scroll', 1_001), false)
+})
+
+test('approval lifetime is bounded to prevent stale grants', () => {
+  assert.throws(() => new DesktopApprovalLedger(0), /lifetime/)
+  assert.throws(() => new DesktopApprovalLedger(120_001), /lifetime/)
 })
