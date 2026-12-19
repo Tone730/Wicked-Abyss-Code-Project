@@ -32,10 +32,12 @@ export class DesktopControlCoordinator {
   private readonly inFlight = new Map<string, DesktopAction>()
   private emergencyStopped = false
 
-  constructor(
-    private readonly auditPath: string,
-    private readonly approvalTtlMs = 30_000,
-  ) {
+  private readonly auditPath: string
+  private readonly approvalTtlMs: number
+
+  constructor(auditPath: string, approvalTtlMs = 30_000) {
+    this.auditPath = auditPath
+    this.approvalTtlMs = approvalTtlMs
     this.ledger = new DesktopApprovalLedger(approvalTtlMs)
   }
 
