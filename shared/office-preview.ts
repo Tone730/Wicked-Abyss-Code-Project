@@ -18,9 +18,16 @@ function decodeXml(value: string): string {
     .replace(/&apos;/g, "'").replace(/&amp;/g, '&')
 }
 
+function rejectXmlDeclarations(xml: string): void {
+  // XML declarations are forbidden before any tag stripping or entity decoding.
+  if (/<!\\s*(?:DOCTYPE|ENTITY)\\b/i.test(xml)) {
+    throw new Error('XML document types and entities are not accepted.')
+  }
+}
+
 function xmlText(xml: string): string {
   if (xml.length > MAX_XML_PART) throw new Error('Office XML part exceeds the 4 MiB parsing limit.')
-  if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error('XML document types and entities are not accepted.')
+  rejectXmlDeclarations(xml)
   return decodeXml(xml.replace(/<\/?(?:w|a):tab\b[^>]*\/>/g, '\t')
     .replace(/<\/?(?:w|a):(?:br|cr)\b[^>]*\/>/g, '\n')
     .replace(/<[^>]+>/g, ''))
@@ -29,7 +36,7 @@ function xmlText(xml: string): string {
 
 function getPart(data: Buffer, name: string): string {
   const result = previewZipEntry(data, name)
-  if (/<!DOCTYPE|<!ENTITY/i.test(result.text)) throw new Error('XML document types and entities are not accepted.')
+  rejectXmlDeclarations(result.text)
   if (Buffer.byteLength(result.text, 'utf8') > MAX_XML_PART) throw new Error('Office XML part exceeds the 4 MiB parsing limit.')
   return result.text
 }
