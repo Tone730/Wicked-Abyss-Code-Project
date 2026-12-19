@@ -66,18 +66,52 @@ export function isFreshDesktopApproval(value: unknown): value is 'allow' | 'allo
   // 'allow-chat' is deliberately excluded: a persistent chat grant is not fresh consent.
   return value === 'allow' || value === 'allow-once'
 }
+
 /**
- * Enforce a fresh approval at the action boundary.
- * Call this immediately before a native action; never cache its result.\n * The caller must supply the decision from this exact pending approval request.
+ * Main-process ledger for one-action approvals.
+ * A ticket is bound to one request and one action, expires quickly,
+ * and is consumed even when presented for the wrong action.
  */
-export function authorizeDesktopAction(
-  action: DesktopAction,
-  context: DesktopPermissionContext,
-  approval: unknown,
-): DesktopPermissionDecision {
-  const baseline = decideDesktopPermission(action, context)
-  if (!baseline.allowed && baseline.approval === 'per-action' && isFreshDesktopApproval(approval)) {
-    return { allowed: true, approval: 'per-action', reason: 'Explicit one-time user approval received.' }
+export interface DesktopApprovalTicket {
+  requestId: string
+  action: DesktopAction
+  expiresAt: number
+}
+
+export class DesktopApprovalLedger {
+  private readonly tickets = new Map<string, DesktopApprovalTicket>()
+
+  constructor(private readonly ttlMs = 30_000) {
+    if (!Number.isInteger(ttlMs) || ttlMs < 1_000 || ttlMs > 120_000) {
+      throw new RangeError('Desktop approval lifetime must be 1–120 seconds.')
+    }
   }
-  return baseline
+
+  issue(requestId: string, action: DesktopAction, now = Date.now()): DesktopApprovalTicket {
+    if (!requestId.trim() || requestId.length > 200) throw new TypeError('A valid approval request ID is required.')
+    if (this.tickets.has(requestId)) throw new Error('An approval already exists for this request.')
+    const ticket = Object.freeze({ requestId, action, expiresAt: now + this.ttlMs })
+    this.tickets.set(requestId, ticket)
+    return ticket
+  }
+
+  consume(requestId: string, action: DesktopAction, now = Date.now()): boolean {
+    const ticket = this.tickets.get(requestId)
+    if (!ticket) return false
+    // Delete before returning: every attempt is one-shot, including mismatches and expiry.
+    this.tickets.delete(requestId)
+    return ticket.action === action && now <= ticket.expiresAt
+  }
+
+  revoke(requestId: string): boolean {
+    return this.tickets.delete(requestId)
+  }
+
+  clear(): void {
+    this.tickets.clear()
+  }
+
+  get size(): number {
+    return this.tickets.size
+  }
 }
