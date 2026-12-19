@@ -1,6 +1,7 @@
 import type { EventSourceMessage } from 'eventsource-parser'
 import { EventSourceParserStream } from 'eventsource-parser/stream'
 import type { ContentBlock, Effort, TextBlock } from '../shared/types'
+import { buildDeepSeekRequestBody } from '../shared/deepseek-request'
 import { tr } from './i18n'
 import { isLocal, localEndpoint, localModelFallbacks } from './local'
 
@@ -127,29 +128,6 @@ async function targetFor(apiKey: string, model: string, signal: AbortSignal): Pr
   throw new ApiError(lastError instanceof Error ? lastError.message : String(lastError ?? 'No installed local model could start.'), 'LOCAL')
 }
 
-export function buildDeepSeekRequestBody(req: MessageRequest, target: { local: boolean; model?: string; nativeAnthropic?: boolean }): string {
-  if (target.nativeAnthropic) {
-    const thinking = {
-      thinking: { type: req.effort === 'off' ? 'disabled' : 'enabled' },
-      ...req.effort === 'off' ? {} : { output_config: { effort: req.effort } },
-    }
-    return JSON.stringify({ model: req.model, stream: true, max_tokens: req.maxTokens, system: req.system, messages: req.messages, ...thinking, ...(req.tools?.length ? { tools: req.tools } : {}) })
-  }
-  // Local models get no thinking options: llama-server follows the model's own chat template.
-  const thinking = target.local ? {} : {
-    thinking: { type: req.effort === 'off' ? 'disabled' : 'enabled' },
-    ...req.effort === 'off' ? {} : { output_config: { effort: req.effort } },
-  }
-  return JSON.stringify({
-    model: target.model ?? req.model,
-    stream: true,
-    max_tokens: req.maxTokens,
-    system: req.system,
-    messages: req.messages,
-    ...thinking,
-    ...req.tools && req.tools.length > 0 ? { tools: req.tools } : {},
-  })
-}
 
 /** Native Anthropic Messages API adapter. */
 export async function streamAnthropicMessage(apiKey: string, req: MessageRequest, signal: AbortSignal, handlers: StreamHandlers = {}): Promise<MessageResult> {
