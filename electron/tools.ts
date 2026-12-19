@@ -35,7 +35,7 @@ import { analyzeProjectInventory, formatProjectInventory } from '../shared/proje
 import { discoverRobloxToolchain } from '../shared/roblox-toolchain'
 import { analyzeRobloxRemoteContracts } from '../shared/roblox-remotes'
 import { inspectFileType } from '../shared/file-intelligence'
-import { inspectZipArchive } from '../shared/archive-inspection'
+import { inspectZipArchive } from '../shared/archive-inspection'\nimport { previewZipEntry } from '../shared/archive-preview'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -386,7 +386,43 @@ const inspectArchive: Tool = {
   },
 }
 
-const readFile: Tool = {
+
+const previewArchiveEntry: Tool = {
+  kind: 'read',
+  schema: {
+    name: 'preview_archive_entry',
+    description: 'Preview one explicitly named ZIP text entry in memory. Enforces size and compression-ratio limits, rejects unsafe paths, links, encryption, and binary content, and verifies CRC. Never writes or executes archive contents.',
+    input_schema: { type: 'object', properties: {
+      path: { type: 'string', description: 'ZIP archive path, absolute or relative to the workspace.' },
+      entry: { type: 'string', description: 'Exact entry name as shown by inspect_archive.' },
+    }, required: ['path', 'entry'] },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const file = resolvePath(str(input, 'path'), ctx.workspace)
+    const entry = str(input, 'entry')
+    const stat = await fs.promises.stat(file).catch(() => null)
+    if (!stat?.isFile()) throw new ToolError(`Archive not found or not a regular file: ${file}`)
+    if (stat.size > 256 * 1024 * 1024) throw new ToolError('Archive exceeds the 256 MiB preview read limit.')
+    const handle = await fs.promises.open(file, 'r')
+    let data: Buffer
+    try {
+      data = Buffer.alloc(stat.size)
+      const { bytesRead } = await handle.read(data, 0, data.length, 0)
+      data = data.subarray(0, bytesRead)
+    } finally { await handle.close() }
+    if (ctx.signal.aborted) throw new ToolError('Archive preview was cancelled.')
+    const preview = previewZipEntry(data, entry)
+    return { text: [
+      `Archive entry: ${preview.name}`,
+      `Uncompressed bytes: ${preview.bytes}`,
+      'Preview is in-memory only; no files were written or executed.',
+      '',
+      preview.text,
+    ].join('\\n') }
+  },
+}
+\nconst readFile: Tool = {
   kind: 'read',
   schema: {
     name: 'read_file',
@@ -4005,7 +4041,7 @@ const inspectProjectInventory: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  inspectFile, inspectArchive, readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, auditRobloxProject, auditRobloxRemoteContractsTool, auditFiveMNuiProject, analyzeFiveMResourceGraphTool, detectFiveMFrameworkTool, auditFiveMServerConfigTool, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, discoverRobloxToolchainTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, captureReToolInventory, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
+  inspectFile, inspectArchive, previewArchiveEntry, readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand, createMediaProject, registerMediaAsset, inspectMediaFile, videoToAscii, asciiPlayerExport, asciiSequenceRender, extractVideoFrames, framesToAscii, imageToAscii, subtitleValidate, subtitleConvert, subtitleBurnIn, mediaCapabilities, inspectGameProject, validateGameProject, auditRobloxProject, auditRobloxRemoteContractsTool, auditFiveMNuiProject, analyzeFiveMResourceGraphTool, detectFiveMFrameworkTool, auditFiveMServerConfigTool, scaffoldGameProject, generateGameMeshTool, generateCollisionProxyTool, validateGameMesh, cleanupGameMesh, transformGameMesh, inspectGameMeshBounds, inspectGameMeshMaterials, inspectTextureImageTool, transformGameMeshUvs, inspectGameMeshUvs, generateGameMeshLods, analyzeGameMeshLod, analyzeGameMeshTopology, inspectBinaryHeaderTool, inspectBinaryStringsTool, buildReconstructionDossier, discoverGhidraTool, discoverIdaTool, discoverReverseEngineeringToolsTool, discoverRobloxToolchainTool, createReCase, addReCaseNote, readReCase, verifyReCaseSource, exportReCaseReport, listReCases, analyzeReCase, captureReToolInventory, saveNetworkInvestigationCase, listNetworkInvestigationCases, harToOpenApi, validateOpenApi, inspectProjectInventory,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
