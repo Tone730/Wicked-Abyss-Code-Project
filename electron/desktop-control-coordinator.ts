@@ -166,7 +166,9 @@ export class DesktopControlCoordinator {
       ...[...this.inFlight.entries()].map(([requestId, action]) => ({ requestId, action, expiresAt: now })),
     ]
     this.pending.clear()
-    this.inFlight.clear()
+    // A consumed approval may already be executing in an adapter. The coordinator
+    // cannot forcibly stop that OS operation, so retain its in-flight record until
+    // the adapter reports its actual result; only queued and unconsumed grants die.
     this.ledger.clear()
     await Promise.all(affected.map(item => this.audit(item.requestId, item.action, 'emergency-stop', now).catch(() => undefined)))
   }
