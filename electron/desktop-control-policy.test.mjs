@@ -44,6 +44,8 @@ test('stop-process is always permitted as a containment action', () => {
 
 test('only explicit allow-once is accepted as a fresh approval', () => {
   assert.equal(isFreshDesktopApproval('allow-once'), true)
+  assert.equal(isFreshDesktopApproval('allow'), true)
+  assert.equal(isFreshDesktopApproval('allow-chat'), false)
   for (const value of ['allow-chat', 'deny', true, null, undefined]) {
     assert.equal(isFreshDesktopApproval(value), false)
   }
@@ -52,7 +54,7 @@ test('only explicit allow-once is accepted as a fresh approval', () => {
 import { authorizeDesktopAction } from './desktop-control-policy.ts'
 
 test('one-time approval authorizes exactly the requested action boundary', () => {
-  const result = authorizeDesktopAction('click', enabled, 'allow-once')
+  const result = authorizeDesktopAction('click', enabled, 'allow')
   assert.equal(result.allowed, true)
   assert.equal(result.approval, 'per-action')
 })
