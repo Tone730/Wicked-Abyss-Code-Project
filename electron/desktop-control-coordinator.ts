@@ -25,7 +25,7 @@ const DESKTOP_ACTIONS = new Set<DesktopAction>([
 
 function validRequestId(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 200 &&
-    value === value.trim() && !/[\\x00-\\x1f\\x7f]/u.test(value)
+    value === value.trim() && !/[\x00-\x1f\x7f]/u.test(value)
 }
 
 function validAction(value: unknown): value is DesktopAction {
@@ -60,8 +60,13 @@ export class DesktopControlCoordinator {
     context: DesktopPermissionContext,
     now = Date.now(),
   ): Promise<DesktopRequestResult> {
-    if (typeof requestId !== 'string' || !requestId.trim() || requestId.length > 200 || requestId !== requestId.trim() || /[\x00-\x1f\x7f]/u.test(requestId) || !Number.isFinite(now)) {
+    if (!validRequestId(requestId) || !Number.isFinite(now)) {
       throw new TypeError('A valid desktop request ID and timestamp are required.')
+    }
+    if (!validAction(action)) throw new TypeError('A valid desktop action is required.')
+    if (!context || typeof context !== 'object' || typeof context.enabled !== 'boolean' || typeof context.sessionApproved !== 'boolean' ||
+        (context.emergencyStopped !== undefined && typeof context.emergencyStopped !== 'boolean')) {
+      throw new TypeError('A valid desktop permission context is required.')
     }
     if (action === 'stop-process') {
       return { status: 'containment-action', action }
