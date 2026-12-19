@@ -65,6 +65,16 @@ test('an invalid approval action cannot mint or retain a grant', async () => {
   assert.equal(await coordinator.consumeApproval('invalid-decision', 'click', 1_200), false)
 })
 
+test('audit persistence failure revokes the newly issued approval ticket', async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-desktop-coordinator-audit-failure-'))
+  const auditPath = path.join(directory, 'audit-directory')
+  await fs.mkdir(auditPath)
+  const coordinator = new DesktopControlCoordinator(auditPath, 5_000)
+  await coordinator.request('audit-failure', 'click', enabled, 1_000)
+  assert.equal(await coordinator.decide('audit-failure', 'click', true, 1_100), false)
+  assert.equal(await coordinator.consumeApproval('audit-failure', 'click', 1_200), false)
+})
+
 test('denial does not mint an execution grant', async () => {
   const { coordinator } = await setup()
   await coordinator.request('click-2', 'click', enabled, 1_000)
