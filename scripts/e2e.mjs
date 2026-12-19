@@ -118,7 +118,7 @@ try {
   await win.keyboard.press('Escape')
 
   // Wicked AI button on a new chat
-  await win.getByRole('button', { name: 'Nuevo chat' }).click()
+  await win.getByRole('navigation').getByRole('button', { name: 'Nuevo chat', exact: true }).click()
   await sleep(300)
   await win.getByRole('button', { name: 'Wicked AI', exact: true }).click()
   await win.waitForSelector('text=Soy Wicked AI', { timeout: 20_000 })
@@ -150,7 +150,7 @@ try {
   await shot('12-plugin-instalado')
 
   // Slash commands from plugins
-  await win.getByRole('button', { name: 'Nuevo chat' }).click()
+  await win.getByRole('navigation').getByRole('button', { name: 'Nuevo chat', exact: true }).click()
   await box.fill('/')
   await sleep(300)
   await shot('13-comandos')
@@ -182,7 +182,7 @@ try {
   const png = path.join(ROOT, 'resources', 'icons', 'icon1.png')
   const lua = path.join(TMP, 'script.lua')
   fs.writeFileSync(lua, 'print("hola desde lua")\n')
-  await win.getByRole('button', { name: 'Nuevo chat' }).click()
+  await win.getByRole('navigation').getByRole('button', { name: 'Nuevo chat', exact: true }).click()
   await win.locator('input[type=file]').setInputFiles([png, lua])
   await win.getByText('script.lua').first().waitFor({ timeout: 10_000 })
   await box.fill('Mira estos archivos')
@@ -225,7 +225,7 @@ try {
     (await win.getByText('Respuestas directas', { exact: false }).count()) === 0
   check('los plugins se muestran en inglés', englishPlugins)
   await win.keyboard.press('Escape')
-  await win.getByRole('button', { name: 'New chat' }).click()
+  await win.getByRole('navigation').getByRole('button', { name: 'New chat', exact: true }).click()
   await box.fill('/')
   await sleep(300)
   await shot('16c-comandos-ingles')
