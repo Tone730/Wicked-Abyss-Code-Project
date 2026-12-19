@@ -83,7 +83,8 @@
     "test:project-file-write": "node --experimental-strip-types --test electron/project-file-write.test.mjs",
     "test:chat-workspace": "node --experimental-strip-types --test src/studios/chatWorkspace.test.mjs",
     "test:project-health-report": "node --experimental-strip-types --test src/studios/projectHealthReport.test.mjs",
-    "test:file-intelligence": "node --experimental-strip-types --test shared/file-intelligence.test.mjs"
+    "test:file-intelligence": "node --experimental-strip-types --test shared/file-intelligence.test.mjs",
+    "test:archive-inspection": "node --experimental-strip-types --test shared/archive-inspection.test.mjs"
   },
   "dependencies": {
     "eventsource-parser": "4.1.2",
