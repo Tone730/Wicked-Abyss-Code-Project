@@ -80,8 +80,10 @@ export interface DesktopApprovalTicket {
 
 export class DesktopApprovalLedger {
   private readonly tickets = new Map<string, DesktopApprovalTicket>()
+  private readonly ttlMs: number
 
-  constructor(private readonly ttlMs = 30_000) {
+  constructor(ttlMs = 30_000) {
+    this.ttlMs = ttlMs
     if (!Number.isInteger(ttlMs) || ttlMs < 1_000 || ttlMs > 120_000) {
       throw new RangeError('Desktop approval lifetime must be 1–120 seconds.')
     }
