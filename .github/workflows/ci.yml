@@ -116,6 +116,9 @@ jobs:
       - name: Run bounded archive inspection tests
         run: pnpm test:archive-inspection
 
+      - name: Run bounded Office document preview tests
+        run: pnpm test:office-preview
+
       - name: Run contained scan-file boundary tests
         run: pnpm test:contained-scan-file
       - name: Run contained project-file boundary tests
