@@ -20,7 +20,7 @@ function decodeXml(value: string): string {
 
 function rejectXmlDeclarations(xml: string): void {
   // XML declarations are forbidden before any tag stripping or entity decoding.
-  if (/<!\\s*(?:DOCTYPE|ENTITY)\\b/i.test(xml)) {
+  if (/<!\s*(?:DOCTYPE|ENTITY)\b/i.test(xml)) {
     throw new Error('XML document types and entities are not accepted.')
   }
 }
