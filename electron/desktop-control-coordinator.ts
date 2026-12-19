@@ -45,7 +45,7 @@ export class DesktopControlCoordinator {
     context: DesktopPermissionContext,
     now = Date.now(),
   ): Promise<DesktopRequestResult> {
-    if (typeof requestId !== 'string' || !requestId.trim() || requestId.length > 200 || !Number.isFinite(now)) {
+    if (typeof requestId !== 'string' || !requestId.trim() || requestId.length > 200 || requestId !== requestId.trim() || /[\\x00-\\x1f\\x7f]/u.test(requestId) || !Number.isFinite(now)) {
       throw new TypeError('A valid desktop request ID and timestamp are required.')
     }
     if (action === 'stop-process') {
@@ -59,7 +59,7 @@ export class DesktopControlCoordinator {
       await this.audit(requestId, action, 'blocked', now)
       return { status: 'blocked', reason: decision.reason }
     }
-    if (this.pending.has(requestId) || this.inFlight.has(requestId) || this.ledger.size >= MAX_PENDING) {
+    if (this.pending.has(requestId) || this.inFlight.has(requestId) || this.pending.size + this.ledger.size + this.inFlight.size >= MAX_PENDING) {
       return { status: 'blocked', reason: 'A request is already active or the approval queue is full.' }
     }
     const expiresAt = now + this.approvalTtlMs
@@ -81,7 +81,12 @@ export class DesktopControlCoordinator {
     now = Date.now(),
   ): Promise<boolean> {
     const pending = this.pending.get(requestId)
-    if (!pending || pending.action !== action) return false
+    if (!pending) return false
+    if (pending.action !== action) {
+      this.pending.delete(requestId)
+      await this.audit(requestId, pending.action, 'blocked', Number.isFinite(now) ? now : Date.now())
+      return false
+    }
     this.pending.delete(requestId)
     if (this.emergencyStopped || !Number.isFinite(now) || now > pending.expiresAt || approved !== true) {
       await this.audit(requestId, action, 'denied', Number.isFinite(now) ? now : Date.now())
