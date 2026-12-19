@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildDeepSeekRequestBody } from './deepseek.ts'
+import { buildDeepSeekRequestBody } from '../shared/deepseek-request.ts'
 
 function request(effort) {
   return {
