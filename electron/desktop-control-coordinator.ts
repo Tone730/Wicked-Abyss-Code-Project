@@ -1,0 +1,154 @@
+import { appendDesktopAuditRecord } from './desktop-control-audit'
+import {
+  decideDesktopPermission,
+  DesktopApprovalLedger,
+  type DesktopAction,
+  type DesktopPermissionContext,
+} from './desktop-control-policy'
+
+interface PendingApproval {
+  requestId: string
+  action: DesktopAction
+  expiresAt: number
+}
+
+export type DesktopRequestResult =
+  | { status: 'approval-required'; requestId: string; action: DesktopAction; expiresAt: number; reason: string }
+  | { status: 'containment-action'; action: 'stop-process' }
+  | { status: 'blocked'; reason: string }
+
+const MAX_PENDING = 100
+
+/**
+ * Main-process coordinator for native desktop permissions.
+ *
+ * It deliberately has no OS-control implementation. The main process must
+ * request approval here, show the action-specific prompt, then consume the
+ * one-shot grant immediately before invoking a separately implemented adapter.
+ */
+export class DesktopControlCoordinator {
+  private readonly ledger: DesktopApprovalLedger
+  private readonly pending = new Map<string, PendingApproval>()
+  private readonly inFlight = new Map<string, DesktopAction>()
+  private emergencyStopped = false
+
+  constructor(
+    private readonly auditPath: string,
+    private readonly approvalTtlMs = 30_000,
+  ) {
+    this.ledger = new DesktopApprovalLedger(approvalTtlMs)
+  }
+
+  async request(
+    requestId: string,
+    action: DesktopAction,
+    context: DesktopPermissionContext,
+    now = Date.now(),
+  ): Promise<DesktopRequestResult> {
+    if (typeof requestId !== 'string' || !requestId.trim() || requestId.length > 200 || !Number.isFinite(now)) {
+      throw new TypeError('A valid desktop request ID and timestamp are required.')
+    }
+    if (action === 'stop-process') {
+      return { status: 'containment-action', action }
+    }
+    const decision = decideDesktopPermission(action, {
+      ...context,
+      emergencyStopped: this.emergencyStopped || context.emergencyStopped,
+    })
+    if (!context.enabled || this.emergencyStopped || context.emergencyStopped) {
+      await this.audit(requestId, action, 'blocked', now)
+      return { status: 'blocked', reason: decision.reason }
+    }
+    if (this.pending.has(requestId) || this.inFlight.has(requestId) || this.ledger.size >= MAX_PENDING) {
+      return { status: 'blocked', reason: 'A request is already active or the approval queue is full.' }
+    }
+    const expiresAt = now + this.approvalTtlMs
+    this.pending.set(requestId, { requestId, action, expiresAt })
+    return {
+      status: 'approval-required',
+      requestId,
+      action,
+      expiresAt,
+      reason: decision.reason,
+    }
+  }
+
+  /** Only a boolean, action-bound decision is accepted; generic chat grants cannot be passed here. */
+  async decide(
+    requestId: string,
+    action: DesktopAction,
+    approved: boolean,
+    now = Date.now(),
+  ): Promise<boolean> {
+    const pending = this.pending.get(requestId)
+    if (!pending || pending.action !== action) return false
+    this.pending.delete(requestId)
+    if (this.emergencyStopped || !Number.isFinite(now) || now > pending.expiresAt || approved !== true) {
+      await this.audit(requestId, action, 'denied', Number.isFinite(now) ? now : Date.now())
+      return false
+    }
+    this.ledger.issue(requestId, action, now)
+    try {
+      // Persist the approval before making the one-use ticket available.
+      await this.audit(requestId, action, 'approved', now)
+    } catch {
+      this.ledger.revoke(requestId)
+      return false
+    }
+    return true
+  }
+
+  /** Consumes the grant exactly once. A failed audit write blocks execution. */
+  async consumeApproval(requestId: string, action: DesktopAction, now = Date.now()): Promise<boolean> {
+    const consumed = this.ledger.consume(requestId, action, now)
+    if (!consumed || this.emergencyStopped || this.inFlight.has(requestId)) {
+      await this.audit(requestId, action, 'blocked', Number.isFinite(now) ? now : Date.now()).catch(() => undefined)
+      return false
+    }
+    this.inFlight.set(requestId, action)
+    return true
+  }
+
+  async recordResult(requestId: string, action: DesktopAction, succeeded: boolean, now = Date.now()): Promise<boolean> {
+    if (this.inFlight.get(requestId) !== action) return false
+    this.inFlight.delete(requestId)
+    await this.audit(requestId, action, succeeded ? 'completed' : 'failed', now)
+    return true
+  }
+
+  async cancel(requestId: string, now = Date.now()): Promise<boolean> {
+    const pending = this.pending.get(requestId)
+    const inFlightAction = this.inFlight.get(requestId)
+    const action = pending?.action ?? inFlightAction
+    const removed = this.pending.delete(requestId) || this.inFlight.delete(requestId) || this.ledger.revoke(requestId)
+    this.ledger.revoke(requestId)
+    if (removed && action) await this.audit(requestId, action, 'blocked', now)
+    return removed
+  }
+
+  /** Blocks future grants and invalidates every queued or not-yet-consumed grant. */
+  async emergencyStop(now = Date.now()): Promise<void> {
+    this.emergencyStopped = true
+    const affected = [
+      ...this.pending.values(),
+      ...[...this.inFlight.entries()].map(([requestId, action]) => ({ requestId, action, expiresAt: now })),
+    ]
+    this.pending.clear()
+    this.inFlight.clear()
+    this.ledger.clear()
+    await Promise.all(affected.map(item => this.audit(item.requestId, item.action, 'emergency-stop', now).catch(() => undefined)))
+  }
+
+  isEmergencyStopped(): boolean {
+    return this.emergencyStopped
+  }
+
+  private audit(
+    requestId: string,
+    action: DesktopAction,
+    outcome: 'approved' | 'denied' | 'blocked' | 'completed' | 'failed' | 'emergency-stop',
+    timestamp: number,
+  ): Promise<void> {
+    return appendDesktopAuditRecord(this.auditPath, { requestId, action, outcome, timestamp })
+  }
+}
