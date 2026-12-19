@@ -49,6 +49,8 @@ jobs:
         run: pnpm test:netcapture
       - name: Run local model validation tests
         run: pnpm test:local-model
+      - name: Run DeepSeek thinking and effort request tests
+        run: pnpm test:deepseek-request
       - name: Run curated model library tests
         run: pnpm test:model-library
       - name: Run community model discovery catalogue tests
