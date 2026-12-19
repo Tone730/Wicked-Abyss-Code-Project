@@ -47,7 +47,7 @@ export class DesktopControlCoordinator {
     context: DesktopPermissionContext,
     now = Date.now(),
   ): Promise<DesktopRequestResult> {
-    if (typeof requestId !== 'string' || !requestId.trim() || requestId.length > 200 || requestId !== requestId.trim() || /[\\x00-\\x1f\\x7f]/u.test(requestId) || !Number.isFinite(now)) {
+    if (typeof requestId !== 'string' || !requestId.trim() || requestId.length > 200 || requestId !== requestId.trim() || /[\x00-\x1f\x7f]/u.test(requestId) || !Number.isFinite(now)) {
       throw new TypeError('A valid desktop request ID and timestamp are required.')
     }
     if (action === 'stop-process') {
