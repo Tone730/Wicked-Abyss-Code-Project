@@ -84,11 +84,11 @@ function extractXlsx(data: Buffer): OfficePreview {
     for (const row of rows) {
       const cells = [...row[0].matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/g)]
       const values = cells.map(cell => {
-        const type = /\bt="([^"]+)"/.exec(cell[1])?.[1]
-        const formula = /<f(?:\s[^>]*)?>([\s\S]*?)<\/f>/.exec(cell[2])?.[1]
-        const raw = /<v(?:\s[^>]*)?>([\s\S]*?)<\/v>/.exec(cell[2])?.[1] ?? ''
-        const value = type === 's' ? (shared[Number(raw)] ?? raw) : type === 'inlineStr' ? xmlText(cell[2]) : decodeXml(raw)
-        const ref = /\br="([^"]+)"/.exec(cell[1])?.[1] ?? ''
+        const type = /\bt="([^"]+)"/.exec((cell[1] ?? ''))?.[1]
+        const formula = /<f(?:\s[^>]*)?>([\s\S]*?)<\/f>/.exec((cell[2] ?? ''))?.[1]
+        const raw = /<v(?:\s[^>]*)?>([\s\S]*?)<\/v>/.exec((cell[2] ?? ''))?.[1] ?? ''
+        const value = type === 's' ? (shared[Number(raw)] ?? raw) : type === 'inlineStr' ? xmlText((cell[2] ?? '')) : decodeXml(raw)
+        const ref = /\br="([^"]+)"/.exec((cell[1] ?? ''))?.[1] ?? ''
         return ref + '=' + (formula ? '=' + decodeXml(formula) + (value ? ' [cached: ' + value + ']' : '') : value)
       }).filter(value => !value.endsWith('='))
       if (values.length) rendered.push(values.join(' | '))
