@@ -60,13 +60,6 @@ export function decideDesktopPermission(
   return { allowed: false, approval: rule.approval, reason: rule.reason }
 }
 
-/** Only a fresh, affirmative user decision authorizes one action. */
-export function isFreshDesktopApproval(value: unknown): value is 'allow' | 'allow-once' {
-  // 'allow' is the existing one-action decision emitted by the approval UI.
-  // 'allow-chat' is deliberately excluded: a persistent chat grant is not fresh consent.
-  return value === 'allow' || value === 'allow-once'
-}
-
 /**
  * Main-process ledger for one-action approvals.
  * A ticket is bound to one request and one action, expires quickly,
@@ -91,18 +84,22 @@ export class DesktopApprovalLedger {
 
   issue(requestId: string, action: DesktopAction, now = Date.now()): DesktopApprovalTicket {
     if (typeof requestId !== 'string' || !requestId.trim() || requestId.length > 200) throw new TypeError('A valid approval request ID is required.')
-    if (this.tickets.has(requestId)) throw new Error('An approval already exists for this request.')
-    const ticket = Object.freeze({ requestId, action, expiresAt: now + this.ttlMs })
-    this.tickets.set(requestId, ticket)
+    if (!Object.hasOwn(decisions, action)) throw new TypeError('A valid desktop action is required.')
+    if (!Number.isFinite(now)) throw new TypeError('A valid approval timestamp is required.')
+    const key = requestId.trim()
+    if (this.tickets.has(key)) throw new Error('An approval already exists for this request.')
+    const ticket = Object.freeze({ requestId: key, action, expiresAt: now + this.ttlMs })
+    this.tickets.set(key, ticket)
     return ticket
   }
 
   consume(requestId: string, action: DesktopAction, now = Date.now()): boolean {
-    const ticket = this.tickets.get(requestId)
+    const key = typeof requestId === 'string' ? requestId.trim() : ''
+    const ticket = this.tickets.get(key)
     if (!ticket) return false
     // Delete before returning: every attempt is one-shot, including mismatches and expiry.
-    this.tickets.delete(requestId)
-    return ticket.action === action && now <= ticket.expiresAt
+    this.tickets.delete(key)
+    return Object.hasOwn(decisions, action) && Number.isFinite(now) && ticket.action === action && now <= ticket.expiresAt
   }
 
   revoke(requestId: string): boolean {
