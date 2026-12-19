@@ -64,3 +64,18 @@ export function decideDesktopPermission(
 export function isFreshDesktopApproval(value: unknown): value is 'allow-once' {
   return value === 'allow-once'
 }
+/**
+ * Enforce a fresh approval at the action boundary.
+ * Call this immediately before a native action; never cache its result.
+ */
+export function authorizeDesktopAction(
+  action: DesktopAction,
+  context: DesktopPermissionContext,
+  approval: unknown,
+): DesktopPermissionDecision {
+  const baseline = decideDesktopPermission(action, context)
+  if (!baseline.allowed && baseline.approval === 'per-action' && isFreshDesktopApproval(approval)) {
+    return { allowed: true, approval: 'per-action', reason: 'Explicit one-time user approval received.' }
+  }
+  return baseline
+}
