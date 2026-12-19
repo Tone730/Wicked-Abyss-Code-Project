@@ -1,15 +1,18 @@
-"""Genera los recursos gráficos de AbyssCode a partir de los 4 logos originales.
+"""Genera recursos gráficos heredados a partir de un paquete de logos importado.
+
+Este generador se mantiene por compatibilidad, pero escribe en rutas legacy y nunca
+sobrescribe los recursos oficiales de marca Wicked AI.
 
 Uso: python scripts/make-assets.py "<carpeta con AbyssLogo1..4.png>"
 
 Crea:
-  src/assets/logos/logo{n}.png   logo completo para fondo oscuro (negro -> blanco)
-  src/assets/logos/mark{n}.png   solo el símbolo, para la barra lateral
-  resources/icons/icon{n}.png    icono de ventana (símbolo sobre baldosa negra)
-  build/icon.ico                 icono del .exe e instalador (logo 1)
-  build/installerSidebar.bmp     imagen lateral del instalador (164x314)
-  build/uninstallerSidebar.bmp   imagen lateral del desinstalador
-  build/installerHeader.bmp      cabecera del instalador (150x57)
+  src/assets/legacy-logos/logo{n}.png   logo completo para fondo oscuro (negro -> blanco)
+  src/assets/legacy-logos/mark{n}.png   solo el símbolo, para la barra lateral
+  resources/icons/legacy/icon{n}.png    icono de ventana (símbolo sobre baldosa negra)
+  build/legacy/icon.ico                 icono del .exe e instalador (logo 1)
+  build/legacy/installerSidebar.bmp     imagen lateral del instalador (164x314)
+  build/legacy/uninstallerSidebar.bmp   imagen lateral del desinstalador
+  build/legacy/installerHeader.bmp      cabecera del instalador (150x57)
 """
 
 import os
@@ -182,9 +185,9 @@ def logo_wordmark(logo: Image.Image) -> Image.Image:
 
 def main() -> None:
     src = sys.argv[1]
-    logos_dir = os.path.join(ROOT, "src", "assets", "logos")
-    icons_dir = os.path.join(ROOT, "resources", "icons")
-    build_dir = os.path.join(ROOT, "build")
+    logos_dir = os.path.join(ROOT, "src", "assets", "legacy-logos")
+    icons_dir = os.path.join(ROOT, "resources", "icons", "legacy")
+    build_dir = os.path.join(ROOT, "build", "legacy")
     for d in (logos_dir, icons_dir, build_dir):
         os.makedirs(d, exist_ok=True)
 

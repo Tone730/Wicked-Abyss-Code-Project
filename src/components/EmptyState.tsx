@@ -35,7 +35,7 @@ export function EmptyState() {
       <motion.img
         key={full}
         src={full}
-        alt="AbyssCode"
+        alt="Wicked AI"
         draggable={false}
         initial={{ opacity: 0, y: 8, filter: 'blur(6px)' }}
         animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}

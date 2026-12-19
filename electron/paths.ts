@@ -3,6 +3,13 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { selectUserDataPath } from './user-data-path'
+
+// Preserve existing chats, settings, and credentials across the app rebrand.
+// Selection is non-destructive: no profile data is copied, merged, or deleted.
+const legacyUserData = path.join(app.getPath('appData'), 'AbyssCode')
+const wickedUserData = path.join(app.getPath('appData'), 'Wicked AI')
+app.setPath('userData', selectUserDataPath(legacyUserData, wickedUserData))
 
 export const isDev = !app.isPackaged
 
@@ -22,7 +29,7 @@ export function userPath(...parts: string[]): string {
 }
 
 export function defaultWorkspace(): string {
-  return path.join(app.getPath('documents'), 'AbyssCode')
+  return path.join(app.getPath('documents'), 'Wicked AI')
 }
 
 export function ensureDir(dir: string): string {
@@ -38,10 +45,10 @@ export function writeFileAtomic(file: string, data: string | Buffer): void {
   fs.renameSync(tmp, file)
 }
 
-/** Diagnostics in <userData>/abyss.log, kept under 1 MB. Never log keys or chat content. */
+/** Diagnostics in <userData>/wicked-ai.log, kept under 1 MB. Never log keys or chat content. */
 export function logLine(message: string): void {
   try {
-    const file = userPath('abyss.log')
+    const file = userPath('wicked-ai.log')
     const size = fs.existsSync(file) ? fs.statSync(file).size : 0
     if (size > 1024 * 1024) fs.writeFileSync(file, '')
     fs.appendFileSync(file, `${new Date().toISOString()}  ${message}\n`)

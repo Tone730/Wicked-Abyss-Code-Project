@@ -36,10 +36,20 @@ export interface Settings {
   libraryPath: string | null
   skills: SkillEntry[]
   localTune: LocalTune | null
+  providerMode?: 'deepseek' | 'openai-compatible' | 'anthropic' | 'gemini' | 'xai'
+  compatibleBaseUrl?: string
+  compatibleModel?: string
+  anthropicModel?: string
+  geminiModel?: string
+  xaiModel?: string
+  /** Explicitly enable xAI-hosted web search; may incur provider usage charges. */
+  xaiWebSearch?: boolean
+  /** Explicitly enable xAI-hosted X search; may incur provider usage charges. */
+  xaiXSearch?: boolean
 }
 
 export interface SettingsView extends Settings {
-  /** Whether an AbyssCode API key is stored. The key itself never reaches the interface. */
+  /** Whether the active remote provider has a stored credential. The key itself never reaches the interface. */
   connected: boolean
   /** Last four characters of the stored key, for display. */
   keyHint: string | null
@@ -60,7 +70,7 @@ export interface ModelInfo {
 export interface TextBlock { type: 'text'; text: string }
 export interface ThinkingBlock { type: 'thinking'; thinking: string; signature?: string }
 export interface ImageBlock { type: 'image'; source: { type: 'base64'; media_type: string; data: string } }
-export interface ToolUseBlock { type: 'tool_use'; id: string; name: string; input: Record<string, unknown> }
+export interface ToolUseBlock { type: 'tool_use'; id: string; name: string; input: Record<string, unknown>; providerSignature?: string }
 export interface ToolResultBlock {
   type: 'tool_result'
   tool_use_id: string
@@ -76,6 +86,8 @@ export type UserMessageKind = 'normal' | 'quick' | 'autoprompt' | 'verifier'
 export interface StoredMessage {
   role: 'user' | 'assistant'
   content: ContentBlock[]
+  /** Provider-native assistant output to replay verbatim on follow-up turns (currently xAI Responses). */
+  providerOutputItems?: Record<string, unknown>[]
   /** Interface-only data; stripped before the request is sent. */
   meta?: {
     kind?: UserMessageKind
@@ -98,6 +110,14 @@ export type ChatNotice =
   | { type: 'verifier'; afterIndex: number; name: string; verdict: 'ok' | 'fix' | 'error'; report: string; steps: VerifierStep[] }
   | { type: 'error'; afterIndex: number; message: string }
 
+export interface TaskProgress {
+  status: 'running' | 'completed' | 'paused' | 'failed'
+  startedAt: number
+  updatedAt: number
+  stepsCompleted: number
+  checkpoint: string
+}
+
 export interface Chat {
   id: string
   title: string
@@ -108,6 +128,8 @@ export interface Chat {
   messages: StoredMessage[]
   toolMeta: Record<string, ToolRunMeta>
   notices: ChatNotice[]
+  /** Durable execution checkpoint for the latest agent turn. */
+  taskProgress?: TaskProgress
 }
 
 export interface ChatSummary {
@@ -115,6 +137,8 @@ export interface ChatSummary {
   title: string
   mode: ChatMode
   updatedAt: number
+  /** Latest durable agent checkpoint, available in the history list without opening the chat. */
+  taskProgress?: TaskProgress
 }
 
 // ── Sending ─────────────────────────────────────────────────────────────────
@@ -141,6 +165,7 @@ export type ApprovalDecision = 'allow' | 'allow-chat' | 'deny'
 
 export type AgentEvent =
   | { type: 'busy'; chatId: string; busy: boolean }
+  | { type: 'task-progress'; chatId: string; progress: TaskProgress }
   | { type: 'message'; chatId: string; index: number; message: StoredMessage }
   | { type: 'stream-start'; chatId: string }
   | { type: 'stream-block'; chatId: string; index: number; block: ContentBlock }

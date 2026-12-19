@@ -23,6 +23,7 @@ function ChatRow({ chat, active }: { chat: ChatSummary; active: boolean }) {
   const deleteChat = useApp(s => s.deleteChat)
   const renameChat = useApp(s => s.renameChat)
   const busy = useApp(s => s.live[chat.id]?.busy ?? false)
+  const progress = chat.taskProgress
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(chat.title)
 
@@ -59,7 +60,20 @@ function ChatRow({ chat, active }: { chat: ChatSummary; active: boolean }) {
           className="h-7 min-w-0 flex-1 rounded-md border border-line-strong bg-canvas px-2 text-[13px] text-fg outline-none"
         />
       ) : (
-        <span className="min-w-0 flex-1 truncate">{chat.title || t('history.untitled')}</span>
+        <>
+          <span className="min-w-0 flex-1 truncate" title={progress?.checkpoint}>{chat.title || t('history.untitled')}</span>
+          {!editing && progress && (
+          <span title={progress.checkpoint} className={cx(
+            'shrink-0 rounded px-1.5 py-0.5 text-[9px] font-medium',
+            progress.status === 'running' ? 'bg-accent/10 text-accent-light'
+              : progress.status === 'failed' ? 'bg-red-500/10 text-red-300'
+                : progress.status === 'paused' ? 'bg-amber-500/10 text-amber-300'
+                  : 'bg-hover text-fg-4',
+          )}>
+            {t(`task.status.${progress.status}`)} · {progress.stepsCompleted}
+          </span>
+          )}
+        </>
       )}
       {!editing && (
         <div className="absolute right-1 hidden items-center gap-0.5 rounded-md bg-panel pl-1 group-hover:flex">
