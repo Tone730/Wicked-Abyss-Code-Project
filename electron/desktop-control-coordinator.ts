@@ -18,6 +18,19 @@ export type DesktopRequestResult =
   | { status: 'blocked'; reason: string }
 
 const MAX_PENDING = 100
+const DESKTOP_ACTIONS = new Set<DesktopAction>([
+  'capture-screen', 'move-pointer', 'click', 'type-text',
+  'press-key', 'scroll', 'start-process', 'stop-process',
+])
+
+function validRequestId(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 200 &&
+    value === value.trim() && !/[\\x00-\\x1f\\x7f]/u.test(value)
+}
+
+function validAction(value: unknown): value is DesktopAction {
+  return typeof value === 'string' && DESKTOP_ACTIONS.has(value as DesktopAction)
+}
 
 /**
  * Main-process coordinator for native desktop permissions.
@@ -82,9 +95,10 @@ export class DesktopControlCoordinator {
     approved: boolean,
     now = Date.now(),
   ): Promise<boolean> {
+    if (!validRequestId(requestId)) return false
     const pending = this.pending.get(requestId)
     if (!pending) return false
-    if (pending.action !== action) {
+    if (!validAction(action) || pending.action !== action) {
       this.pending.delete(requestId)
       await this.audit(requestId, pending.action, 'blocked', Number.isFinite(now) ? now : Date.now())
       return false
@@ -107,6 +121,7 @@ export class DesktopControlCoordinator {
 
   /** Consumes the grant exactly once. A failed audit write blocks execution. */
   async consumeApproval(requestId: string, action: DesktopAction, now = Date.now()): Promise<boolean> {
+    if (!validRequestId(requestId) || !validAction(action) || !Number.isFinite(now)) return false
     const consumed = this.ledger.consume(requestId, action, now)
     if (!consumed || this.emergencyStopped || this.inFlight.has(requestId)) {
       await this.audit(requestId, action, 'blocked', Number.isFinite(now) ? now : Date.now()).catch(() => undefined)
@@ -117,6 +132,7 @@ export class DesktopControlCoordinator {
   }
 
   async recordResult(requestId: string, action: DesktopAction, succeeded: boolean, now = Date.now()): Promise<boolean> {
+    if (!validRequestId(requestId) || !validAction(action) || typeof succeeded !== 'boolean' || !Number.isFinite(now)) return false
     if (this.inFlight.get(requestId) !== action) return false
     this.inFlight.delete(requestId)
     await this.audit(requestId, action, succeeded ? 'completed' : 'failed', now)
@@ -124,6 +140,7 @@ export class DesktopControlCoordinator {
   }
 
   async cancel(requestId: string, now = Date.now()): Promise<boolean> {
+    if (!validRequestId(requestId) || !Number.isFinite(now)) return false
     const pending = this.pending.get(requestId)
     const inFlightAction = this.inFlight.get(requestId)
     const action = pending?.action ?? inFlightAction
@@ -135,6 +152,7 @@ export class DesktopControlCoordinator {
 
   /** Blocks future grants and invalidates every queued or not-yet-consumed grant. */
   async emergencyStop(now = Date.now()): Promise<void> {
+    if (!Number.isFinite(now)) throw new TypeError('A valid emergency-stop timestamp is required.')
     this.emergencyStopped = true
     const affected = [
       ...this.pending.values(),
