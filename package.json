@@ -87,7 +87,8 @@
     "test:file-intelligence": "node --experimental-strip-types --test shared/file-intelligence.test.mjs",
     "test:archive-inspection": "node --experimental-strip-types --test shared/archive-inspection.test.mjs",
     "test:office-preview": "node --experimental-strip-types --test shared/office-preview.test.mjs",
-    "test:desktop-control-audit": "node --experimental-strip-types --test electron/desktop-control-audit.test.mjs"
+    "test:desktop-control-audit": "node --experimental-strip-types --test electron/desktop-control-audit.test.mjs",
+    "test:desktop-control-coordinator": "node --experimental-strip-types --test electron/desktop-control-coordinator.test.mjs"
   },
   "dependencies": {
     "eventsource-parser": "4.1.2",
