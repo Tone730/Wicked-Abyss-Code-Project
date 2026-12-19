@@ -21,10 +21,10 @@ function decodeXml(value: string): string {
 function xmlText(xml: string): string {
   if (xml.length > MAX_XML_PART) throw new Error('Office XML part exceeds the 4 MiB parsing limit.')
   if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error('XML document types and entities are not accepted.')
-  return decodeXml(xml.replace(/<\\/?(?:w|a):tab\\b[^>]*\\/>/g, '\\t')
-    .replace(/<\\/?(?:w|a):(?:br|cr)\\b[^>]*\\/>/g, '\\n')
+  return decodeXml(xml.replace(/<\/?(?:w|a):tab\b[^>]*\/>/g, '\t')
+    .replace(/<\/?(?:w|a):(?:br|cr)\b[^>]*\/>/g, '\n')
     .replace(/<[^>]+>/g, ''))
-    .replace(/[\\t ]+/g, ' ').replace(/\\n[ \\t]+/g, '\\n').trim()
+    .replace(/[\t ]+/g, ' ').replace(/\n[ \t]+/g, '\n').trim()
 }
 
 function getPart(data: Buffer, name: string): string {
@@ -44,61 +44,61 @@ function appendBounded(chunks: string[], value: string): boolean {
 function extractDocx(data: Buffer): OfficePreview {
   const xml = getPart(data, 'word/document.xml')
   const chunks: string[] = []
-  const paragraphs = xml.match(/<w:p(?:\\s|>)[\\s\\S]*?<\\/w:p>/g) ?? []
+  const paragraphs = xml.match(/<w:p(?:\s|>)[\s\S]*?<\/w:p>/g) ?? []
   for (const paragraph of paragraphs) {
     const text = xmlText(paragraph)
-    if (text && !appendBounded(chunks, text)) return { format: 'docx', text: chunks.join('\\n'), parts: 1, truncated: true }
+    if (text && !appendBounded(chunks, text)) return { format: 'docx', text: chunks.join('\n'), parts: 1, truncated: true }
   }
-  return { format: 'docx', text: chunks.join('\\n'), parts: 1, truncated: false }
+  return { format: 'docx', text: chunks.join('\n'), parts: 1, truncated: false }
 }
 
 function extractPptx(data: Buffer): OfficePreview {
-  const names = [...data.toString('latin1').matchAll(/ppt\\/slides\\/slide(\\d+)\\.xml/g)].map(match => match[0])
-  const unique = [...new Set(names)].sort((a, b) => Number(a.match(/slide(\\d+)/)?.[1]) - Number(b.match(/slide(\\d+)/)?.[1]))
+  const names = [...data.toString('latin1').matchAll(/ppt\/slides\/slide(\d+)\.xml/g)].map(match => match[0])
+  const unique = [...new Set(names)].sort((a, b) => Number(a.match(/slide(\d+)/)?.[1]) - Number(b.match(/slide(\d+)/)?.[1]))
   if (!unique.length) throw new Error('No PowerPoint slide XML parts were found.')
   if (unique.length > MAX_PARTS) throw new Error('Presentation exceeds the 80-slide preview limit.')
   const chunks: string[] = []
   for (const name of unique) {
     const xml = getPart(data, name)
     const text = xmlText(xml)
-    if (text && !appendBounded(chunks, text)) return { format: 'pptx', text: chunks.join('\\n\\n'), parts: unique.length, truncated: true }
+    if (text && !appendBounded(chunks, text)) return { format: 'pptx', text: chunks.join('\n\n'), parts: unique.length, truncated: true }
   }
-  return { format: 'pptx', text: chunks.join('\\n\\n'), parts: unique.length, truncated: false }
+  return { format: 'pptx', text: chunks.join('\n\n'), parts: unique.length, truncated: false }
 }
 
 function extractXlsx(data: Buffer): OfficePreview {
-  const names = [...data.toString('latin1').matchAll(/xl\\/worksheets\\/sheet\\d+\\.xml/g)].map(match => match[0])
-  const unique = [...new Set(names)].sort((a, b) => Number(a.match(/sheet(\\d+)/)?.[1]) - Number(b.match(/sheet(\\d+)/)?.[1]))
+  const names = [...data.toString('latin1').matchAll(/xl\/worksheets\/sheet\d+\.xml/g)].map(match => match[0])
+  const unique = [...new Set(names)].sort((a, b) => Number(a.match(/sheet(\d+)/)?.[1]) - Number(b.match(/sheet(\d+)/)?.[1]))
   if (!unique.length) throw new Error('No spreadsheet worksheet XML parts were found.')
   if (unique.length > MAX_PARTS) throw new Error('Workbook exceeds the 80-sheet preview limit.')
   let shared: string[] = []
   try {
     const xml = getPart(data, 'xl/sharedStrings.xml')
-    shared = [...xml.matchAll(/<si(?:\\s|>)[\\s\\S]*?<\\/si>/g)].map(match => xmlText(match[0]))
+    shared = [...xml.matchAll(/<si(?:\s|>)[\s\S]*?<\/si>/g)].map(match => xmlText(match[0]))
   } catch { /* shared strings are optional */ }
   const chunks: string[] = []
   for (const name of unique) {
     const xml = getPart(data, name)
-    const rows = [...xml.matchAll(/<row(?:\\s|>)[\\s\\S]*?<\\/row>/g)]
+    const rows = [...xml.matchAll(/<row(?:\s|>)[\s\S]*?<\/row>/g)]
     const rendered: string[] = []
     for (const row of rows) {
-      const cells = [...row[0].matchAll(/<c\\b([^>]*)>([\\s\\S]*?)<\\/c>/g)]
+      const cells = [...row[0].matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/g)]
       const values = cells.map(cell => {
-        const type = /\\bt="([^"]+)"/.exec(cell[1])?.[1]
-        const formula = /<f(?:\\s[^>]*)?>([\\s\\S]*?)<\\/f>/.exec(cell[2])?.[1]
-        const raw = /<v(?:\\s[^>]*)?>([\\s\\S]*?)<\\/v>/.exec(cell[2])?.[1] ?? ''
+        const type = /\bt="([^"]+)"/.exec(cell[1])?.[1]
+        const formula = /<f(?:\s[^>]*)?>([\s\S]*?)<\/f>/.exec(cell[2])?.[1]
+        const raw = /<v(?:\s[^>]*)?>([\s\S]*?)<\/v>/.exec(cell[2])?.[1] ?? ''
         const value = type === 's' ? (shared[Number(raw)] ?? raw) : type === 'inlineStr' ? xmlText(cell[2]) : decodeXml(raw)
-        const ref = /\\br="([^"]+)"/.exec(cell[1])?.[1] ?? ''
+        const ref = /\br="([^"]+)"/.exec(cell[1])?.[1] ?? ''
         return ref + '=' + (formula ? '=' + decodeXml(formula) + (value ? ' [cached: ' + value + ']' : '') : value)
       }).filter(value => !value.endsWith('='))
       if (values.length) rendered.push(values.join(' | '))
       if (rendered.length >= 2000) break
     }
-    if (!appendBounded(chunks, 'Sheet ' + name.split('/').pop() + '\\n' + rendered.join('\\n'))) {
-      return { format: 'xlsx', text: chunks.join('\\n\\n'), parts: unique.length, truncated: true }
+    if (!appendBounded(chunks, 'Sheet ' + name.split('/').pop() + '\n' + rendered.join('\n'))) {
+      return { format: 'xlsx', text: chunks.join('\n\n'), parts: unique.length, truncated: true }
     }
   }
-  return { format: 'xlsx', text: chunks.join('\\n\\n'), parts: unique.length, truncated: false }
+  return { format: 'xlsx', text: chunks.join('\n\n'), parts: unique.length, truncated: false }
 }
 
 /** Extracts text from Office Open XML in memory; macros, formulas, and embedded objects are never executed. */
