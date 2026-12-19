@@ -27,7 +27,7 @@ const queues = new Map<string, Promise<void>>()
 function validateRecord(value: unknown): DesktopAuditRecord | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const item = value as Record<string, unknown>
-  if (!Number.isFinite(item.timestamp) || typeof item.requestId !== 'string' ||
+  if (typeof item.timestamp !== 'number' || !Number.isFinite(item.timestamp) || typeof item.requestId !== 'string' ||
       !item.requestId.trim() || item.requestId.length > MAX_REQUEST_ID ||
       !actions.has(item.action as DesktopAction) ||
       !outcomes.has(item.outcome as DesktopAuditOutcome)) return null
