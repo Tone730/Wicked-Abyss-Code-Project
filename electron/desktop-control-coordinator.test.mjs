@@ -68,10 +68,8 @@ test('approved ticket is consumed before execution and cannot be replayed', asyn
 test('generic chat grant strings cannot be used as an approval decision', async () => {
   const { coordinator } = await setup()
   await coordinator.request('click-3', 'click', enabled, 1_000)
-  await assert.rejects(
-    coordinator.decide('click-3', 'click', 'allow-chat', 1_100),
-    /approved/
-  )
+  assert.equal(await coordinator.decide('click-3', 'click', 'allow-chat', 1_100), false)
+  assert.equal(await coordinator.consumeApproval('click-3', 'click', 1_200), false)
 })
 
 test('expired pending approval cannot create a ticket', async () => {
