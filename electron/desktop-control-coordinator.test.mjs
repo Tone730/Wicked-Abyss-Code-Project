@@ -119,6 +119,17 @@ test('cancellation revokes pending and approved tickets', async () => {
   assert.equal(await coordinator.consumeApproval('click-6', 'click', 2_300), false)
 })
 
+test('cancellation does not erase tracking for an action already in flight', async () => {
+  const { coordinator, auditPath } = await setup()
+  await coordinator.request('running-1', 'click', enabled, 1_000)
+  assert.equal(await coordinator.decide('running-1', 'click', true, 1_100), true)
+  assert.equal(await coordinator.consumeApproval('running-1', 'click', 1_200), true)
+  assert.equal(await coordinator.cancel('running-1', 1_250), false)
+  assert.equal(await coordinator.recordResult('running-1', 'click', true, 1_300), true)
+  const outcomes = (await readDesktopAuditRecords(auditPath)).map(item => item.outcome)
+  assert.deepEqual(outcomes, ['approved', 'completed'])
+})
+
 test('emergency stop revokes queued grants, blocks new requests, and retains active execution tracking', async () => {
   const { coordinator, auditPath } = await setup()
   await coordinator.request('click-7', 'click', enabled, 1_000)
