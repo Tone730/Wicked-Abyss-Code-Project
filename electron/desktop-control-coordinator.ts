@@ -149,12 +149,16 @@ export class DesktopControlCoordinator {
   async cancel(requestId: string, now = Date.now()): Promise<boolean> {
     if (!validRequestId(requestId) || !Number.isFinite(now)) return false
     const pending = this.pending.get(requestId)
-    const inFlightAction = this.inFlight.get(requestId)
-    const action = pending?.action ?? inFlightAction
-    const removed = this.pending.delete(requestId) || this.inFlight.delete(requestId) || this.ledger.revoke(requestId)
-    this.ledger.revoke(requestId)
-    if (removed && action) await this.audit(requestId, action, 'blocked', now)
-    return removed
+    const action = pending?.action
+    const removedPending = this.pending.delete(requestId)
+    const revokedTicket = this.ledger.revoke(requestId)
+    // This coordinator has no native cancellation handle. Once execution has
+    // started, keep the in-flight record until the adapter reports its result;
+    // claiming cancellation here would hide an operation that may still run.
+    if ((removedPending || revokedTicket) && action) {
+      await this.audit(requestId, action, 'blocked', now)
+    }
+    return removedPending || revokedTicket
   }
 
   /** Blocks future grants and invalidates every queued or not-yet-consumed grant. */
