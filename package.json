@@ -48,6 +48,7 @@
     "test:re-reconstruction": "node --experimental-strip-types --experimental-loader ./scripts/ts-extension-loader.mjs --test electron/re-reconstruction.test.mjs",
     "test:reviewer-paths": "node --experimental-strip-types --experimental-loader ./scripts/ts-extension-loader.mjs --test electron/reviewer-paths.test.mjs",
     "test:approval-scope": "node --experimental-strip-types --test electron/approval-scope.test.mjs",
+    "test:desktop-control-policy": "node --experimental-strip-types --test electron/desktop-control-policy.test.mjs",
     "test:tool-path-scope": "node --experimental-strip-types --test electron/tool-path-scope.test.mjs",
     "test:tool-symlink-scan": "node --test electron/tool-symlink-scan.test.mjs",
     "test:contained-scan-file": "node --experimental-strip-types --test electron/contained-scan-file.test.mjs",
