@@ -1,0 +1,112 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { DesktopControlCoordinator } from './desktop-control-coordinator.ts'
+import { readDesktopAuditRecords } from './desktop-control-audit.ts'
+
+async function setup() {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'wicked-desktop-coordinator-'))
+  return {
+    auditPath: path.join(directory, 'audit.jsonl'),
+    coordinator: new DesktopControlCoordinator(path.join(directory, 'audit.jsonl'), 5_000),
+  }
+}
+
+const enabled = { enabled: true, sessionApproved: true }
+
+test('requests require a fresh action-specific decision', async () => {
+  const { coordinator } = await setup()
+  const result = await coordinator.request('capture-1', 'capture-screen', enabled, 10_000)
+  assert.equal(result.status, 'approval-required')
+  if (result.status === 'approval-required') {
+    assert.equal(result.action, 'capture-screen')
+    assert.match(result.reason, /private information/)
+  }
+})
+
+test('disabled desktop control is blocked and audited', async () => {
+  const { coordinator, auditPath } = await setup()
+  const result = await coordinator.request('click-1', 'click', { enabled: false, sessionApproved: false })
+  assert.equal(result.status, 'blocked')
+  assert.equal((await readDesktopAuditRecords(auditPath))[0]?.outcome, 'blocked')
+})
+
+test('a session grant never bypasses per-action approval', async () => {
+  const { coordinator } = await setup()
+  const result = await coordinator.request('key-1', 'press-key', enabled)
+  assert.equal(result.status, 'approval-required')
+})
+
+test('approval is bound to the exact action and is one-use', async () => {
+  const { coordinator } = await setup()
+  await coordinator.request('click-1', 'click', enabled, 1_000)
+  assert.equal(await coordinator.decide('click-1', 'type-text', true, 1_100), false)
+  assert.equal(await coordinator.decide('click-1', 'click', true, 1_100), false)
+})
+
+test('denial does not mint an execution grant', async () => {
+  const { coordinator } = await setup()
+  await coordinator.request('click-2', 'click', enabled, 1_000)
+  assert.equal(await coordinator.decide('click-2', 'click', false, 1_100), false)
+  assert.equal(await coordinator.consumeApproval('click-2', 'click', 1_200), false)
+})
+
+test('approved ticket is consumed before execution and cannot be replayed', async () => {
+  const { coordinator, auditPath } = await setup()
+  await coordinator.request('type-1', 'type-text', enabled, 1_000)
+  assert.equal(await coordinator.decide('type-1', 'type-text', true, 1_100), true)
+  assert.equal(await coordinator.consumeApproval('type-1', 'type-text', 1_200), true)
+  assert.equal(await coordinator.consumeApproval('type-1', 'type-text', 1_201), false)
+  assert.equal(await coordinator.recordResult('type-1', 'type-text', true, 1_300), true)
+  assert.equal(await coordinator.recordResult('type-1', 'type-text', true, 1_301), false)
+  const outcomes = (await readDesktopAuditRecords(auditPath)).map(item => item.outcome)
+  assert.deepEqual(outcomes, ['approved', 'blocked', 'completed'])
+})
+
+test('generic chat grant strings cannot be used as an approval decision', async () => {
+  const { coordinator } = await setup()
+  await coordinator.request('click-3', 'click', enabled, 1_000)
+  await assert.rejects(
+    coordinator.decide('click-3', 'click', 'allow-chat', 1_100),
+    /approved/
+  )
+})
+
+test('expired pending approval cannot create a ticket', async () => {
+  const { coordinator } = await setup()
+  await coordinator.request('click-4', 'click', enabled, 1_000)
+  assert.equal(await coordinator.decide('click-4', 'click', true, 6_001), false)
+  assert.equal(await coordinator.consumeApproval('click-4', 'click', 6_002), false)
+})
+
+test('cancellation revokes pending and approved tickets', async () => {
+  const { coordinator } = await setup()
+  await coordinator.request('click-5', 'click', enabled, 1_000)
+  assert.equal(await coordinator.cancel('click-5', 1_100), true)
+  assert.equal(await coordinator.decide('click-5', 'click', true, 1_200), false)
+  await coordinator.request('click-6', 'click', enabled, 2_000)
+  assert.equal(await coordinator.decide('click-6', 'click', true, 2_100), true)
+  assert.equal(await coordinator.cancel('click-6', 2_200), true)
+  assert.equal(await coordinator.consumeApproval('click-6', 'click', 2_300), false)
+})
+
+test('emergency stop revokes pending and approved tickets and blocks new requests', async () => {
+  const { coordinator } = await setup()
+  await coordinator.request('click-7', 'click', enabled, 1_000)
+  await coordinator.request('key-7', 'press-key', enabled, 1_000)
+  assert.equal(await coordinator.decide('key-7', 'press-key', true, 1_100), true)
+  await coordinator.emergencyStop(1_200)
+  assert.equal(coordinator.isEmergencyStopped(), true)
+  assert.equal(await coordinator.consumeApproval('key-7', 'press-key', 1_300), false)
+  assert.equal((await coordinator.request('click-8', 'click', enabled, 1_400)).status, 'blocked')
+})
+
+test('process termination is surfaced only as a containment action', async () => {
+  const { coordinator } = await setup()
+  assert.deepEqual(
+    await coordinator.request('stop-1', 'stop-process', { enabled: false, sessionApproved: false }),
+    { status: 'containment-action', action: 'stop-process' }
+  )
+})
