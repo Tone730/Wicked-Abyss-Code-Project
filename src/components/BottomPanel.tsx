@@ -24,6 +24,7 @@ import { CreatorPanel } from './CreatorPanel'
 import { SystemPanel } from './SystemPanel'
 import { LifePanel } from './LifePanel'
 import { DxPanel } from './DxPanel'
+import { LearnPanel } from './LearnPanel'
 import { Button, ConfirmButton, Spinner, cx } from './ui'
 
 /** Bottom panel: terminal, git, and agent-change review (checkpoints). */
@@ -54,6 +55,7 @@ export function BottomPanel() {
     { id: 'system', label: t('panel.system') },
     { id: 'life', label: t('panel.life') },
     { id: 'dx', label: t('panel.dx') },
+    { id: 'learn', label: t('panel.learn') },
   ]
   return (
     <section className="flex h-[320px] shrink-0 flex-col overflow-hidden rounded-2xl bg-primary">
@@ -104,6 +106,7 @@ export function BottomPanel() {
         {tab === 'system' && <SystemPanel />}
         {tab === 'life' && <LifePanel />}
         {tab === 'dx' && <DxPanel />}
+        {tab === 'learn' && <LearnPanel />}
       </div>
     </section>
   )

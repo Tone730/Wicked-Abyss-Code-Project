@@ -113,6 +113,10 @@ export interface Settings {
   secKnowledgeEnabled: boolean
   updateChannel: string
   telemetryEnabled: boolean
+  learningEnabled: boolean
+  learningApprovalRequired: boolean
+  wicked730LearningEnabled: boolean
+  wicked730DataDir: string
 }
 
 export interface GitFileEntry {
