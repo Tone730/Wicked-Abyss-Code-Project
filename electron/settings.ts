@@ -36,6 +36,7 @@ const DEFAULTS: Settings = {
   embeddingModel: 'nomic-embed-text',
   ollamaUrl: 'http://localhost:11434',
   devServerEnabled: false,
+  dbWritesEnabled: false,
 }
 
 const THEMES: ThemeId[] = ['abyss', 'crimson', 'emerald', 'ocean', 'amber', 'mono']
@@ -89,6 +90,7 @@ function sanitize(raw: Partial<Settings>): Settings {
     s.ollamaUrl = raw.ollamaUrl.trim().replace(/\/+$/, '')
   }
   if (typeof raw.devServerEnabled === 'boolean') s.devServerEnabled = raw.devServerEnabled
+  if (typeof raw.dbWritesEnabled === 'boolean') s.dbWritesEnabled = raw.dbWritesEnabled
   return s
 }
 

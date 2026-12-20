@@ -25,6 +25,7 @@ import { CONNECT_TOOLS } from './connect'
 import { IMAGE_TOOLS } from './imagegen'
 import { CODEBASE_TOOLS } from './codebase'
 import { DEV_TOOLS } from './devserver'
+import { DATA_TOOLS } from './data'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -658,6 +659,7 @@ export const TOOLS: Tool[] = [
   ...IMAGE_TOOLS,
   ...CODEBASE_TOOLS,
   ...DEV_TOOLS,
+  ...DATA_TOOLS,
 ]
 
 export function findTool(name: string): Tool | undefined {

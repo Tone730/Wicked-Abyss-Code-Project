@@ -37,6 +37,11 @@ import { isInside, stopAllBackground } from './tools'
 import { resetStats, usageData } from './store'
 import { codebaseContext, codebaseStatus, indexCodebase, searchCodebase } from './codebase'
 import { detectDevScripts, devServerState, openDevPreview, previewContext, setDevServerHandler, startDevServer, stopDevServer } from './devserver'
+import {
+  addDbConnection, apiClientState, dbQuery, dbSchema, listDbConnections, listEnvFiles,
+  readEnv, removeDbConnection, revealEnv, runApiRequest, saveApiClient, setDbWriteEnabled, setEnv,
+} from './data'
+import type { ApiClientState, ApiRequestDef, DbKind } from '../shared/types'
 import { checkForUpdate, installUpdate } from './update'
 
 // Automated tests of the unpackaged app: isolated profile, and a window that
@@ -202,7 +207,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -479,6 +484,43 @@ function registerIpc(): void {
     return result
   })
   handle('dev:context', (clear?: boolean) => previewContext(Boolean(clear)))
+
+  // data tools: databases, API client, .env manager
+  const wrap = async <T>(fn: () => Promise<T> | T) => {
+    try {
+      return { ok: true as const, value: await fn() }
+    } catch (error) {
+      return { ok: false as const, error: error instanceof Error ? error.message : String(error) }
+    }
+  }
+  handle('data:db-list', () => listDbConnections())
+  handle('data:db-add', async (name: string, kind: DbKind, target: string) => {
+    const result = await wrap(() => addDbConnection(String(name ?? ''), kind, String(target ?? '')))
+    return result.ok ? { ok: true, list: result.value } : result
+  })
+  handle('data:db-remove', (id: string) => removeDbConnection(String(id)))
+  handle('data:db-set-write', (id: string, enabled: boolean) => setDbWriteEnabled(String(id), Boolean(enabled)))
+  handle('data:db-schema', async (dir: string, id: string) => {
+    const result = await wrap(() => dbSchema(String(id), wsOf(dir)))
+    return result.ok ? { ok: true, tables: result.value } : result
+  })
+  handle('data:db-query', async (dir: string, id: string, query: string) => {
+    const result = await wrap(() => dbQuery(String(id), wsOf(dir), String(query ?? '')))
+    return result.ok ? { ok: true, result: result.value } : result
+  })
+  handle('data:api-state', () => apiClientState())
+  handle('data:api-save', (state: ApiClientState) => saveApiClient(state))
+  handle('data:api-run', async (request: ApiRequestDef) => {
+    const result = await wrap(() => runApiRequest(request))
+    return result.ok ? { ok: true, response: result.value } : result
+  })
+  handle('data:env-files', (dir?: string) => listEnvFiles(wsOf(dir)))
+  handle('data:env-read', (dir: string, name: string) => readEnv(wsOf(dir), String(name)))
+  handle('data:env-reveal', (dir: string, name: string, key: string) => revealEnv(wsOf(dir), String(name), String(key)))
+  handle('data:env-set', async (dir: string, name: string, key: string, value: string | null) => {
+    const result = await wrap(() => setEnv(wsOf(dir), String(name), String(key), value === null ? null : String(value)))
+    return result.ok ? { ok: true, entries: result.value } : result
+  })
 
   // misc
   handle('prompt:quick', () => quickPrompt().text)
