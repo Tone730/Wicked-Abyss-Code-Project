@@ -291,3 +291,25 @@ img {
 .hljs-deletion { color: #ff7b8a; }
 .hljs-emphasis { font-style: italic; }
 .hljs-strong { font-weight: 600; }
+
+/* ── Accent themes (Settings -> Logos) ── */
+:root[data-theme="crimson"] {
+  --accent: #e63b52; --accent-hover: #f2546a; --accent-light: #ff9aa8;
+  --accent-soft: rgba(230, 59, 82, 0.14); --accent-ring: rgba(230, 59, 82, 0.45);
+}
+:root[data-theme="emerald"] {
+  --accent: #0fa968; --accent-hover: #14c07a; --accent-light: #6fe3b4;
+  --accent-soft: rgba(15, 169, 104, 0.14); --accent-ring: rgba(15, 169, 104, 0.45);
+}
+:root[data-theme="ocean"] {
+  --accent: #1f7ae0; --accent-hover: #3a8ef0; --accent-light: #8fc2ff;
+  --accent-soft: rgba(31, 122, 224, 0.14); --accent-ring: rgba(31, 122, 224, 0.45);
+}
+:root[data-theme="amber"] {
+  --accent: #d98a06; --accent-hover: #f09c0a; --accent-light: #ffc46b;
+  --accent-soft: rgba(217, 138, 6, 0.14); --accent-ring: rgba(217, 138, 6, 0.45);
+}
+:root[data-theme="mono"] {
+  --accent: #8a8a96; --accent-hover: #a5a5b1; --accent-light: #d6d6de;
+  --accent-soft: rgba(255, 255, 255, 0.10); --accent-ring: rgba(255, 255, 255, 0.35);
+}

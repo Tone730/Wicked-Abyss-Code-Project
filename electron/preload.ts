@@ -13,6 +13,7 @@ import type {
   SendInput,
   Settings,
   SettingsView,
+  UsageData,
 } from '../shared/types'
 
 const invoke = <T>(channel: string, ...args: unknown[]) => ipcRenderer.invoke(channel, ...args) as Promise<T>
@@ -49,6 +50,17 @@ const api = {
   workspace: {
     pick: () => invoke<SettingsView>('workspace:pick'),
     open: (dir?: string) => invoke<string>('workspace:open', dir),
+    files: (dir?: string) => invoke<string[]>('workspace:files', dir),
+    readFile: (dir: string, rel: string) =>
+      invoke<{ ok: boolean; name?: string; data?: string; size?: number; error?: string }>('workspace:read-file', dir, rel),
+  },
+  voice: {
+    transcribe: (base64: string, mimeType: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('voice:transcribe', base64, mimeType),
+  },
+  usage: {
+    get: () => invoke<UsageData>('usage:get'),
+    reset: () => invoke<UsageData>('usage:reset'),
   },
   library: {
     info: () => invoke<{ path: string }>('library:info'),

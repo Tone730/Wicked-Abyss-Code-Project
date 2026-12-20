@@ -15,8 +15,9 @@ import type {
 } from '@shared/types'
 import { DEFAULT_LANGUAGE, translate } from './i18n'
 import { parsePartialObject } from './partialJson'
+import { speak } from './voice'
 
-export type SettingsTab = 'connection' | 'language' | 'plugins' | 'skills' | 'system' | 'logos' | 'credits'
+export type SettingsTab = 'connection' | 'language' | 'plugins' | 'skills' | 'system' | 'logos' | 'usage' | 'credits'
 
 export interface Approval {
   requestId: string
@@ -61,6 +62,7 @@ interface AppState {
   browserWidth: number
   settingsOpen: boolean
   settingsTab: SettingsTab
+  paletteOpen: boolean
   toasts: Toast[]
   composerSeed: { text: string; nonce: number } | null
 
@@ -83,6 +85,7 @@ interface AppState {
   handleEvent(event: AgentEvent): void
   openSettings(tab?: SettingsTab): void
   closeSettings(): void
+  setPalette(open: boolean): void
   toggleHistory(): void
   toggleBrowser(): void
   closeBrowser(): void
@@ -122,6 +125,7 @@ export const useApp = create<AppState>((set, get) => {
     browserWidth: Number(localStorage.getItem('abyss.browserWidth')) || 460,
     settingsOpen: false,
     settingsTab: 'connection',
+    paletteOpen: false,
     toasts: [],
     composerSeed: null,
 
@@ -246,7 +250,19 @@ export const useApp = create<AppState>((set, get) => {
       switch (event.type) {
         case 'busy':
           patchLive(id, () => (event.busy ? { busy: true } : { busy: false, draft: null, approvals: [], verifier: null, running: {} }))
-          if (!event.busy) void window.abyss.chats.list().then(chats => set({ chats }))
+          if (!event.busy) {
+            void window.abyss.chats.list().then(chats => set({ chats }))
+            // Read the finished answer aloud when TTS is on and this chat is open.
+            const state = get()
+            if (state.settings?.ttsEnabled && state.chat?.id === id) {
+              const last = [...(state.chat?.messages ?? [])].reverse().find(m => m.role === 'assistant')
+              const text = (last?.content ?? [])
+                .filter((b): b is Extract<ContentBlock, { type: 'text' }> => b.type === 'text')
+                .map(b => b.text)
+                .join('\n')
+              if (text.trim()) speak(text, state.settings.language)
+            }
+          }
           break
         case 'message':
           patchChat(id, chat => {
@@ -320,6 +336,10 @@ export const useApp = create<AppState>((set, get) => {
 
     closeSettings() {
       set({ settingsOpen: false })
+    },
+
+    setPalette(open) {
+      set({ paletteOpen: open })
     },
 
     toggleHistory() {

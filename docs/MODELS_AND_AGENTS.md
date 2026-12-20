@@ -135,3 +135,15 @@ token_saver (estimate, outline-only summarize_file, dir_map with token sizes,
 dedupe). Presets: obsidian (uvx mcp-obsidian), basic-memory. Prompt caching
 is provider-side (Anthropic/OpenAI cache repeated prefixes automatically);
 keep system prompt stable and put changing content last.
+
+Context, voice, palette (PR B): typing `@` in the composer lists workspace
+files and attaches the picked one; a project rules file (AGENTS.md,
+.abyssrules, or .abyss/rules.md — first found, capped at 12k chars) is
+auto-loaded into the system prompt. Mic dictation tries the Web Speech API,
+then records and transcribes via an OpenAI-compatible Whisper endpoint
+(Settings → Connection; local Whisper servers work keyless). Read-aloud
+(speechSynthesis) is a toggle, off by default. Ctrl+K command palette
+(commands, models, settings, themes); shortcuts Ctrl+N/H/B/,; six accent
+themes (Settings → Logos). Settings → Usage shows tokens, estimated cost
+(rough public list prices; local/keyless = $0) and a per-model breakdown
+from stats.json.

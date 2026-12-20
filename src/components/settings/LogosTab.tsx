@@ -2,15 +2,39 @@ import type { LogoId } from '@shared/types'
 import { useT } from '../../i18n'
 import { LOGOS } from '../../logos'
 import { useApp } from '../../store'
+import { THEMES } from '../CommandPalette'
 import { CheckCircle } from '../icons'
 import { Badge, cx } from '../ui'
 
 export function LogosTab() {
   const t = useT()
   const current = useApp(s => s.settings?.logo ?? 1)
+  const theme = useApp(s => s.settings?.theme ?? 'abyss')
   const update = useApp(s => s.updateSettings)
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="flex flex-col gap-5">
+      <div>
+        <p className="m-0 text-[13.5px] font-medium text-fg">{t('logos.theme')}</p>
+        <p className="m-0 mt-0.5 text-[12.5px] text-fg-3">{t('logos.theme_desc')}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {THEMES.map(entry => (
+            <button
+              key={entry.id}
+              type="button"
+              onClick={() => void update({ theme: entry.id })}
+              className={cx(
+                'flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-[13px] transition-colors',
+                theme === entry.id ? 'border-accent bg-accent-soft text-fg' : 'border-line bg-canvas text-fg-2 hover:border-line-strong',
+              )}
+            >
+              <span className="h-3.5 w-3.5 rounded-full" style={{ background: entry.swatch }} />
+              {entry.label}
+              {theme === entry.id && <CheckCircle size={15} className="text-accent-light" />}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
       {([1, 2, 3, 4] as LogoId[]).map(id => {
         const selected = id === current
         return (
@@ -34,6 +58,7 @@ export function LogosTab() {
           </button>
         )
       })}
+      </div>
     </div>
   )
 }

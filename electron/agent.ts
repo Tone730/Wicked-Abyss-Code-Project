@@ -510,7 +510,7 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
         }
         throw error
       }
-      recordChat(Date.now() - startedAt, result.usage.input, result.usage.output)
+      recordChat(Date.now() - startedAt, result.usage.input, result.usage.output, getSettings().model)
       // El modelo local a veces se queda repitiendo el mismo bloque. Se corta,
       // salvo que el usuario haya pedido repetir algo a propósito.
       if (!askedToRepeat(input.text)) {

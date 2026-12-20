@@ -1,6 +1,6 @@
 import { safeStorage } from 'electron'
 import fs from 'node:fs'
-import type { AccessMode, Effort, Language, LocalTune, LogoId, Settings, SettingsView, SkillEntry } from '../shared/types'
+import type { AccessMode, Effort, Language, LocalTune, LogoId, Settings, SettingsView, SkillEntry, ThemeId } from '../shared/types'
 import { isLocal, localModels } from './local'
 import { parseModelId, providerById } from './providers'
 import { defaultWorkspace, userPath, writeFileAtomic } from './paths'
@@ -27,8 +27,13 @@ const DEFAULTS: Settings = {
   imageGenEnabled: true,
   a1111Url: 'http://127.0.0.1:7860',
   comfyUrl: 'http://127.0.0.1:8188',
+  theme: 'abyss',
+  ttsEnabled: false,
+  whisperUrl: 'https://api.openai.com/v1',
+  whisperModel: 'whisper-1',
 }
 
+const THEMES: ThemeId[] = ['abyss', 'crimson', 'emerald', 'ocean', 'amber', 'mono']
 const LANGUAGES: Language[] = ['es', 'en']
 const EFFORTS: Effort[] = ['off', 'low', 'high', 'max']
 const ACCESS: AccessMode[] = ['ask', 'auto-edit', 'full']
@@ -66,6 +71,12 @@ function sanitize(raw: Partial<Settings>): Settings {
   if (typeof raw.comfyUrl === 'string' && /^https?:\/\/[^\s]+$/.test(raw.comfyUrl.trim())) {
     s.comfyUrl = raw.comfyUrl.trim().replace(/\/+$/, '')
   }
+  if (THEMES.includes(raw.theme as ThemeId)) s.theme = raw.theme as ThemeId
+  if (typeof raw.ttsEnabled === 'boolean') s.ttsEnabled = raw.ttsEnabled
+  if (typeof raw.whisperUrl === 'string' && /^https?:\/\/[^\s]+$/.test(raw.whisperUrl.trim())) {
+    s.whisperUrl = raw.whisperUrl.trim().replace(/\/+$/, '')
+  }
+  if (typeof raw.whisperModel === 'string' && raw.whisperModel.trim()) s.whisperModel = raw.whisperModel.trim().slice(0, 80)
   return s
 }
 

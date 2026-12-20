@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import type { UsageData } from '../shared/types'
 import { tr } from './i18n'
 import { userPath, writeFileAtomic } from './paths'
 import type { Tool } from './tools'
@@ -17,6 +18,13 @@ interface KnowledgeEntry {
   created: string
 }
 
+interface ModelStats {
+  messages: number
+  tokens_in: number
+  tokens_out: number
+  est_cost_usd: number
+}
+
 interface Stats {
   total_messages: number
   total_tokens_in: number
@@ -26,6 +34,37 @@ interface Stats {
   tool_calls: number
   created: string
   last_used: string | null
+  by_model: Record<string, ModelStats>
+}
+
+/** Rough public list prices, USD per 1M tokens [in, out]. Estimates only. */
+const PRICES: [RegExp, [number, number]][] = [
+  [/^local\/|^(ollama|lmstudio|vllm|llamacpp|localai|jan|koboldcpp|pollinations|custom)\//, [0, 0]],
+  [/gpt-5-mini/, [0.25, 2]],
+  [/gpt-5/, [1.25, 10]],
+  [/gpt-4\.1/, [2, 8]],
+  [/\bo3\b/, [2, 8]],
+  [/claude.*opus/, [15, 75]],
+  [/claude.*haiku/, [1, 5]],
+  [/claude/, [3, 15]],
+  [/gemini.*flash/, [0.3, 2.5]],
+  [/gemini/, [1.25, 10]],
+  [/grok/, [3, 15]],
+  [/deepseek/, [0.14, 0.28]],
+  [/cerebras|llama-3\.3-70b/, [0.85, 1.2]],
+  [/sonar-deep-research/, [2, 8]],
+  [/sonar-pro/, [3, 15]],
+  [/sonar/, [1, 1]],
+  [/command-a/, [2.5, 10]],
+  [/mistral-large|codestral|devstral/, [2, 6]],
+  [/qwen3-coder/, [0.3, 1.2]],
+  [/kimi/, [0.6, 2.5]],
+]
+
+export function estimateCostUsd(model: string, tokensIn: number, tokensOut: number): number {
+  const found = PRICES.find(([pattern]) => pattern.test(model))
+  const [priceIn, priceOut] = found ? found[1] : [0.5, 1.5]
+  return (tokensIn * priceIn + tokensOut * priceOut) / 1_000_000
 }
 
 const KNOWLEDGE_MAX = 4000
@@ -99,9 +138,12 @@ function readStats(): Stats {
     tool_calls: 0,
     created: new Date().toISOString(),
     last_used: null,
+    by_model: {},
   }
   const stored = readJson<Partial<Stats>>(statsFile(), {})
-  return { ...fallback, ...stored }
+  const merged = { ...fallback, ...stored }
+  if (!merged.by_model || typeof merged.by_model !== 'object') merged.by_model = {}
+  return merged
 }
 
 function writeStats(stats: Stats): void {
@@ -116,29 +158,90 @@ export function bump(key: 'tool_calls' | 'knowledge_added'): void {
 }
 
 /** Una respuesta terminada: latencia media y tokens, como la tienda de demon-gpt. */
-export function recordChat(durationMs: number, tokensIn: number, tokensOut: number): void {
+export function recordChat(durationMs: number, tokensIn: number, tokensOut: number, model = ''): void {
   const stats = readStats()
   stats.total_messages += 1
   const n = stats.total_messages
   stats.avg_response_ms = Math.round((stats.avg_response_ms * (n - 1) + Math.max(0, durationMs)) / n)
-  stats.total_tokens_in += Math.max(0, Math.round(tokensIn))
-  stats.total_tokens_out += Math.max(0, Math.round(tokensOut))
+  const inTokens = Math.max(0, Math.round(tokensIn))
+  const outTokens = Math.max(0, Math.round(tokensOut))
+  stats.total_tokens_in += inTokens
+  stats.total_tokens_out += outTokens
+  if (model) {
+    const entry = stats.by_model[model] ?? { messages: 0, tokens_in: 0, tokens_out: 0, est_cost_usd: 0 }
+    entry.messages += 1
+    entry.tokens_in += inTokens
+    entry.tokens_out += outTokens
+    entry.est_cost_usd += estimateCostUsd(model, inTokens, outTokens)
+    stats.by_model[model] = entry
+  }
   stats.last_used = new Date().toISOString()
   writeStats(stats)
 }
 
+/** Everything the Usage tab shows. */
+export function usageData(): UsageData {
+  const stats = readStats()
+  const byModel = Object.entries(stats.by_model)
+    .map(([model, entry]) => ({
+      model,
+      messages: entry.messages,
+      tokensIn: entry.tokens_in,
+      tokensOut: entry.tokens_out,
+      estCostUsd: entry.est_cost_usd,
+    }))
+    .sort((a, b) => b.estCostUsd - a.estCostUsd || b.tokensIn + b.tokensOut - (a.tokensIn + a.tokensOut))
+  return {
+    totalMessages: stats.total_messages,
+    totalTokensIn: stats.total_tokens_in,
+    totalTokensOut: stats.total_tokens_out,
+    avgResponseMs: stats.avg_response_ms,
+    toolCalls: stats.tool_calls,
+    knowledgeEntries: listKnowledge().length,
+    estCostUsd: byModel.reduce((sum, entry) => sum + entry.estCostUsd, 0),
+    byModel,
+    created: stats.created,
+    lastUsed: stats.last_used,
+  }
+}
+
+export function resetStats(): UsageData {
+  const stats = readStats()
+  writeStats({
+    ...stats,
+    total_messages: 0,
+    total_tokens_in: 0,
+    total_tokens_out: 0,
+    avg_response_ms: 0,
+    tool_calls: 0,
+    by_model: {},
+    created: new Date().toISOString(),
+    last_used: null,
+  })
+  return usageData()
+}
+
 export function statsText(): string {
   const stats = readStats()
+  const usage = usageData()
   const minutes = Math.round(stats.avg_response_ms / 100) / 10
-  return [
+  const lines = [
     tr('Mensajes', 'Messages') + `: ${stats.total_messages}`,
     tr('Tokens de entrada', 'Input tokens') + `: ${stats.total_tokens_in}`,
     tr('Tokens de salida', 'Output tokens') + `: ${stats.total_tokens_out}`,
+    tr('Coste estimado', 'Estimated cost') + `: $${usage.estCostUsd.toFixed(4)}`,
     tr('Latencia media', 'Average latency') + `: ${minutes} s`,
     tr('Llamadas a herramientas', 'Tool calls') + `: ${stats.tool_calls}`,
     tr('Entradas de conocimiento', 'Knowledge entries') + `: ${listKnowledge().length}`,
     tr('Último uso', 'Last used') + `: ${stats.last_used ?? tr('nunca', 'never')}`,
-  ].join('\n')
+  ]
+  if (usage.byModel.length > 0) {
+    lines.push(tr('Por modelo:', 'By model:'))
+    for (const entry of usage.byModel.slice(0, 10)) {
+      lines.push(`- ${entry.model}: ${entry.messages} msg, ${entry.tokensIn}+${entry.tokensOut} tokens, ~$${entry.estCostUsd.toFixed(4)}`)
+    }
+  }
+  return lines.join('\n')
 }
 
 export const remember: Tool = {
