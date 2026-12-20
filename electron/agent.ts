@@ -25,7 +25,7 @@ import { supportsVision } from './models'
 import { activePlugins, pick, type Plugin } from './plugins'
 import { subagentPrompt, systemPrompt, TITLE_SYSTEM } from './prompts'
 import { askedToRepeat, cutLoop, looping } from './repeat'
-import { getApiKey, getSettings, workspaceOf } from './settings'
+import { getApiKey, getSettings, modelReady, workspaceOf } from './settings'
 import { bump, recordChat } from './store'
 import { findTool, isInside, runTool, TOOLS, type Tool, type ToolKind } from './tools'
 
@@ -275,9 +275,8 @@ async function callModel(chat: Chat, run: Run, emit: Emit, apiKey: string, syste
   const window = modelWindow(settings.model)
   const partial: ContentBlock[] = []
   emit({ type: 'stream-start', chatId: chat.id })
-  try {
-    return await streamMessage(apiKey, {
-      model: settings.model,
+  const attempt = (model: string) => streamMessage(apiKey, {
+      model,
       system,
       messages: toWire(fitHistory(chat.messages, window.budgetChars, tight), settings.model),
       tools: tools.map(t => t.schema),
@@ -295,7 +294,20 @@ async function callModel(chat: Chat, run: Run, emit: Emit, apiKey: string, syste
         emit({ type: 'stream-delta', chatId: chat.id, index, text })
       },
     })
+  try {
+    return await attempt(settings.model)
   } catch (error) {
+    // One retry on the fallback model when the selected one is down/rate-limited
+    // and nothing streamed yet.
+    const fallback = settings.fallbackModel
+    if (fallback && fallback !== settings.model && partial.length === 0
+      && error instanceof ApiError && error.retryable && !run.controller.signal.aborted) {
+      try {
+        return await attempt(fallback)
+      } catch {
+        throw error
+      }
+    }
     // Keep whatever text arrived before a stop or a dropped connection.
     const kept = partial.filter((b): b is TextBlock => b?.type === 'text' && b.text.trim().length > 0)
     if (kept.length > 0) {
@@ -430,7 +442,7 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
   const turnStart = chat.messages.length
   pushMessage(chat, emit, buildUserMessage(input))
 
-  if (!apiKey && !isLocal(settings.model)) {
+  if (!modelReady(settings.model)) {
     addNotice(chat, emit, {
       type: 'error',
       afterIndex: turnStart,

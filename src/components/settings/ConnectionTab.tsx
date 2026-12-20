@@ -210,6 +210,28 @@ function ProviderKeys() {
         })}
       </div>
       {error && <p className="m-0 mt-2.5 text-[12.5px] text-danger">{error}</p>}
+      <div className="mt-4 flex flex-col gap-2.5">
+        <label className="flex items-center gap-3">
+          <span className="w-36 shrink-0 truncate text-[13px] text-fg-2">{t('connection.custom_url')}</span>
+          <input
+            defaultValue={settings.customBaseUrl}
+            placeholder="http://localhost:9999/v1"
+            spellCheck={false}
+            onBlur={e => void useApp.getState().updateSettings({ customBaseUrl: e.target.value.trim() })}
+            className="h-9 min-w-0 flex-1 rounded-lg border border-line-2 bg-canvas px-3 font-mono text-[12.5px] text-fg outline-none placeholder:text-fg-4 focus:border-[rgba(123,63,242,0.6)]"
+          />
+        </label>
+        <label className="flex items-center gap-3">
+          <span className="w-36 shrink-0 truncate text-[13px] text-fg-2">{t('connection.fallback')}</span>
+          <input
+            defaultValue={settings.fallbackModel}
+            placeholder="ollama/dolphin3"
+            spellCheck={false}
+            onBlur={e => void useApp.getState().updateSettings({ fallbackModel: e.target.value.trim() })}
+            className="h-9 min-w-0 flex-1 rounded-lg border border-line-2 bg-canvas px-3 font-mono text-[12.5px] text-fg outline-none placeholder:text-fg-4 focus:border-[rgba(123,63,242,0.6)]"
+          />
+        </label>
+      </div>
     </div>
   )
 }

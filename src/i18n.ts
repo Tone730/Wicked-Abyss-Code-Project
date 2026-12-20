@@ -92,6 +92,9 @@ const es = {
   'access.full_desc': 'Todo se ejecuta sin preguntar. Úsalo solo si confías en lo que pides.',
 
   'model.title': 'Modelo',
+  'model.search': 'Buscar modelo…',
+  'connection.custom_url': 'URL del endpoint personalizado',
+  'connection.fallback': 'Modelo de respaldo (id, vacío = apagado)',
   'model.effort': 'Esfuerzo de razonamiento',
   'model.effort.off': 'Rápido',
   'model.effort.low': 'Bajo',
@@ -356,6 +359,9 @@ const en: Record<Key, string> = {
   'access.full_desc': 'Everything runs without asking. Use it only when you trust the task.',
 
   'model.title': 'Model',
+  'model.search': 'Search models…',
+  'connection.custom_url': 'Custom endpoint URL',
+  'connection.fallback': 'Fallback model (id, empty = off)',
   'model.effort': 'Reasoning effort',
   'model.effort.off': 'Fast',
   'model.effort.low': 'Low',

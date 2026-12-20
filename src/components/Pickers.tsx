@@ -38,6 +38,7 @@ export function ModelPicker() {
   const t = useT()
   const anchor = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
   const models = useApp(s => s.models)
   const settings = useApp(s => s.settings)
   const update = useApp(s => s.updateSettings)
@@ -56,8 +57,16 @@ export function ModelPicker() {
       </Pill>
       <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} placement="top-end" width={340}>
         <p className="m-0 px-2.5 pb-1.5 pt-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-fg-4">{t('model.title')}</p>
-        <div className="flex flex-col gap-0.5">
-          {models.map(model => {
+        <input
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+          placeholder={t('model.search')}
+          spellCheck={false}
+          className="mx-1 mb-1.5 h-8 w-[calc(100%-8px)] rounded-lg border border-line-2 bg-canvas px-2.5 text-[12.5px] text-fg outline-none placeholder:text-fg-4 focus:border-[rgba(123,63,242,0.6)]"
+        />
+        <div className="flex max-h-[320px] flex-col gap-0.5 overflow-y-auto">
+          {models.filter(m => !query.trim()
+            || `${m.label} ${m.id}`.toLowerCase().includes(query.trim().toLowerCase())).map(model => {
             const selected = model.id === settings.model
             return (
               <button
