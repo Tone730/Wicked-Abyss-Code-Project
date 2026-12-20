@@ -44,7 +44,13 @@ import {
   addDbConnection, apiClientState, dbQuery, dbSchema, listDbConnections, listEnvFiles,
   readEnv, removeDbConnection, revealEnv, runApiRequest, saveApiClient, setDbWriteEnabled, setEnv,
 } from './data'
-import type { ApiClientState, ApiRequestDef, ConnectorInfo, DbKind, ScheduledTask } from '../shared/types'
+import type { ApiClientState, ApiRequestDef, ConnectorInfo, DbKind, EvalSuite, KanbanCard, LabWorkflow, ScheduledTask } from '../shared/types'
+import {
+  analyzeCsv, askDocs, createBackup, datasetJsonl, deleteSuite, deleteWorkflow,
+  generateDoc, listBackups, listKanban, listSuites, listWorkflows, restoreBackup,
+  runBenchmark, runWorkflow, saveKanban, saveSuite, saveWorkflow, workflowRuns,
+  writeModelfile,
+} from './lab'
 import {
   autocomplete, dockerAction, dockerState, editorFiles, editorRead, editorWrite,
   listSsh, npmOutdated, npmUpdate, removeSsh, reviewDiff, saveSsh, securityScan, sshExec,
@@ -431,6 +437,85 @@ function registerIpc(): void {
   handle('plugins:set-setting', (id: string, key: string, value: string) => {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
+  })
+
+  // agent lab
+  handle('lab:workflows', () => listWorkflows())
+  handle('lab:workflow-save', (workflow: LabWorkflow) => saveWorkflow(workflow))
+  handle('lab:workflow-delete', (id: string) => deleteWorkflow(String(id)))
+  handle('lab:workflow-run', async (dir: string, id: string, input: string) => {
+    try {
+      return { ok: true, run: await runWorkflow(String(id), String(input ?? ''), wsOf(dir)) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('lab:workflow-runs', () => workflowRuns())
+  handle('lab:suites', () => listSuites())
+  handle('lab:suite-save', (suite: EvalSuite) => saveSuite(suite))
+  handle('lab:suite-delete', (id: string) => deleteSuite(String(id)))
+  handle('lab:benchmark', async (dir: string, suiteId: string, models: string[]) => {
+    try {
+      return { ok: true, rows: await runBenchmark(String(suiteId), Array.isArray(models) ? models.map(String) : [], wsOf(dir)) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('lab:dataset-export', async () => {
+    const text = datasetJsonl()
+    if (!text) return { ok: false, error: tr('No hay chats con suficientes mensajes.', 'No chats with enough messages.') }
+    const result = await dialog.showSaveDialog(mainWindow!, {
+      defaultPath: 'abysscode-dataset.jsonl',
+      filters: [{ name: 'JSONL', extensions: ['jsonl'] }],
+    })
+    if (result.canceled || !result.filePath) return { ok: false, error: '' }
+    fs.writeFileSync(result.filePath, text)
+    return { ok: true, path: result.filePath, lines: text.split('\n').length }
+  })
+  handle('lab:modelfile', (dir: string, name: string, base: string, system: string, temperature: number) => {
+    try {
+      return { ok: true, path: writeModelfile(wsOf(dir), String(name), String(base), String(system), Number(temperature)) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('lab:kanban', () => listKanban())
+  handle('lab:kanban-save', (cards: KanbanCard[]) => saveKanban(Array.isArray(cards) ? cards : []))
+  handle('lab:backups', (dir: string) => listBackups(wsOf(dir)))
+  handle('lab:backup-create', async (dir: string) => {
+    try {
+      return { ok: true, backup: await createBackup(wsOf(dir)) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('lab:backup-restore', async (dir: string, name: string) => {
+    try {
+      return { ok: true, restored: await restoreBackup(wsOf(dir), String(name)) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('lab:ask-docs', async (dir: string, folder: string, question: string) => {
+    try {
+      return { ok: true, text: await askDocs(wsOf(dir), String(folder ?? '.'), String(question ?? '')) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('lab:analyze-csv', (dir: string, file: string) => {
+    try {
+      return { ok: true, text: analyzeCsv(wsOf(dir), String(file)) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('lab:generate-doc', async (dir: string, kind: 'readme' | 'changelog' | 'api' | 'architecture') => {
+    try {
+      return { ok: true, text: await generateDoc(wsOf(dir), kind) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
   })
 
   // editor + code quality

@@ -494,6 +494,44 @@ export interface SshConnectionInfo {
   remoteDir: string
 }
 
+export interface WorkflowNode {
+  id: string
+  kind: 'prompt' | 'condition' | 'loop'
+  label: string
+  text: string
+}
+
+export interface LabWorkflow {
+  id: string
+  name: string
+  nodes: WorkflowNode[]
+}
+
+export interface WorkflowRun {
+  id: string
+  workflowId: string
+  name: string
+  startedAt: number
+  ms: number
+  ok: boolean
+  error?: string
+  steps: { label: string; kind: string; output: string }[]
+}
+
+export interface EvalSuite {
+  id: string
+  name: string
+  cases: { name: string; prompt: string; contains: string; regex: string }[]
+}
+
+export interface KanbanCard {
+  id: string
+  title: string
+  column: 'todo' | 'doing' | 'done'
+  minutes: number
+  createdAt: number
+}
+
 export interface BrowserState {
   url: string
   title: string
