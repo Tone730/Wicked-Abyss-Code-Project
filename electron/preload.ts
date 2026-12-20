@@ -199,6 +199,20 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  design: {
+    agents: () => invoke<unknown[]>('design:agents'),
+    icons: (query: string) => invoke<{ icons: string[] }>('design:icons', query),
+    fonts: () => invoke<{ heading: string; body: string; css: string }[]>('design:fonts'),
+    tokens: (dir: string) => invoke<{ files: string[]; tokens: Record<string, string> }>('design:tokens', dir),
+    graphql: (input: { url: string; query: string; variables?: string; headers?: string }) =>
+      invoke<{ ok: boolean; status?: number; ms?: number; body?: string; error?: string }>('design:graphql', input),
+    ws: (url: string, message: string) => invoke<string[]>('design:ws', url, message),
+    mqtt: (host: string, port: number, topic: string) => invoke<string[]>('design:mqtt', host, port, topic),
+    ssl: (host: string) => invoke<{ ok: boolean; info?: unknown; error?: string }>('design:ssl', host),
+    headers: (url: string) => invoke<{ ok: boolean; result?: unknown; error?: string }>('design:headers', url),
+    uptime: (url: string) => invoke<{ up: boolean; status: number; ms: number; error?: string }>('design:uptime', url),
+    ports: (host: string, ports: number[]) => invoke<{ port: number; open: boolean }[]>('design:ports', host, ports),
+  },
   council: {
     contextInfo: (chatId: string, model: string) =>
       invoke<ContextInfo | null>('council:context-info', chatId, model),

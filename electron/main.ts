@@ -46,6 +46,10 @@ import {
 } from './data'
 import type { ApiClientState, ApiRequestDef, ConnectorInfo, DbKind, EvalSuite, KanbanCard, LabWorkflow, ScheduledTask } from '../shared/types'
 import {
+  CODING_AGENTS, FONT_PAIRS, designTokens, graphqlRequest, iconSearch,
+  mqttProbe, portCheck, securityHeaders, sslCheck, uptimeCheck, wsTest,
+} from './design'
+import {
   contextInfo, deleteCouncilPreset, listCouncilPresets, runCouncil, saveCouncilPreset,
 } from './council'
 import type { CouncilPreset } from '../shared/types'
@@ -468,6 +472,30 @@ function registerIpc(): void {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
   })
+
+  // design + dev tools
+  handle('design:agents', () => CODING_AGENTS)
+  handle('design:icons', async (query: string) => ({ icons: (await iconSearch(String(query))).icons }))
+  handle('design:fonts', () => FONT_PAIRS)
+  handle('design:tokens', (dir: string) => designTokens(wsOf(dir)))
+  handle('design:graphql', async (input: { url: string; query: string; variables?: string; headers?: string }) => {
+    try { return { ok: true, ...(await graphqlRequest(input)) } }
+    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  handle('design:ws', (url: string, message: string) => wsTest(String(url), String(message ?? '')))
+  handle('design:mqtt', (host: string, port: number, topic: string) =>
+    mqttProbe(String(host || 'broker.hivemq.com'), Number(port) || 1883, String(topic || '#')))
+  handle('design:ssl', async (host: string) => {
+    try { return { ok: true, info: await sslCheck(String(host).replace(/^https?:\/\//, '').split('/')[0] ?? '') } }
+    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  handle('design:headers', async (url: string) => {
+    try { return { ok: true, result: await securityHeaders(String(url)) } }
+    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  handle('design:uptime', (url: string) => uptimeCheck(String(url)))
+  handle('design:ports', (host: string, ports: number[]) =>
+    portCheck(String(host || '127.0.0.1'), Array.isArray(ports) ? ports.map(Number) : []))
 
   // council + context portability
   handle('council:context-info', (chatId: string, model: string) => {

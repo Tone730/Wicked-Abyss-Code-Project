@@ -65,6 +65,11 @@ export const CONNECTOR_PRESETS: ConnectorPreset[] = [
   { id: 'lambda', label: 'Lambda Cloud GPU', baseUrl: 'https://cloud.lambdalabs.com/api/v1', auth: 'bearer', keyLabel: 'Lambda API key (billing applies)', docs: 'https://docs.lambdalabs.com' },
   { id: 'home-assistant', label: 'Home Assistant', baseUrl: 'http://homeassistant.local:8123/api', auth: 'bearer', keyLabel: 'Long-lived access token (edit base URL to your instance)', docs: 'https://developers.home-assistant.io/docs/api/rest' },
   { id: 'etherscan', label: 'Etherscan', baseUrl: 'https://api.etherscan.io/v2/api', auth: 'none', keyLabel: 'API key goes in query: ?chainid=1&apikey=…', docs: 'https://docs.etherscan.io' },
+  { id: 'figma', label: 'Figma', baseUrl: 'https://api.figma.com/v1', auth: 'api-key', keyLabel: 'Figma personal access token (X-Figma-Token header)', docs: 'https://www.figma.com/developers/api' },
+  { id: 'unsplash', label: 'Unsplash (stock photos)', baseUrl: 'https://api.unsplash.com', auth: 'api-key', keyLabel: 'Unsplash access key (Client-ID)', docs: 'https://unsplash.com/developers' },
+  { id: 'pexels', label: 'Pexels (stock photos)', baseUrl: 'https://api.pexels.com/v1', auth: 'api-key', keyLabel: 'Pexels API key (Authorization header)', docs: 'https://www.pexels.com/api' },
+  { id: 'pixabay', label: 'Pixabay (stock media)', baseUrl: 'https://pixabay.com/api', auth: 'none', keyLabel: 'API key goes in query: ?key=YOUR_KEY&q=cats', docs: 'https://pixabay.com/api/docs' },
+  { id: 'removebg', label: 'remove.bg (background remover)', baseUrl: 'https://api.remove.bg/v1.0', auth: 'api-key', keyLabel: 'remove.bg API key (X-Api-Key header)', docs: 'https://www.remove.bg/api' },
   { id: 'microsoft-graph', label: 'Microsoft 365 / Outlook / Teams', baseUrl: 'https://graph.microsoft.com/v1.0', auth: 'bearer', keyLabel: 'Microsoft Graph access token', docs: 'https://learn.microsoft.com/graph/api/overview' },
 ]
 

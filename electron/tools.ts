@@ -30,6 +30,7 @@ import { POWER_TOOLS } from './power'
 import { INTEL_TOOLS } from './intel'
 import { CONNECTOR_TOOLS } from './connectors'
 import { REACH_TOOLS } from './reach'
+import { DESIGN_TOOLS } from './design'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -668,6 +669,7 @@ export const TOOLS: Tool[] = [
   ...INTEL_TOOLS,
   ...CONNECTOR_TOOLS,
   ...REACH_TOOLS,
+  ...DESIGN_TOOLS,
 ]
 
 export function findTool(name: string): Tool | undefined {
