@@ -22,6 +22,7 @@ import { DESKTOP_TOOLS } from './desktop'
 import { FILE_TOOLS } from './files'
 import { GAMEDEV_TOOLS } from './gamedev'
 import { CONNECT_TOOLS } from './connect'
+import { IMAGE_TOOLS } from './imagegen'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -652,6 +653,7 @@ export const TOOLS: Tool[] = [
   ...FILE_TOOLS,
   ...GAMEDEV_TOOLS,
   ...CONNECT_TOOLS,
+  ...IMAGE_TOOLS,
 ]
 
 export function findTool(name: string): Tool | undefined {

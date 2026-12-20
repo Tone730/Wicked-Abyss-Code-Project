@@ -4,7 +4,7 @@ import { useT } from '../../i18n'
 import { useLogo } from '../../logos'
 import { useApp } from '../../store'
 import { CheckCircle, Eye, FolderOpen, Key, Plug } from '../icons'
-import { Badge, Button, Spinner } from '../ui'
+import { Badge, Button, Spinner, Toggle } from '../ui'
 import { PROVIDERS } from '../../../electron/providers'
 
 export function ConnectionTab() {
@@ -231,6 +231,54 @@ function ProviderKeys() {
             className="h-9 min-w-0 flex-1 rounded-lg border border-line-2 bg-canvas px-3 font-mono text-[12.5px] text-fg outline-none placeholder:text-fg-4 focus:border-[rgba(123,63,242,0.6)]"
           />
         </label>
+        <label className="flex items-center gap-3">
+          <span className="w-36 shrink-0 truncate text-[13px] text-fg-2">{t('connection.cloudflare_account')}</span>
+          <input
+            defaultValue={settings.cloudflareAccountId}
+            placeholder="0123456789abcdef0123456789abcdef"
+            spellCheck={false}
+            onBlur={e => void useApp.getState().updateSettings({ cloudflareAccountId: e.target.value.trim() })}
+            className="h-9 min-w-0 flex-1 rounded-lg border border-line-2 bg-canvas px-3 font-mono text-[12.5px] text-fg outline-none placeholder:text-fg-4 focus:border-[rgba(123,63,242,0.6)]"
+          />
+        </label>
+      </div>
+
+      <div className="mt-5 border-t border-line-2 pt-4">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="m-0 text-[13.5px] font-medium text-fg">{t('connection.image_gen')}</p>
+            <p className="m-0 mt-0.5 text-[12.5px] text-fg-3">{t('connection.image_gen_desc')}</p>
+          </div>
+          <Toggle
+            checked={settings.imageGenEnabled}
+            label={t('connection.image_gen')}
+            onChange={value => void useApp.getState().updateSettings({ imageGenEnabled: value })}
+          />
+        </div>
+        {settings.imageGenEnabled && (
+          <div className="mt-3 flex flex-col gap-2.5">
+            <label className="flex items-center gap-3">
+              <span className="w-36 shrink-0 truncate text-[13px] text-fg-2">AUTOMATIC1111</span>
+              <input
+                defaultValue={settings.a1111Url}
+                placeholder="http://127.0.0.1:7860"
+                spellCheck={false}
+                onBlur={e => void useApp.getState().updateSettings({ a1111Url: e.target.value.trim() })}
+                className="h-9 min-w-0 flex-1 rounded-lg border border-line-2 bg-canvas px-3 font-mono text-[12.5px] text-fg outline-none placeholder:text-fg-4 focus:border-[rgba(123,63,242,0.6)]"
+              />
+            </label>
+            <label className="flex items-center gap-3">
+              <span className="w-36 shrink-0 truncate text-[13px] text-fg-2">ComfyUI</span>
+              <input
+                defaultValue={settings.comfyUrl}
+                placeholder="http://127.0.0.1:8188"
+                spellCheck={false}
+                onBlur={e => void useApp.getState().updateSettings({ comfyUrl: e.target.value.trim() })}
+                className="h-9 min-w-0 flex-1 rounded-lg border border-line-2 bg-canvas px-3 font-mono text-[12.5px] text-fg outline-none placeholder:text-fg-4 focus:border-[rgba(123,63,242,0.6)]"
+              />
+            </label>
+          </div>
+        )}
       </div>
     </div>
   )

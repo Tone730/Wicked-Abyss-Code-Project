@@ -40,6 +40,14 @@ export interface Settings {
   customBaseUrl: string
   /** Model id to retry with once when the selected model is unreachable/rate-limited. Empty = off. */
   fallbackModel: string
+  /** Cloudflare account id, needed in the Workers AI URL. Empty = use CLOUDFLARE_ACCOUNT_ID. */
+  cloudflareAccountId: string
+  /** The image_generate tool (Pollinations keyless + local Stable Diffusion). */
+  imageGenEnabled: boolean
+  /** AUTOMATIC1111 / Forge WebUI base URL for local image generation. */
+  a1111Url: string
+  /** ComfyUI base URL for local image generation. */
+  comfyUrl: string
 }
 
 export interface SettingsView extends Settings {

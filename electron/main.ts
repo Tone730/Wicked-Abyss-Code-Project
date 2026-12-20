@@ -26,9 +26,9 @@ import {
 } from './plugins'
 import { buildPluginAutoprompt, quickPrompt } from './prompts'
 import { hardenSession, hardenWindow, isAllowedExternal, refuseDebugLaunch } from './security'
-import { getApiKey, getProviderKey, getSettings, setApiKey, setProviderKey, settingsView, updateSettings, workspaceOf } from './settings'
+import { cloudflareAccountId, getApiKey, getProviderKey, getSettings, setApiKey, setProviderKey, settingsView, updateSettings, workspaceOf } from './settings'
 import { listProviderModels } from './openai'
-import { PROVIDERS, providerById } from './providers'
+import { effectiveProvider, PROVIDERS, providerById } from './providers'
 import { stopAllBackground } from './tools'
 import { checkForUpdate, installUpdate } from './update'
 
@@ -154,8 +154,10 @@ async function refreshModels(): Promise<ModelInfo[]> {
     .filter(p => p.wire === 'openai' && p.id !== 'pollinations' && (p.keyless || getProviderKey(p.id)))
     .map(async p => {
       try {
-        const effective = p.id === 'custom' && getSettings().customBaseUrl
-          ? { ...p, baseUrl: getSettings().customBaseUrl } : p
+        const effective = effectiveProvider(p, {
+          customBaseUrl: getSettings().customBaseUrl,
+          cloudflareAccountId: cloudflareAccountId(),
+        })
         const ids = await Promise.race([
           listProviderModels(effective, getProviderKey(p.id) ?? ''),
           new Promise<string[]>(resolve => setTimeout(() => resolve([]), 2_500)),
@@ -193,7 +195,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -260,7 +262,7 @@ function registerIpc(): void {
     if (!/^[\x21-\x7e]{8,300}$/.test(key)) return { ok: false, error: tr('Esa clave no tiene un formato válido.', 'That key does not have a valid format.') }
     if (provider.wire === 'openai' && !provider.keyless) {
       try {
-        await listProviderModels(provider, key)
+        await listProviderModels(effectiveProvider(provider, { cloudflareAccountId: cloudflareAccountId() }), key)
       } catch (error) {
         if (error instanceof ApiError && error.code === 'AUTH') return { ok: false, error: error.message }
       }

@@ -23,6 +23,10 @@ const DEFAULTS: Settings = {
   localTune: null,
   customBaseUrl: '',
   fallbackModel: '',
+  cloudflareAccountId: '',
+  imageGenEnabled: true,
+  a1111Url: 'http://127.0.0.1:7860',
+  comfyUrl: 'http://127.0.0.1:8188',
 }
 
 const LANGUAGES: Language[] = ['es', 'en']
@@ -54,6 +58,14 @@ function sanitize(raw: Partial<Settings>): Settings {
     s.customBaseUrl = raw.customBaseUrl.trim().replace(/\/+$/, '')
   }
   if (typeof raw.fallbackModel === 'string') s.fallbackModel = raw.fallbackModel.trim()
+  if (typeof raw.cloudflareAccountId === 'string') s.cloudflareAccountId = raw.cloudflareAccountId.trim().slice(0, 64)
+  if (typeof raw.imageGenEnabled === 'boolean') s.imageGenEnabled = raw.imageGenEnabled
+  if (typeof raw.a1111Url === 'string' && /^https?:\/\/[^\s]+$/.test(raw.a1111Url.trim())) {
+    s.a1111Url = raw.a1111Url.trim().replace(/\/+$/, '')
+  }
+  if (typeof raw.comfyUrl === 'string' && /^https?:\/\/[^\s]+$/.test(raw.comfyUrl.trim())) {
+    s.comfyUrl = raw.comfyUrl.trim().replace(/\/+$/, '')
+  }
   return s
 }
 
@@ -173,11 +185,19 @@ export function providerKeyHints(): Record<string, string> {
   return Object.fromEntries(Object.entries(providerKeys()).map(([id, key]) => [id, key.slice(-4)]))
 }
 
+/** Cloudflare account id from Settings, or the environment. */
+export function cloudflareAccountId(): string {
+  return getSettings().cloudflareAccountId || process.env.CLOUDFLARE_ACCOUNT_ID?.trim() || ''
+}
+
 /** Can the selected model actually send? DeepSeek key, provider key, keyless local server, or local model. */
 export function modelReady(model: string): boolean {
   if (isLocal(model)) return true
   const { provider } = parseModelId(model)
-  if (provider) return Boolean(provider.keyless || getProviderKey(provider.id))
+  if (provider) {
+    if (provider.id === 'cloudflare' && !cloudflareAccountId()) return false
+    return Boolean(provider.keyless || getProviderKey(provider.id))
+  }
   return Boolean(getApiKey())
 }
 
