@@ -60,7 +60,6 @@ test('leaves the original file intact when the target cannot be statted', async 
   }
 })
 
-
 test('refuses to overwrite a change made after the renderer read the file', async () => {
   await withTempFile(async ({ directory, target }) => {
     await fs.promises.writeFile(target, 'external edit', 'utf8')
@@ -69,6 +68,23 @@ test('refuses to overwrite a change made after the renderer read the file', asyn
       /changed on disk during save; refusing to overwrite it/,
     )
     assert.equal(await fs.promises.readFile(target, 'utf8'), 'external edit')
+    assert.deepEqual(await fs.promises.readdir(directory), ['project.txt'])
+  })
+})
+
+test('serializes simultaneous saves so only the first draft based on a disk version can win', async () => {
+  await withTempFile(async ({ directory, target }) => {
+    const results = await Promise.allSettled([
+      atomicWriteProjectFile(target, 'first draft', 'before'),
+      atomicWriteProjectFile(target, 'second draft', 'before'),
+    ])
+    assert.equal(results.filter(result => result.status === 'fulfilled').length, 1)
+    assert.equal(results.filter(result => result.status === 'rejected').length, 1)
+    assert.match(
+      (results.find(result => result.status === 'rejected') as PromiseRejectedResult).reason.message,
+      /changed on disk during save; refusing to overwrite it/,
+    )
+    assert.ok(['first draft', 'second draft'].includes(await fs.promises.readFile(target, 'utf8')))
     assert.deepEqual(await fs.promises.readdir(directory), ['project.txt'])
   })
 })
