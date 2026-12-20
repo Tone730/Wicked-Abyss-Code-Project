@@ -54,3 +54,19 @@ Settings -> Connection. The model picker has search.
 
 More specialist agents: Frontend Engineer, DevOps Engineer, Data Engineer,
 Game Developer, Mobile Engineer, API Designer.
+
+## Tools: desktop, GitHub, build, screen
+
+Desktop Commander-style: file_move/copy/delete, dir_create, file_zip,
+process_list/kill, clipboard, open_app, system_info. Git: status/diff/log/
+add/commit/push/pull/branch/clone. GitHub (via `gh` CLI): repo view, PR
+create/list, issue create, release create. build_project detects the stack
+(Node/TypeScript, Rust, Go, Python, Java, C/C++, .NET) and builds, tests or
+packages (exe/installer). Screen control: screen_screenshot (returns an image
+the model sees), screen_click, screen_type, screen_key — all gated by the
+normal approval modes.
+
+More uncensored APIs: Venice AI (Venice Uncensored, DeepSeek V4.1 Flash
+Uncensored, Obliteratus Kimi K3.1 Pro, Gemma 4 Uncensored, GLM Heretic,
+Abliterated Large Flash), Abliteration.ai (Abliterated Model/Large Flash/
+Large v2), Featherless (Dolphin, Hermes). Keys in Settings -> Connection.

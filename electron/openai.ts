@@ -65,7 +65,11 @@ export async function streamOpenAi(
         ...apiKey ? { authorization: `Bearer ${apiKey}` } : {},
         ...provider.id === 'openrouter' ? { 'x-title': 'AbyssCode' } : {},
       },
-      body: JSON.stringify(toOpenAiMessages(req, wireModel)),
+      body: JSON.stringify((() => {
+        const body = toOpenAiMessages(req, wireModel)
+        if (provider.id === 'venice' || provider.id === 'abliteration') delete body.stream_options
+        return body
+      })()),
     })
   } catch (error) {
     if (signal.aborted) throw new ApiError(tr('Cancelado', 'Cancelled'), 'ABORTED')

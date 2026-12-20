@@ -205,8 +205,15 @@ async function executeTool(
   use: ToolUseBlock,
   allowedKinds: (kind: ToolKind) => boolean,
 ): Promise<{ block: ToolResultBlock; meta: ToolRunMeta; kind?: ToolKind }> {
-  const result = (text: string, meta: ToolRunMeta, kind?: ToolKind) => ({
-    block: { type: 'tool_result' as const, tool_use_id: use.id, content: [{ type: 'text' as const, text }], ...meta.status === 'ok' ? {} : { is_error: true } },
+  const result = (text: string, meta: ToolRunMeta, kind?: ToolKind, image?: { data: string; mediaType: string }) => ({
+    block: {
+      type: 'tool_result' as const, tool_use_id: use.id,
+      content: [
+        { type: 'text' as const, text },
+        ...(image ? [{ type: 'image' as const, source: { type: 'base64' as const, media_type: image.mediaType, data: image.data } }] : []),
+      ],
+      ...meta.status === 'ok' ? {} : { is_error: true },
+    },
     meta,
     kind,
   })
@@ -265,7 +272,7 @@ async function executeTool(
   if (status === 'ok') bump('tool_calls')
   const meta = { status, durationMs: Date.now() - started }
   emit({ type: 'tool-end', chatId: chat.id, toolUseId: use.id, meta })
-  return result(res.text, meta, tool.kind)
+  return result(res.text, meta, tool.kind, res.image)
 }
 
 // ── model calls ─────────────────────────────────────────────────────────────
