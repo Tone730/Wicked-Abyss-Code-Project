@@ -104,3 +104,7 @@ call tools; CLI-Anything (github.com/HKUDS/CLI-Anything) via cli_hub
 (doctor/build/serve-info).
 Also MCP-Anything generator (github.com/gabrielekarra/mcp-anything) via
 mcp_generate: spec/code/brief -> MCP server, plus grading any MCP server.
+Similar agent tools: MCP presets for Firecrawl, Browserbase/Stagehand, E2B
+sandbox, Browser MCP, Hyperbrowser, Apify, Notion, Context7, Exa; CLI
+catalog gains aider, crawl4ai, n8n, agent-browser, open-interpreter, bun,
+deno, uv/uvx, pnpm, yarn; web_scrape tool (Firecrawl/Crawl4AI/fetch).
