@@ -3,6 +3,8 @@ import type { ContentBlock, Effort } from '../shared/types'
 /** Shared model-wire types, used by both the Anthropic and OpenAI clients. */
 
 export class ApiError extends Error {
+  /** Server-provided Retry-After backoff, when the lane sent one. */
+  retryAfterMs?: number | null
   constructor(message: string, readonly code: string, readonly status?: number) {
     super(message)
   }

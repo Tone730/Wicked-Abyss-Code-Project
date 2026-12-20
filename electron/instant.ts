@@ -19,8 +19,8 @@ export const INSTANT_OPTIONS: InstantOption[] = [
     privacy: 'Third-party hosted; do not send secrets',
   },
   {
-    name: 'OVHcloud / Kilo / BlockRun / JarvisClaw / VLM Run / flm (keyless)', kind: 'no-key',
-    detail: 'Verified anonymous gateways preconfigured with auto-rotation on rate limits. Kilo free models may train on prompts; flm privacy unknown; Vireonix trains on prompts (non-sensitive only, never auto-rotated).',
+    name: 'OVHcloud / Kilo / BlockRun / JarvisClaw / VLM Run / flm / AI Horde (keyless)', kind: 'no-key',
+    detail: 'Verified anonymous gateways preconfigured with paced auto-rotation on rate limits. Kilo free models may train on prompts; flm privacy unknown; AI Horde runs on volunteer hardware (non-sensitive, last lane); Vireonix trains on prompts (non-sensitive only, never auto-rotated).',
     limits: 'Per-IP/per-model caps; BlockRun capacity 429s rotate to next lane',
     privacy: 'Third-party hosted; no secrets or private code',
   },
@@ -77,6 +77,12 @@ export const INSTANT_OPTIONS: InstantOption[] = [
     detail: 'Free experimentation keys',
     limits: 'Trial/rate caps',
     privacy: 'Hosted; check policy',
+  },
+  {
+    name: 'Nebius / Vercel / Hanzo / Infercom / Regolo / AI21 (trial credits)', kind: 'free-tier',
+    detail: 'Easy-signup credit lanes preconfigured: Nebius Builder $25/90d (possible card hold), Vercel $5/mo (payment method required), Hanzo $5 no card, Infercom €5/90d no card, Regolo 30-day 1M tokens/day no card, AI21 $10/7d evaluation only.',
+    limits: 'Credits expire; check each label in the picker before signup',
+    privacy: 'Hosted; Infercom/Regolo EU positioning',
   },
   {
     name: 'Ollama local models', kind: 'local',

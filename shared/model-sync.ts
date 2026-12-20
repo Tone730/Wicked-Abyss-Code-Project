@@ -1,6 +1,6 @@
 export type ModelRequirement = 'ready-keyless' | 'ready-key' | 'needs-key' | 'needs-download' | 'needs-account-id' | 'retired' | 'paid'
 export interface ModelSyncPlan { requirement: ModelRequirement; provider: string; action: string; badges: string[] }
-const KEYLESS = new Set(['ovh','kilo','jarvisclaw','blockrun','vlmrun','flm','vireonix','pollinations','ollama','lmstudio','vllm','llamacpp','localai','jan','koboldcpp','custom'])
+const KEYLESS = new Set(['ovh','kilo','jarvisclaw','blockrun','vlmrun','flm','vireonix','pollinations','aihorde','ollama','lmstudio','vllm','llamacpp','localai','jan','koboldcpp','custom'])
 const LOCAL = new Set(['ollama','lmstudio','vllm','llamacpp','localai','jan','koboldcpp','local'])
 export function badgesForModel(id: string, label = ''): string[] {
   const provider = id.split('/')[0] ?? ''
@@ -18,6 +18,13 @@ export function badgesForModel(id: string, label = ''): string[] {
   if (provider === 'sambanova' || provider === 'zai') badges.push('Paid — not free')
   if (provider === 'github') badges.push('Retired 2026-07-30')
   if (provider === 'mistral') badges.push('Paid API — no free tier')
+  if (provider === 'aihorde') badges.push('⚠ volunteer hardware — non-sensitive only')
+  if (provider === 'nebius') badges.push('Builder credit · 90 days · possible card hold')
+  if (provider === 'vercel') badges.push('$5/mo free credit · payment method required')
+  if (provider === 'hanzo') badges.push('$5 trial credit · no card')
+  if (provider === 'infercom') badges.push('€5 credit · 90 days · no card')
+  if (provider === 'regolo') badges.push('30-day trial · 1M tokens/day · no card')
+  if (provider === 'ai21') badges.push('$10 trial · 7 days · evaluation only')
   return [...new Set(badges)]
 }
 export function planModelSync(id: string, opts: { hasKey?: boolean; installedLocal?: string[]; cloudflareAccountId?: string } = {}): ModelSyncPlan {
