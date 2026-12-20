@@ -46,6 +46,13 @@ import {
 } from './data'
 import type { ApiClientState, ApiRequestDef, ConnectorInfo, DbKind, EvalSuite, KanbanCard, LabWorkflow, ScheduledTask } from '../shared/types'
 import {
+  a11yAudit, abiDecode, abiEncode, cacheClear, cacheStats, clearQueue,
+  collabState, learningMaterial, listQueue, listRouterRules, meetingNotes,
+  newsDigest, queuePrompt, research, routeModel, saveRouterRules,
+  startCollab, stopCollab, walletBalance,
+} from './reach'
+import type { RouterRule } from '../shared/types'
+import {
   bumpVersion, bundleAnalysis, companionState, envDoctor, explainError,
   extractStrings, githubRelease, loadNotebook, loadTest, mockState,
   notebookIpynb, publishPackage, releaseNotes, replayRequest, runCell,
@@ -281,7 +288,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -457,6 +464,57 @@ function registerIpc(): void {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
   })
+
+  // reach: router, research, meeting, learning, crypto, collab
+  const rwrap = async <T>(fn: () => Promise<T> | T) => {
+    try {
+      return { ok: true as const, value: await fn() }
+    } catch (error) {
+      return { ok: false as const, error: error instanceof Error ? error.message : String(error) }
+    }
+  }
+  handle('reach:router-rules', () => listRouterRules())
+  handle('reach:router-save', (rules: RouterRule[]) => saveRouterRules(Array.isArray(rules) ? rules : []))
+  handle('reach:route', (prompt: string) => routeModel(String(prompt ?? '')))
+  handle('reach:cache-stats', () => cacheStats())
+  handle('reach:cache-clear', () => { cacheClear(); return cacheStats() })
+  handle('reach:queue', () => listQueue())
+  handle('reach:queue-add', (prompt: string) => queuePrompt(String(prompt ?? '')))
+  handle('reach:queue-clear', () => { clearQueue(); return listQueue() })
+  handle('reach:research', async (topic: string) => {
+    const r = await rwrap(() => research(String(topic ?? '')))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('reach:news', async () => {
+    const r = await rwrap(() => newsDigest())
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('reach:meeting', async (audioBase64: string, mime: string) => {
+    const r = await rwrap(() => meetingNotes(String(audioBase64 ?? ''), String(mime ?? 'audio/webm')))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('reach:learning', async (dir: string, kind: 'tutorial' | 'quiz' | 'interview' | 'socratic', topic: string) => {
+    const r = await rwrap(() => learningMaterial(wsOf(dir), kind, String(topic ?? '')))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('reach:wallet', async (address: string) => {
+    const r = await rwrap(() => walletBalance(String(address ?? '')))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('reach:abi', (action: 'encode' | 'decode', types: string, values: string, data: string) => {
+    try {
+      return {
+        ok: true,
+        text: action === 'encode' ? abiEncode(String(types), String(values ?? '')) : abiDecode(String(types), String(data ?? '')),
+      }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('reach:a11y-audit', (dir: string) => a11yAudit(wsOf(dir)))
+  handle('reach:collab-state', () => collabState())
+  handle('reach:collab-start', (snapshot: string) => startCollab(String(snapshot ?? '')))
+  handle('reach:collab-stop', () => { stopCollab(); return collabState() })
 
   // studio: companion, notebook, quality, mock, load, release
   const swrap = async <T>(fn: () => Promise<T> | T) => {
@@ -1004,6 +1062,7 @@ if (!refuseDebugLaunch()) {
 
     app.on('window-all-closed', () => app.quit())
     app.on('before-quit', () => {
+      stopCollab()
       stopCompanion()
       stopMock()
       agent.stopAll()

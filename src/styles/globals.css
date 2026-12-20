@@ -313,3 +313,33 @@ img {
   --accent: #8a8a96; --accent-hover: #a5a5b1; --accent-light: #d6d6de;
   --accent-soft: rgba(255, 255, 255, 0.10); --accent-ring: rgba(255, 255, 255, 0.35);
 }
+
+
+/* Accessibility pack */
+html.high-contrast {
+  --color-canvas: #000000;
+  --color-panel: #0a0a0a;
+  --color-fg: #ffffff;
+  --color-fg-2: #f2f2f2;
+  --color-fg-3: #d9d9d9;
+  --color-fg-4: #bdbdbd;
+  --color-line: rgba(255, 255, 255, 0.35);
+  --color-line-2: rgba(255, 255, 255, 0.5);
+  --color-accent-light: #c4b5fd;
+}
+html.dyslexia-font body {
+  font-family: "Comic Sans MS", "Segoe UI", Verdana, sans-serif;
+  letter-spacing: 0.04em;
+  word-spacing: 0.12em;
+  line-height: 1.7;
+}
+html.dyslexia-font p,
+html.dyslexia-font li,
+html.dyslexia-font textarea,
+html.dyslexia-font input {
+  line-height: 1.7;
+}
+:focus-visible {
+  outline: 2px solid var(--color-accent, #7b3ff2);
+  outline-offset: 2px;
+}

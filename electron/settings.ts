@@ -51,6 +51,11 @@ const DEFAULTS: Settings = {
   autocompleteModel: '',
   companionEnabled: false,
   mockServerEnabled: false,
+  routerEnabled: false,
+  offlineMode: false,
+  highContrast: false,
+  dyslexiaFont: false,
+  collabEnabled: false,
 }
 
 const THEMES: ThemeId[] = ['abyss', 'crimson', 'emerald', 'ocean', 'amber', 'mono']
@@ -131,6 +136,11 @@ function sanitize(raw: Partial<Settings>): Settings {
   if (typeof raw.autocompleteModel === 'string') s.autocompleteModel = raw.autocompleteModel.trim().slice(0, 160)
   if (typeof raw.companionEnabled === 'boolean') s.companionEnabled = raw.companionEnabled
   if (typeof raw.mockServerEnabled === 'boolean') s.mockServerEnabled = raw.mockServerEnabled
+  if (typeof raw.routerEnabled === 'boolean') s.routerEnabled = raw.routerEnabled
+  if (typeof raw.offlineMode === 'boolean') s.offlineMode = raw.offlineMode
+  if (typeof raw.highContrast === 'boolean') s.highContrast = raw.highContrast
+  if (typeof raw.dyslexiaFont === 'boolean') s.dyslexiaFont = raw.dyslexiaFont
+  if (typeof raw.collabEnabled === 'boolean') s.collabEnabled = raw.collabEnabled
   return s
 }
 

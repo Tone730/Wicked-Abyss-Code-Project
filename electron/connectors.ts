@@ -60,6 +60,11 @@ export const CONNECTOR_PRESETS: ConnectorPreset[] = [
   { id: 'google-drive', label: 'Google Drive', baseUrl: 'https://www.googleapis.com/drive/v3', auth: 'bearer', keyLabel: 'Google OAuth access token', docs: 'https://developers.google.com/drive/api' },
   { id: 'gmail', label: 'Gmail API', baseUrl: 'https://gmail.googleapis.com/gmail/v1', auth: 'bearer', keyLabel: 'Google OAuth access token', docs: 'https://developers.google.com/gmail/api' },
   { id: 'google-calendar', label: 'Google Calendar', baseUrl: 'https://www.googleapis.com/calendar/v3', auth: 'bearer', keyLabel: 'Google OAuth access token', docs: 'https://developers.google.com/calendar/api' },
+  { id: 'runpod', label: 'RunPod (cloud GPU)', baseUrl: 'https://api.runpod.io/graphql', auth: 'bearer', keyLabel: 'RunPod API key (billing applies)', docs: 'https://docs.runpod.io' },
+  { id: 'vastai', label: 'Vast.ai (cloud GPU)', baseUrl: 'https://console.vast.ai/api/v0', auth: 'bearer', keyLabel: 'Vast.ai API key (billing applies)', docs: 'https://docs.vast.ai' },
+  { id: 'lambda', label: 'Lambda Cloud GPU', baseUrl: 'https://cloud.lambdalabs.com/api/v1', auth: 'bearer', keyLabel: 'Lambda API key (billing applies)', docs: 'https://docs.lambdalabs.com' },
+  { id: 'home-assistant', label: 'Home Assistant', baseUrl: 'http://homeassistant.local:8123/api', auth: 'bearer', keyLabel: 'Long-lived access token (edit base URL to your instance)', docs: 'https://developers.home-assistant.io/docs/api/rest' },
+  { id: 'etherscan', label: 'Etherscan', baseUrl: 'https://api.etherscan.io/v2/api', auth: 'none', keyLabel: 'API key goes in query: ?chainid=1&apikey=…', docs: 'https://docs.etherscan.io' },
   { id: 'microsoft-graph', label: 'Microsoft 365 / Outlook / Teams', baseUrl: 'https://graph.microsoft.com/v1.0', auth: 'bearer', keyLabel: 'Microsoft Graph access token', docs: 'https://learn.microsoft.com/graph/api/overview' },
 ]
 

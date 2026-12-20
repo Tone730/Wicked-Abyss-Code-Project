@@ -26,6 +26,7 @@ import type {
   MockRequest,
   Notebook,
   NotebookCell,
+  RouterRule,
   WorkflowRun,
   ReviewFinding,
   SecurityFinding,
@@ -194,6 +195,29 @@ const api = {
     preview: () => invoke<{ ok: boolean; url?: string; error?: string }>('dev:preview'),
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
+  },
+  reach: {
+    routerRules: () => invoke<RouterRule[]>('reach:router-rules'),
+    routerSave: (rules: RouterRule[]) => invoke<RouterRule[]>('reach:router-save', rules),
+    route: (prompt: string) => invoke<{ model: string; reason: string }>('reach:route', prompt),
+    cacheStats: () => invoke<{ entries: number }>('reach:cache-stats'),
+    cacheClear: () => invoke<{ entries: number }>('reach:cache-clear'),
+    queue: () => invoke<{ id: string; prompt: string; at: number }[]>('reach:queue'),
+    queueAdd: (prompt: string) => invoke<{ id: string; prompt: string; at: number }[]>('reach:queue-add', prompt),
+    queueClear: () => invoke<{ id: string; prompt: string; at: number }[]>('reach:queue-clear'),
+    research: (topic: string) => invoke<{ ok: boolean; text?: string; error?: string }>('reach:research', topic),
+    news: () => invoke<{ ok: boolean; text?: string; error?: string }>('reach:news'),
+    meeting: (audioBase64: string, mime: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('reach:meeting', audioBase64, mime),
+    learning: (dir: string, kind: 'tutorial' | 'quiz' | 'interview' | 'socratic', topic: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('reach:learning', dir, kind, topic),
+    wallet: (address: string) => invoke<{ ok: boolean; text?: string; error?: string }>('reach:wallet', address),
+    abi: (action: 'encode' | 'decode', types: string, values: string, data: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('reach:abi', action, types, values, data),
+    a11yAudit: (dir: string) => invoke<string>('reach:a11y-audit', dir),
+    collabState: () => invoke<{ running: boolean; url: string; comments: { at: number; name: string; text: string }[] }>('reach:collab-state'),
+    collabStart: (snapshot: string) => invoke<{ running: boolean; url: string }>('reach:collab-start', snapshot),
+    collabStop: () => invoke<{ running: boolean; url: string; comments: { at: number; name: string; text: string }[] }>('reach:collab-stop'),
   },
   studio: {
     companionState: () => invoke<{ running: boolean; url: string; qr: string }>('studio:companion-state'),
