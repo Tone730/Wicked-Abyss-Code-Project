@@ -27,12 +27,18 @@ export function App() {
   const browserOpen = useApp(s => s.browserOpen)
   const panelOpen = useApp(s => s.panelOpen)
   const theme = useApp(s => s.settings?.theme ?? 'abyss')
+  const highContrast = useApp(s => s.settings?.highContrast ?? false)
+  const dyslexiaFont = useApp(s => s.settings?.dyslexiaFont ?? false)
   const language = useLanguage()
   const init = useApp(s => s.init)
 
   useEffect(() => { void init() }, [init])
   useEffect(() => { document.documentElement.lang = language }, [language])
   useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
+  useEffect(() => {
+    document.documentElement.classList.toggle('high-contrast', highContrast)
+    document.documentElement.classList.toggle('dyslexia-font', dyslexiaFont)
+  }, [highContrast, dyslexiaFont])
 
   // Keyboard shortcuts: Ctrl+K palette, Ctrl+N new chat, Ctrl+H history,
   // Ctrl+B browser panel, Ctrl+, settings.

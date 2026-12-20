@@ -97,6 +97,16 @@ export interface Settings {
   companionEnabled: boolean
   /** Local mock API / webhook receiver. Off by default. */
   mockServerEnabled: boolean
+  /** Smart model router rules. Off by default. */
+  routerEnabled: boolean
+  /** Offline mode: local models only, queue cloud prompts. */
+  offlineMode: boolean
+  /** High-contrast accessibility theme. */
+  highContrast: boolean
+  /** Dyslexia-friendly font/spacing. */
+  dyslexiaFont: boolean
+  /** LAN collaborative session sharing. Off by default. */
+  collabEnabled: boolean
 }
 
 export interface GitFileEntry {
@@ -553,6 +563,14 @@ export interface MockRequest {
   path: string
   headers: string
   body: string
+}
+
+export interface RouterRule {
+  id: string
+  name: string
+  pattern: string
+  model: string
+  enabled: boolean
 }
 
 export interface BrowserState {
