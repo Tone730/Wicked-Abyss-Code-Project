@@ -32,6 +32,7 @@ import { askedToRepeat, cutLoop, looping } from './repeat'
 import { getApiKey, getSettings, modelReady, workspaceOf } from './settings'
 import { bump, recordChat } from './store'
 import { findTool, isInside, runTool, TOOLS, type Tool, type ToolKind } from './tools'
+import { classifyShellCommand } from './operator-policy'
 
 type Emit = (event: AgentEvent) => void
 
@@ -172,6 +173,12 @@ function repairHistory(chat: Chat): void {
 
 /** Why a call needs the user's approval (a code the interface translates), or null when it may run. */
 function approvalReason(tool: Tool, input: Record<string, unknown>, settings: Settings, workspace: string, allowed: Set<ToolKind>): string | null {
+  // WickedCode operator policy: destructive/privileged shell commands always
+  // surface for approval in warn/enforce mode, even under full access.
+  if (tool.schema.name === 'run_command' && settings.operatorPolicy !== 'off' && typeof input.command === 'string') {
+    const decision = classifyShellCommand(input.command, workspace, workspace)
+    if (!decision.allowed || decision.risk === 'destructive' || decision.risk === 'privileged') return 'exec'
+  }
   if (tool.kind === 'control' || settings.access === 'full' || allowed.has(tool.kind)) return null
   let outside = false
   try {
@@ -230,6 +237,10 @@ async function executeTool(
 
   const settings = getSettings()
   const allowed = chatAllow.get(chat.id) ?? new Set<ToolKind>()
+  if (tool.schema.name === 'run_command' && settings.operatorPolicy === 'enforce' && typeof use.input.command === 'string') {
+    const decision = classifyShellCommand(use.input.command, chat.workspace, chat.workspace)
+    if (!decision.allowed) return result(`Blocked by operator policy (${decision.risk}): ${decision.reason} Switch Settings operatorPolicy to warn/off to override.`, { status: 'denied', durationMs: 0 }, tool.kind)
+  }
   const reason = approvalReason(tool, use.input, settings, chat.workspace, allowed)
   if (reason) {
     const decision = await requestApproval(chat, run, emit, use, reason)

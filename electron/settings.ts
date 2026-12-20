@@ -76,9 +76,10 @@ const DEFAULTS: Settings = {
   autonomousEnabled: false,
   autonomyLevel: 'supervised',
   obsidianVaultPath: '',
+  operatorPolicy: 'warn',
 }
 
-const THEMES: ThemeId[] = ['abyss', 'crimson', 'emerald', 'ocean', 'amber', 'mono']
+const THEMES: ThemeId[] = ['abyss', 'crimson', 'emerald', 'ocean', 'amber', 'mono', 'cyberpunk']
 const LANGUAGES: Language[] = ['es', 'en']
 const EFFORTS: Effort[] = ['off', 'low', 'high', 'max']
 const ACCESS: AccessMode[] = ['ask', 'auto-edit', 'full']
@@ -194,6 +195,7 @@ function sanitize(raw: Partial<Settings>): Settings {
   if (typeof raw.autonomousEnabled === 'boolean') s.autonomousEnabled = raw.autonomousEnabled
   if (raw.autonomyLevel === 'supervised' || raw.autonomyLevel === 'semi-auto' || raw.autonomyLevel === 'full-auto') s.autonomyLevel = raw.autonomyLevel
   if (typeof raw.obsidianVaultPath === 'string') s.obsidianVaultPath = raw.obsidianVaultPath
+  if (raw.operatorPolicy === 'off' || raw.operatorPolicy === 'warn' || raw.operatorPolicy === 'enforce') s.operatorPolicy = raw.operatorPolicy
   return s
 }
 

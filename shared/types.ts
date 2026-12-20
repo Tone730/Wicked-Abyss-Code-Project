@@ -2,7 +2,7 @@
 
 export type Language = 'es' | 'en'
 export type LogoId = 1 | 2 | 3 | 4
-export type ThemeId = 'abyss' | 'crimson' | 'emerald' | 'ocean' | 'amber' | 'mono'
+export type ThemeId = 'abyss' | 'crimson' | 'emerald' | 'ocean' | 'amber' | 'mono' | 'cyberpunk'
 export type Effort = 'off' | 'low' | 'high' | 'max'
 /** ask: confirm edits and commands. auto-edit: edits run alone, commands ask. full: everything runs. */
 export type AccessMode = 'ask' | 'auto-edit' | 'full'
@@ -132,6 +132,8 @@ export interface Settings {
   autonomousEnabled: boolean
   autonomyLevel: 'supervised' | 'semi-auto' | 'full-auto'
   obsidianVaultPath: string
+  /** WickedCode operator command policy: off | warn (approval) | enforce (block destructive). */
+  operatorPolicy: 'off' | 'warn' | 'enforce'
 }
 
 export interface GitFileEntry {
