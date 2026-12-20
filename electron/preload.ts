@@ -199,6 +199,15 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  autonomous: {
+    tasks: () => invoke<unknown[]>('auto:tasks'),
+    add: (goal: string) => invoke<unknown>('auto:add', goal),
+    status: (id: string, status: string, note: string) => invoke<string>('auto:status', id, status, note),
+    kill: () => invoke<string>('auto:kill'),
+    goal: (goal: string) => invoke<string>('auto:goal', goal),
+    report: () => invoke<string>('auto:report'),
+    summary: () => invoke<string>('auto:summary'),
+  },
   foundry: {
     config: (tool: string, base: string) => invoke<string>('foundry:config', tool, base),
     modelfile: (base: string) => invoke<string>('foundry:modelfile', base),

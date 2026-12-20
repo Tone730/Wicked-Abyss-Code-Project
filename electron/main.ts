@@ -53,6 +53,7 @@ import { freeAggregator, probeEndpoint } from './harness'
 import { importSkillMd, modelsDevSync, ollamaDiscovery } from './compat'
 import { refreshCatalogs } from './catalogs'
 import { computeGuidance, modelfile, modelCard, trainingConfig } from './foundry'
+import { addGoal, addTask, autonomySummary, awayReport, killSwitch, listTasks, setTaskStatus } from './autonomous'
 import { MODEL_CARDS, abliterationGuide, hfFiles, hfSearch } from './modelhub'
 import {
   importAiPlugin, importChatExport, importIdeConfigs,
@@ -347,7 +348,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled', 'networkToolsEnabled', 'reToolsEnabled', 'nvdApiKey', 'secKnowledgeEnabled', 'updateChannel', 'telemetryEnabled', 'learningEnabled', 'learningApprovalRequired', 'wicked730LearningEnabled', 'wicked730DataDir', 'obsidianVaultPath', 'uncensoredMode', 'uncensoredPrompt', 'agentMode']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled', 'networkToolsEnabled', 'reToolsEnabled', 'nvdApiKey', 'secKnowledgeEnabled', 'updateChannel', 'telemetryEnabled', 'learningEnabled', 'learningApprovalRequired', 'wicked730LearningEnabled', 'wicked730DataDir', 'obsidianVaultPath', 'uncensoredMode', 'uncensoredPrompt', 'agentMode', 'autonomousEnabled', 'autonomyLevel']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -524,6 +525,14 @@ function registerIpc(): void {
     return plugins().map(pluginInfo)
   })
 
+  handle('auto:tasks', () => listTasks())
+  handle('auto:add', (goal: string) => addTask(goal))
+  handle('auto:status', (id: string, status: string, note: string) =>
+    setTaskStatus(id, status as 'queued' | 'running' | 'paused' | 'done' | 'failed', note))
+  handle('auto:kill', () => killSwitch())
+  handle('auto:goal', (goal: string) => addGoal(goal))
+  handle('auto:report', () => awayReport())
+  handle('auto:summary', () => autonomySummary())
   handle('foundry:config', (tool: string, base: string) => trainingConfig(tool, base))
   handle('foundry:modelfile', (base: string) => modelfile(base))
   handle('foundry:model-card', (version: string, base: string) => modelCard(version, base))

@@ -129,6 +129,51 @@ export function StartPanel() {
         </section>
         <section className="rounded-xl border border-line p-3">
           <h4 className="m-0 pb-1 text-[12.5px] font-semibold text-fg">
+            {L('Agente autónomo', 'Autonomous agent')}
+          </h4>
+          <p className="m-0 pb-2 text-[12px] leading-relaxed text-fg-2">
+            {L('Trabaja solo sin decir "continúa": planifica, ejecuta, verifica y sigue. Apagado por defecto.',
+              'Works on its own without "continue": plans, executes, verifies, keeps going. Off by default.')}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            <Button variant={settings?.autonomousEnabled ? 'primary' : 'secondary'}
+              onClick={() => void updateSettings({ autonomousEnabled: !settings?.autonomousEnabled })}>
+              {settings?.autonomousEnabled ? L('Autónomo ON', 'Autonomous ON') : L('Autónomo OFF', 'Autonomous OFF')}
+            </Button>
+            {(['supervised', 'semi-auto', 'full-auto'] as const).map(level => (
+              <Button key={level} variant={settings?.autonomyLevel === level ? 'primary' : 'secondary'}
+                onClick={() => void updateSettings({ autonomyLevel: level })}>
+                {level}
+              </Button>
+            ))}
+            <Button variant="secondary" onClick={() => void run(() => window.abyss.autonomous.summary())}>
+              {L('Cómo funciona', 'How it works')}
+            </Button>
+            <Button variant="secondary" onClick={() => void run(() => window.abyss.autonomous.report())}>
+              {L('Informe', 'Away report')}
+            </Button>
+            <Button variant="secondary" onClick={() => void run(() => window.abyss.autonomous.kill())}>
+              {L('Detener todo', 'Kill switch')}
+            </Button>
+          </div>
+          <input id="auto-goal" placeholder={L('Meta autónoma…', 'Autonomous goal…')}
+            className="mt-2 w-full rounded-lg border border-line bg-bg px-2 py-1.5 text-[12px] text-fg outline-none" />
+          <div className="flex gap-1.5 pt-2">
+            <Button variant="primary" onClick={() => void run(async () => {
+              const goal = (document.getElementById('auto-goal') as HTMLInputElement)?.value ?? ''
+              const task = await window.abyss.autonomous.add(goal) as { id: string }
+              return `Queued ${task.id}: ${goal}`
+            })}>
+              {L('Encolar tarea', 'Queue task')}
+            </Button>
+            <Button variant="secondary" onClick={() => void run(() => window.abyss.autonomous.goal(
+              (document.getElementById('auto-goal') as HTMLInputElement)?.value ?? ''))}>
+              {L('Seguir meta', 'Track goal')}
+            </Button>
+          </div>
+        </section>
+        <section className="rounded-xl border border-line p-3">
+          <h4 className="m-0 pb-1 text-[12.5px] font-semibold text-fg">
             {L('Importar de otras IA', 'Import from other AIs')}
           </h4>
           <p className="m-0 pb-2 text-[12px] leading-relaxed text-fg-2">
