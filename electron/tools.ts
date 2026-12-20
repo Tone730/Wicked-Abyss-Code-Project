@@ -32,6 +32,7 @@ import { CONNECTOR_TOOLS } from './connectors'
 import { REACH_TOOLS } from './reach'
 import { DESIGN_TOOLS } from './design'
 import { NETWORK_TOOLS } from './network'
+import { BINARY_TOOLS } from './binary'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -672,6 +673,7 @@ export const TOOLS: Tool[] = [
   ...REACH_TOOLS,
   ...DESIGN_TOOLS,
   ...NETWORK_TOOLS,
+  ...BINARY_TOOLS,
 ]
 
 export function findTool(name: string): Tool | undefined {

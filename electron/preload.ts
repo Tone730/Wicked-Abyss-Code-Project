@@ -199,6 +199,15 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  relab: {
+    analyze: (file: string) => invoke<{ ok: boolean; report?: unknown; error?: string }>('relab:analyze', file),
+    iocs: (text: string) => invoke<string>('relab:iocs', text),
+    tools: () => invoke<unknown[]>('relab:tools'),
+    probe: () => invoke<{ id: string; installed: boolean; version: string }[]>('relab:probe'),
+    run: (command: string, args: string[]) => invoke<{ ok: boolean; text?: string; error?: string }>('relab:run', command, args),
+    parseScan: (xml: string) => invoke<string>('relab:parse-scan', xml),
+    checklists: () => invoke<Record<string, string[]>>('relab:checklists'),
+  },
   network: {
     run: (action: string, value: string) =>
       invoke<{ ok: boolean; text?: string; error?: string }>('network:run', action, value),
@@ -287,33 +296,33 @@ const api = {
       invoke<{ ok: boolean; text?: string; error?: string }>('studio:publish', dir, registry),
   },
   lab: {
-    workflows: () => invoke<LabWorkflow[]>('lab:workflows'),
-    workflowSave: (workflow: LabWorkflow) => invoke<LabWorkflow[]>('lab:workflow-save', workflow),
-    workflowDelete: (id: string) => invoke<LabWorkflow[]>('lab:workflow-delete', id),
+    workflows: () => invoke<LabWorkflow[]>('relab:workflows'),
+    workflowSave: (workflow: LabWorkflow) => invoke<LabWorkflow[]>('relab:workflow-save', workflow),
+    workflowDelete: (id: string) => invoke<LabWorkflow[]>('relab:workflow-delete', id),
     workflowRun: (dir: string, id: string, input: string) =>
-      invoke<{ ok: boolean; run?: WorkflowRun; error?: string }>('lab:workflow-run', dir, id, input),
-    workflowRuns: () => invoke<WorkflowRun[]>('lab:workflow-runs'),
-    suites: () => invoke<EvalSuite[]>('lab:suites'),
-    suiteSave: (suite: EvalSuite) => invoke<EvalSuite[]>('lab:suite-save', suite),
-    suiteDelete: (id: string) => invoke<EvalSuite[]>('lab:suite-delete', id),
+      invoke<{ ok: boolean; run?: WorkflowRun; error?: string }>('relab:workflow-run', dir, id, input),
+    workflowRuns: () => invoke<WorkflowRun[]>('relab:workflow-runs'),
+    suites: () => invoke<EvalSuite[]>('relab:suites'),
+    suiteSave: (suite: EvalSuite) => invoke<EvalSuite[]>('relab:suite-save', suite),
+    suiteDelete: (id: string) => invoke<EvalSuite[]>('relab:suite-delete', id),
     benchmark: (dir: string, suiteId: string, models: string[]) =>
-      invoke<{ ok: boolean; rows?: unknown[]; error?: string }>('lab:benchmark', dir, suiteId, models),
-    datasetExport: () => invoke<{ ok: boolean; path?: string; lines?: number; error?: string }>('lab:dataset-export'),
+      invoke<{ ok: boolean; rows?: unknown[]; error?: string }>('relab:benchmark', dir, suiteId, models),
+    datasetExport: () => invoke<{ ok: boolean; path?: string; lines?: number; error?: string }>('relab:dataset-export'),
     modelfile: (dir: string, name: string, base: string, system: string, temperature: number) =>
-      invoke<{ ok: boolean; path?: string; error?: string }>('lab:modelfile', dir, name, base, system, temperature),
-    kanban: () => invoke<KanbanCard[]>('lab:kanban'),
-    kanbanSave: (cards: KanbanCard[]) => invoke<KanbanCard[]>('lab:kanban-save', cards),
-    backups: (dir: string) => invoke<{ name: string; createdAt: number; files: number }[]>('lab:backups', dir),
+      invoke<{ ok: boolean; path?: string; error?: string }>('relab:modelfile', dir, name, base, system, temperature),
+    kanban: () => invoke<KanbanCard[]>('relab:kanban'),
+    kanbanSave: (cards: KanbanCard[]) => invoke<KanbanCard[]>('relab:kanban-save', cards),
+    backups: (dir: string) => invoke<{ name: string; createdAt: number; files: number }[]>('relab:backups', dir),
     backupCreate: (dir: string) =>
-      invoke<{ ok: boolean; backup?: { name: string; files: number }; error?: string }>('lab:backup-create', dir),
+      invoke<{ ok: boolean; backup?: { name: string; files: number }; error?: string }>('relab:backup-create', dir),
     backupRestore: (dir: string, name: string) =>
-      invoke<{ ok: boolean; restored?: number; error?: string }>('lab:backup-restore', dir, name),
+      invoke<{ ok: boolean; restored?: number; error?: string }>('relab:backup-restore', dir, name),
     askDocs: (dir: string, folder: string, question: string) =>
-      invoke<{ ok: boolean; text?: string; error?: string }>('lab:ask-docs', dir, folder, question),
+      invoke<{ ok: boolean; text?: string; error?: string }>('relab:ask-docs', dir, folder, question),
     analyzeCsv: (dir: string, file: string) =>
-      invoke<{ ok: boolean; text?: string; error?: string }>('lab:analyze-csv', dir, file),
+      invoke<{ ok: boolean; text?: string; error?: string }>('relab:analyze-csv', dir, file),
     generateDoc: (dir: string, kind: 'readme' | 'changelog' | 'api' | 'architecture') =>
-      invoke<{ ok: boolean; text?: string; error?: string }>('lab:generate-doc', dir, kind),
+      invoke<{ ok: boolean; text?: string; error?: string }>('relab:generate-doc', dir, kind),
   },
   quality: {
     files: (dir: string) => invoke<string[]>('quality:files', dir),

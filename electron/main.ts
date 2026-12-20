@@ -45,6 +45,8 @@ import {
   readEnv, removeDbConnection, revealEnv, runApiRequest, saveApiClient, setDbWriteEnabled, setEnv,
 } from './data'
 import type { ApiClientState, ApiRequestDef, ConnectorInfo, DbKind, EvalSuite, KanbanCard, LabWorkflow, ScheduledTask } from '../shared/types'
+import { analyzeBinary, extractIocs } from './binary'
+import { CHECKLISTS, LAB_TOOLS, parseScanXml, probeLabTools, runLabPreset } from './labtools'
 import {
   asnInfo, blocklistCheck, commonCrawl, dnsLookup, dnsPropagation, dnssecCheck,
   emailFormatCheck, emailHealth, ipIntel, ipv6Forms, macVendor, pingHost,
@@ -302,7 +304,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled', 'networkToolsEnabled']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled', 'networkToolsEnabled', 'reToolsEnabled']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -478,6 +480,21 @@ function registerIpc(): void {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
   })
+
+  // lab analysis (own systems / lab / CTF, off by default)
+  handle('relab:analyze', (file: string) => {
+    try { return { ok: true, report: analyzeBinary(String(file)) } }
+    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  handle('relab:iocs', (text: string) => extractIocs(String(text ?? '')))
+  handle('relab:tools', () => LAB_TOOLS)
+  handle('relab:probe', () => probeLabTools())
+  handle('relab:run', async (command: string, args: string[]) => {
+    try { return { ok: true, text: await runLabPreset(String(command), Array.isArray(args) ? args.map(String) : []) } }
+    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  handle('relab:parse-scan', (xml: string) => parseScanXml(String(xml ?? '')))
+  handle('relab:checklists', () => CHECKLISTS)
 
   // network intelligence
   handle('network:run', async (action: string, value: string) => {
@@ -718,28 +735,28 @@ function registerIpc(): void {
   })
 
   // agent lab
-  handle('lab:workflows', () => listWorkflows())
-  handle('lab:workflow-save', (workflow: LabWorkflow) => saveWorkflow(workflow))
-  handle('lab:workflow-delete', (id: string) => deleteWorkflow(String(id)))
-  handle('lab:workflow-run', async (dir: string, id: string, input: string) => {
+  handle('relab:workflows', () => listWorkflows())
+  handle('relab:workflow-save', (workflow: LabWorkflow) => saveWorkflow(workflow))
+  handle('relab:workflow-delete', (id: string) => deleteWorkflow(String(id)))
+  handle('relab:workflow-run', async (dir: string, id: string, input: string) => {
     try {
       return { ok: true, run: await runWorkflow(String(id), String(input ?? ''), wsOf(dir)) }
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
   })
-  handle('lab:workflow-runs', () => workflowRuns())
-  handle('lab:suites', () => listSuites())
-  handle('lab:suite-save', (suite: EvalSuite) => saveSuite(suite))
-  handle('lab:suite-delete', (id: string) => deleteSuite(String(id)))
-  handle('lab:benchmark', async (dir: string, suiteId: string, models: string[]) => {
+  handle('relab:workflow-runs', () => workflowRuns())
+  handle('relab:suites', () => listSuites())
+  handle('relab:suite-save', (suite: EvalSuite) => saveSuite(suite))
+  handle('relab:suite-delete', (id: string) => deleteSuite(String(id)))
+  handle('relab:benchmark', async (dir: string, suiteId: string, models: string[]) => {
     try {
       return { ok: true, rows: await runBenchmark(String(suiteId), Array.isArray(models) ? models.map(String) : [], wsOf(dir)) }
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
   })
-  handle('lab:dataset-export', async () => {
+  handle('relab:dataset-export', async () => {
     const text = datasetJsonl()
     if (!text) return { ok: false, error: tr('No hay chats con suficientes mensajes.', 'No chats with enough messages.') }
     const result = await dialog.showSaveDialog(mainWindow!, {
@@ -750,45 +767,45 @@ function registerIpc(): void {
     fs.writeFileSync(result.filePath, text)
     return { ok: true, path: result.filePath, lines: text.split('\n').length }
   })
-  handle('lab:modelfile', (dir: string, name: string, base: string, system: string, temperature: number) => {
+  handle('relab:modelfile', (dir: string, name: string, base: string, system: string, temperature: number) => {
     try {
       return { ok: true, path: writeModelfile(wsOf(dir), String(name), String(base), String(system), Number(temperature)) }
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
   })
-  handle('lab:kanban', () => listKanban())
-  handle('lab:kanban-save', (cards: KanbanCard[]) => saveKanban(Array.isArray(cards) ? cards : []))
-  handle('lab:backups', (dir: string) => listBackups(wsOf(dir)))
-  handle('lab:backup-create', async (dir: string) => {
+  handle('relab:kanban', () => listKanban())
+  handle('relab:kanban-save', (cards: KanbanCard[]) => saveKanban(Array.isArray(cards) ? cards : []))
+  handle('relab:backups', (dir: string) => listBackups(wsOf(dir)))
+  handle('relab:backup-create', async (dir: string) => {
     try {
       return { ok: true, backup: await createBackup(wsOf(dir)) }
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
   })
-  handle('lab:backup-restore', async (dir: string, name: string) => {
+  handle('relab:backup-restore', async (dir: string, name: string) => {
     try {
       return { ok: true, restored: await restoreBackup(wsOf(dir), String(name)) }
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
   })
-  handle('lab:ask-docs', async (dir: string, folder: string, question: string) => {
+  handle('relab:ask-docs', async (dir: string, folder: string, question: string) => {
     try {
       return { ok: true, text: await askDocs(wsOf(dir), String(folder ?? '.'), String(question ?? '')) }
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
   })
-  handle('lab:analyze-csv', (dir: string, file: string) => {
+  handle('relab:analyze-csv', (dir: string, file: string) => {
     try {
       return { ok: true, text: analyzeCsv(wsOf(dir), String(file)) }
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
   })
-  handle('lab:generate-doc', async (dir: string, kind: 'readme' | 'changelog' | 'api' | 'architecture') => {
+  handle('relab:generate-doc', async (dir: string, kind: 'readme' | 'changelog' | 'api' | 'architecture') => {
     try {
       return { ok: true, text: await generateDoc(wsOf(dir), kind) }
     } catch (error) {
