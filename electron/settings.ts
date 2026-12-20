@@ -62,6 +62,10 @@ const DEFAULTS: Settings = {
   secKnowledgeEnabled: false,
   updateChannel: 'stable',
   telemetryEnabled: false,
+  learningEnabled: true,
+  learningApprovalRequired: false,
+  wicked730LearningEnabled: false,
+  wicked730DataDir: '',
 }
 
 const THEMES: ThemeId[] = ['abyss', 'crimson', 'emerald', 'ocean', 'amber', 'mono']
@@ -153,6 +157,10 @@ function sanitize(raw: Partial<Settings>): Settings {
   if (typeof raw.secKnowledgeEnabled === 'boolean') s.secKnowledgeEnabled = raw.secKnowledgeEnabled
   if (typeof raw.updateChannel === 'string') s.updateChannel = raw.updateChannel
   if (typeof raw.telemetryEnabled === 'boolean') s.telemetryEnabled = raw.telemetryEnabled
+  if (typeof raw.learningEnabled === 'boolean') s.learningEnabled = raw.learningEnabled
+  if (typeof raw.learningApprovalRequired === 'boolean') s.learningApprovalRequired = raw.learningApprovalRequired
+  if (typeof raw.wicked730LearningEnabled === 'boolean') s.wicked730LearningEnabled = raw.wicked730LearningEnabled
+  if (typeof raw.wicked730DataDir === 'string') s.wicked730DataDir = raw.wicked730DataDir
   return s
 }
 

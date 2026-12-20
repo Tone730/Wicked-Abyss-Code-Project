@@ -34,6 +34,7 @@ import { DESIGN_TOOLS } from './design'
 import { NETWORK_TOOLS } from './network'
 import { BINARY_TOOLS } from './binary'
 import { VULN_TOOLS } from './vuln'
+import { LEARNING_TOOLS } from './learning'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -676,6 +677,7 @@ export const TOOLS: Tool[] = [
   ...NETWORK_TOOLS,
   ...BINARY_TOOLS,
   ...VULN_TOOLS,
+  ...LEARNING_TOOLS,
 ]
 
 export function findTool(name: string): Tool | undefined {

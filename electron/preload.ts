@@ -199,6 +199,16 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  learning: {
+    state: () => invoke<unknown>('learning:state'),
+    save: (state: unknown) => invoke<unknown>('learning:save', state),
+    add: (input: unknown) => invoke<{ ok: boolean; reason?: string }>('learning:add', input),
+    search: (query: string) => invoke<unknown[]>('learning:search', query),
+    consolidate: () => invoke<string>('learning:consolidate'),
+    extract: (chatId: string) => invoke<{ ok: boolean; text?: string; error?: string }>('learning:extract', chatId),
+    project: (dir: string) => invoke<string>('learning:project', dir),
+    metrics: () => invoke<string>('learning:metrics'),
+  },
   dx: {
     ollamaModels: () => invoke<{ ok: boolean; models: unknown[]; error?: string }>('dx:ollama-models'),
     ollamaPull: (model: string) => invoke<{ ok: boolean; text?: string; error?: string }>('dx:ollama-pull', model),
