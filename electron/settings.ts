@@ -66,6 +66,7 @@ const DEFAULTS: Settings = {
   learningApprovalRequired: false,
   wicked730LearningEnabled: false,
   wicked730DataDir: '',
+  obsidianVaultPath: '',
 }
 
 const THEMES: ThemeId[] = ['abyss', 'crimson', 'emerald', 'ocean', 'amber', 'mono']
@@ -161,6 +162,7 @@ function sanitize(raw: Partial<Settings>): Settings {
   if (typeof raw.learningApprovalRequired === 'boolean') s.learningApprovalRequired = raw.learningApprovalRequired
   if (typeof raw.wicked730LearningEnabled === 'boolean') s.wicked730LearningEnabled = raw.wicked730LearningEnabled
   if (typeof raw.wicked730DataDir === 'string') s.wicked730DataDir = raw.wicked730DataDir
+  if (typeof raw.obsidianVaultPath === 'string') s.obsidianVaultPath = raw.obsidianVaultPath
   return s
 }
 
