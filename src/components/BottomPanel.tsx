@@ -9,6 +9,7 @@ import { CheckCircle, Close, GitBranch, PanelBottom, Refresh } from './icons'
 import { DevPanel } from './DevPanel'
 import { DataPanel } from './DataPanel'
 import { WorkflowPanel } from './WorkflowPanel'
+import { ToolboxPanel } from './ToolboxPanel'
 import { Button, ConfirmButton, Spinner, cx } from './ui'
 
 /** Bottom panel: terminal, git, and agent-change review (checkpoints). */
@@ -24,6 +25,7 @@ export function BottomPanel() {
     { id: 'dev', label: t('panel.dev') },
     { id: 'data', label: t('panel.data') },
     { id: 'workflow', label: t('panel.workflow') },
+    { id: 'toolbox', label: t('panel.toolbox') },
   ]
   return (
     <section className="flex h-[320px] shrink-0 flex-col overflow-hidden rounded-2xl bg-primary">
@@ -59,6 +61,7 @@ export function BottomPanel() {
         {tab === 'dev' && <DevPanel />}
         {tab === 'data' && <DataPanel />}
         {tab === 'workflow' && <WorkflowPanel />}
+        {tab === 'toolbox' && <ToolboxPanel />}
       </div>
     </section>
   )

@@ -45,6 +45,8 @@ const DEFAULTS: Settings = {
   notifySound: false,
   trayEnabled: false,
   scheduledTasksEnabled: false,
+  powerToolsEnabled: false,
+  pluginSettings: {},
 }
 
 const THEMES: ThemeId[] = ['abyss', 'crimson', 'emerald', 'ocean', 'amber', 'mono']
@@ -111,6 +113,16 @@ function sanitize(raw: Partial<Settings>): Settings {
   if (typeof raw.notifySound === 'boolean') s.notifySound = raw.notifySound
   if (typeof raw.trayEnabled === 'boolean') s.trayEnabled = raw.trayEnabled
   if (typeof raw.scheduledTasksEnabled === 'boolean') s.scheduledTasksEnabled = raw.scheduledTasksEnabled
+  if (typeof raw.powerToolsEnabled === 'boolean') s.powerToolsEnabled = raw.powerToolsEnabled
+  if (raw.pluginSettings && typeof raw.pluginSettings === 'object' && !Array.isArray(raw.pluginSettings)) {
+    s.pluginSettings = Object.fromEntries(
+      Object.entries(raw.pluginSettings as Record<string, unknown>)
+        .filter(([, v]) => v && typeof v === 'object' && !Array.isArray(v))
+        .map(([id, v]) => [id, Object.fromEntries(
+          Object.entries(v as Record<string, unknown>).filter(([, x]) => typeof x === 'string'),
+        ) as Record<string, string>]),
+    )
+  }
   return s
 }
 

@@ -17,6 +17,9 @@ import { buildCatalog } from './models'
 import { APP_ROOT, isDev, logLine, RESOURCES, userPath } from './paths'
 import {
   installPlugin,
+  scaffoldPlugin,
+  setPluginSetting,
+  watchUserPlugins,
   pluginInfo,
   pluginLoadErrors,
   plugins,
@@ -41,7 +44,10 @@ import {
   addDbConnection, apiClientState, dbQuery, dbSchema, listDbConnections, listEnvFiles,
   readEnv, removeDbConnection, revealEnv, runApiRequest, saveApiClient, setDbWriteEnabled, setEnv,
 } from './data'
-import type { ApiClientState, ApiRequestDef, DbKind, ScheduledTask } from '../shared/types'
+import type { ApiClientState, ApiRequestDef, ConnectorInfo, DbKind, ScheduledTask } from '../shared/types'
+import {
+  callConnector, CONNECTOR_PRESETS, importOpenApi, listConnectors, removeConnector, saveConnector,
+} from './connectors'
 import {
   addScheduledTask, applyProfile, claimDueTasks, deleteProfile, detectTestRunner,
   exportBackup, importBackup, listProfiles, listScheduledTasks, recordTaskResult,
@@ -246,7 +252,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -416,6 +422,42 @@ function registerIpc(): void {
   })
   handle('plugins:open-folder', () => shell.openPath(userPluginDir()))
   handle('plugins:autoprompt', () => buildPluginAutoprompt())
+  handle('plugins:scaffold', (name: string, kind: 'behavior' | 'subagent') =>
+    scaffoldPlugin(String(name ?? ''), kind === 'subagent' ? 'subagent' : 'behavior'))
+  handle('plugins:set-setting', (id: string, key: string, value: string) => {
+    setPluginSetting(String(id), String(key), String(value ?? ''))
+    return plugins().map(pluginInfo)
+  })
+
+  // toolbox: connector catalog + builder
+  handle('toolbox:presets', () => CONNECTOR_PRESETS)
+  handle('toolbox:connectors', () => listConnectors())
+  handle('toolbox:connector-save', (input: {
+    id?: string; name: string; baseUrl: string; auth: ConnectorInfo['auth']
+    authHeader?: string; key?: string; endpoints?: ConnectorInfo['endpoints']
+  }) => {
+    try {
+      return { ok: true, list: saveConnector(input) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('toolbox:connector-remove', (id: string) => removeConnector(String(id)))
+  handle('toolbox:connector-call', async (name: string, method: string, path: string, body?: string) => {
+    try {
+      const result = await callConnector(String(name), String(method ?? 'GET'), String(path ?? '/'), String(body ?? ''))
+      return { ok: true, ...result }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('toolbox:openapi-import', async (specUrl: string, name: string, key: string) => {
+    try {
+      return { ok: true, list: await importOpenApi(String(specUrl ?? ''), String(name ?? ''), String(key ?? '')) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
 
   // @file mentions: list + read workspace files for the composer
   handle('workspace:files', async (dir?: string) => {
@@ -678,6 +720,7 @@ if (!refuseDebugLaunch()) {
       serveInterface()
       ensureBundledSkills()
       await reloadPlugins()
+      watchUserPlugins(() => send('plugins:changed', plugins().map(pluginInfo)))
       logLine(`AbyssCode ${app.getVersion()} · plugins: ${plugins().map(p => p.id).join(', ') || 'none'}`)
       for (const { file, error } of pluginLoadErrors()) logLine(`plugin con error ${path.basename(file)}: ${error}`)
       registerIpc()

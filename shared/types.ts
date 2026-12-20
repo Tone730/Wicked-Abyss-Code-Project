@@ -85,6 +85,10 @@ export interface Settings {
   trayEnabled: boolean
   /** Scheduled agent tasks master switch. Off by default. */
   scheduledTasksEnabled: boolean
+  /** Desktop Commander-style system tools. Off by default. */
+  powerToolsEnabled: boolean
+  /** Per-plugin setting values: pluginId -> key -> value. */
+  pluginSettings: Record<string, Record<string, string>>
 }
 
 export interface GitFileEntry {
@@ -267,6 +271,13 @@ export type AgentEvent =
 
 export interface PluginCommand { name: string; description: string; prompt: string }
 
+export interface PluginSettingDef {
+  key: string
+  label: string
+  type: 'text' | 'number' | 'boolean'
+  default: string
+}
+
 export interface PluginInfo {
   id: string
   name: string
@@ -277,6 +288,29 @@ export interface PluginInfo {
   commands: PluginCommand[]
   builtin: boolean
   enabled: boolean
+  /** Declared permissions (informational; plugins run sandboxed with no IO). */
+  permissions: string[]
+  /** Settings the plugin declares; values are stored per plugin. */
+  settings: PluginSettingDef[]
+  settingValues: Record<string, string>
+}
+
+export interface ConnectorPreset {
+  id: string
+  label: string
+  baseUrl: string
+  auth: 'none' | 'api-key' | 'bearer' | 'basic'
+  keyLabel: string
+  docs: string
+}
+
+export interface ConnectorInfo {
+  id: string
+  name: string
+  baseUrl: string
+  auth: 'none' | 'api-key' | 'bearer' | 'basic' | 'oauth2'
+  hasKey: boolean
+  endpoints: { name: string; method: string; path: string; description: string }[]
 }
 
 export interface CodebaseStatus {

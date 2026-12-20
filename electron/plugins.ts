@@ -32,6 +32,8 @@ export interface Plugin {
   subagent?: SubagentSpec
   builtin: boolean
   enabled: boolean
+  permissions: string[]
+  settingDefs: { key: string; label: LocalText; type: 'text' | 'number' | 'boolean'; default: string }[]
   /** State before the user ever toggles it. Specialist agents ship off so they never stack. */
   defaultEnabled: boolean
   file: string
@@ -253,6 +255,25 @@ function validate(raw: Record<string, unknown>, file: string, builtin: boolean):
     }
   }
 
+  const permissions = Array.isArray(raw.permissions)
+    ? raw.permissions.filter((p): p is string => typeof p === 'string').slice(0, 12)
+    : []
+  const settingDefs: Plugin['settingDefs'] = []
+  if (Array.isArray(raw.settings)) {
+    for (const entry of raw.settings.slice(0, 12)) {
+      if (!entry || typeof entry !== 'object') continue
+      const def = entry as Record<string, unknown>
+      const key = text(def.key, 'settings.key', 40, false)
+      if (!/^[a-z0-9][a-z0-9_-]*$/i.test(key)) continue
+      settingDefs.push({
+        key,
+        label: localText(def.label, 'settings.label', 80, false) || key,
+        type: def.type === 'number' || def.type === 'boolean' ? def.type : 'text',
+        default: def.default === undefined ? '' : String(def.default).slice(0, 200),
+      })
+    }
+  }
+
   const instructions = localText(raw.instructions, 'instructions', 20_000, false)
   if (type === 'behavior' && !instructions && commands.length === 0) {
     throw new PluginError(tr(
@@ -273,6 +294,8 @@ function validate(raw: Record<string, unknown>, file: string, builtin: boolean):
     subagent,
     builtin,
     enabled: false,
+    permissions,
+    settingDefs,
     defaultEnabled: raw.default_enabled !== false,
     file,
   }
@@ -352,6 +375,100 @@ export function pluginInfo(plugin: Plugin): PluginInfo {
     commands: plugin.commands.map(c => ({ name: pick(c.name), description: pick(c.description), prompt: pick(c.prompt) })),
     builtin: plugin.builtin,
     enabled: plugin.enabled,
+    permissions: plugin.permissions,
+    settings: plugin.settingDefs.map(def => ({
+      key: def.key, label: pick(def.label), type: def.type, default: def.default,
+    })),
+    settingValues: {
+      ...Object.fromEntries(plugin.settingDefs.map(def => [def.key, def.default])),
+      ...(getSettings().pluginSettings[plugin.id] ?? {}),
+    },
+  }
+}
+
+export function setPluginSetting(id: string, key: string, value: string): void {
+  const all = getSettings().pluginSettings
+  updateSettings({ pluginSettings: { ...all, [id]: { ...(all[id] ?? {}), [key]: value.slice(0, 500) } } })
+}
+
+/** Scaffold a working plugin file in the user plugins folder. */
+export async function scaffoldPlugin(name: string, kind: 'behavior' | 'subagent'): Promise<PluginInstallResult> {
+  const clean = name.trim().slice(0, 60) || 'My Plugin'
+  const id = slug(clean) || 'my-plugin'
+  const source = kind === 'subagent'
+    ? `-- ${clean} · AbyssCode subagent plugin
+-- Docs: docs/PLUGINS.md in the AbyssCode repo.
+
+return {
+  id = "${id}",
+  name = "${clean.replace(/"/g, '')}",
+  version = "1.0.0",
+  author = "",
+  description = "Reviews changes with a custom checklist.",
+  type = "subagent",
+  default_enabled = false,
+  permissions = { "read-workspace" },
+  settings = {
+    { key = "strictness", label = "Strictness (1-5)", type = "number", default = "3" },
+  },
+  subagent = {
+    name = "${clean.replace(/"/g, '')}",
+    tools = "read",
+    trigger = "changes",
+    instructions = [[
+Review the changes like a careful senior engineer.
+Report only real problems, each with file:line and a concrete fix.
+]],
+  },
+}
+`
+    : `-- ${clean} · AbyssCode plugin
+-- Docs: docs/PLUGINS.md in the AbyssCode repo.
+-- Edit the instructions and commands, save, and AbyssCode hot-reloads it.
+
+return {
+  id = "${id}",
+  name = "${clean.replace(/"/g, '')}",
+  version = "1.0.0",
+  author = "",
+  description = "What this plugin does, in one line.",
+  type = "behavior",
+  default_enabled = true,
+  permissions = { "instructions", "commands" },
+  settings = {
+    { key = "style", label = "Answer style", type = "text", default = "short" },
+  },
+  instructions = [[
+Extra instructions for the model whenever this plugin is enabled.
+Be specific: what to do, what to avoid, and the output format you want.
+]],
+  commands = {
+    {
+      name = "${id}",
+      description = "Run my plugin command",
+      prompt = "Do the thing my plugin is for, on the current project.",
+    },
+  },
+}
+`
+  return installPlugin(source)
+}
+
+let hotReloadWatcher: fs.FSWatcher | null = null
+
+/** Hot reload: watch the user plugins folder and reload on change (dev-friendly). */
+export function watchUserPlugins(onReload: () => void): void {
+  if (hotReloadWatcher) return
+  let timer: NodeJS.Timeout | null = null
+  try {
+    hotReloadWatcher = fs.watch(USER_DIR(), () => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(() => {
+        void reloadPlugins().then(onReload)
+      }, 400)
+    })
+  } catch {
+    hotReloadWatcher = null
   }
 }
 

@@ -17,6 +17,8 @@ import type {
   ApiRequestDef,
   ApiResponse,
   ChatSearchHit,
+  ConnectorInfo,
+  ConnectorPreset,
   CodebaseHit,
   CodebaseStatus,
   DevScript,
@@ -152,6 +154,10 @@ const api = {
     remove: (id: string) => invoke<PluginInfo[]>('plugins:remove', id),
     openFolder: () => invoke<string>('plugins:open-folder'),
     autoprompt: () => invoke<string>('plugins:autoprompt'),
+    scaffold: (name: string, kind: 'behavior' | 'subagent') =>
+      invoke<PluginInstallResult>('plugins:scaffold', name, kind),
+    setSetting: (id: string, key: string, value: string) =>
+      invoke<PluginInfo[]>('plugins:set-setting', id, key, value),
   },
   browser: {
     setBounds: (bounds: { x: number; y: number; width: number; height: number }) => invoke<void>('browser:set-bounds', bounds),
@@ -177,6 +183,20 @@ const api = {
     preview: () => invoke<{ ok: boolean; url?: string; error?: string }>('dev:preview'),
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
+  },
+  toolbox: {
+    presets: () => invoke<ConnectorPreset[]>('toolbox:presets'),
+    connectors: () => invoke<ConnectorInfo[]>('toolbox:connectors'),
+    connectorSave: (input: {
+      id?: string; name: string; baseUrl: string
+      auth: ConnectorInfo['auth']; authHeader?: string; key?: string
+      endpoints?: ConnectorInfo['endpoints']
+    }) => invoke<{ ok: boolean; list?: ConnectorInfo[]; error?: string }>('toolbox:connector-save', input),
+    connectorRemove: (id: string) => invoke<ConnectorInfo[]>('toolbox:connector-remove', id),
+    connectorCall: (name: string, method: string, path: string, body?: string) =>
+      invoke<{ ok: boolean; status?: number; text?: string; error?: string }>('toolbox:connector-call', name, method, path, body),
+    openApiImport: (specUrl: string, name: string, key: string) =>
+      invoke<{ ok: boolean; list?: ConnectorInfo[]; error?: string }>('toolbox:openapi-import', specUrl, name, key),
   },
   workflow: {
     parallel: (dir: string, prompt: string, models: string[]) =>
