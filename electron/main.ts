@@ -49,6 +49,7 @@ import { analyzeBinary, extractIocs } from './binary'
 import { HARDENING, TOPICS } from './secknowledge'
 import { LIFE_PRESETS, loadLife, pdfInfo, saveLife } from './lifeos'
 import { INSTANT_OPTIONS, instantHealth } from './instant'
+import { freeAggregator, probeEndpoint } from './harness'
 import { MODEL_CARDS, abliterationGuide, hfFiles, hfSearch } from './modelhub'
 import {
   importAiPlugin, importChatExport, importIdeConfigs,
@@ -520,6 +521,8 @@ function registerIpc(): void {
     return plugins().map(pluginInfo)
   })
 
+  handle('harness:probe', (baseUrl: string, apiKey: string) => probeEndpoint(baseUrl, apiKey))
+  handle('harness:free', () => freeAggregator())
   handle('instant:options', () => INSTANT_OPTIONS)
   handle('instant:health', () => instantHealth())
 

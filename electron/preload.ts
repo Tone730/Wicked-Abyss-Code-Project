@@ -199,6 +199,10 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  harness: {
+    probe: (baseUrl: string, apiKey: string) => invoke<string>('harness:probe', baseUrl, apiKey),
+    free: () => invoke<string>('harness:free'),
+  },
   instant: {
     options: () => invoke<unknown[]>('instant:options'),
     health: () => invoke<string>('instant:health'),
