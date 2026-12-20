@@ -49,6 +49,10 @@ import { analyzeBinary, extractIocs } from './binary'
 import { HARDENING, TOPICS } from './secknowledge'
 import { LIFE_PRESETS, loadLife, pdfInfo, saveLife } from './lifeos'
 import {
+  TEMPLATES, crashLog, githubPluginSearch, gpuInfo, loadThemes,
+  ollamaModels, ollamaPull, saveTheme, vramEstimate,
+} from './dx'
+import {
   SYSTEM_PRESETS, diskCleanupScan, driversAndNetwork, duplicateFiles,
   forensicTimeline, phishingCheck, scheduledTasksOs, scrubMetadata,
   shredFile, startupItems, stegoCheck, totpCode, vaultExists, vaultSave, vaultUnlock,
@@ -320,7 +324,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled', 'networkToolsEnabled', 'reToolsEnabled', 'nvdApiKey', 'secKnowledgeEnabled']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled', 'networkToolsEnabled', 'reToolsEnabled', 'nvdApiKey', 'secKnowledgeEnabled', 'updateChannel', 'telemetryEnabled']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -496,6 +500,23 @@ function registerIpc(): void {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
   })
+
+  // developer experience + marketplaces
+  handle('dx:ollama-models', () => ollamaModels())
+  handle('dx:ollama-pull', async (model: string) => {
+    try { return { ok: true, text: await ollamaPull(String(model)) } }
+    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  handle('dx:gpu', () => gpuInfo())
+  handle('dx:vram', (paramsB: number, quant: string) => vramEstimate(Number(paramsB) || 7, String(quant)))
+  handle('dx:templates', () => TEMPLATES)
+  handle('dx:themes', () => loadThemes())
+  handle('dx:theme-save', (theme: never) => saveTheme(theme))
+  handle('dx:plugin-search', async (query: string) => {
+    try { return { ok: true, results: await githubPluginSearch(String(query)) } }
+    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  handle('dx:crash-log', () => crashLog())
 
   // productivity / life OS
   handle('life:load', () => loadLife())

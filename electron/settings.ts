@@ -60,6 +60,8 @@ const DEFAULTS: Settings = {
   reToolsEnabled: false,
   nvdApiKey: '',
   secKnowledgeEnabled: false,
+  updateChannel: 'stable',
+  telemetryEnabled: false,
 }
 
 const THEMES: ThemeId[] = ['abyss', 'crimson', 'emerald', 'ocean', 'amber', 'mono']
@@ -149,6 +151,8 @@ function sanitize(raw: Partial<Settings>): Settings {
   if (typeof raw.reToolsEnabled === 'boolean') s.reToolsEnabled = raw.reToolsEnabled
   if (typeof raw.nvdApiKey === 'string') s.nvdApiKey = raw.nvdApiKey
   if (typeof raw.secKnowledgeEnabled === 'boolean') s.secKnowledgeEnabled = raw.secKnowledgeEnabled
+  if (typeof raw.updateChannel === 'string') s.updateChannel = raw.updateChannel
+  if (typeof raw.telemetryEnabled === 'boolean') s.telemetryEnabled = raw.telemetryEnabled
   return s
 }
 
