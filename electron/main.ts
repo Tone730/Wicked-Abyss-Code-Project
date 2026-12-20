@@ -48,6 +48,11 @@ import type { ApiClientState, ApiRequestDef, ConnectorInfo, DbKind, EvalSuite, K
 import { analyzeBinary, extractIocs } from './binary'
 import { HARDENING, TOPICS } from './secknowledge'
 import {
+  SYSTEM_PRESETS, diskCleanupScan, driversAndNetwork, duplicateFiles,
+  forensicTimeline, phishingCheck, scheduledTasksOs, scrubMetadata,
+  shredFile, startupItems, stegoCheck, totpCode, vaultExists, vaultSave, vaultUnlock,
+} from './system'
+import {
   CREATOR_PRESETS, aiText, deleteContact, deleteMacro, grammarCheck, invoiceHtml,
   listContacts, listMacros, saveContact, saveMacro,
 } from './creator'
@@ -490,6 +495,35 @@ function registerIpc(): void {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
   })
+
+  // system + privacy + AI infra
+  handle('system:run', async (action: string, dir: string, value: string) => {
+    try {
+      switch (action) {
+        case 'startup': return { ok: true, text: await startupItems() }
+        case 'tasks': return { ok: true, text: await scheduledTasksOs() }
+        case 'cleanup': return { ok: true, text: await diskCleanupScan(wsOf(dir)) }
+        case 'duplicates': return { ok: true, text: duplicateFiles(wsOf(dir)) }
+        case 'drivers': return { ok: true, text: await driversAndNetwork() }
+        case 'timeline': return { ok: true, text: forensicTimeline(wsOf(dir)) }
+        case 'scrub': return { ok: true, text: scrubMetadata(String(value)) }
+        case 'stego': return { ok: true, text: stegoCheck(String(value)) }
+        case 'shred': return { ok: true, text: shredFile(String(value)) }
+        case 'phishing': return { ok: true, text: phishingCheck(String(value)) }
+        default: return { ok: false, error: `Unknown action ${action}` }
+      }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('system:presets', () => SYSTEM_PRESETS)
+  handle('system:vault-exists', () => vaultExists())
+  handle('system:vault-unlock', (password: string) => {
+    try { return { ok: true, data: vaultUnlock(String(password)) } }
+    catch { return { ok: false, error: 'Wrong password or corrupted vault.' } }
+  })
+  handle('system:vault-save', (password: string, data: never) => vaultSave(String(password), data))
+  handle('system:totp', (secret: string) => totpCode(String(secret)))
 
   // creator + business
   handle('creator:presets', () => CREATOR_PRESETS)

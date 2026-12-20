@@ -199,6 +199,15 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  system: {
+    run: (action: string, dir: string, value: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('system:run', action, dir, value),
+    presets: () => invoke<unknown[]>('system:presets'),
+    vaultExists: () => invoke<boolean>('system:vault-exists'),
+    vaultUnlock: (password: string) => invoke<{ ok: boolean; data?: unknown; error?: string }>('system:vault-unlock', password),
+    vaultSave: (password: string, data: unknown) => invoke<boolean>('system:vault-save', password, data),
+    totp: (secret: string) => invoke<{ code: string; secondsLeft: number }>('system:totp', secret),
+  },
   creator: {
     presets: () => invoke<unknown[]>('creator:presets'),
     macros: () => invoke<unknown[]>('creator:macros'),
