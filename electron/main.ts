@@ -46,6 +46,8 @@ import {
 } from './data'
 import type { ApiClientState, ApiRequestDef, ConnectorInfo, DbKind, EvalSuite, KanbanCard, LabWorkflow, ScheduledTask } from '../shared/types'
 import { analyzeBinary, extractIocs } from './binary'
+import { HARDENING, TOPICS } from './secknowledge'
+import { LAB_PRESETS, identifyHash, probePresets, sigmaTemplate, yaraTemplate } from './detect'
 import {
   SCANNERS, cveDetail, cveSearch, loadWatchlist, probeScanners, saveWatchlist,
   sbom, setAccepted, vulnDashboard, watchlistCheck,
@@ -308,7 +310,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled', 'networkToolsEnabled', 'reToolsEnabled', 'nvdApiKey']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled', 'networkToolsEnabled', 'reToolsEnabled', 'nvdApiKey', 'secKnowledgeEnabled']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -484,6 +486,17 @@ function registerIpc(): void {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
   })
+
+  // security knowledge + detection (educational/defensive)
+  handle('seck:topics', () => TOPICS)
+  handle('seck:hardening', () => HARDENING)
+  handle('seck:presets', () => LAB_PRESETS)
+  handle('seck:probe', () => probePresets())
+  handle('seck:hash', (value: string) => identifyHash(String(value ?? '')))
+  handle('seck:sigma', (title: string, process: string, contains: string) =>
+    sigmaTemplate(String(title ?? ''), String(process ?? ''), String(contains ?? '')))
+  handle('seck:yara', (name: string, strings: string[]) =>
+    yaraTemplate(String(name ?? ''), Array.isArray(strings) ? strings.map(String) : []))
 
   // vulnerability intelligence (defensive)
   handle('vuln:cve', async (id: string) => {

@@ -18,7 +18,7 @@ import { parsePartialObject } from './partialJson'
 import { speak } from './voice'
 
 export type SettingsTab = 'connection' | 'language' | 'plugins' | 'skills' | 'system' | 'logos' | 'usage' | 'credits'
-export type PanelTab = 'terminal' | 'git' | 'changes' | 'dev' | 'data' | 'workflow' | 'toolbox' | 'editor' | 'lab' | 'studio' | 'reach' | 'council' | 'design' | 'network' | 'reverse' | 'vuln'
+export type PanelTab = 'terminal' | 'git' | 'changes' | 'dev' | 'data' | 'workflow' | 'toolbox' | 'editor' | 'lab' | 'studio' | 'reach' | 'council' | 'design' | 'network' | 'reverse' | 'vuln' | 'seck'
 
 export interface Approval {
   requestId: string
