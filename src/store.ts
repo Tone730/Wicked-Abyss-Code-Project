@@ -15,6 +15,8 @@ import type {
 } from '@shared/types'
 import { DEFAULT_LANGUAGE, translate } from './i18n'
 import { parsePartialObject } from './partialJson'
+import { enqueue, moveQueued, nextQueued, removeQueued, sendNowQueued, type QueuedMessage } from '@shared/queue'
+import { planModelSync } from '@shared/model-sync'
 import { speak } from './voice'
 
 export type SettingsTab = 'connection' | 'language' | 'plugins' | 'skills' | 'system' | 'logos' | 'usage' | 'credits'
@@ -68,6 +70,8 @@ interface AppState {
   panelTab: PanelTab
   toasts: Toast[]
   composerSeed: { text: string; nonce: number } | null
+  queues: Record<string, QueuedMessage[]>
+  queuePaused: Record<string, boolean>
 
   init(): Promise<void>
   updateSettings(patch: Partial<Settings>): Promise<void>
@@ -98,6 +102,12 @@ interface AppState {
   toast(kind: Toast['kind'], text: string): void
   dismissToast(id: number): void
   seedComposer(text: string): void
+  selectModel(id: string): Promise<void>
+  queueRemove(chatId: string, id: string): void
+  queueMove(chatId: string, id: string, dir: -1 | 1): void
+  queueSendNow(chatId: string, id: string): void
+  queueResume(chatId: string): void
+  processQueue(chatId: string): Promise<void>
 }
 
 let toastSeq = 0
@@ -105,6 +115,13 @@ let initialized = false
 
 function liveOf(state: AppState, chatId: string): Live {
   return state.live[chatId] ?? EMPTY_LIVE
+}
+
+function loadQueues(): Record<string, QueuedMessage[]> {
+  try { return JSON.parse(localStorage.getItem('wicked.queues') ?? '{}') as Record<string, QueuedMessage[]> } catch { return {} }
+}
+function saveQueues(queues: Record<string, QueuedMessage[]>) {
+  try { localStorage.setItem('wicked.queues', JSON.stringify(queues)) } catch { /* attachments too large to persist; queue still lives in memory */ }
 }
 
 export const useApp = create<AppState>((set, get) => {
@@ -135,6 +152,8 @@ export const useApp = create<AppState>((set, get) => {
     panelTab: 'terminal',
     toasts: [],
     composerSeed: null,
+    queues: loadQueues(),
+    queuePaused: {},
 
     async init() {
       // React StrictMode mounts twice in development; subscribe to events only once.
@@ -225,9 +244,70 @@ export const useApp = create<AppState>((set, get) => {
     async send(input) {
       const chat = get().chat ?? (await get().newChat())
       if (!chat) return false
+      if (liveOf(get(), chat.id).busy) {
+        const queues = { ...get().queues, [chat.id]: enqueue(get().queues[chat.id] ?? [], input) }
+        saveQueues(queues); set({ queues })
+        get().toast('info', get().settings?.language === 'es' ? 'En cola: se enviará al terminar.' : 'Queued — will send when current run finishes.')
+        return true
+      }
       const result = await window.abyss.agent.send(chat.id, input)
       if (!result.ok) get().toast('error', result.error ?? translate(get().settings?.language ?? DEFAULT_LANGUAGE, 'composer.send_failed'))
       return result.ok
+    },
+
+    async processQueue(chatId) {
+      if (get().queuePaused[chatId] || liveOf(get(), chatId).busy) return
+      const next = nextQueued(get().queues[chatId] ?? [])
+      if (!next) return
+      const queues = { ...get().queues, [chatId]: removeQueued(get().queues[chatId] ?? [], next.id) }
+      saveQueues(queues); set({ queues })
+      const result = await window.abyss.agent.send(chatId, next.input)
+      if (!result.ok) {
+        const failed = { ...next, status: 'failed' as const, error: result.error }
+        const q2 = { ...get().queues, [chatId]: [failed, ...(get().queues[chatId] ?? [])] }
+        saveQueues(q2); set({ queues: q2, queuePaused: { ...get().queuePaused, [chatId]: true } })
+        get().toast('error', result.error ?? 'Queued message failed — queue paused.')
+      }
+    },
+
+    queueRemove(chatId, id) {
+      const queues = { ...get().queues, [chatId]: removeQueued(get().queues[chatId] ?? [], id) }
+      saveQueues(queues); set({ queues })
+    },
+    queueMove(chatId, id, dir) {
+      const queues = { ...get().queues, [chatId]: moveQueued(get().queues[chatId] ?? [], id, dir) }
+      saveQueues(queues); set({ queues })
+    },
+    queueSendNow(chatId, id) {
+      const queues = { ...get().queues, [chatId]: sendNowQueued(get().queues[chatId] ?? [], id) }
+      saveQueues(queues); set({ queues, queuePaused: { ...get().queuePaused, [chatId]: false } })
+      if (liveOf(get(), chatId).busy) void window.abyss.agent.stop(chatId)
+      else void get().processQueue(chatId)
+    },
+    queueResume(chatId) {
+      set({ queuePaused: { ...get().queuePaused, [chatId]: false } })
+      void get().processQueue(chatId)
+    },
+
+    async selectModel(id) {
+      const settings = get().settings
+      const provider = id.split('/')[0] ?? ''
+      const plan = planModelSync(id, {
+        hasKey: Boolean(settings?.providerKeys?.[provider]),
+        cloudflareAccountId: settings?.cloudflareAccountId,
+      })
+      await get().updateSettings({ model: id })
+      if (plan.requirement === 'ready-keyless' || plan.requirement === 'ready-key') {
+        get().toast('ok', `${id} — ${plan.action}`)
+      } else if (plan.requirement === 'needs-download') {
+        get().toast('info', `Downloading ${id.slice('ollama/'.length)} via Ollama…`)
+        const result = await window.abyss.dx.ollamaPull(id.slice('ollama/'.length)) as { ok: boolean; error?: string }
+        get().toast(result.ok ? 'ok' : 'error', result.ok ? `${id} ready (local).` : (result.error ?? 'Ollama pull failed — is Ollama running?'))
+        if (result.ok) await get().refreshModels()
+      } else {
+        get().toast('info', plan.action)
+        get().openSettings('connection')
+      }
     },
 
     async sendQuickPrompt() {
@@ -245,7 +325,10 @@ export const useApp = create<AppState>((set, get) => {
 
     stop() {
       const chat = get().chat
-      if (chat) void window.abyss.agent.stop(chat.id)
+      if (chat) {
+        set({ queuePaused: { ...get().queuePaused, [chat.id]: true } })
+        void window.abyss.agent.stop(chat.id)
+      }
     },
 
     approve(requestId, decision) {
@@ -286,6 +369,7 @@ export const useApp = create<AppState>((set, get) => {
                 .join('\n')
               if (text.trim()) speak(text, state.settings.language)
             }
+            void get().processQueue(id)
           }
           break
         case 'message':

@@ -36,6 +36,7 @@ import { BINARY_TOOLS } from './binary'
 import { VULN_TOOLS } from './vuln'
 import { LEARNING_TOOLS } from './learning'
 import { VAULT_TOOLS } from './vault'
+import { placeholderProblems, writeFileChunked } from './chunked-write'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -300,7 +301,7 @@ const writeFile: Tool = {
   kind: 'write',
   schema: {
     name: 'write_file',
-    description: 'Create a file or overwrite it completely. Parent folders are created. Prefer edit_file for changes to existing files.',
+    description: 'Create a file or overwrite it completely (chunked + verified write; large files OK). For very large content, write part 1 here then append_file the rest. Prefer edit_file for changes.',
     input_schema: {
       type: 'object',
       properties: {
@@ -326,10 +327,9 @@ const writeFile: Tool = {
       }
     }
     const existed = fs.existsSync(file)
-    await fs.promises.mkdir(path.dirname(file), { recursive: true })
-    await fs.promises.writeFile(file, content, 'utf8')
+    const verified = await writeFileChunked(file, content)
     const lines = content === '' ? 0 : content.split(/\r?\n/).length
-    const thin = /\.html?$/i.test(file) ? pageProblems(content) : []
+    const thin = [...(/\.html?$/i.test(file) ? pageProblems(content) : []), ...verified.problems]
     const note = thin.length > 0
       ? tr(`\nAviso: la página aún ${thin.join(', ')}. Complétala antes de darla por terminada.`, `\nNote: the page still ${thin.join(', ')}. Finish it before calling it done.`)
       : ''
@@ -338,6 +338,31 @@ const writeFile: Tool = {
         ? tr(`Sobrescrito: ${file} (${lines} líneas).`, `Overwritten: ${file} (${lines} lines).`)
         : tr(`Creado: ${file} (${lines} líneas).`, `Created: ${file} (${lines} lines).`)) + note,
     }
+  },
+}
+
+const appendFile: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'append_file',
+    description: 'Append content to a file (continuation for large files written in parts). Verified after append. Use when write_file content would be truncated.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'File path, absolute or relative to the workspace.' },
+        content: { type: 'string', description: 'Content to append.' },
+      },
+      required: ['path', 'content'],
+    },
+  },
+  paths: (input, ws) => [resolvePath(str(input, 'path'), ws)],
+  async run(input, ctx) {
+    const file = resolvePath(str(input, 'path'), ctx.workspace)
+    const addition = str(input, 'content', false)
+    const before = await fs.promises.readFile(file, 'utf8').catch(() => '')
+    const verified = await writeFileChunked(file, before + addition)
+    const problems = placeholderProblems(before + addition)
+    return { text: `Appended to ${file}: now ${verified.bytes} bytes, sha256 ${verified.sha256.slice(0, 12)}…${problems.length ? ` Warning: ${problems.join(', ')} — complete it before calling it done.` : ''}` }
   },
 }
 
@@ -396,7 +421,7 @@ const editFile: Tool = {
         ))
       }
     }
-    await fs.promises.writeFile(file, crlf ? updated.replace(/\n/g, '\r\n') : updated, 'utf8')
+    await writeFileChunked(file, crlf ? updated.replace(/\n/g, '\r\n') : updated)
     const changes = input.replace_all === true ? count : 1
     return {
       text: tr(
@@ -656,7 +681,7 @@ const stopCommand: Tool = {
 }
 
 export const TOOLS: Tool[] = [
-  readFile, writeFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand,
+  readFile, writeFile, appendFile, editFile, listDir, globTool, grepTool, findFile, runCommand, commandOutput, stopCommand,
   webSearch, webFetch, osintLookup, osintCatalog,
   openInBrowser, browserRead, browserEval, browserClick, browserConsole,
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,

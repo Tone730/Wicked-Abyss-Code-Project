@@ -359,7 +359,11 @@ async function callModel(chat: Chat, run: Run, emit: Emit, apiKey: string, syste
   // yet, immediately move to the next model instead of failing the turn.
   const KEYLESS_ROTATION = [
     'ovh/gpt-oss-120b', 'kilo/kilo-auto/free', 'ovh/Qwen3.8-27B',
-    'jarvisclaw/auto/free', 'ovh/DeepSeek-V4.1-Flash-1017', 'pollinations/openai-fast',
+    'blockrun/nvidia/nemotron-3.5-lightning', 'jarvisclaw/auto/free',
+    'ovh/DeepSeek-V4.1-Flash-1017', 'kilo/nvidia/nemotron-3-ultra-550b-a55b:free',
+    'blockrun/nvidia/nemotron-3-super-120b', 'ovh/qwen3.6-35b-a3b',
+    'pollinations/openai-fast', 'flm/auto', 'vlmrun/qwen/qwen3.5-0.8b',
+    // Vireonix intentionally excluded from auto-rotation: it trains on prompts.
   ]
   const chain = [...new Set([
     settings.model,

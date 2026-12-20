@@ -42,6 +42,7 @@ export function ModelPicker() {
   const models = useApp(s => s.models)
   const settings = useApp(s => s.settings)
   const update = useApp(s => s.updateSettings)
+  const selectModel = useApp(s => s.selectModel)
   if (!settings) return null
   const current = models.find(m => m.id === settings.model)
   const label = current?.label ?? settings.model
@@ -72,7 +73,7 @@ export function ModelPicker() {
               <button
                 key={model.id}
                 type="button"
-                onClick={() => void update({ model: model.id })}
+                onClick={() => void selectModel(model.id)}
                 className={cx(
                   'flex w-full cursor-pointer items-start gap-2.5 rounded-lg border-0 px-2.5 py-2 text-left transition-colors',
                   selected ? 'bg-accent-soft' : 'bg-transparent hover:bg-hover',
@@ -81,6 +82,9 @@ export function ModelPicker() {
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2 text-[13px] font-medium text-fg">
                     {model.label}
+                    {(model.badges ?? []).slice(0, 3).map(badge => (
+                      <span key={badge} className="inline-flex items-center rounded-md bg-[rgba(255,255,255,0.06)] px-1.5 py-[1px] text-[10.5px] font-medium text-fg-2">{badge}</span>
+                    ))}
                     {model.vision && (
                       <span className="inline-flex items-center gap-1 rounded-md bg-[rgba(255,255,255,0.06)] px-1.5 py-[1px] text-[10.5px] font-medium text-fg-2">
                         <Gallery size={11} /> {t('model.vision')}

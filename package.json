@@ -12,19 +12,18 @@
   "main": "dist-electron/main.js",
   "scripts": {
     "postinstall": "node node_modules/electron/install.js",
-    "dev": "node scripts/decode-assets.mjs && vite",
-    "build": "node scripts/decode-assets.mjs && tsc -b && vite build",
+    "dev": "vite",
+    "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "dist": "node scripts/decode-assets.mjs && tsc -b && vite build && electron-builder --win --x64",
-    "dist:dir": "node scripts/decode-assets.mjs && tsc -b && vite build && electron-builder --win --x64 --dir",
+    "dist": "tsc -b && vite build && electron-builder --win --x64",
+    "dist:dir": "tsc -b && vite build && electron-builder --win --x64 --dir",
     "assets": "python -I scripts/make-assets.py",
-    "assets:decode": "node scripts/decode-assets.mjs",
     "mock": "node scripts/mock-deepseek.mjs",
     "e2e": "node scripts/e2e.mjs",
     "e2e:local": "node scripts/e2e-local.mjs",
     "probar-clave": "node scripts/probar-clave.mjs",
     "release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-release.ps1",
-    "test": "node --import ./scripts/register-ts.mjs electron/providers.test.mjs && node --import ./scripts/register-ts.mjs --test electron/re-reconstruction.test.mjs && node --import ./scripts/register-ts.mjs --test electron/compact.test.mjs && node --import ./scripts/register-ts.mjs --test electron/artifacts.test.mjs && node --import ./scripts/register-ts.mjs --test electron/prompts-opencode.test.mjs && node --import ./scripts/register-ts.mjs electron/wickedcode-harvest.test.mjs"
+    "test": "node --import ./scripts/register-ts.mjs electron/providers.test.mjs && node --import ./scripts/register-ts.mjs --test electron/re-reconstruction.test.mjs && node --import ./scripts/register-ts.mjs --test electron/compact.test.mjs && node --import ./scripts/register-ts.mjs --test electron/artifacts.test.mjs && node --import ./scripts/register-ts.mjs --test electron/prompts-opencode.test.mjs && node --import ./scripts/register-ts.mjs electron/wickedcode-harvest.test.mjs && node --import ./scripts/register-ts.mjs --test electron/queue-sync.test.mjs"
   },
   "dependencies": {
     "eventsource-parser": "4.1.2",
@@ -57,5 +56,9 @@
     "vite": "8.2.1",
     "vite-plugin-electron": "1.1.1",
     "zustand": "5.0.16"
+  },
+  "overrides": {
+    "glob": "^10.4.5",
+    "rimraf": "^5.0.10"
   }
 }

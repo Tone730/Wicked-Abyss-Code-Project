@@ -1,3 +1,4 @@
+import { badgesForModel } from '../shared/model-sync'
 /**
  * Model providers. Wicked Abyss speaks two wires:
  *  - "anthropic": Anthropic Messages format (DeepSeek, Anthropic, local llama.cpp)
@@ -18,6 +19,8 @@ export interface Provider {
   baseUrl: string
   /** Local servers need no key. */
   keyless?: boolean
+  /** Honest privacy/limit label shown with the provider. */
+  privacy?: string
   /** Environment variable that can supply the key instead of Settings. */
   envKey?: string
   /** Curated starter models shown in the picker; any other id works too. */
@@ -117,7 +120,7 @@ export const PROVIDERS: Provider[] = [
     ],
   },
   {
-    id: 'cerebras', label: 'Cerebras', wire: 'openai', baseUrl: 'https://api.cerebras.ai/v1', envKey: 'CEREBRAS_API_KEY',
+    id: 'cerebras', label: 'Cerebras (trial credit, not standing free)', wire: 'openai', baseUrl: 'https://api.cerebras.ai/v1', envKey: 'CEREBRAS_API_KEY',
     models: [
       { id: 'llama-3.3-70b', label: 'Llama 3.3 70B (Cerebras, very fast)' },
       { id: 'qwen-3-32b', label: 'Qwen3 32B (Cerebras)' },
@@ -135,6 +138,13 @@ export const PROVIDERS: Provider[] = [
       { id: 'DeepSeek-R1', label: 'DeepSeek R1 (SambaNova)' },
       { id: 'Qwen3-32B', label: 'Qwen3 32B (SambaNova)' },
       { id: 'gpt-oss-120b', label: 'GPT-OSS 120B (SambaNova)' },
+    ],
+  },
+  {
+    id: 'zai', label: 'Z.ai GLM (paid — payment at signup, not free)', wire: 'openai', baseUrl: 'https://api.z.ai/api/paas/v4', envKey: 'ZAI_API_KEY',
+    models: [
+      { id: 'glm-4.7', label: 'GLM 4.7 (Z.ai, paid)' },
+      { id: 'glm-4.6', label: 'GLM 4.6 (Z.ai, paid)' },
     ],
   },
   {
@@ -438,7 +448,7 @@ export const PROVIDERS: Provider[] = [
     ],
   },
   {
-    id: 'ovh', label: 'OVHcloud AI (keyless anonymous)', wire: 'openai', baseUrl: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1', keyless: true,
+    id: 'ovh', label: 'OVHcloud AI (No-key · No-signup)', privacy: 'EU hosted; 2 req/min per model; anonymous', wire: 'openai', baseUrl: 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1', keyless: true,
     models: [
       { id: 'DeepSeek-V4.1-Flash-1017', label: 'DeepSeek V4.1 Flash 1M (OVH keyless)' },
       { id: 'Qwen3.8-27B', label: 'Qwen3.8 27B (OVH keyless)' },
@@ -452,6 +462,16 @@ export const PROVIDERS: Provider[] = [
       { id: 'Qwen2.5-VL-72B-Instruct', label: 'Qwen2.5 VL 72B (OVH keyless)', vision: true },
       { id: 'nemotron3-nano-30b', label: 'Nemotron 3 Nano 30B (OVH keyless)' },
       { id: 'Qwen3.5-9B', label: 'Qwen3.5 9B (OVH keyless)' },
+      { id: 'Qwen3.6-27B', label: 'Qwen3.6 27B (OVH keyless)' },
+      { id: 'qwen3.6-35b-a3b', label: 'Qwen3.6 35B A3B (OVH keyless)' },
+      { id: 'nemotron3-omni-30b', label: 'Nemotron 3 Omni 30B (OVH keyless)', vision: true },
+      { id: 'laguna-xs-2.1', label: 'Laguna XS 2.1 (OVH keyless)' },
+      { id: 'Olala-v1.0-mini-7A1B', label: 'Olala Mini (OVH keyless)' },
+      { id: 'Olala-v1.0-summarise', label: 'Olala Summarise (OVH keyless)' },
+      { id: 'Olala-v1.0-translate', label: 'Olala Translate (OVH keyless)' },
+      { id: 'Qwen3Guard-Gen-8B', label: 'Qwen3Guard 8B (OVH keyless)' },
+      { id: 'solaria-3', label: 'Solaria 3 (OVH keyless)' },
+      { id: 'clef-flash', label: 'Clef Flash (OVH keyless)' },
     ],
   },
   {
@@ -475,15 +495,60 @@ export const PROVIDERS: Provider[] = [
     ],
   },
   {
-    id: 'kilo', label: 'Kilo Gateway (keyless free, may train on prompts)', wire: 'openai', baseUrl: 'https://ai-gateway.kilo.ai/api/v1', keyless: true,
+    id: 'kilo', label: 'Kilo Gateway (No-key · No-signup, may train on prompts)', wire: 'openai', baseUrl: 'https://ai-gateway.kilo.ai/api/v1', keyless: true, privacy: 'Free models may train on prompts — non-sensitive only',
     models: [
       { id: 'kilo-auto/free', label: 'Kilo Auto Free router (keyless)' },
+      { id: 'openrouter/free', label: 'OpenRouter Free router via Kilo (keyless)' },
+      { id: 'nvidia/nemotron-3-ultra-550b-a55b:free', label: 'Nemotron 3 Ultra 550B Free (Kilo keyless)' },
+      { id: 'nvidia/nemotron-3.5-super-vl:free', label: 'Nemotron 3.5 Super VL Free (Kilo keyless)', vision: true },
+      { id: 'nvidia/nemotron-3.5-lightning:free', label: 'Nemotron 3.5 Lightning Free (Kilo keyless)' },
+      { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', label: 'Nemotron 3 Nano Omni Free (Kilo keyless)', vision: true },
+      { id: 'prime-intellect/intellect-4:free', label: 'INTELLECT-4 Free (Kilo keyless)' },
+      { id: 'upstage/solar-mini-4-5-free', label: 'Solar Mini 4.5 Free (Kilo keyless)' },
+      { id: 'scaledown/toolcall:free', label: 'Toolcall Free (Kilo keyless)' },
+      { id: 'scaledown/toolcall-fast:free', label: 'Toolcall Fast Free (Kilo keyless)' },
+      { id: 'recursive/flint-v1.1:free', label: 'Flint 1.1 Free (Kilo keyless)' },
+      { id: '~recursive/flint-latest:free', label: 'Flint Latest Free (Kilo keyless)' },
+      { id: 'liquid/lfm-3-1.7b:free', label: 'LFM3 1.7B Free (Kilo keyless)' },
+      { id: 'stealth/glyph-cluster', label: 'Glyph Cluster Free (Kilo keyless)' },
     ],
   },
   {
-    id: 'jarvisclaw', label: 'JarvisClaw (keyless free router)', wire: 'openai', baseUrl: 'https://api.jarvisclaw.ai/v1', keyless: true,
+    id: 'jarvisclaw', label: 'JarvisClaw (No-key · No-signup router)', wire: 'openai', baseUrl: 'https://api.jarvisclaw.ai/v1', keyless: true, privacy: 'Terms not located — non-sensitive only',
     models: [
       { id: 'auto/free', label: 'JarvisClaw Auto Free (keyless)' },
+    ],
+  },
+  {
+    id: 'blockrun', label: 'BlockRun (No-key · No-signup, capacity limits)', wire: 'openai', baseUrl: 'https://blockrun.ai/api/v1', keyless: true, privacy: 'Free hosts may improve service with prompts; 429 capacity = auto-rotate',
+    models: [
+      { id: 'nvidia/nemotron-3-ultra-550b', label: 'Nemotron 3 Ultra 550B Free (BlockRun keyless)' },
+      { id: 'nvidia/nemotron-3-super-120b', label: 'Nemotron 3.5 Super 120B Free (BlockRun keyless)' },
+      { id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', label: 'Nemotron 3 Nano Omni Free (BlockRun keyless)', vision: true },
+      { id: 'nvidia/nemotron-3.5-lightning', label: 'Nemotron 3.5 Lightning Free (BlockRun keyless)' },
+      { id: 'nvidia/nemotron-3.5-bolt', label: 'Nemotron 3.5 Bolt Free (BlockRun keyless)' },
+      { id: 'nvidia/minimax-m3.1-flash', label: 'MiniMax M3.1 Flash Free (BlockRun keyless)' },
+      { id: 'stepfun/step-5-preview', label: 'Step 5 Preview Free (BlockRun keyless)' },
+      { id: 'poolside/laguna-xs-2.1', label: 'Laguna XS 2.1 Free (BlockRun keyless)' },
+      { id: 'thinkingmachines/inkling-2-small', label: 'Inkling 2 Small Free (BlockRun keyless)' },
+    ],
+  },
+  {
+    id: 'vlmrun', label: 'VLM Run (No-key · No-signup, tight caps)', wire: 'openai', baseUrl: 'https://gateway.vlm.run/v1/openai', keyless: true, privacy: '10/min, 30/hr, 100/day per IP; terms not located — non-sensitive only',
+    models: [
+      { id: 'qwen/qwen3.5-0.8b', label: 'Qwen3.5 0.8B (VLM Run keyless)' },
+    ],
+  },
+  {
+    id: 'flm', label: 'flm (No-key · No-signup, privacy unknown)', wire: 'openai', baseUrl: 'https://flm.stonech.at/v1', keyless: true, privacy: 'Operator/privacy unknown — fallback lane only, non-sensitive',
+    models: [
+      { id: 'auto', label: 'flm Auto router (keyless, privacy unknown)' },
+    ],
+  },
+  {
+    id: 'vireonix', label: 'Vireonix (No-key · ⚠ trains on prompts, non-sensitive only)', wire: 'openai', baseUrl: 'https://vireonix.ai/v1', keyless: true, privacy: 'Prompts/outputs may be retained and trained on — never secrets or private code',
+    models: [
+      { id: 'auto', label: 'Vireonix Auto (keyless, ⚠ trains on prompts)' },
     ],
   },
 ]
@@ -549,15 +614,16 @@ export function effectiveProvider(provider: Provider, opts: ProviderOptions = {}
 }
 
 /** Catalog entries for every provider model, with provider-prefixed ids. */
-export function providerCatalog(): { id: string; label: string; vision: boolean }[] {
+export function providerCatalog(): { id: string; label: string; vision: boolean; badges: string[] }[] {
   return PROVIDERS.flatMap(p => p.models.map(m => ({
     id: `${p.id}/${m.id}`,
     label: m.label,
     vision: Boolean(m.vision),
+    badges: badgesForModel(`${p.id}/${m.id}`, m.label),
   })))
 }
 
-export function providerModelInfo(id: string): { id: string; label: string; vision: boolean } | null {
+export function providerModelInfo(id: string): { id: string; label: string; vision: boolean; badges: string[] } | null {
   const { provider, wireModel } = parseModelId(id)
   if (!provider) return null
   const known = provider.models.find(m => m.id === wireModel)
@@ -565,5 +631,6 @@ export function providerModelInfo(id: string): { id: string; label: string; visi
     id,
     label: known?.label ?? `${provider.label} ${wireModel}`,
     vision: Boolean(known?.vision) || /vision|vl|gpt-5|claude|gemini|grok-4/i.test(wireModel),
+    badges: badgesForModel(id, known?.label ?? ''),
   }
 }

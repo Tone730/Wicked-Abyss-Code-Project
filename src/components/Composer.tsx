@@ -28,6 +28,13 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
   const plugins = useApp(s => s.plugins)
   const seed = useApp(s => s.composerSeed)
   const send = useApp(s => s.send)
+  const queues = useApp(s => s.queues)
+  const queuePaused = useApp(s => s.queuePaused)
+  const queueRemove = useApp(s => s.queueRemove)
+  const queueMove = useApp(s => s.queueMove)
+  const queueSendNow = useApp(s => s.queueSendNow)
+  const queueResume = useApp(s => s.queueResume)
+  const seedComposer = useApp(s => s.seedComposer)
   const sendQuickPrompt = useApp(s => s.sendQuickPrompt)
   const stop = useApp(s => s.stop)
   const toast = useApp(s => s.toast)
@@ -224,7 +231,7 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
   }
 
   const submit = async () => {
-    if (busy) return
+    // Busy no longer blocks typing/sending: store queues it one-by-one.
     const body = text.trim()
     if (!body && files.length === 0) return
     if (!ensureConnected()) return
@@ -252,7 +259,7 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
   }
 
   const runCommand = async (command: SlashItem) => {
-    if (!ensureConnected() || busy) return
+    if (!ensureConnected()) return
     setText('')
     await send({ text: command.prompt, attachments: [], kind: 'quick', label: `/${command.name}` })
   }
@@ -284,7 +291,9 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
     }
   }
 
-  const canSend = (text.trim().length > 0 || files.length > 0) && !busy
+  const canSend = text.trim().length > 0 || files.length > 0
+  const queued = chat ? queues[chat.id] ?? [] : []
+  const paused = chat ? Boolean(queuePaused[chat.id]) : false
 
   return (
     <div className="relative">
@@ -333,6 +342,26 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
         </div>
       )}
 
+      {chat && queued.length > 0 && (
+        <div className="mb-2 flex flex-col gap-1.5">
+          {paused && (
+            <button type="button" onClick={() => queueResume(chat.id)} className="self-start cursor-pointer rounded-lg border border-line-2 bg-panel px-2.5 py-1 text-[12px] text-fg-2">
+              ▶ Queue paused — resume ({queued.length})
+            </button>
+          )}
+          {queued.map((q, i) => (
+            <div key={q.id} className="flex items-center gap-2 rounded-xl border border-line-2 bg-panel px-3 py-1.5 text-[12.5px] text-fg-2">
+              <span className="shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-[10.5px] font-semibold text-accent-light">#{i + 1} {q.status}</span>
+              <span className="min-w-0 flex-1 truncate">{q.input.label ?? q.input.text}{q.input.attachments.length ? ` · ${q.input.attachments.length} file(s)` : ''}</span>
+              <button type="button" title="Edit" className="cursor-pointer border-0 bg-transparent text-fg-3" onClick={() => { seedComposer(q.input.text); queueRemove(chat.id, q.id) }}>✎</button>
+              <button type="button" title="Move up" className="cursor-pointer border-0 bg-transparent text-fg-3" onClick={() => queueMove(chat.id, q.id, -1)}>↑</button>
+              <button type="button" title="Move down" className="cursor-pointer border-0 bg-transparent text-fg-3" onClick={() => queueMove(chat.id, q.id, 1)}>↓</button>
+              <button type="button" title="Send now (interrupts current)" className="cursor-pointer border-0 bg-transparent text-accent-light" onClick={() => queueSendNow(chat.id, q.id)}>Send now</button>
+              <button type="button" title="Remove" className="cursor-pointer border-0 bg-transparent text-fg-3" onClick={() => queueRemove(chat.id, q.id)}>✕</button>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="abyss-border rounded-2xl bg-elevated shadow-[0_20px_60px_rgba(0,0,0,0.55)] transition-shadow focus-within:shadow-[0_0_0_1px_rgba(123,63,242,0.35),0_20px_60px_rgba(0,0,0,0.55)]">
         {codebaseContext && (
           <div className="flex flex-wrap gap-2 px-3 pt-3">
@@ -437,7 +466,6 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
           <Tooltip label={t('composer.abyss_tooltip')}>
             <button
               type="button"
-              disabled={busy}
               onClick={() => { if (ensureConnected()) void sendQuickPrompt() }}
               className="group inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-[rgba(123,63,242,0.45)] bg-[linear-gradient(135deg,rgba(123,63,242,0.28),rgba(123,63,242,0.08))] px-2.5 text-[12.5px] font-semibold text-white transition-all hover:border-[rgba(141,87,255,0.8)] hover:shadow-[0_0_18px_rgba(123,63,242,0.45)] active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -448,7 +476,7 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
           <AccessPicker />
           <div className="flex-1" />
           <ModelPicker />
-          {busy ? (
+          {busy && (
             <Tooltip label={t('composer.stop')}>
               <button
                 type="button"
@@ -459,8 +487,9 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
                 <Stop size={16} />
               </button>
             </Tooltip>
-          ) : (
-            <Tooltip label={t('composer.send')}>
+          )}
+          {(
+            <Tooltip label={busy ? 'Queue message' : t('composer.send')}>
               <button
                 type="button"
                 aria-label={t('composer.send')}

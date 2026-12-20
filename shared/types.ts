@@ -210,6 +210,7 @@ export interface ModelInfo {
   id: string
   label: string
   vision: boolean
+  badges?: string[]
 }
 
 // ── Messages API (DeepSeek Anthropic-compatible wire format) ────────────────
