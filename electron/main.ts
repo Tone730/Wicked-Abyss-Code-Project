@@ -53,6 +53,7 @@ import { freeAggregator, probeEndpoint } from './harness'
 import { importSkillMd, modelsDevSync, ollamaDiscovery } from './compat'
 import { refreshCatalogs } from './catalogs'
 import { computeGuidance, modelfile, modelCard, trainingConfig } from './foundry'
+import { harnessUsage, islandStatus, voiceAvatarGuide } from './island'
 import { addGoal, addTask, autonomySummary, awayReport, killSwitch, listTasks, setTaskStatus } from './autonomous'
 import { MODEL_CARDS, abliterationGuide, hfFiles, hfSearch } from './modelhub'
 import {
@@ -525,6 +526,9 @@ function registerIpc(): void {
     return plugins().map(pluginInfo)
   })
 
+  handle('island:status', () => islandStatus())
+  handle('island:harness-usage', () => harnessUsage())
+  handle('island:voice-avatar', () => voiceAvatarGuide())
   handle('auto:tasks', () => listTasks())
   handle('auto:add', (goal: string) => addTask(goal))
   handle('auto:status', (id: string, status: string, note: string) =>

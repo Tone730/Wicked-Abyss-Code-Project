@@ -174,6 +174,20 @@ export function StartPanel() {
         </section>
         <section className="rounded-xl border border-line p-3">
           <h4 className="m-0 pb-1 text-[12.5px] font-semibold text-fg">
+            {L('Island / uso multi-harness', 'Island / multi-harness usage')}
+          </h4>
+          <div className="flex flex-wrap gap-1.5">
+            <Button variant="secondary" onClick={() => void run(() => window.abyss.island.status())}>Island</Button>
+            <Button variant="secondary" onClick={() => void run(() => window.abyss.island.harnessUsage())}>
+              {L('Uso Claude/Codex/…', 'Claude/Codex usage')}
+            </Button>
+            <Button variant="secondary" onClick={() => void run(() => window.abyss.island.voiceAvatar())}>
+              {L('Voz local + avatar 3D', 'Local voice + 3D avatar')}
+            </Button>
+          </div>
+        </section>
+        <section className="rounded-xl border border-line p-3">
+          <h4 className="m-0 pb-1 text-[12.5px] font-semibold text-fg">
             {L('Importar de otras IA', 'Import from other AIs')}
           </h4>
           <p className="m-0 pb-2 text-[12px] leading-relaxed text-fg-2">

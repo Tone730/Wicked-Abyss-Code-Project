@@ -199,6 +199,11 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  island: {
+    status: () => invoke<string>('island:status'),
+    harnessUsage: () => invoke<string>('island:harness-usage'),
+    voiceAvatar: () => invoke<string>('island:voice-avatar'),
+  },
   autonomous: {
     tasks: () => invoke<unknown[]>('auto:tasks'),
     add: (goal: string) => invoke<unknown>('auto:add', goal),
