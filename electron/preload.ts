@@ -199,6 +199,12 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  life: {
+    load: () => invoke<unknown>('life:load'),
+    save: (data: unknown) => invoke<unknown>('life:save', data),
+    presets: () => invoke<unknown[]>('life:presets'),
+    pdfInfo: (file: string) => invoke<{ ok: boolean; text?: string; error?: string }>('life:pdf-info', file),
+  },
   system: {
     run: (action: string, dir: string, value: string) =>
       invoke<{ ok: boolean; text?: string; error?: string }>('system:run', action, dir, value),
