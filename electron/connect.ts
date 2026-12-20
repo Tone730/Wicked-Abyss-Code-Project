@@ -60,6 +60,8 @@ const MCP_PRESETS: McpPreset[] = [
   { id: 'desktop-commander', label: 'Desktop Commander', command: 'npx', args: () => ['-y', '@wonderwhy-er/desktop-commander'], note: 'terminal + filesystem control' },
   { id: 'blender', label: 'Blender MCP', command: 'uvx', args: () => ['blender-mcp'], note: 'control Blender (needs Blender addon running)' },
   { id: 'unity', label: 'Unity MCP', command: 'uvx', args: () => ['unity-mcp'], note: 'control Unity Editor' },
+  { id: 'api-anything', label: 'API Anything (122 websites as APIs)', command: 'npx', args: () => ['-y', 'api-anything', 'mcp'], note: 'github.com/goodnight000/api-anything, MIT' },
+  { id: 'mcp-anything', label: 'MCP Anything (any website as MCP server)', command: 'bunx', args: () => ['@cuongtran001/mcp-anything', 'serve'], note: 'github.com/cuongtranba/mcp-anything, needs Bun + agent-browser' },
   { id: 'everything', label: 'Everything (reference)', command: 'npx', args: () => ['-y', '@modelcontextprotocol/server-everything'], note: 'reference/test server' },
 ]
 
@@ -322,7 +324,102 @@ function pathDelimiter(): string {
   return process.platform === 'win32' ? ';' : ':'
 }
 
+const NPX = process.platform === 'win32' ? 'npx.cmd' : 'npx'
+
+export const apiAnythingCall: Tool = {
+  schema: schema('api_anything_call',
+    'Call a website operation via API Anything (github.com/goodnight000/api-anything): 122 sites, 373 read operations as JSON, no browser/API key for most. e.g. site="hacker-news", operation="search", params={"query":"sqlite"}.',
+    { site: P, operation: P, params: P, fields: P }, ['site', 'operation']),
+  kind: 'exec',
+  paths: () => [],
+  async run(i, ctx) {
+    const args = ['-y', 'api-anything', 'call', str(i, 'site'), str(i, 'operation')]
+    if (str(i, 'params', false)) {
+      const params = JSON.parse(str(i, 'params')) as Record<string, unknown>
+      for (const [key, value] of Object.entries(params)) args.push(`${key}=${String(value)}`)
+    }
+    if (str(i, 'fields', false)) args.push('--fields', str(i, 'fields'))
+    return run(NPX, args, ctx.workspace, ctx, 300_000)
+  },
+}
+
+export const apiAnythingList: Tool = {
+  schema: schema('api_anything_list', 'List API Anything sites/operations (optional site filter).', { site: P }),
+  kind: 'exec',
+  paths: () => [],
+  async run(i, ctx) {
+    const args = ['-y', 'api-anything', 'list', ...(str(i, 'site', false) ? [str(i, 'site')] : [])]
+    return run(NPX, args, ctx.workspace, ctx, 300_000)
+  },
+}
+
+export const cliHub: Tool = {
+  schema: schema('cli_hub',
+    'CLI-Anything hub (github.com/HKUDS/CLI-Anything): agent-native CLIs for Blender, GIMP, LibreOffice, Godot, OBS, Audacity, Krita, Inkscape, ComfyUI, n8n, Obsidian and 60+ more apps. action: list|search|install|run. Installs cli-anything-hub via pip when needed.',
+    { action: { type: 'string', enum: ['list', 'search', 'install', 'run'] }, name: P, args: { type: 'array', items: P } },
+    ['action']),
+  kind: 'exec',
+  paths: () => [],
+  async run(i, ctx) {
+    const action = str(i, 'action')
+    if (action === 'run') {
+      const args = Array.isArray(i.args) ? i.args.map(String) : []
+      return run(str(i, 'name'), args, ctx.workspace, ctx)
+    }
+    const hubArgs = action === 'list' ? ['list']
+      : action === 'search' ? ['search', str(i, 'name')]
+        : ['install', str(i, 'name')]
+    const result = await run('cli-hub', hubArgs, ctx.workspace, ctx, 900_000)
+    if (result.isError && /ENOENT|not found/i.test(result.text)) {
+      const install = await run('python', ['-m', 'pip', 'install', 'cli-anything-hub'], ctx.workspace, ctx, 900_000)
+      if (install.isError) return install
+      return run('cli-hub', hubArgs, ctx.workspace, ctx, 900_000)
+    }
+    return result
+  },
+}
+
+export const mcpAnything: Tool = {
+  schema: schema('mcp_anything',
+    'MCP-Anything (github.com/cuongtranba/mcp-anything): turn any website into your own MCP server via your logged-in browser. action: doctor|build (url) |serve-info. Needs Bun + agent-browser; automating a site may break its ToS — user responsibility.',
+    { action: { type: 'string', enum: ['doctor', 'build', 'serve-info'] }, url: P, goals: P }, ['action']),
+  kind: 'exec',
+  paths: () => [],
+  async run(i, ctx) {
+    const action = str(i, 'action')
+    if (action === 'serve-info') {
+      return { text: 'Add as MCP server with mcp_install_preset id="mcp-anything" (bunx @cuongtran001/mcp-anything serve), or build a site package first with action="build".' }
+    }
+    const args = action === 'doctor'
+      ? ['@cuongtran001/mcp-anything', 'doctor']
+      : ['@cuongtran001/mcp-anything', str(i, 'url'), '--agent', 'none',
+        ...(str(i, 'goals', false) ? ['--goals', str(i, 'goals')] : [])]
+    return run(process.platform === 'win32' ? 'bunx.exe' : 'bunx', args, ctx.workspace, ctx, 900_000)
+  },
+}
+
+export const mcpGenerate: Tool = {
+  schema: schema('mcp_generate',
+    'MCP-Anything generator (github.com/gabrielekarra/mcp-anything): turn an OpenAPI/GraphQL/proto spec URL or file, a code folder, or a brief into a production MCP server; or grade any MCP server. action: generate|grade.',
+    { action: { type: 'string', enum: ['generate', 'grade'] }, source: P, name: P }, ['action', 'source']),
+  kind: 'exec',
+  paths: () => [],
+  async run(i, ctx) {
+    const args = str(i, 'action') === 'grade'
+      ? ['grade', str(i, 'source')]
+      : [str(i, 'source'), ...(str(i, 'name', false) ? ['--name', str(i, 'name')] : [])]
+    const result = await run('mcp-anything', args, ctx.workspace, ctx, 900_000)
+    if (result.isError && /ENOENT|not found/i.test(result.text)) {
+      const install = await run('python', ['-m', 'pip', 'install', 'mcp-anything'], ctx.workspace, ctx, 900_000)
+      if (install.isError) return install
+      return run('mcp-anything', args, ctx.workspace, ctx, 900_000)
+    }
+    return result
+  },
+}
+
 export const CONNECT_TOOLS: Tool[] = [
   mcpPresets, mcpInstallPreset, cliCheck, cliInstall, cliRun,
   apiConnect, apiList, apiCall, openapiList, webhookSend, envInfo,
+  apiAnythingCall, apiAnythingList, cliHub, mcpAnything, mcpGenerate,
 ]
