@@ -56,6 +56,7 @@ const DEFAULTS: Settings = {
   highContrast: false,
   dyslexiaFont: false,
   collabEnabled: false,
+  networkToolsEnabled: false,
 }
 
 const THEMES: ThemeId[] = ['abyss', 'crimson', 'emerald', 'ocean', 'amber', 'mono']
@@ -141,6 +142,7 @@ function sanitize(raw: Partial<Settings>): Settings {
   if (typeof raw.highContrast === 'boolean') s.highContrast = raw.highContrast
   if (typeof raw.dyslexiaFont === 'boolean') s.dyslexiaFont = raw.dyslexiaFont
   if (typeof raw.collabEnabled === 'boolean') s.collabEnabled = raw.collabEnabled
+  if (typeof raw.networkToolsEnabled === 'boolean') s.networkToolsEnabled = raw.networkToolsEnabled
   return s
 }
 
