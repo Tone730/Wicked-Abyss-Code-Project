@@ -1,0 +1,99 @@
+/**
+ * No-install / instant models: verified keyless endpoints, free-tier hub,
+ * in-app model guidance. Honest labels: no-key vs free-tier-key vs download.
+ */
+
+export interface InstantOption {
+  name: string
+  kind: 'no-key' | 'free-tier' | 'in-app-download' | 'local'
+  detail: string
+  limits: string
+  privacy: string
+}
+
+export const INSTANT_OPTIONS: InstantOption[] = [
+  {
+    name: 'Pollinations (openai-fast etc.)', kind: 'no-key',
+    detail: 'Keyless OpenAI-compatible endpoint, preconfigured. Verified responding anonymously during development.',
+    limits: 'Rate-limited anonymous tier; model roster rotates',
+    privacy: 'Third-party hosted; do not send secrets',
+  },
+  {
+    name: 'WebLLM / WebGPU in-app models', kind: 'in-app-download',
+    detail: 'Small Llama/Qwen/Phi/Gemma variants run inside AbyssCode via WebGPU; weights cached after first approved download, offline after.',
+    limits: 'Download size shown before approval; small-model quality; needs WebGPU',
+    privacy: 'Fully local after download',
+  },
+  {
+    name: 'Transformers.js ONNX (CPU fallback)', kind: 'in-app-download',
+    detail: 'CPU inference for small chat/embedding models when WebGPU unavailable.',
+    limits: 'Slower; small models only; optional dependency, lazy-loaded',
+    privacy: 'Fully local after download',
+  },
+  {
+    name: 'Groq free tier', kind: 'free-tier',
+    detail: 'Very fast Llama/Qwen/GPT-OSS; free API key from console.groq.com',
+    limits: 'Daily/request rate limits on free tier',
+    privacy: 'Groq hosted; check retention settings',
+  },
+  {
+    name: 'OpenRouter free models', kind: 'free-tier',
+    detail: ':free model variants with one key',
+    limits: 'Low daily caps; some free models may train on data — labeled per model',
+    privacy: 'Varies by underlying provider; read per-model policy',
+  },
+  {
+    name: 'Google AI Studio (Gemini)', kind: 'free-tier',
+    detail: 'Generous free quota, huge context',
+    limits: 'Rate limits; free-tier data may be used for improvement',
+    privacy: 'Free tier: prompts may be reviewed/used — label honestly',
+  },
+  {
+    name: 'Cerebras / SambaNova free tiers', kind: 'free-tier',
+    detail: 'Fast inference free keys',
+    limits: 'Rate/token caps',
+    privacy: 'Hosted; check provider policy',
+  },
+  {
+    name: 'Cloudflare Workers AI', kind: 'free-tier',
+    detail: 'Daily free neuron allowance with account + token',
+    limits: 'Daily allowance',
+    privacy: 'Cloudflare hosted',
+  },
+  {
+    name: 'GitHub Models', kind: 'free-tier',
+    detail: 'Free prototyping with GitHub token',
+    limits: 'Rate limits by model tier',
+    privacy: 'GitHub/Microsoft hosted',
+  },
+  {
+    name: 'Mistral free tier / Cohere trial', kind: 'free-tier',
+    detail: 'Free experimentation keys',
+    limits: 'Trial/rate caps',
+    privacy: 'Hosted; check policy',
+  },
+  {
+    name: 'Ollama local models', kind: 'local',
+    detail: 'One-click pull in DX tab; uncensored/abliterated GGUF via Models tab',
+    limits: 'Your hardware; download sizes shown',
+    privacy: 'Fully local',
+  },
+]
+
+export async function instantHealth(): Promise<string> {
+  const lines: string[] = []
+  try {
+    const res = await fetch('https://text.pollinations.ai/models', { signal: AbortSignal.timeout(20_000) })
+    if (res.ok) {
+      const data = await res.json() as { name: string; tier?: string }[]
+      lines.push(`Pollinations: reachable, ${data.length} models listed (${data.slice(0, 8).map(m => `${m.name}[${m.tier ?? '?'}]`).join(', ')})`)
+    } else {
+      lines.push(`Pollinations: HTTP ${res.status}`)
+    }
+  } catch {
+    lines.push('Pollinations: unreachable right now (local/free-tier options unaffected).')
+  }
+  lines.push('llm7.io checked during development: now usage-based paid tiers — not shipped as keyless.')
+  lines.push('Recommended starter: Pollinations openai-fast (zero setup) → add Groq/Gemini free keys → Ollama local for privacy/uncensored.')
+  return lines.join('\n')
+}

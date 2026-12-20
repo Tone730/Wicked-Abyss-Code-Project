@@ -48,6 +48,7 @@ import type { ApiClientState, ApiRequestDef, ConnectorInfo, DbKind, EvalSuite, K
 import { analyzeBinary, extractIocs } from './binary'
 import { HARDENING, TOPICS } from './secknowledge'
 import { LIFE_PRESETS, loadLife, pdfInfo, saveLife } from './lifeos'
+import { INSTANT_OPTIONS, instantHealth } from './instant'
 import { MODEL_CARDS, abliterationGuide, hfFiles, hfSearch } from './modelhub'
 import {
   importAiPlugin, importChatExport, importIdeConfigs,
@@ -518,6 +519,9 @@ function registerIpc(): void {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
   })
+
+  handle('instant:options', () => INSTANT_OPTIONS)
+  handle('instant:health', () => instantHealth())
 
   // uncensored model hub
   handle('models:hf-search', (query: string) => hfSearch(query))

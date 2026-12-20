@@ -199,6 +199,10 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  instant: {
+    options: () => invoke<unknown[]>('instant:options'),
+    health: () => invoke<string>('instant:health'),
+  },
   modelhub: {
     hfSearch: (query: string) => invoke<unknown[]>('models:hf-search', query),
     hfFiles: (repo: string) => invoke<string>('models:hf-files', repo),
