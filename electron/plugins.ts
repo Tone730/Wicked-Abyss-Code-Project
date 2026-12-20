@@ -396,8 +396,8 @@ export async function scaffoldPlugin(name: string, kind: 'behavior' | 'subagent'
   const clean = name.trim().slice(0, 60) || 'My Plugin'
   const id = slug(clean) || 'my-plugin'
   const source = kind === 'subagent'
-    ? `-- ${clean} · AbyssCode subagent plugin
--- Docs: docs/PLUGINS.md in the AbyssCode repo.
+    ? `-- ${clean} · Wicked Abyss subagent plugin
+-- Docs: docs/PLUGINS.md in the Wicked Abyss repo.
 
 return {
   id = "${id}",
@@ -422,9 +422,9 @@ Report only real problems, each with file:line and a concrete fix.
   },
 }
 `
-    : `-- ${clean} · AbyssCode plugin
--- Docs: docs/PLUGINS.md in the AbyssCode repo.
--- Edit the instructions and commands, save, and AbyssCode hot-reloads it.
+    : `-- ${clean} · Wicked Abyss plugin
+-- Docs: docs/PLUGINS.md in the Wicked Abyss repo.
+-- Edit the instructions and commands, save, and Wicked Abyss hot-reloads it.
 
 return {
   id = "${id}",
@@ -484,8 +484,8 @@ export async function installPlugin(source: string): Promise<PluginInstallResult
       return {
         ok: false,
         error: tr(
-          `El id "${plugin.id}" pertenece a un plugin incluido en AbyssCode. Cambia el id.`,
-          `The id "${plugin.id}" belongs to a plugin built into AbyssCode. Change the id.`,
+          `El id "${plugin.id}" pertenece a un plugin incluido en Wicked Abyss. Cambia el id.`,
+          `The id "${plugin.id}" belongs to a plugin built into Wicked Abyss. Change the id.`,
         ),
       }
     }

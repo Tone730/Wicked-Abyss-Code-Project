@@ -315,7 +315,7 @@ export const serviceListTool: Tool = {
 
 export const envReadTool: Tool = {
   schema: schema('env_read',
-    'Read environment variables of the AbyssCode process (names, or one value by name). Secret-looking values are masked.',
+    'Read environment variables of the Wicked Abyss process (names, or one value by name). Secret-looking values are masked.',
     { name: P }),
   kind: 'read',
   paths: () => [],

@@ -1,5 +1,5 @@
 /**
- * Model providers. AbyssCode speaks two wires:
+ * Model providers. Wicked Abyss speaks two wires:
  *  - "anthropic": Anthropic Messages format (DeepSeek, Anthropic, local llama.cpp)
  *  - "openai": OpenAI Chat Completions format (everyone else)
  *

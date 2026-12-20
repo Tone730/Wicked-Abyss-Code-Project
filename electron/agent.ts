@@ -17,7 +17,7 @@ import type {
   VerifierStep,
 } from '../shared/types'
 import { snapshotBefore } from './checkpoints'
-import { fitHistory, modelWindow } from './compact'
+import { fitHistory, fitPayload, modelWindow } from './compact'
 import { handoffBrief } from './council'
 import * as chats from './chats'
 import { ApiError, quickText, streamMessage, type MessageResult, type WireMessage } from './deepseek'
@@ -26,6 +26,8 @@ import { isLocal } from './local'
 import { supportsVision } from './models'
 import { activePlugins, pick, type Plugin } from './plugins'
 import { subagentPrompt, systemPrompt, TITLE_SYSTEM } from './prompts'
+import { stripReplyArtifacts } from './artifacts'
+import { applyPromptVariables, mergePresets } from '../shared/prompt-presets'
 import { askedToRepeat, cutLoop, looping } from './repeat'
 import { getApiKey, getSettings, modelReady, workspaceOf } from './settings'
 import { bump, recordChat } from './store'
@@ -301,19 +303,33 @@ async function callModel(chat: Chat, run: Run, emit: Emit, apiKey: string, syste
     : settings.agentMode === 'explore'
       ? '\n\nAgent mode: EXPLORE. Read-only investigation: search, read and explain; do not modify anything.'
       : ''
-  const uncensoredNote = settings.uncensoredMode ? `\n\n${settings.uncensoredPrompt}` : ''
+  const presetId = settings.promptAssignments[settings.model] ?? settings.activePromptPresetId
+  const preset = presetId ? mergePresets(settings.promptPresets).find(pr => pr.id === presetId) : undefined
+  const presetNote = preset ? `\n\n${applyPromptVariables(preset.body, { user: '', workspace: chat.workspace, model: settings.model, date: new Date().toISOString().slice(0, 10), language: settings.language })}` : ''
+  // John's custom prompt first, exactly as written; presets only append.
+  const uncensoredNote = `${settings.uncensoredMode ? `\n\n${settings.uncensoredPrompt}` : ''}${presetNote}`
   const briefFor = (model: string) =>
     `${system}${modeNote}${uncensoredNote}` +
     (lastModel && lastModel !== model ? `\n\n${handoffBrief(chat, lastModel, model)}` : '')
   const attempt = (model: string) => {
     const window = modelWindow(model)
+    // Scale system + tools + history to this model's context so small local
+    // models answer a fresh chat instead of erroring "conversation too long".
+    const fitted = fitPayload({
+      system: briefFor(model),
+      tools: tools.map(t => t.schema),
+      messages: chat.messages,
+      windowTokens: window.windowTokens,
+      maxTokens: window.maxTokens,
+      tight,
+    })
     return streamMessage(apiKey, {
       model,
-      system: briefFor(model),
-      messages: toWire(fitHistory(chat.messages, window.budgetChars, tight), model),
-      tools: tools.map(t => t.schema),
+      system: fitted.system,
+      messages: toWire(fitted.messages, model),
+      tools: fitted.tools,
       effort: settings.effort,
-      maxTokens: window.maxTokens,
+      maxTokens: fitted.maxTokens,
     }, run.controller.signal, {
       onBlockStart(index, block) {
         partial[index] = structuredClone(block)
@@ -491,7 +507,7 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
     addNotice(chat, emit, {
       type: 'error',
       afterIndex: turnStart,
-      message: tr('Conecta AbyssCode en Ajustes → Conexión para empezar a usarlo.', 'Connect AbyssCode in Settings → Connection to start using it.'),
+      message: tr('Conecta Wicked Abyss en Ajustes → Conexión para empezar a usarlo.', 'Connect Wicked Abyss in Settings → Connection to start using it.'),
     })
     chats.save(chat)
     return
@@ -501,8 +517,8 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
       type: 'error',
       afterIndex: turnStart,
       message: tr(
-        'Este modelo no puede ver imágenes. Cambia a AbyssCode V4.1 Flash en el selector de modelo.',
-        'This model cannot see images. Switch to AbyssCode V4.1 Flash in the model picker.',
+        'Este modelo no puede ver imágenes. Cambia a Wicked Abyss V4.1 Flash en el selector de modelo.',
+        'This model cannot see images. Switch to Wicked Abyss V4.1 Flash in the model picker.',
       ),
     })
     chats.save(chat)
@@ -527,8 +543,8 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
           type: 'error',
           afterIndex: chat.messages.length - 1,
           message: tr(
-            `AbyssCode se detuvo tras ${MAX_STEPS} pasos seguidos. Escribe "continúa" si quieres que siga.`,
-            `AbyssCode stopped after ${MAX_STEPS} steps in a row. Type "continue" if you want it to keep going.`,
+            `Wicked Abyss se detuvo tras ${MAX_STEPS} pasos seguidos. Escribe "continúa" si quieres que siga.`,
+            `Wicked Abyss stopped after ${MAX_STEPS} steps in a row. Type "continue" if you want it to keep going.`,
           ),
         })
         break
@@ -551,6 +567,9 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
       recordChat(Date.now() - startedAt, result.usage.input, result.usage.output, getSettings().model)
       // El modelo local a veces se queda repitiendo el mismo bloque. Se corta,
       // salvo que el usuario haya pedido repetir algo a propósito.
+      for (const block of result.content) {
+        if (block.type === 'text') block.text = stripReplyArtifacts(block.text)
+      }
       if (!askedToRepeat(input.text)) {
         for (const block of result.content) {
           if (block.type !== 'text') continue

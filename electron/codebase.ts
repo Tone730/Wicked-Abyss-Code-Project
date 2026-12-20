@@ -17,7 +17,7 @@ import type { Tool } from './tools'
  *  2. transformers.js when the optional `@huggingface/transformers` package is
  *     installed and embeddingModel is `transformers:<model-id>`. It is loaded
  *     lazily and never bundled: its ONNX runtime is exactly the kind of native
- *     dependency that can break the Windows build, so AbyssCode does not ship it.
+ *     dependency that can break the Windows build, so Wicked Abyss does not ship it.
  *  3. A built-in signed-hashing embedding (token unigrams + bigrams). Weaker
  *     than a real model, but fully offline and always available.
  *

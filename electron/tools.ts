@@ -144,7 +144,7 @@ function psQuote(value: string): string {
 function openVisibleWindow(command: string, cwd: string): Promise<void> {
   const file = path.join(os.tmpdir(), `abyss-win-${process.pid}-${Date.now()}.ps1`)
   const script = [
-    "try { $Host.UI.RawUI.WindowTitle = 'AbyssCode' } catch {}",
+    "try { $Host.UI.RawUI.WindowTitle = 'Wicked Abyss' } catch {}",
     `$ErrorActionPreference = 'Continue'`,
     `Set-Location -LiteralPath ${psQuote(cwd)}`,
     command,

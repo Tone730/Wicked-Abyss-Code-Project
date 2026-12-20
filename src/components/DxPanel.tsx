@@ -147,7 +147,7 @@ export function DxPanel() {
                     <p className="m-0 truncate text-[12px] text-fg-3">{result.description}</p>
                   </div>
                   <Button variant="secondary" onClick={() => seedComposer(
-                    `${L('Instala y configura', 'Install and configure')} ${result.url} ${L('como plugin/conector MCP en AbyssCode', 'as an AbyssCode plugin/MCP connector')}.`,
+                    `${L('Instala y configura', 'Install and configure')} ${result.url} ${L('como plugin/conector MCP en Wicked Abyss', 'as an Wicked Abyss plugin/MCP connector')}.`,
                   )}>{L('Instalar con agente', 'Install with agent')}</Button>
                 </div>
               ))}
@@ -205,7 +205,7 @@ export function DxPanel() {
                   <p className="m-0 text-[13px] font-semibold">{theme.name}</p>
                   <button type="button" className="mt-2 rounded-lg border-0 px-3 py-1.5 text-[12px] font-semibold text-white"
                     style={{ background: theme.accent }}>
-                    AbyssCode
+                    Wicked Abyss
                   </button>
                 </div>
               </div>

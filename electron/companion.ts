@@ -51,16 +51,16 @@ let companionToken = ''
 let companionPort = 0
 
 const COMPANION_HTML = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AbyssCode Companion</title><style>
+<title>Wicked Abyss Companion</title><style>
 body{font-family:system-ui;background:#0b0b12;color:#e8e6f0;margin:0;padding:16px}
 h1{font-size:18px}button{background:#7b3ff2;color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:15px}
 button.ghost{background:#1c1c28}textarea{width:100%;box-sizing:border-box;background:#14141f;color:#e8e6f0;border:1px solid #2a2a3a;border-radius:10px;padding:10px;font-size:15px}
 .card{background:#14141f;border:1px solid #23232f;border-radius:12px;padding:12px;margin:10px 0}
 small{color:#8b8ba3}</style></head><body>
-<h1>AbyssCode Companion</h1>
+<h1>Wicked Abyss Companion</h1>
 <div id="approvals"></div>
-<div class="card"><textarea id="text" rows="4" placeholder="Ask AbyssCode…"></textarea>
-<p><button onclick="send()">Send to AbyssCode</button> <small id="msg"></small></p></div>
+<div class="card"><textarea id="text" rows="4" placeholder="Ask Wicked Abyss…"></textarea>
+<p><button onclick="send()">Send to Wicked Abyss</button> <small id="msg"></small></p></div>
 <div class="card"><b>Chats</b><div id="chats"></div></div>
 <script>
 const token = new URLSearchParams(location.search).get('t') || '';
@@ -162,7 +162,7 @@ export function loadNotebook(): Notebook {
     return {
       cells: [
         { id: 'c1', kind: 'markdown', source: '# Notebook\nCode, markdown and AI cells. Export as .ipynb anytime.', output: '' },
-        { id: 'c2', kind: 'code', source: 'console.log("hello from AbyssCode")', output: '' },
+        { id: 'c2', kind: 'code', source: 'console.log("hello from Wicked Abyss")', output: '' },
       ],
     }
   }
@@ -212,7 +212,7 @@ export function notebookIpynb(notebook: Notebook): string {
         outputs: cell.output ? [{ output_type: 'stream', name: 'stdout', text: cell.output }] : [],
       }),
     })),
-    metadata: { kernelspec: { display_name: 'AbyssCode', language: 'javascript', name: 'abysscode' } },
+    metadata: { kernelspec: { display_name: 'Wicked Abyss', language: 'javascript', name: 'abysscode' } },
     nbformat: 4,
     nbformat_minor: 5,
   }, null, 2)
@@ -241,7 +241,7 @@ export async function webQuality(url: string): Promise<string> {
   }
   // Accessibility + SEO checks from the HTML itself.
   const res = await fetch(target, {
-    headers: { 'user-agent': 'AbyssCode/1.0 (desktop app)' },
+    headers: { 'user-agent': 'WickedAbyss/1.0 (desktop app)' },
     signal: AbortSignal.timeout(30_000), redirect: 'follow',
   })
   const html = await res.text()

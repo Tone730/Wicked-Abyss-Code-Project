@@ -51,6 +51,8 @@ import { LIFE_PRESETS, loadLife, pdfInfo, saveLife } from './lifeos'
 import { INSTANT_OPTIONS, instantHealth } from './instant'
 import { freeAggregator, probeEndpoint } from './harness'
 import { importSkillMd, modelsDevSync, ollamaDiscovery } from './compat'
+import { detectOpenCode, exportToOpenCode, planPresetImport } from './opencode-import'
+import { mergePresets } from '../shared/prompt-presets'
 import { refreshCatalogs } from './catalogs'
 import { computeGuidance, modelfile, modelCard, trainingConfig } from './foundry'
 import { harnessUsage, islandStatus, voiceAvatarGuide } from './island'
@@ -203,9 +205,9 @@ function refreshTray(): void {
   try {
     const icon = nativeImage.createFromPath(path.join(RESOURCES, 'icon.png')).resize({ width: 16, height: 16 })
     tray = new Tray(icon)
-    tray.setToolTip('AbyssCode')
+    tray.setToolTip('Wicked Abyss')
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: tr('Abrir AbyssCode', 'Open AbyssCode'), click: () => { mainWindow?.show(); mainWindow?.focus() } },
+      { label: tr('Abrir Wicked Abyss', 'Open Wicked Abyss'), click: () => { mainWindow?.show(); mainWindow?.focus() } },
       { type: 'separator' },
       { label: tr('Salir', 'Quit'), click: () => app.quit() },
     ]))
@@ -233,7 +235,7 @@ const emit = (event: AgentEvent) => {
     if (getSettings().trayEnabled && Notification.isSupported()) {
       const chat = chats.load(event.chatId)
       new Notification({
-        title: 'AbyssCode',
+        title: 'Wicked Abyss',
         body: tr(`Terminado: ${chat?.title || 'chat'}`, `Finished: ${chat?.title || 'chat'}`),
       }).show()
     }
@@ -243,7 +245,7 @@ const emit = (event: AgentEvent) => {
 function createWindow(): void {
   const settings = getSettings()
   mainWindow = new BrowserWindow({
-    title: 'AbyssCode',
+    title: 'Wicked Abyss',
     icon: nativeImage.createFromPath(iconPath(settings.logo)),
     width: 1320,
     height: 840,
@@ -349,7 +351,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled', 'networkToolsEnabled', 'reToolsEnabled', 'nvdApiKey', 'secKnowledgeEnabled', 'updateChannel', 'telemetryEnabled', 'learningEnabled', 'learningApprovalRequired', 'wicked730LearningEnabled', 'wicked730DataDir', 'obsidianVaultPath', 'uncensoredMode', 'uncensoredPrompt', 'agentMode', 'autonomousEnabled', 'autonomyLevel']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled', 'networkToolsEnabled', 'reToolsEnabled', 'nvdApiKey', 'secKnowledgeEnabled', 'updateChannel', 'telemetryEnabled', 'learningEnabled', 'learningApprovalRequired', 'wicked730LearningEnabled', 'wicked730DataDir', 'obsidianVaultPath', 'uncensoredMode', 'uncensoredPrompt', 'promptPresets', 'activePromptPresetId', 'promptAssignments', 'agentMode', 'autonomousEnabled', 'autonomyLevel']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -475,11 +477,11 @@ function registerIpc(): void {
   handle('chats:import', async () => {
     const result = await dialog.showOpenDialog(mainWindow!, {
       properties: ['openFile'],
-      filters: [{ name: 'AbyssCode chat JSON', extensions: ['json'] }],
+      filters: [{ name: 'Wicked Abyss chat JSON', extensions: ['json'] }],
     })
     if (result.canceled || !result.filePaths[0]) return { ok: false, error: '' }
     const chat = chats.importChat(fs.readFileSync(result.filePaths[0], 'utf8'))
-    return chat ? { ok: true, chat } : { ok: false, error: tr('No es un chat de AbyssCode válido.', 'Not a valid AbyssCode chat file.') }
+    return chat ? { ok: true, chat } : { ok: false, error: tr('No es un chat de Wicked Abyss válido.', 'Not a valid Wicked Abyss chat file.') }
   })
 
   // agent
@@ -506,8 +508,8 @@ function registerIpc(): void {
   handle('plugins:import', async () => {
     if (!mainWindow) return null
     const result = await dialog.showOpenDialog(mainWindow, {
-      title: tr('Cargar plugin de AbyssCode', 'Load AbyssCode plugin'),
-      filters: [{ name: tr('Plugin de AbyssCode', 'AbyssCode plugin'), extensions: ['lua'] }],
+      title: tr('Cargar plugin de Wicked Abyss', 'Load Wicked Abyss plugin'),
+      filters: [{ name: tr('Plugin de Wicked Abyss', 'Wicked Abyss plugin'), extensions: ['lua'] }],
       properties: ['openFile'],
     })
     if (result.canceled || !result.filePaths[0]) return null
@@ -545,6 +547,38 @@ function registerIpc(): void {
   handle('compat:models-dev', () => modelsDevSync())
   handle('compat:skill-import', (folder: string) => importSkillMd(folder))
   handle('compat:ollama-discovery', () => ollamaDiscovery())
+  handle('compat:opencode-detect', () => {
+    const found = detectOpenCode(getSettings().workspace ?? undefined)
+    return [
+      `OpenCode sources: ${found.sources.join(', ') || 'none found'}`,
+      `Agents/commands/instructions as presets: ${found.presets.map(p => p.name).join(', ') || 'none'}`,
+      `Providers: ${found.providers.join(', ') || 'none'} · Models: ${found.models.join(', ') || 'none'}`,
+      `MCP servers: ${found.mcpServers.map(m => m.name).join(', ') || 'none'} · Skills: ${found.skills.map(s => s.name).join(', ') || 'none'}`,
+      `Theme: ${found.theme || 'default'} · Keybinds: ${Object.keys(found.keybinds).length} · Permissions: ${Object.keys(found.permissions).join(', ') || 'default'}`,
+      ...found.notes,
+    ].join('\n')
+  })
+  handle('compat:opencode-import', () => {
+    const settings = getSettings()
+    const found = detectOpenCode(settings.workspace ?? undefined)
+    if (found.presets.length === 0) return 'No OpenCode prompts/agents/commands found to import. ' + found.notes.join(' ')
+    // Backup settings before import; existing prompts are never overwritten.
+    const backupDir = userPath('backups')
+    fs.mkdirSync(backupDir, { recursive: true })
+    const backupFile = path.join(backupDir, `settings-before-opencode-import-${Date.now()}.json`)
+    fs.writeFileSync(backupFile, JSON.stringify(settings, null, 2))
+    const plan = planPresetImport(settings.promptPresets, found.presets)
+    updateSettings({
+      promptPresets: [...settings.promptPresets, ...plan.added],
+      promptAssignments: { ...found.assignments, ...settings.promptAssignments },
+    })
+    return `Imported ${plan.added.length} OpenCode presets (${plan.skipped.length} already present, skipped). Backup: ${backupFile}. MCP: ${found.mcpServers.map(m => m.name).join(', ') || 'none'} (add via MCP presets). Skills found: ${found.skills.length}.`
+  })
+  handle('compat:opencode-export', () => {
+    const settings = getSettings()
+    const { config, files } = exportToOpenCode(mergePresets(settings.promptPresets))
+    return JSON.stringify({ 'opencode.json': config, files }, null, 2)
+  })
   handle('harness:probe', (baseUrl: string, apiKey: string) => probeEndpoint(baseUrl, apiKey))
   handle('harness:free', () => freeAggregator())
   handle('instant:options', () => INSTANT_OPTIONS)
@@ -1271,7 +1305,7 @@ function registerIpc(): void {
       const text = exportBackup(String(password ?? ''))
       const result = await dialog.showSaveDialog(mainWindow!, {
         defaultPath: 'abysscode-backup.json',
-        filters: [{ name: 'AbyssCode backup', extensions: ['json'] }],
+        filters: [{ name: 'Wicked Abyss backup', extensions: ['json'] }],
       })
       if (result.canceled || !result.filePath) return { ok: false, error: '' }
       fs.writeFileSync(result.filePath, text)
@@ -1284,7 +1318,7 @@ function registerIpc(): void {
     try {
       const result = await dialog.showOpenDialog(mainWindow!, {
         properties: ['openFile'],
-        filters: [{ name: 'AbyssCode backup', extensions: ['json'] }],
+        filters: [{ name: 'Wicked Abyss backup', extensions: ['json'] }],
       })
       if (result.canceled || !result.filePaths[0]) return { ok: false, error: '' }
       importBackup(fs.readFileSync(result.filePaths[0], 'utf8'), String(password ?? ''))
@@ -1377,7 +1411,7 @@ if (!refuseDebugLaunch()) {
       ensureBundledSkills()
       await reloadPlugins()
       watchUserPlugins(() => send('plugins:changed', plugins().map(pluginInfo)))
-      logLine(`AbyssCode ${app.getVersion()} · plugins: ${plugins().map(p => p.id).join(', ') || 'none'}`)
+      logLine(`Wicked Abyss ${app.getVersion()} · plugins: ${plugins().map(p => p.id).join(', ') || 'none'}`)
       for (const { file, error } of pluginLoadErrors()) logLine(`plugin con error ${path.basename(file)}: ${error}`)
       registerIpc()
       createWindow()

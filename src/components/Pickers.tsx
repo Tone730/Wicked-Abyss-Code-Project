@@ -50,7 +50,7 @@ export function ModelPicker() {
     <>
       <Pill anchorRef={anchor} active={open} onClick={() => setOpen(!open)} label={t('model.title')}>
         <Cpu size={15} className="text-accent-light" />
-        <span className="min-w-0 truncate" title={label}>{label.replace(/^AbyssCode /, '')}</span>
+        <span className="min-w-0 truncate" title={label}>{label.replace(/^Wicked Abyss /, '')}</span>
         <span className="text-fg-4">·</span>
         <span className="text-fg-3">{t(`model.effort.${settings.effort}` as TranslationKey)}</span>
         <ChevronDown size={13} className="text-fg-4" />

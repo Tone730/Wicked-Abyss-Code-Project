@@ -6,7 +6,7 @@ import { userPath, writeFileAtomic } from './paths'
 import type { Tool } from './tools'
 
 /**
- * Lo que el usuario le enseña a AbyssCode y lo que lleva usado.
+ * Lo que el usuario le enseña a Wicked Abyss y lo que lleva usado.
  * Dos JSON pequeños en su carpeta de datos, como en demon-gpt: no toca la interfaz.
  */
 
@@ -249,7 +249,7 @@ export const remember: Tool = {
   schema: {
     name: 'remember',
     description:
-      'Teach AbyssCode a fact, a rule or a preferred answer that must hold from now on. It is stored locally and added to every future prompt. ' +
+      'Teach Wicked Abyss a fact, a rule or a preferred answer that must hold from now on. It is stored locally and added to every future prompt. ' +
       'Use it when the user says "remember", corrects you, or gives a convention for the project.',
     input_schema: {
       type: 'object',
@@ -302,7 +302,7 @@ export const listKnowledgeTool: Tool = {
   kind: 'read',
   schema: {
     name: 'list_knowledge',
-    description: 'List what AbyssCode has been taught (id, category, question and answer).',
+    description: 'List what Wicked Abyss has been taught (id, category, question and answer).',
     input_schema: { type: 'object', properties: {} },
   },
   paths: () => [],

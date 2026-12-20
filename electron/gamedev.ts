@@ -206,7 +206,7 @@ export const robloxPlace: Tool = {
 ${parts}
 </Item>
 <Item class="ServerScriptService" referent="1"><Properties><string name="Name">ServerScriptService</string></Properties>
-${script('Script', 'Main', spec.server_script ?? 'print("AbyssCode place loaded")', 20)}
+${script('Script', 'Main', spec.server_script ?? 'print("Wicked Abyss place loaded")', 20)}
 </Item>
 <Item class="StarterPlayer" referent="2"><Properties><string name="Name">StarterPlayer</string></Properties>
 <Item class="StarterPlayerScripts" referent="3"><Properties><string name="Name">StarterPlayerScripts</string></Properties>
@@ -239,7 +239,7 @@ export const fivemResource: Tool = {
         ? "QBCore = exports['qb-core']:GetCoreObject()"
         : '-- standalone'
     const files: Record<string, string> = {
-      'fxmanifest.lua': `fx_version 'cerulean'\ngame 'gta5'\nauthor 'AbyssCode'\ndescription '${name}'\nversion '1.0.0'\n\nshared_script 'config.lua'\nclient_script 'client.lua'\nserver_script 'server.lua'\n${i.ui ? "\nui_page 'html/index.html'\nfiles { 'html/index.html', 'html/app.js', 'html/style.css' }\n" : ''}`,
+      'fxmanifest.lua': `fx_version 'cerulean'\ngame 'gta5'\nauthor 'Wicked Abyss'\ndescription '${name}'\nversion '1.0.0'\n\nshared_script 'config.lua'\nclient_script 'client.lua'\nserver_script 'server.lua'\n${i.ui ? "\nui_page 'html/index.html'\nfiles { 'html/index.html', 'html/app.js', 'html/style.css' }\n" : ''}`,
       'config.lua': `Config = {}\nConfig.Debug = true\n`,
       'client.lua': `${frameworkLine}\n\nRegisterCommand('${name.replace(/[^a-z0-9_]/gi, '_')}', function()\n    print('${name} client works')\nend, false)\n`,
       'server.lua': `${frameworkLine}\n\nRegisterNetEvent('${name}:server:ping', function()\n    local src = source\n    print(('[${name}] ping from %s'):format(src))\nend)\n`,

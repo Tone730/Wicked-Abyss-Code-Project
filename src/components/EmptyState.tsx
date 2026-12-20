@@ -23,7 +23,7 @@ function Suggestion({ icon: Icon, title, onClick }: { icon: typeof Bolt; title: 
 /** Welcome screen of an empty chat. */
 export function EmptyState() {
   const t = useT()
-  const { full } = useLogo()
+  const { mark } = useLogo()
   const workspace = useApp(s => s.settings?.workspace)
   const newChat = useApp(s => s.newChat)
   const seedComposer = useApp(s => s.seedComposer)
@@ -32,16 +32,18 @@ export function EmptyState() {
 
   return (
     <div className="flex flex-col items-center px-6 pt-[9vh] text-center">
-      <motion.img
-        key={full}
-        src={full}
-        alt="AbyssCode"
-        draggable={false}
+      <motion.div
+        key={mark}
         initial={{ opacity: 0, y: 8, filter: 'blur(6px)' }}
         animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-        className="w-[230px] drop-shadow-[0_10px_40px_rgba(123,63,242,0.35)]"
-      />
+        className="flex flex-col items-center"
+      >
+        <img src={mark} alt="" draggable={false} className="w-[110px] drop-shadow-[0_10px_40px_rgba(123,63,242,0.35)]" />
+        <span className="mt-3 text-[34px] font-bold tracking-[-0.02em] text-fg">
+          Wicked <span className="text-accent">Abyss</span>
+        </span>
+      </motion.div>
       <motion.h1
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}

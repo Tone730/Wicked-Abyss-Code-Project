@@ -196,7 +196,7 @@ export function buildPageHtml(opts: PageOptions): string {
 <footer class="foot">
   <div class="foot-in">
     <span>© ${new Date().getFullYear()} ${brand}</span>
-    <span>${escape(tr('Hecho con AbyssCode', 'Made with AbyssCode'))}</span>
+    <span>${escape(tr('Hecho con Wicked Abyss', 'Made with Wicked Abyss'))}</span>
   </div>
 </footer>
 

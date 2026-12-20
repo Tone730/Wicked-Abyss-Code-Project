@@ -206,7 +206,7 @@ class Client {
       const result = await this.call('initialize', {
         protocolVersion: PROTOCOL,
         capabilities: { tools: {} },
-        clientInfo: { name: 'AbyssCode', version: '1.0.0' },
+        clientInfo: { name: 'Wicked Abyss', version: '1.0.0' },
       }, INIT_TIMEOUT) as { serverInfo?: { name?: string } } | undefined
       if (result?.serverInfo?.name) this.name = `${this.server} (${result.serverInfo.name})`
       // Handshake finished.

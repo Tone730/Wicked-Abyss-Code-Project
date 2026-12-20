@@ -261,7 +261,7 @@ export const useApp = create<AppState>((set, get) => {
             void window.abyss.chats.list().then(chats => set({ chats }))
             const finished = get()
             if (finished.settings?.notifyOnFinish && finished.live[id]?.busy !== undefined) {
-              finished.toast('ok', finished.settings.language === 'es' ? 'AbyssCode terminó.' : 'AbyssCode finished.')
+              finished.toast('ok', finished.settings.language === 'es' ? 'Wicked Abyss terminó.' : 'Wicked Abyss finished.')
               if (finished.settings.notifySound) {
                 try {
                   const ctx = new AudioContext()

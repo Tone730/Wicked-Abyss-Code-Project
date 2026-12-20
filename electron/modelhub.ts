@@ -104,7 +104,7 @@ export const MODEL_CARDS: {
     run: 'HF GGUF quants; check VRAM guidance first',
   },
   {
-    name: 'Wicked730 (ours)', family: 'AbyssCode foundry',
+    name: 'Wicked730 (ours)', family: 'Wicked Abyss foundry',
     strengths: 'Built for Rafael: uncensored + abliterated, learns from everything',
     limits: 'In active development (PR AG foundry)',
     settings: 'Foundry presets',
@@ -125,6 +125,6 @@ export function abliterationGuide(): string {
     '4. Evaluate: compare refusal rate + capability vs base (PR I benchmark harness), then add to catalog.',
     '5. Respect the base model license when sharing derivatives.',
     '',
-    'AbyssCode does not bundle abliteration code; this is a guide + presets for your own models.',
+    'Wicked Abyss does not bundle abliteration code; this is a guide + presets for your own models.',
   ].join('\n')
 }

@@ -226,6 +226,9 @@ const api = {
     modelsDev: () => invoke<string>('compat:models-dev'),
     skillImport: (folder: string) => invoke<string>('compat:skill-import', folder),
     ollamaDiscovery: () => invoke<string>('compat:ollama-discovery'),
+    opencodeDetect: () => invoke<string>('compat:opencode-detect'),
+    opencodeImport: () => invoke<string>('compat:opencode-import'),
+    opencodeExport: () => invoke<string>('compat:opencode-export'),
   },
   harness: {
     probe: (baseUrl: string, apiKey: string) => invoke<string>('harness:probe', baseUrl, apiKey),

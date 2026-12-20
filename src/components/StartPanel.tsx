@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useLanguage } from '../i18n'
 import { useApp } from '../store'
 import { Button, Spinner } from './ui'
+import { exportPresetsJson, exportPresetsMarkdown, importPresets, mergePresets, slug } from '../../shared/prompt-presets'
 
 type L = (spanish: string, english: string) => string
 
@@ -118,12 +119,74 @@ export function StartPanel() {
           <textarea defaultValue={settings?.uncensoredPrompt ?? ''} rows={3}
             onBlur={event => void updateSettings({ uncensoredPrompt: event.target.value })}
             className="mt-2 w-full rounded-lg border border-line bg-bg px-2 py-1.5 text-[12px] text-fg outline-none" />
+          <p className="m-0 pt-1 text-[11px] text-fg-3">{L('Tu prompt personalizado se conserva exacto; los presets solo se añaden después.', 'Your custom prompt is preserved exactly; presets only append after it.')}</p>
+          <div className="flex flex-wrap items-center gap-1.5 pt-2">
+            <select value={settings?.activePromptPresetId ?? ''}
+              onChange={e => void updateSettings({ activePromptPresetId: e.target.value })}
+              className="h-8 rounded-lg border border-line bg-bg px-2 text-[12px] text-fg">
+              <option value="">{L('Sin preset', 'No preset')}</option>
+              {mergePresets(settings?.promptPresets ?? []).map(pr => (
+                <option key={pr.id} value={pr.id}>{pr.name} ({pr.category})</option>
+              ))}
+            </select>
+            <Button variant="secondary" onClick={() => {
+              const active = mergePresets(settings?.promptPresets ?? []).find(pr => pr.id === settings?.activePromptPresetId)
+              if (!active) return
+              const copy = { ...active, id: `${slug(active.name)}-${Date.now().toString(36)}`, name: `${active.name} (copy)`, builtin: false }
+              void updateSettings({ promptPresets: [...(settings?.promptPresets ?? []), copy], activePromptPresetId: copy.id })
+            }}>{L('Duplicar', 'Duplicate')}</Button>
+            <Button variant="secondary" onClick={() => {
+              const body = window.prompt(L('Cuerpo del preset (variables {{workspace}} {{model}} {{date}})', 'Preset body (variables {{workspace}} {{model}} {{date}})'))
+              if (!body) return
+              const name = window.prompt(L('Nombre del preset', 'Preset name')) || 'Custom preset'
+              const preset = { id: `${slug(name)}-${Date.now().toString(36)}`, name, category: 'custom', body }
+              void updateSettings({ promptPresets: [...(settings?.promptPresets ?? []), preset], activePromptPresetId: preset.id })
+            }}>{L('Crear preset', 'Create preset')}</Button>
+            <Button variant="secondary" onClick={() => {
+              const id = settings?.activePromptPresetId
+              if (!id) return
+              void updateSettings({ promptPresets: (settings?.promptPresets ?? []).filter(pr => pr.id !== id), activePromptPresetId: '' })
+            }}>{L('Borrar preset propio', 'Delete own preset')}</Button>
+            <Button variant="secondary" onClick={() => {
+              if (!settings?.activePromptPresetId || !settings?.model) return
+              void updateSettings({ promptAssignments: { ...(settings.promptAssignments ?? {}), [settings.model]: settings.activePromptPresetId } })
+            }}>{L('Asignar al modelo actual', 'Assign to current model')}</Button>
+            <Button variant="secondary" onClick={() => void run(async () => {
+              await navigator.clipboard.writeText(exportPresetsJson(mergePresets(settings?.promptPresets ?? [])))
+              return L('Presets JSON copiados al portapapeles.', 'Preset JSON copied to clipboard.')
+            })}>{L('Exportar JSON', 'Export JSON')}</Button>
+            <Button variant="secondary" onClick={() => void run(async () => {
+              await navigator.clipboard.writeText(exportPresetsMarkdown(mergePresets(settings?.promptPresets ?? [])))
+              return L('Presets Markdown copiados al portapapeles.', 'Preset Markdown copied to clipboard.')
+            })}>{L('Exportar MD', 'Export MD')}</Button>
+            <Button variant="secondary" onClick={() => {
+              const text = window.prompt(L('Pega presets JSON o Markdown', 'Paste preset JSON or Markdown'))
+              if (!text) return
+              try {
+                const imported = importPresets(text)
+                void updateSettings({ promptPresets: [...(settings?.promptPresets ?? []), ...imported] })
+              } catch (error) { void run(async () => `Error: ${error instanceof Error ? error.message : String(error)}`) }
+            }}>{L('Importar presets', 'Import presets')}</Button>
+          </div>
           <div className="flex flex-wrap gap-1.5 pt-2">
             <Button variant="secondary" onClick={() => void run(() => window.abyss.compat.modelsDev())}>
               Models.dev
             </Button>
             <Button variant="secondary" onClick={() => void run(() => window.abyss.compat.ollamaDiscovery())}>
               {L('Detectar Ollama', 'Discover Ollama')}
+            </Button>
+            <Button variant="secondary" onClick={() => void run(() => window.abyss.compat.opencodeDetect())}>
+              {L('Detectar OpenCode', 'Detect OpenCode')}
+            </Button>
+            <Button variant="secondary" onClick={() => void run(() => window.abyss.compat.opencodeImport())}>
+              {L('Importar OpenCode', 'Import OpenCode')}
+            </Button>
+            <Button variant="secondary" onClick={() => void run(async () => {
+              const text = await window.abyss.compat.opencodeExport()
+              await navigator.clipboard.writeText(text)
+              return L('Exportación OpenCode copiada al portapapeles.', 'OpenCode export copied to clipboard.')
+            })}>
+              {L('Exportar a OpenCode', 'Export to OpenCode')}
             </Button>
           </div>
         </section>

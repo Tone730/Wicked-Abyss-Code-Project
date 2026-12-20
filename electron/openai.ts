@@ -7,7 +7,7 @@ import { ApiError, type MessageRequest, type MessageResult, type StreamHandlers 
 import { toOpenAiMessages, type Json } from './openai-translate'
 
 /**
- * OpenAI Chat Completions client: translates AbyssCode's Anthropic-shaped
+ * OpenAI Chat Completions client: translates Wicked Abyss's Anthropic-shaped
  * blocks/tools to the OpenAI wire and back, streaming included. This is what
  * lets OpenAI, OpenRouter, Groq, Together, Mistral, xAI, Gemini, Kimi,
  * Ollama, LM Studio and vLLM models run the same agent loop.
@@ -63,7 +63,7 @@ export async function streamOpenAi(
         'content-type': 'application/json',
         'accept': 'text/event-stream',
         ...apiKey ? { authorization: `Bearer ${apiKey}` } : {},
-        ...provider.id === 'openrouter' ? { 'x-title': 'AbyssCode' } : {},
+        ...provider.id === 'openrouter' ? { 'x-title': 'Wicked Abyss' } : {},
       },
       body: JSON.stringify((() => {
         const body = toOpenAiMessages(req, wireModel)

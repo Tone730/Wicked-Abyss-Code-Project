@@ -116,7 +116,7 @@ export async function runWorkflow(id: string, input: string, workspace: string):
         const times = Math.min(5, Math.max(1, Number(node.text) || 2))
         for (let i = 0; i < times && lastPrompt; i++) {
           const output = await askModel(model,
-            `You are one step in an AbyssCode workflow. Workspace: ${workspace}. Improve the previous output; return only the improved version.`,
+            `You are one step in an Wicked Abyss workflow. Workspace: ${workspace}. Improve the previous output; return only the improved version.`,
             `Step: ${lastPrompt.label}\nInstruction: ${lastPrompt.text}\n\nPrevious output:\n${context}`)
           context = output
           steps.push({ label: `${node.label} (${i + 1}/${times})`, kind: node.kind, output })
@@ -126,7 +126,7 @@ export async function runWorkflow(id: string, input: string, workspace: string):
       // prompt node
       lastPrompt = node
       const output = await askModel(model,
-        `You are one step in an AbyssCode workflow. Workspace: ${workspace}. Do this step only; be concrete.`,
+        `You are one step in an Wicked Abyss workflow. Workspace: ${workspace}. Do this step only; be concrete.`,
         `Step: ${node.label}\nInstruction: ${node.text}\n\nContext so far:\n${context}`)
       context = output
       steps.push({ label: node.label, kind: node.kind, output })
@@ -235,7 +235,7 @@ export function writeModelfile(workspace: string, name: string, base: string, sy
   writeFileAtomic(file, [
     `FROM ${base.trim() || 'llama3.3'}`,
     '',
-    `SYSTEM """${system.trim() || 'You are AbyssCode, a helpful coding assistant.'}"""`,
+    `SYSTEM """${system.trim() || 'You are Wicked Abyss, a helpful coding assistant.'}"""`,
     '',
     `PARAMETER temperature ${Math.min(2, Math.max(0, temperature || 0.7))}`,
     'PARAMETER num_ctx 8192',

@@ -20,7 +20,7 @@ export const INSTANT_OPTIONS: InstantOption[] = [
   },
   {
     name: 'WebLLM / WebGPU in-app models', kind: 'in-app-download',
-    detail: 'Small Llama/Qwen/Phi/Gemma variants run inside AbyssCode via WebGPU; weights cached after first approved download, offline after.',
+    detail: 'Small Llama/Qwen/Phi/Gemma variants run inside Wicked Abyss via WebGPU; weights cached after first approved download, offline after.',
     limits: 'Download size shown before approval; small-model quality; needs WebGPU',
     privacy: 'Fully local after download',
   },
