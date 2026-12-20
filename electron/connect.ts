@@ -1,0 +1,328 @@
+import { spawn, spawnSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import { safeStorage } from 'electron'
+import { tr } from './i18n'
+import { mcpAdd } from './mcp'
+import { userPath, writeFileAtomic } from './paths'
+import type { Tool, ToolContext, ToolResult } from './tools'
+
+/**
+ * Connect anything: MCP preset catalog + one-step install, CLI catalog /
+ * detect / install (winget, scoop, npm, pip, cargo, go) / run, generic API
+ * connectors (base URL + encrypted key, call any endpoint), OpenAPI import
+ * (list + call operations), webhooks.
+ */
+
+function str(input: Record<string, unknown>, key: string, required = true): string {
+  const value = input[key]
+  if (typeof value === 'string' && (value.length > 0 || !required)) return value
+  if (!required && (value === undefined || value === null)) return ''
+  throw new Error(tr(`Falta el parámetro "${key}" (texto).`, `Missing the "${key}" parameter (text).`))
+}
+
+function schema(name: string, description: string, properties: Record<string, unknown>, required: string[] = []) {
+  return { name, description, input_schema: { type: 'object', properties, required } }
+}
+const P = { type: 'string' }
+
+function run(cmd: string, args: string[], cwd: string, ctx?: ToolContext, timeoutMs = 600_000): Promise<ToolResult> {
+  return new Promise(resolve => {
+    const child = spawn(cmd, args, { cwd, shell: false, windowsHide: true })
+    let out = ''
+    const timer = setTimeout(() => child.kill(), timeoutMs)
+    child.stdout.on('data', d => { out += d; ctx?.onOutput(String(d)) })
+    child.stderr.on('data', d => { out += d; ctx?.onOutput(String(d)) })
+    child.on('error', err => { clearTimeout(timer); resolve({ text: `${cmd}: ${err.message}`, isError: true }) })
+    child.on('close', code => {
+      clearTimeout(timer)
+      const text = out.trim().slice(-24_000) || `(exit ${code})`
+      resolve({ text: code === 0 ? text : `${text}\n[exit ${code}]`, isError: code !== 0 })
+    })
+  })
+}
+
+// ── MCP presets ──────────────────────────────────────────────────────────────
+
+interface McpPreset { id: string; label: string; command: string; args: (workspace: string) => string[]; note: string }
+
+const MCP_PRESETS: McpPreset[] = [
+  { id: 'filesystem', label: 'Filesystem (official)', command: 'npx', args: w => ['-y', '@modelcontextprotocol/server-filesystem', w], note: 'read/write files in the workspace' },
+  { id: 'memory', label: 'Memory (official)', command: 'npx', args: () => ['-y', '@modelcontextprotocol/server-memory'], note: 'knowledge graph memory' },
+  { id: 'sequential-thinking', label: 'Sequential Thinking', command: 'npx', args: () => ['-y', '@modelcontextprotocol/server-sequential-thinking'], note: 'structured reasoning' },
+  { id: 'fetch', label: 'Fetch', command: 'uvx', args: () => ['mcp-server-fetch'], note: 'fetch web pages as markdown' },
+  { id: 'git', label: 'Git', command: 'uvx', args: () => ['mcp-server-git', '--repository', '.'], note: 'git operations' },
+  { id: 'sqlite', label: 'SQLite', command: 'uvx', args: () => ['mcp-server-sqlite', '--db-path', 'abyss.db'], note: 'query a SQLite database' },
+  { id: 'playwright', label: 'Playwright browser', command: 'npx', args: () => ['-y', '@playwright/mcp@latest'], note: 'full browser automation' },
+  { id: 'github', label: 'GitHub (official)', command: 'npx', args: () => ['-y', '@modelcontextprotocol/server-github'], note: 'needs GITHUB_PERSONAL_ACCESS_TOKEN env' },
+  { id: 'postgres', label: 'Postgres', command: 'npx', args: () => ['-y', '@modelcontextprotocol/server-postgres'], note: 'pass connection string as extra arg' },
+  { id: 'brave-search', label: 'Brave Search', command: 'npx', args: () => ['-y', '@modelcontextprotocol/server-brave-search'], note: 'needs BRAVE_API_KEY env' },
+  { id: 'desktop-commander', label: 'Desktop Commander', command: 'npx', args: () => ['-y', '@wonderwhy-er/desktop-commander'], note: 'terminal + filesystem control' },
+  { id: 'blender', label: 'Blender MCP', command: 'uvx', args: () => ['blender-mcp'], note: 'control Blender (needs Blender addon running)' },
+  { id: 'unity', label: 'Unity MCP', command: 'uvx', args: () => ['unity-mcp'], note: 'control Unity Editor' },
+  { id: 'everything', label: 'Everything (reference)', command: 'npx', args: () => ['-y', '@modelcontextprotocol/server-everything'], note: 'reference/test server' },
+]
+
+export const mcpPresets: Tool = {
+  schema: schema('mcp_presets', 'Catalog of known MCP servers that can be installed in one step with mcp_install_preset. Any other MCP server works via mcp_add (command or URL).', {}),
+  kind: 'read',
+  paths: () => [],
+  async run() {
+    return { text: MCP_PRESETS.map(p => `- ${p.id}: ${p.label} — ${p.note} (${p.command})`).join('\n') }
+  },
+}
+
+export const mcpInstallPreset: Tool = {
+  schema: schema('mcp_install_preset', 'Install an MCP preset by id (see mcp_presets), then mcp_test it.', { id: P }, ['id']),
+  kind: 'write',
+  paths: () => [],
+  async run(i, ctx) {
+    const preset = MCP_PRESETS.find(p => p.id === str(i, 'id'))
+    if (!preset) return { text: `Unknown preset. Known: ${MCP_PRESETS.map(p => p.id).join(', ')}`, isError: true }
+    return mcpAdd.run({ name: preset.id, command: preset.command, args: preset.args(ctx.workspace) }, ctx)
+  },
+}
+
+// ── CLI anything ─────────────────────────────────────────────────────────────
+
+const CLI_CATALOG: { name: string; check: string[]; winget?: string; npm?: string; pip?: string }[] = [
+  { name: 'git', check: ['--version'], winget: 'Git.Git' },
+  { name: 'gh', check: ['--version'], winget: 'GitHub.cli' },
+  { name: 'node', check: ['--version'], winget: 'OpenJS.NodeJS.LTS' },
+  { name: 'python', check: ['--version'], winget: 'Python.Python.3.13' },
+  { name: 'dotnet', check: ['--version'], winget: 'Microsoft.DotNet.SDK.9' },
+  { name: 'go', check: ['version'], winget: 'GoLang.Go' },
+  { name: 'rustc', check: ['--version'], winget: 'Rustlang.Rustup' },
+  { name: 'java', check: ['-version'], winget: 'Microsoft.OpenJDK.21' },
+  { name: 'docker', check: ['--version'], winget: 'Docker.DockerDesktop' },
+  { name: 'ffmpeg', check: ['-version'], winget: 'Gyan.FFmpeg' },
+  { name: 'ollama', check: ['--version'], winget: 'Ollama.Ollama' },
+  { name: 'blender', check: ['--version'], winget: 'BlenderFoundation.Blender' },
+  { name: 'godot', check: ['--version'], winget: 'GodotEngine.GodotEngine' },
+  { name: 'rojo', check: ['--version'], winget: 'Rojo.Rojo' },
+  { name: 'code', check: ['--version'], winget: 'Microsoft.VisualStudioCode' },
+  { name: 'jq', check: ['--version'], winget: 'jqlang.jq' },
+  { name: 'curl', check: ['--version'] },
+  { name: 'yt-dlp', check: ['--version'], winget: 'yt-dlp.yt-dlp', pip: 'yt-dlp' },
+  { name: 'vercel', check: ['--version'], npm: 'vercel' },
+  { name: 'wrangler', check: ['--version'], npm: 'wrangler' },
+  { name: 'firebase', check: ['--version'], npm: 'firebase-tools' },
+  { name: 'supabase', check: ['--version'], winget: 'Supabase.CLI' },
+  { name: 'aws', check: ['--version'], winget: 'Amazon.AWSCLI' },
+  { name: 'gcloud', check: ['--version'], winget: 'Google.CloudSDK' },
+  { name: 'az', check: ['--version'], winget: 'Microsoft.AzureCLI' },
+  { name: 'kubectl', check: ['version', '--client'], winget: 'Kubernetes.kubectl' },
+  { name: 'terraform', check: ['--version'], winget: 'Hashicorp.Terraform' },
+  { name: 'sqlite3', check: ['--version'], winget: 'SQLite.SQLite' },
+  { name: 'psql', check: ['--version'], winget: 'PostgreSQL.PostgreSQL' },
+  { name: 'redis-cli', check: ['--version'] },
+]
+
+export const cliCheck: Tool = {
+  schema: schema('cli_check', 'Which developer CLIs are installed (git, gh, node, python, dotnet, go, rust, docker, ffmpeg, ollama, blender, godot, rojo, cloud CLIs...) with versions.', {}),
+  kind: 'read',
+  paths: () => [],
+  async run() {
+    const lines = CLI_CATALOG.map(cli => {
+      const r = spawnSync(cli.name, cli.check, { encoding: 'utf8', timeout: 8_000, windowsHide: true })
+      const first = `${r.stdout ?? ''}${r.stderr ?? ''}`.split('\n')[0]?.trim()
+      return first && r.status === 0 ? `✓ ${cli.name}: ${first}` : `✗ ${cli.name} (install with cli_install)`
+    })
+    return { text: lines.join('\n') }
+  },
+}
+
+export const cliInstall: Tool = {
+  schema: schema('cli_install', 'Install a CLI by catalog name (winget on Windows, npm/pip where that fits). Any other package: manager winget|npm|pip|cargo|go|scoop with package name.',
+    { name: P, manager: { type: 'string', enum: ['winget', 'npm', 'pip', 'cargo', 'go', 'scoop'] }, package: P }, ['name']),
+  kind: 'exec',
+  paths: () => [],
+  async run(i, ctx) {
+    const name = str(i, 'name')
+    const manager = str(i, 'manager', false)
+    const pkg = str(i, 'package', false)
+    const catalog = CLI_CATALOG.find(c => c.name === name)
+    if (manager && pkg) {
+      const commands: Record<string, [string, string[]]> = {
+        winget: ['winget', ['install', '--id', pkg, '-e', '--accept-source-agreements', '--accept-package-agreements']],
+        npm: ['npm', ['install', '-g', pkg]],
+        pip: ['python', ['-m', 'pip', 'install', pkg]],
+        cargo: ['cargo', ['install', pkg]],
+        go: ['go', ['install', pkg]],
+        scoop: ['scoop', ['install', pkg]],
+      }
+      const [cmd, args] = commands[manager]!
+      return run(cmd, args, ctx.workspace, ctx, 900_000)
+    }
+    if (!catalog) return { text: `Unknown CLI "${name}". Give manager + package, or pick from cli_check.`, isError: true }
+    if (catalog.npm) return run('npm', ['install', '-g', catalog.npm], ctx.workspace, ctx, 900_000)
+    if (catalog.pip && process.platform !== 'win32') return run('python', ['-m', 'pip', 'install', catalog.pip], ctx.workspace, ctx, 900_000)
+    if (catalog.winget && process.platform === 'win32') {
+      return run('winget', ['install', '--id', catalog.winget, '-e', '--accept-source-agreements', '--accept-package-agreements'], ctx.workspace, ctx, 900_000)
+    }
+    return { text: `No automatic installer for ${name} on ${process.platform}; install it manually.`, isError: true }
+  },
+}
+
+export const cliRun: Tool = {
+  schema: schema('cli_run', 'Run any CLI command with arguments (array form, no shell quoting issues).',
+    { command: P, args: { type: 'array', items: P } }, ['command']),
+  kind: 'exec',
+  paths: () => [],
+  async run(i, ctx) {
+    const args = Array.isArray(i.args) ? i.args.map(String) : []
+    return run(str(i, 'command'), args, ctx.workspace, ctx)
+  },
+}
+
+// ── API anything ─────────────────────────────────────────────────────────────
+
+interface ApiConnector { baseUrl: string; key?: string; header?: string; openapi?: string }
+
+function apisFile(): string { return userPath('apis.json') }
+
+function readApis(): Record<string, ApiConnector> {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(apisFile(), 'utf8')) as Record<string, ApiConnector>
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function encryptKey(key: string): string {
+  if (safeStorage.isEncryptionAvailable()) {
+    return `enc:${safeStorage.encryptString(key).toString('base64')}`
+  }
+  return key
+}
+
+function decryptKey(stored?: string): string {
+  if (!stored) return ''
+  if (stored.startsWith('enc:')) {
+    try { return safeStorage.decryptString(Buffer.from(stored.slice(4), 'base64')) } catch { return '' }
+  }
+  return stored
+}
+
+export const apiConnect: Tool = {
+  schema: schema('api_connect', 'Connect any REST API: name + base URL + optional API key (stored encrypted) + optional OpenAPI spec URL. Then api_call / openapi_list.',
+    { name: P, base_url: P, api_key: P, header: P, openapi_url: P }, ['name', 'base_url']),
+  kind: 'write',
+  paths: () => [],
+  async run(i) {
+    const name = str(i, 'name').toLowerCase()
+    const apis = readApis()
+    apis[name] = {
+      baseUrl: str(i, 'base_url').replace(/\/+$/, ''),
+      key: str(i, 'api_key', false) ? encryptKey(str(i, 'api_key')) : undefined,
+      header: str(i, 'header', false) || 'Authorization',
+      openapi: str(i, 'openapi_url', false) || undefined,
+    }
+    writeFileAtomic(apisFile(), JSON.stringify(apis, null, 2))
+    return { text: `API "${name}" connected (${apis[name]!.baseUrl})` }
+  },
+}
+
+export const apiList: Tool = {
+  schema: schema('api_list', 'List connected APIs.', {}),
+  kind: 'read',
+  paths: () => [],
+  async run() {
+    const apis = readApis()
+    const names = Object.keys(apis)
+    return { text: names.length ? names.map(n => `- ${n}: ${apis[n]!.baseUrl}${apis[n]!.openapi ? ' (OpenAPI)' : ''}`).join('\n') : 'No APIs connected. Use api_connect.' }
+  },
+}
+
+export const apiCall: Tool = {
+  schema: schema('api_call', 'Call a connected API endpoint: name, method, path (e.g. /v1/users), optional JSON body and query JSON.',
+    { name: P, method: P, path: P, body: P, query: P }, ['name', 'path']),
+  kind: 'exec',
+  paths: () => [],
+  async run(i, ctx) {
+    const api = readApis()[str(i, 'name').toLowerCase()]
+    if (!api) return { text: `API "${str(i, 'name')}" not connected. Use api_connect first.`, isError: true }
+    const query = str(i, 'query', false)
+      ? `?${new URLSearchParams(JSON.parse(str(i, 'query')) as Record<string, string>).toString()}`
+      : ''
+    const key = decryptKey(api.key)
+    const res = await fetch(`${api.baseUrl}${str(i, 'path')}${query}`, {
+      method: str(i, 'method', false) || 'GET',
+      headers: {
+        'content-type': 'application/json',
+        ...(key ? { [api.header ?? 'Authorization']: (api.header ?? 'Authorization') === 'Authorization' && !/^Bearer /i.test(key) ? `Bearer ${key}` : key } : {}),
+      },
+      body: str(i, 'body', false) || undefined,
+      signal: ctx.signal,
+    })
+    const text = (await res.text()).slice(0, 20_000)
+    return { text: `HTTP ${res.status}\n${text}`, isError: res.status >= 400 }
+  },
+}
+
+export const openapiList: Tool = {
+  schema: schema('openapi_list', 'Fetch an OpenAPI/Swagger spec (URL or connected API name) and list its operations.', { url: P, name: P }),
+  kind: 'read',
+  paths: () => [],
+  async run(i, ctx) {
+    let url = str(i, 'url', false)
+    if (!url && str(i, 'name', false)) url = readApis()[str(i, 'name').toLowerCase()]?.openapi ?? ''
+    if (!url) return { text: 'Give url or a connected API name with an OpenAPI spec.', isError: true }
+    const res = await fetch(url, { signal: ctx.signal })
+    if (!res.ok) return { text: `Spec fetch failed: HTTP ${res.status}`, isError: true }
+    const spec = await res.json() as { info?: { title?: string; version?: string }; paths?: Record<string, Record<string, { summary?: string; operationId?: string }>> }
+    const lines = [`${spec.info?.title ?? 'API'} ${spec.info?.version ?? ''}`]
+    for (const [pathName, methods] of Object.entries(spec.paths ?? {})) {
+      for (const [method, op] of Object.entries(methods)) {
+        if (['get', 'post', 'put', 'patch', 'delete'].includes(method)) {
+          lines.push(`${method.toUpperCase()} ${pathName}${op.summary ? ` — ${op.summary}` : ''}`)
+        }
+      }
+    }
+    return { text: lines.slice(0, 300).join('\n') }
+  },
+}
+
+export const webhookSend: Tool = {
+  schema: schema('webhook_send', 'POST JSON to a webhook URL (Discord, Slack, n8n, Zapier, Make...). Discord/Slack content field works as body {"content":"..."} / {"text":"..."}.',
+    { url: P, body: P }, ['url', 'body']),
+  kind: 'exec',
+  paths: () => [],
+  async run(i, ctx) {
+    const res = await fetch(str(i, 'url'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: str(i, 'body'),
+      signal: ctx.signal,
+    })
+    return { text: `Webhook HTTP ${res.status}`, isError: res.status >= 400 }
+  },
+}
+
+export const envInfo: Tool = {
+  schema: schema('env_info', 'Environment summary: OS, home, shell, PATH entries, and whether common API-key env vars are set (names only, never values).', {}),
+  kind: 'read',
+  paths: () => [],
+  async run() {
+    const keyNames = Object.keys(process.env).filter(k => /API_KEY|TOKEN|SECRET/i.test(k)).sort()
+    return {
+      text: [
+        `platform ${process.platform} ${os.release()} ${os.arch()}`,
+        `home ${os.homedir()}`,
+        `shell ${process.env.SHELL ?? process.env.ComSpec ?? '?'}`,
+        `PATH entries: ${(process.env.PATH ?? '').split(pathDelimiter()).length}`,
+        `secret env vars set (names only): ${keyNames.join(', ') || 'none'}`,
+      ].join('\n'),
+    }
+  },
+}
+
+function pathDelimiter(): string {
+  return process.platform === 'win32' ? ';' : ':'
+}
+
+export const CONNECT_TOOLS: Tool[] = [
+  mcpPresets, mcpInstallPreset, cliCheck, cliInstall, cliRun,
+  apiConnect, apiList, apiCall, openapiList, webhookSend, envInfo,
+]
