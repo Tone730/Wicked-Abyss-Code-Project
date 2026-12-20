@@ -82,6 +82,8 @@ export const PROVIDERS: Provider[] = [
       { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant (Groq)' },
       { id: 'openai/gpt-oss-20b', label: 'GPT-OSS 20B (Groq fast)' },
       { id: 'moonshotai/kimi-k2-instruct', label: 'Kimi K2 (Groq)' },
+      { id: 'groq/compound', label: 'Groq Compound (agentic, Groq)' },
+      { id: 'groq/compound-mini', label: 'Groq Compound Mini (agentic, Groq)' },
     ],
   },
   {
