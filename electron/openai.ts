@@ -5,6 +5,7 @@ import { tr } from './i18n'
 import type { Provider } from './providers'
 import { ApiError, type MessageRequest, type MessageResult, type StreamHandlers } from './wire'
 import { toOpenAiMessages, type Json } from './openai-translate'
+import { parseRetryAfter } from './pool'
 
 /**
  * OpenAI Chat Completions client: translates Wicked Abyss's Anthropic-shaped
@@ -85,7 +86,11 @@ export async function streamOpenAi(
         : `Could not reach ${provider.label} (${message}). Check your internet connection.`,
     ), 'NETWORK')
   }
-  if (!res.ok || !res.body) throw friendlyOpenAi(provider, res.status, await res.text().catch(() => ''))
+  if (!res.ok || !res.body) {
+    const error = friendlyOpenAi(provider, res.status, await res.text().catch(() => ''))
+    error.retryAfterMs = parseRetryAfter(res.headers.get('retry-after'))
+    throw error
+  }
 
   const blocks: ContentBlock[] = []
   const toolBlocks = new Map<number, number>() // openai tool index -> block index

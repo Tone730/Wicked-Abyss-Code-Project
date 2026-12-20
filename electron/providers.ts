@@ -403,7 +403,7 @@ export const PROVIDERS: Provider[] = [
     ],
   },
   {
-    id: 'ai21', label: 'AI21 Jamba', wire: 'openai', baseUrl: 'https://api.ai21.com/studio/v1', envKey: 'AI21_API_KEY',
+    id: 'ai21', label: 'AI21 Jamba ($10 trial credit, 7 days, no card — evaluation only)', wire: 'openai', baseUrl: 'https://api.ai21.com/studio/v1', envKey: 'AI21_API_KEY', privacy: 'Trial credit expires; evaluation use only per AI21 terms',
     models: [
       { id: 'jamba-large', label: 'Jamba Large (AI21)' },
       { id: 'jamba-mini', label: 'Jamba Mini (AI21)' },
@@ -549,6 +549,66 @@ export const PROVIDERS: Provider[] = [
     id: 'vireonix', label: 'Vireonix (No-key · ⚠ trains on prompts, non-sensitive only)', wire: 'openai', baseUrl: 'https://vireonix.ai/v1', keyless: true, privacy: 'Prompts/outputs may be retained and trained on — never secrets or private code',
     models: [
       { id: 'auto', label: 'Vireonix Auto (keyless, ⚠ trains on prompts)' },
+    ],
+  },
+  {
+    // Official anonymous lane: no Authorization header = anonymous key
+    // 0000000000, lowest queue priority. Prompts run on volunteer hardware —
+    // non-sensitive only, health-gated last in auto-rotation. Model roster
+    // rotates with online workers; live discovery refreshes the picker.
+    id: 'aihorde', label: 'AI Horde (No-key · No-signup, volunteer GPUs, slow queue)', wire: 'openai', baseUrl: 'https://oai.aihorde.net/v1', keyless: true, privacy: 'Prompts processed on volunteer hardware — non-sensitive only; anonymous = lowest priority',
+    models: [
+      { id: 'koboldcpp/gemma-4-12B-it', label: 'Gemma 4 12B (AI Horde keyless, volunteer)' },
+      { id: 'koboldcpp/L3-8B-Stheno-v3.4-Q4_K_M', label: 'Stheno 8B (AI Horde keyless, volunteer)' },
+      { id: 'koboldcpp/Apertus-v1.5-8B', label: 'Apertus 8B (AI Horde keyless, volunteer)' },
+    ],
+  },
+  {
+    // Builder Program: $25 Token Factory credit, 90-day expiry, prototyping
+    // only. Official page says no card for AI Cloud credit; Token Factory
+    // billing setup may require a bank card / $0 hold — labeled honestly.
+    id: 'nebius', label: 'Nebius Token Factory (Builder $25 credit · 90 days · possible card hold)', wire: 'openai', baseUrl: 'https://api.tokenfactory.nebius.com/v1', envKey: 'NEBIUS_API_KEY', privacy: 'Builder credit: prototyping only, expires 90 days; billing setup may require a card',
+    models: [
+      { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B (Nebius Builder credit)' },
+      { id: 'moonshotai/Kimi-K2.5', label: 'Kimi K2.5 (Nebius Builder credit)' },
+      { id: 'MiniMaxAI/MiniMax-M3', label: 'MiniMax M3 (Nebius Builder credit)', vision: true },
+    ],
+  },
+  {
+    // $5/month free credit per team on free-tier-eligible models; payment
+    // method required; buying credits ends the monthly free credit.
+    id: 'vercel', label: 'Vercel AI Gateway ($5/mo free credit · payment method required)', wire: 'openai', baseUrl: 'https://ai-gateway.vercel.sh/v1', envKey: 'AI_GATEWAY_API_KEY', privacy: 'Free credit: subset of models, lower limits; ends once credits are purchased',
+    models: [
+      { id: 'nvidia/nemotron-3.5-lightning-free', label: 'Nemotron 3.5 Lightning Free (Vercel Gateway)' },
+      { id: 'openai/gpt-5.4-mini', label: 'GPT-5.4 Mini (Vercel Gateway credit)', vision: true },
+      { id: 'anthropic/claude-sonnet-4.6', label: 'Claude Sonnet 4.6 (Vercel Gateway credit)', vision: true },
+    ],
+  },
+  {
+    id: 'hanzo', label: 'Hanzo AI ($5 trial credit, no card)', wire: 'openai', baseUrl: 'https://api.hanzo.ai/v1', envKey: 'HANZO_API_KEY', privacy: 'Trial credit for new accounts; then pay-as-you-go',
+    models: [
+      { id: 'enso-auto', label: 'Enso Auto router (Hanzo trial)' },
+      { id: 'zen6-coder', label: 'Zen6 Coder (Hanzo trial)' },
+      { id: 'zen6', label: 'Zen6 (Hanzo trial)', vision: true },
+    ],
+  },
+  {
+    id: 'infercom', label: 'Infercom (€5 free credit · 90 days · no card, EU)', wire: 'openai', baseUrl: 'https://api.infercom.ai/v1', envKey: 'INFERCOM_API_KEY', privacy: 'EU sovereign models processed in Munich; global catalog models processed outside EU',
+    models: [
+      { id: 'gpt-oss-120b', label: 'GPT-OSS 120B (Infercom €5 credit)' },
+      { id: 'gemma-4-31B-it', label: 'Gemma 4 31B (Infercom €5 credit)', vision: true },
+      { id: 'GLM-5.3', label: 'GLM 5.3 (Infercom €5 credit)' },
+      { id: 'MiniMax-M3.1-Flash', label: 'MiniMax M3.1 Flash (Infercom €5 credit)' },
+    ],
+  },
+  {
+    id: 'regolo', label: 'Regolo (30-day trial · 1M tokens/day · no card, EU)', wire: 'openai', baseUrl: 'https://api.regolo.ai/v1', envKey: 'REGOLO_API_KEY', privacy: 'EU-hosted, zero-data-retention positioning; trial once per subscriber',
+    models: [
+      { id: 'gpt-oss-120b', label: 'GPT-OSS 120B (Regolo trial)' },
+      { id: 'qwen3.8-27b', label: 'Qwen3.8 27B (Regolo trial)' },
+      { id: 'glm5.3', label: 'GLM 5.3 (Regolo trial)' },
+      { id: 'deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash (Regolo trial)' },
+      { id: 'gemma4-31b', label: 'Gemma 4 31B (Regolo trial)', vision: true },
     ],
   },
 ]

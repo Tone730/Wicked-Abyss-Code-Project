@@ -34,6 +34,7 @@ import { bump, recordChat } from './store'
 import { findTool, isInside, runTool, TOOLS, type Tool, type ToolKind } from './tools'
 import { classifyShellCommand } from './operator-policy'
 import { InfinityLoopGuard, effectiveMaxSteps } from './infinity-guard'
+import { lanePool } from './pool'
 
 type Emit = (event: AgentEvent) => void
 
@@ -364,20 +365,33 @@ async function callModel(chat: Chat, run: Run, emit: Emit, apiKey: string, syste
     'ovh/DeepSeek-V4.1-Flash-1017', 'kilo/nvidia/nemotron-3-ultra-550b-a55b:free',
     'blockrun/nvidia/nemotron-3-super-120b', 'ovh/qwen3.6-35b-a3b',
     'pollinations/openai-fast', 'flm/auto', 'vlmrun/qwen/qwen3.5-0.8b',
+    // AI Horde last: volunteer capacity, anonymous lowest priority.
+    'aihorde/koboldcpp/gemma-4-12B-it',
     // Vireonix intentionally excluded from auto-rotation: it trains on prompts.
   ]
+  // Queue-aware dispatch: selected/fallback first, then pool lanes ordered
+  // by pacing-token availability; cooling lanes sink to the back.
   const chain = [...new Set([
     settings.model,
     ...(settings.fallbackModel ? [settings.fallbackModel] : []),
-    ...(settings.autoRotate ? KEYLESS_ROTATION : []),
+    ...(settings.autoRotate ? lanePool.order(KEYLESS_ROTATION) : []),
   ])]
   let lastError: unknown = null
   try {
   for (const model of chain) {
+    // Pacing: never hammer a lane past its published limit. The selected
+    // model is always attempted; pool lanes without a token are skipped.
+    const isPoolLane = model !== settings.model && model !== settings.fallbackModel
+    if (isPoolLane && !lanePool.tryAcquire(model)) continue
     try {
-      return await attempt(model)
+      const result = await attempt(model)
+      lanePool.recordSuccess(model)
+      return result
     } catch (error) {
       lastError = error
+      if (error instanceof ApiError && error.retryable) {
+        lanePool.recordFailure(model, error.retryAfterMs)
+      }
       const canRotate = partial.length === 0 && error instanceof ApiError && error.retryable
         && !run.controller.signal.aborted && model !== chain[chain.length - 1]
       if (!canRotate) break
