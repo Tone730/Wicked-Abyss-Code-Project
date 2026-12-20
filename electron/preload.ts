@@ -199,6 +199,17 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  dx: {
+    ollamaModels: () => invoke<{ ok: boolean; models: unknown[]; error?: string }>('dx:ollama-models'),
+    ollamaPull: (model: string) => invoke<{ ok: boolean; text?: string; error?: string }>('dx:ollama-pull', model),
+    gpu: () => invoke<string>('dx:gpu'),
+    vram: (paramsB: number, quant: string) => invoke<string>('dx:vram', paramsB, quant),
+    templates: () => invoke<unknown[]>('dx:templates'),
+    themes: () => invoke<unknown[]>('dx:themes'),
+    themeSave: (theme: unknown) => invoke<unknown[]>('dx:theme-save', theme),
+    pluginSearch: (query: string) => invoke<{ ok: boolean; results?: unknown[]; error?: string }>('dx:plugin-search', query),
+    crashLog: () => invoke<string>('dx:crash-log'),
+  },
   life: {
     load: () => invoke<unknown>('life:load'),
     save: (data: unknown) => invoke<unknown>('life:save', data),

@@ -111,6 +111,8 @@ export interface Settings {
   reToolsEnabled: boolean
   nvdApiKey: string
   secKnowledgeEnabled: boolean
+  updateChannel: string
+  telemetryEnabled: boolean
 }
 
 export interface GitFileEntry {
