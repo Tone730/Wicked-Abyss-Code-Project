@@ -46,6 +46,10 @@ import {
 } from './data'
 import type { ApiClientState, ApiRequestDef, ConnectorInfo, DbKind, EvalSuite, KanbanCard, LabWorkflow, ScheduledTask } from '../shared/types'
 import {
+  contextInfo, deleteCouncilPreset, listCouncilPresets, runCouncil, saveCouncilPreset,
+} from './council'
+import type { CouncilPreset } from '../shared/types'
+import {
   a11yAudit, abiDecode, abiEncode, cacheClear, cacheStats, clearQueue,
   collabState, learningMaterial, listQueue, listRouterRules, meetingNotes,
   newsDigest, queuePrompt, research, routeModel, saveRouterRules,
@@ -464,6 +468,35 @@ function registerIpc(): void {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
   })
+
+  // council + context portability
+  handle('council:context-info', (chatId: string, model: string) => {
+    const chat = chats.load(String(chatId))
+    return chat ? contextInfo(chat, String(model || getSettings().model)) : null
+  })
+  handle('council:run', async (input: {
+    chatId?: string; dir: string; question: string; models: string[]
+    judgeModel?: string; debateRounds?: number
+  }) => {
+    try {
+      return {
+        ok: true,
+        result: await runCouncil({
+          chatId: input.chatId,
+          question: String(input.question ?? ''),
+          models: Array.isArray(input.models) ? input.models.map(String) : [],
+          judgeModel: input.judgeModel,
+          debateRounds: input.debateRounds,
+          workspace: wsOf(input.dir),
+        }),
+      }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('council:presets', () => listCouncilPresets())
+  handle('council:preset-save', (preset: CouncilPreset) => saveCouncilPreset(preset))
+  handle('council:preset-delete', (id: string) => deleteCouncilPreset(String(id)))
 
   // reach: router, research, meeting, learning, crypto, collab
   const rwrap = async <T>(fn: () => Promise<T> | T) => {
