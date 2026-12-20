@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* AbyssCode palette: black, purple and white. */
+/* Wicked Abyss palette: black, purple and white. */
 :root {
   --bg-canvas: #000000;
   --bg-surface: #08080b;
@@ -277,7 +277,7 @@ img {
 }
 .markdown th { background: var(--bg-elevated); color: #fff; font-weight: 600; }
 
-/* ── Syntax highlighting (highlight.js classes), AbyssCode theme ── */
+/* ── Syntax highlighting (highlight.js classes), Wicked Abyss theme ── */
 .hljs { color: #e6e6f0; background: transparent; }
 .hljs-comment, .hljs-quote { color: #6b6b80; font-style: italic; }
 .hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-type, .hljs-doctag { color: #b597ff; }

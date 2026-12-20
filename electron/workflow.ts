@@ -34,7 +34,7 @@ export async function runParallel(prompt: string, models: string[], workspace: s
     try {
       const result = await streamMessage(apiKey, {
         model,
-        system: `You are AbyssCode, a coding assistant. Workspace: ${workspace}. Answer the request directly and completely. You have no tools in this comparison run, so do not claim to have edited files.`,
+        system: `You are Wicked Abyss, a coding assistant. Workspace: ${workspace}. Answer the request directly and completely. You have no tools in this comparison run, so do not claim to have edited files.`,
         messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
         effort: getSettings().effort,
         maxTokens: 4_000,
@@ -254,7 +254,7 @@ export function exportBackup(password: string): string {
 
 export function importBackup(text: string, password: string): void {
   const parsed = JSON.parse(text) as { app?: string; salt: string; iv: string; tag: string; body: string }
-  if (parsed.app !== 'abysscode-backup') throw new Error(tr('No es una copia de AbyssCode.', 'That is not an AbyssCode backup.'))
+  if (parsed.app !== 'abysscode-backup') throw new Error(tr('No es una copia de Wicked Abyss.', 'That is not an Wicked Abyss backup.'))
   const key = scryptSync(password, Buffer.from(parsed.salt, 'base64'), 32)
   const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(parsed.iv, 'base64'))
   decipher.setAuthTag(Buffer.from(parsed.tag, 'base64'))

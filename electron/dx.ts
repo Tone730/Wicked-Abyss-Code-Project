@@ -70,12 +70,12 @@ export const TEMPLATES: ProjectTemplate[] = [
   { id: 'django', name: 'Django', command: 'pip install django && django-admin startproject mysite', note: 'Batteries-included Python web.' },
   { id: 'discord-bot', name: 'Discord bot (Node)', command: 'mkdir my-bot && cd my-bot && npm init -y && npm i discord.js', note: 'Slash commands + gateway.' },
   { id: 'chrome-ext', name: 'Chrome extension', command: 'mkdir my-ext (manifest v3)', note: 'Popup + content script + service worker.' },
-  { id: 'electron', name: 'Electron app', command: 'npm create electron-app@latest my-app', note: 'Desktop app like AbyssCode.' },
+  { id: 'electron', name: 'Electron app', command: 'npm create electron-app@latest my-app', note: 'Desktop app like Wicked Abyss.' },
   { id: 'tauri', name: 'Tauri app', command: 'npm create tauri-app@latest', note: 'Rust + webview, tiny binaries.' },
   { id: 'godot-game', name: 'Godot game', command: 'godot --editor (new project)', note: '2D/3D game starter.' },
   { id: 'api-express', name: 'Express API', command: 'mkdir my-api && cd my-api && npm init -y && npm i express', note: 'Minimal Node API.' },
   { id: 'telegram-bot', name: 'Telegram bot', command: 'pip install python-telegram-bot', note: 'Polling or webhook bot.' },
-  { id: 'mcp-server', name: 'MCP server', command: 'npm i @modelcontextprotocol/sdk', note: 'Tools for AbyssCode + other clients.' },
+  { id: 'mcp-server', name: 'MCP server', command: 'npm i @modelcontextprotocol/sdk', note: 'Tools for Wicked Abyss + other clients.' },
 ]
 
 export interface ThemeDef { name: string; accent: string; bg: string; surface: string; text: string }
@@ -116,5 +116,5 @@ export function crashLog(): string {
   for (const file of candidates) {
     if (fs.existsSync(file)) return fs.readFileSync(file, 'utf8').slice(-8000)
   }
-  return 'No crash log found. AbyssCode is healthy (or logs live elsewhere).'
+  return 'No crash log found. Wicked Abyss is healthy (or logs live elsewhere).'
 }

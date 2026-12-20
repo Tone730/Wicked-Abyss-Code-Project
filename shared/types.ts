@@ -120,7 +120,14 @@ export interface Settings {
   wicked730LearningEnabled: boolean
   wicked730DataDir: string
   uncensoredMode: boolean
+  /** John's custom prompt (Lewis persona). Preserved exactly across updates/migrations; never truncated or overwritten by defaults. */
   uncensoredPrompt: string
+  /** Custom prompt presets (built-ins live in shared/prompt-presets.ts). */
+  promptPresets: import('./prompt-presets').PromptPreset[]
+  /** Active preset id appended after uncensoredPrompt. Empty = none. */
+  activePromptPresetId: string
+  /** model/agent key -> preset id assignment. */
+  promptAssignments: Record<string, string>
   agentMode: 'build' | 'plan' | 'explore'
   autonomousEnabled: boolean
   autonomyLevel: 'supervised' | 'semi-auto' | 'full-auto'
@@ -185,7 +192,7 @@ export interface UsageData {
 }
 
 export interface SettingsView extends Settings {
-  /** Whether an AbyssCode API key is stored. The key itself never reaches the interface. */
+  /** Whether an Wicked Abyss API key is stored. The key itself never reaches the interface. */
   connected: boolean
   /** Last four characters of the stored key, for display. */
   keyHint: string | null

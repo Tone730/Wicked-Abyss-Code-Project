@@ -347,7 +347,7 @@ export const screenScreenshot: Tool = {
 
 function psControl(script: string, ctx: ToolContext): Promise<ToolResult> {
   if (process.platform !== 'win32') {
-    return Promise.resolve({ text: 'Screen control input is implemented for Windows (the AbyssCode target OS).', isError: true })
+    return Promise.resolve({ text: 'Screen control input is implemented for Windows (the Wicked Abyss target OS).', isError: true })
   }
   const header = `
 Add-Type @"

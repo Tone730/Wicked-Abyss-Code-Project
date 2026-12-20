@@ -12,7 +12,7 @@ const SKIP_DIR = new Set(['node_modules', '.git', 'dist', 'coverage', 'ctf-pwn',
 
 const MAX_TOTAL = 8_000
 
-/** Skills that AbyssCode writes itself, kept apart from the bundled ones. */
+/** Skills that Wicked Abyss writes itself, kept apart from the bundled ones. */
 export function ownSkillsDir(): string {
   return userPath('skills')
 }
@@ -183,7 +183,7 @@ export const saveSkill: Tool = {
   schema: {
     name: 'save_skill',
     description:
-      'Save a reusable skill (a short Markdown procedure) that AbyssCode can load later with read_skill. ' +
+      'Save a reusable skill (a short Markdown procedure) that Wicked Abyss can load later with read_skill. ' +
       'Write it once a task showed a way of working worth repeating: steps, commands, traps to avoid. ' +
       'Keep it under 120 lines and write the body in the user language.',
     input_schema: {
@@ -231,7 +231,7 @@ export const deleteSkill: Tool = {
   kind: 'write',
   schema: {
     name: 'delete_skill',
-    description: 'Remove a skill written by AbyssCode. The folder moves to the trash instead of being erased.',
+    description: 'Remove a skill written by Wicked Abyss. The folder moves to the trash instead of being erased.',
     input_schema: {
       type: 'object',
       properties: { name: { type: 'string', description: 'Skill name exactly as listed.' } },

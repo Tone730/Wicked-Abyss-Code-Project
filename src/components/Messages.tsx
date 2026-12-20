@@ -21,7 +21,7 @@ function isToolResults(message: StoredMessage): boolean {
   return message.role === 'user' && message.content.length > 0 && message.content.every(b => b.type === 'tool_result')
 }
 
-/** Group the stored messages into what the user sees: their bubbles and AbyssCode's turns. */
+/** Group the stored messages into what the user sees: their bubbles and Wicked Abyss's turns. */
 function buildItems(chat: Chat, draft: ContentBlock[] | null): Item[] {
   const items: Item[] = []
   let group: Extract<Item, { kind: 'assistant' }> | null = null

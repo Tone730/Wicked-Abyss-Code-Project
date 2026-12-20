@@ -180,7 +180,7 @@ export const openInBrowser: Tool = {
   schema: {
     name: 'open_in_browser',
     description:
-      'Open an address in the browser panel inside AbyssCode, on the right of the chat, so the user sees it. ' +
+      'Open an address in the browser panel inside Wicked Abyss, on the right of the chat, so the user sees it. ' +
       'Use it to preview what you run: after starting a web server with run_command(background=true), open its address (for example http://localhost:5173). ' +
       'Also for a page or documentation the user should look at.',
     input_schema: {
@@ -198,7 +198,7 @@ export const openInBrowser: Tool = {
     }
     if (host && !host.isDestroyed()) host.webContents.send('browser:open')
     browserNavigate(target)
-    return { text: tr(`Abierto en el navegador de AbyssCode: ${target}`, `Opened in the AbyssCode browser: ${target}`) }
+    return { text: tr(`Abierto en el navegador de Wicked Abyss: ${target}`, `Opened in the Wicked Abyss browser: ${target}`) }
   },
 }
 
@@ -230,7 +230,7 @@ export const browserRead: Tool = {
   schema: {
     name: 'browser_read',
     description:
-      'Read the page open in the AbyssCode browser panel: its visible text, or the HTML of one element. ' +
+      'Read the page open in the Wicked Abyss browser panel: its visible text, or the HTML of one element. ' +
       'Use it to check what the user is seeing before changing anything.',
     input_schema: {
       type: 'object',

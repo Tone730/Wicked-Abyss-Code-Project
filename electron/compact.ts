@@ -13,6 +13,14 @@ const WINDOW_HINTS: [RegExp, number][] = [
 ]
 
 export function modelWindow(model: string): { maxTokens: number; budgetChars: number; windowTokens: number } {
+  // Local servers (Ollama/LM Studio/llama.cpp/…) default to small contexts
+  // (often 4k-8k) regardless of the model's trained window. Assume 8k so
+  // fitPayload compacts instead of the server rejecting a fresh chat.
+  if (/^(ollama|lmstudio|vllm|llamacpp|localai|jan|koboldcpp)\//.test(model)) {
+    const ctx = 8_192
+    const maxTokens = 1_024
+    return { maxTokens, budgetChars: (ctx - maxTokens - 512) * 3, windowTokens: ctx }
+  }
   if (!isLocal(model)) {
     const windowTokens = WINDOW_HINTS.find(([re]) => re.test(model))?.[1] ?? 128_000
     const budgetTokens = Math.max(8_000, windowTokens - 8_000)
@@ -104,4 +112,99 @@ export function fitHistory(messages: StoredMessage[], budgetChars: number, tight
     }],
   }
   return [note, ...tail]
+}
+
+// ── per-model request fitting ───────────────────────────────────────────────
+// Root cause of "conversation too long" on a fresh "hi" with a small local
+// model: the full system prompt (~3.9k tokens) plus all 180 tool schemas
+// (~19k tokens) were sent unchanged regardless of model context, and the
+// tight retry only trimmed history. fitPayload scales system + tools +
+// history + output reserve to the model's window before sending.
+
+const LOCAL_PROVIDER_PREFIXES = ['ollama/', 'lmstudio/', 'vllm/', 'llamacpp/', 'localai/', 'jan/', 'koboldcpp/']
+export function isSmallLocalModel(model: string): boolean {
+  return isLocal(model) || LOCAL_PROVIDER_PREFIXES.some(p => model.startsWith(p))
+}
+
+const CORE_TOOLS = [
+  'read_file', 'write_file', 'edit_file', 'list_dir', 'glob', 'grep', 'find_file',
+  'run_command', 'command_output', 'stop_command', 'web_search', 'web_fetch',
+  'open_in_browser', 'remember', 'list_knowledge', 'git_status', 'git_diff',
+  'file_info', 'dir_tree', 'search_replace_files', 'http_request', 'memory_search',
+  'vault_search', 'codebase_index', 'semantic_search',
+]
+const ESSENTIAL_TOOLS = CORE_TOOLS.slice(0, 12)
+
+/** Conservative token estimate (tool JSON tokenizes denser than prose). */
+export function estimateTextTokens(text: string): number {
+  return Math.ceil(text.length / 2.5)
+}
+
+interface SchemaLike { name: string; description?: string; input_schema?: unknown }
+
+function shrinkTools<T extends SchemaLike>(tools: T[], names: string[], descCap: number): T[] {
+  const wanted = new Set(names)
+  const seen = new Set<string>()
+  return tools
+    .filter(t => wanted.has(t.name) && !seen.has(t.name) && (seen.add(t.name), true))
+    .map(t => (t.description && t.description.length > descCap
+      ? { ...t, description: `${t.description.slice(0, descCap)}…` }
+      : t))
+}
+
+function compactSystem(system: string, capChars: number): string {
+  if (system.length <= capChars) return system
+  const head = Math.floor(capChars * 0.75)
+  const tail = capChars - head - 80
+  return `${system.slice(0, head)}\n…[compact prompt for small-context model; core tools only]…\n${system.slice(-Math.max(0, tail))}`
+}
+
+export interface FittedPayload<T extends SchemaLike> {
+  system: string
+  tools: T[]
+  messages: StoredMessage[]
+  maxTokens: number
+  estimatedTokens: number
+  compacted: boolean
+}
+
+export function fitPayload<T extends SchemaLike>(input: {
+  system: string
+  tools: T[]
+  messages: StoredMessage[]
+  windowTokens: number
+  maxTokens: number
+  tight?: boolean
+}): FittedPayload<T> {
+  const { windowTokens } = input
+  let maxTokens = input.maxTokens
+  if (windowTokens <= 32_768) maxTokens = Math.min(maxTokens, Math.max(512, Math.floor(windowTokens * 0.2)))
+  if (input.tight) maxTokens = Math.max(256, Math.floor(maxTokens / 2))
+  const margin = 512
+  const promptBudget = Math.max(1_024, windowTokens - maxTokens - margin)
+
+  let system = input.system
+  let tools = input.tools
+  let compacted = false
+  const overhead = () => estimateTextTokens(system) + estimateTextTokens(JSON.stringify(tools))
+  const historyTokens = () => estimateTokens(input.messages)
+
+  if (input.tight || overhead() + historyTokens() > promptBudget) {
+    compacted = true
+    const essential = windowTokens <= 8_192
+    tools = shrinkTools(tools, essential ? ESSENTIAL_TOOLS : CORE_TOOLS, essential ? 110 : 220)
+    const systemCap = essential ? 1_800 : windowTokens <= 16_384 ? 4_000 : 8_000
+    system = compactSystem(system, systemCap)
+  }
+  // Still too big (tiny window): drop tools entirely rather than hard-error;
+  // a plain chat reply beats "conversation too long" on a fresh "hi".
+  if (overhead() > promptBudget - 256) {
+    tools = []
+    system = compactSystem(system, Math.max(600, (promptBudget - 512) * 2))
+    compacted = true
+  }
+  const historyBudgetChars = Math.max(600, (promptBudget - overhead()) * 3)
+  const messages = fitHistory(input.messages, historyBudgetChars, Boolean(input.tight))
+  const estimatedTokens = overhead() + estimateTokens(messages) + maxTokens + margin
+  return { system, tools, messages, maxTokens, estimatedTokens, compacted }
 }

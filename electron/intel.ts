@@ -15,7 +15,7 @@ function schema(name: string, description: string, properties: Record<string, un
 
 async function getJson(url: string, headers: Record<string, string> = {}): Promise<unknown> {
   const res = await fetch(url, {
-    headers: { 'user-agent': 'AbyssCode/1.0 (desktop app)', accept: 'application/json', ...headers },
+    headers: { 'user-agent': 'WickedAbyss/1.0 (desktop app)', accept: 'application/json', ...headers },
     signal: AbortSignal.timeout(30_000),
   })
   if (!res.ok) throw new Error(`HTTP ${res.status} from ${new URL(url).hostname}`)
@@ -24,7 +24,7 @@ async function getJson(url: string, headers: Record<string, string> = {}): Promi
 
 async function getText(url: string): Promise<string> {
   const res = await fetch(url, {
-    headers: { 'user-agent': 'AbyssCode/1.0 (desktop app)' },
+    headers: { 'user-agent': 'WickedAbyss/1.0 (desktop app)' },
     signal: AbortSignal.timeout(30_000),
   })
   if (!res.ok) throw new Error(`HTTP ${res.status} from ${new URL(url).hostname}`)
@@ -175,7 +175,7 @@ export const fingerprintTool: Tool = {
     let url = String(input.url ?? '').trim()
     if (!/^https?:\/\//.test(url)) url = `https://${url}`
     const res = await fetch(url, {
-      headers: { 'user-agent': 'AbyssCode/1.0 (desktop app)' },
+      headers: { 'user-agent': 'WickedAbyss/1.0 (desktop app)' },
       signal: AbortSignal.timeout(30_000), redirect: 'follow',
     })
     const html = (await res.text()).slice(0, 200_000)
@@ -347,7 +347,7 @@ export const unfurlTool: Tool = {
     let url = String(input.url ?? '').trim()
     if (!/^https?:\/\//.test(url)) url = `https://${url}`
     const res = await fetch(url, {
-      headers: { 'user-agent': 'AbyssCode/1.0 (desktop app)' },
+      headers: { 'user-agent': 'WickedAbyss/1.0 (desktop app)' },
       signal: AbortSignal.timeout(30_000), redirect: 'follow',
     })
     const html = (await res.text()).slice(0, 300_000)

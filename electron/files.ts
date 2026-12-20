@@ -381,7 +381,7 @@ export const scaffoldProject: Tool = {
       fs.mkdirSync(path.dirname(file), { recursive: true })
       fs.writeFileSync(file, content)
     }
-    fs.writeFileSync(path.join(dir, 'README.md'), `# ${name}\n\nCreated with AbyssCode (${kind}).\n`)
+    fs.writeFileSync(path.join(dir, 'README.md'), `# ${name}\n\nCreated with Wicked Abyss (${kind}).\n`)
     fs.writeFileSync(path.join(dir, '.gitignore'), 'node_modules/\ndist/\ntarget/\n__pycache__/\n.env\n')
     return { text: `Scaffolded ${kind} project at ${dir}: ${Object.keys(chosen).join(', ')}, README.md, .gitignore` }
   },

@@ -3,16 +3,16 @@ import { isLocal, LOCAL_PREFIX, localModels } from './local'
 import { providerCatalog, providerModelInfo } from './providers'
 
 /**
- * Known DeepSeek models. The interface only ever shows the AbyssCode label;
+ * Known DeepSeek models. The interface only ever shows the Wicked Abyss label;
  * the DeepSeek id is what goes over the wire.
  */
 const KNOWN: Record<string, Omit<ModelInfo, 'id'>> = {
-  'deepseek-flash': { label: 'AbyssCode V4.1 Flash', vision: true },
-  'deepseek-v4-pro': { label: 'AbyssCode V4 Pro', vision: false },
-  'deepseek-v4-flash': { label: 'AbyssCode V4 Flash', vision: false },
+  'deepseek-flash': { label: 'Wicked Abyss V4.1 Flash', vision: true },
+  'deepseek-v4-pro': { label: 'Wicked Abyss V4 Pro', vision: false },
+  'deepseek-v4-flash': { label: 'Wicked Abyss V4 Flash', vision: false },
 }
 
-/** Rebrand a DeepSeek model id: `deepseek-v41-flash` → `AbyssCode V4.1 Flash`. */
+/** Rebrand a DeepSeek model id: `deepseek-v41-flash` → `Wicked Abyss V4.1 Flash`. */
 export function labelFor(id: string): string {
   const known = KNOWN[id]
   if (known) return known.label
@@ -25,7 +25,7 @@ export function labelFor(id: string): string {
       if (version) return `V${version[1]}${version[2] ? `.${version[2]}` : ''}`
       return word.charAt(0).toUpperCase() + word.slice(1)
     })
-  return ['AbyssCode', ...words].join(' ')
+  return ['Wicked Abyss', ...words].join(' ')
 }
 
 export function modelInfo(id: string): ModelInfo {
@@ -36,8 +36,8 @@ export function modelInfo(id: string): ModelInfo {
   if (isLocal(id)) {
     const name = id.slice(LOCAL_PREFIX.length)
     const label = name === 'AbyssCode-30B-Albitrated' || name === 'AbyssCoder-30B-A3B-IQ3XXS'
-      ? 'AbyssCode 30B Albitrated'
-      : `AbyssCode Local ${name}`
+      ? 'Wicked Abyss 30B Albitrated'
+      : `Wicked Abyss Local ${name}`
     return { id, label, vision: false }
   }
   return { id, label: labelFor(id), vision: /vision|vl/i.test(id) }

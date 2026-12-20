@@ -31,13 +31,13 @@ export async function islandStatus(): Promise<string> {
 
 export function harnessUsage(): string {
   return [
-    'Multi-harness usage tracker (check each harness official usage page/API; AbyssCode tracks its own usage in Settings → Usage):',
+    'Multi-harness usage tracker (check each harness official usage page/API; Wicked Abyss tracks its own usage in Settings → Usage):',
     '- Claude Code: 5h + weekly windows (claude.ai settings / /usage in CLI)',
     '- Codex: ChatGPT plan limits (codex /status)',
     '- Gemini CLI: Google AI Studio quota',
     '- OpenCode: provider balances (Models.dev pricing)',
     '- Cursor: dashboard usage',
-    '- Free providers in AbyssCode: quota tracking in Models panel (PR AJ)',
+    '- Free providers in Wicked Abyss: quota tracking in Models panel (PR AJ)',
     'Tip: route grunt work to free/keyless models, save subscription windows for hard tasks.',
   ].join('\n')
 }

@@ -1,6 +1,6 @@
 appId: com.tokkyo.abysscode
-productName: AbyssCode
-executableName: AbyssCode
+productName: Wicked Abyss
+executableName: Wicked Abyss
 copyright: "Copyright © 2026 tokkyo"
 artifactName: "${productName}-Setup-${version}.${ext}"
 
@@ -37,8 +37,8 @@ win:
   target:
     - target: nsis
       arch: [x64]
-  executableName: AbyssCode
-  legalTrademarks: AbyssCode
+  executableName: Wicked Abyss
+  legalTrademarks: Wicked Abyss
 
 nsis:
   oneClick: false
@@ -47,8 +47,8 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: always
   createStartMenuShortcut: true
-  shortcutName: AbyssCode
-  uninstallDisplayName: AbyssCode
+  shortcutName: Wicked Abyss
+  uninstallDisplayName: Wicked Abyss
   runAfterFinish: true
   deleteAppDataOnUninstall: false
   installerIcon: build/icon.ico

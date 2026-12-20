@@ -41,7 +41,7 @@ function localSha(): string {
 
 export async function checkForUpdate(): Promise<UpdateStatus> {
   const res = await fetch(`https://api.github.com/repos/${REPO}/commits/main`, {
-    headers: { 'User-Agent': 'AbyssCode', Accept: 'application/vnd.github+json' },
+    headers: { 'User-Agent': 'Wicked Abyss', Accept: 'application/vnd.github+json' },
   })
   if (!res.ok) throw new Error(`GitHub respondió ${res.status}`)
   const data = await res.json() as { sha?: string; commit?: { message?: string } }
@@ -57,13 +57,13 @@ export async function checkForUpdate(): Promise<UpdateStatus> {
 
 async function downloadInstaller(): Promise<string> {
   const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
-    headers: { 'User-Agent': 'AbyssCode', Accept: 'application/vnd.github+json' },
+    headers: { 'User-Agent': 'Wicked Abyss', Accept: 'application/vnd.github+json' },
   })
   if (!res.ok) throw new Error(`GitHub respondió ${res.status}`)
   const data = await res.json() as { assets?: { name: string; browser_download_url: string }[] }
   const asset = data.assets?.find(item => item.name.endsWith('.exe'))
   if (!asset) throw new Error('La release no tiene instalador.')
-  const file = await fetch(asset.browser_download_url, { headers: { 'User-Agent': 'AbyssCode' } })
+  const file = await fetch(asset.browser_download_url, { headers: { 'User-Agent': 'Wicked Abyss' } })
   if (!file.ok) throw new Error(`No se pudo bajar el instalador (${file.status}).`)
   const dest = path.join(os.tmpdir(), asset.name)
   fs.writeFileSync(dest, Buffer.from(await file.arrayBuffer()))

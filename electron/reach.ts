@@ -367,10 +367,10 @@ export function startCollab(snapshot: string): { running: boolean; url: string }
     const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;')
     res.writeHead(200, { 'content-type': 'text/html' })
     res.end(`<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AbyssCode session</title><style>body{font-family:system-ui;background:#0b0b12;color:#e8e6f0;margin:0;padding:16px}
+<title>Wicked Abyss session</title><style>body{font-family:system-ui;background:#0b0b12;color:#e8e6f0;margin:0;padding:16px}
 pre{white-space:pre-wrap;background:#14141f;border-radius:12px;padding:14px}textarea,input{width:100%;box-sizing:border-box;background:#14141f;color:#e8e6f0;border:1px solid #2a2a3a;border-radius:10px;padding:10px;margin:4px 0}
 button{background:#7b3ff2;color:#fff;border:0;border-radius:10px;padding:10px 14px}</style></head><body>
-<h2>Shared AbyssCode session (view + comment)</h2><pre>${escape(collabSnapshot)}</pre>
+<h2>Shared Wicked Abyss session (view + comment)</h2><pre>${escape(collabSnapshot)}</pre>
 <input id="name" placeholder="Your name"><textarea id="text" rows="3" placeholder="Comment…"></textarea>
 <button onclick="send()">Comment</button><div id="done"></div><script>
 async function send(){await fetch('/comment?t=${collabToken}',{method:'POST',headers:{'content-type':'application/json'},

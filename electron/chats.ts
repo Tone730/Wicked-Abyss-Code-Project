@@ -147,9 +147,9 @@ export function exportChat(id: string, format: 'markdown' | 'json'): string | nu
   const chat = load(id)
   if (!chat) return null
   if (format === 'json') return JSON.stringify({ app: 'abysscode-chat', version: 1, chat }, null, 2)
-  const lines = [`# ${chat.title || 'AbyssCode chat'}`, '', `Exported ${new Date().toISOString()} · workspace: ${chat.workspace}`, '']
+  const lines = [`# ${chat.title || 'Wicked Abyss chat'}`, '', `Exported ${new Date().toISOString()} · workspace: ${chat.workspace}`, '']
   for (const message of chat.messages) {
-    lines.push(`## ${message.role === 'user' ? 'You' : 'AbyssCode'}`, '', messageText(message), '')
+    lines.push(`## ${message.role === 'user' ? 'You' : 'Wicked Abyss'}`, '', messageText(message), '')
   }
   return lines.join('\n')
 }

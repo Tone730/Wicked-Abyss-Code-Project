@@ -189,7 +189,7 @@ export async function runCouncil(input: {
   const context = chat
     ? `\n\nConversation context (carried in full):\n${chat.messages.slice(-20).map(m => `${m.role}: ${messageText(m).slice(0, 1500)}`).join('\n').slice(0, 30_000)}`
     : ''
-  const system = `You are one member of a model council in AbyssCode. Workspace: ${input.workspace}. Answer the question directly with your best independent take. No tools in council mode.`
+  const system = `You are one member of a model council in Wicked Abyss. Workspace: ${input.workspace}. Answer the question directly with your best independent take. No tools in council mode.`
   let answers = await Promise.all(models.map(async model => {
     const result = await ask(model, system, `${input.question}${context}`)
     return {

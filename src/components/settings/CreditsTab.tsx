@@ -18,12 +18,13 @@ function Row({ icon: Icon, label, value }: { icon: typeof Crown; label: string; 
 
 export function CreditsTab() {
   const t = useT()
-  const { full } = useLogo()
+  const { mark } = useLogo()
   return (
     <div className="flex flex-col gap-5">
       <div className="relative flex flex-col items-center overflow-hidden rounded-2xl border border-line bg-canvas px-6 pb-6 pt-8">
         <div className="abyss-glow pointer-events-none absolute inset-0" />
-        <img src={full} alt="AbyssCode" className="relative w-[190px]" draggable={false} />
+        <img src={mark} alt="" className="relative w-[84px]" draggable={false} />
+        <span className="relative mt-2 text-[26px] font-bold tracking-[-0.02em] text-fg">Wicked <span className="text-accent">Abyss</span></span>
         <p className="relative m-0 mt-4 font-mono text-[12px] text-fg-3">{t('credits.version', { version: __APP_VERSION__ })}</p>
       </div>
       <div className="flex flex-col gap-2">

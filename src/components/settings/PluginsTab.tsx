@@ -20,7 +20,7 @@ return {
   },
   type = "behavior",
 
-  -- AbyssCode always follows this while the plugin is on
+  -- Wicked Abyss always follows this while the plugin is on
   instructions = [[
 After writing code, explain in a few simple sentences
 what each part does and how to run it.
@@ -48,7 +48,7 @@ return {
   },
   type = "behavior",
 
-  -- AbyssCode seguirá esto siempre mientras el plugin esté activo
+  -- Wicked Abyss seguirá esto siempre mientras el plugin esté activo
   instructions = [[
 Después de escribir código, explica en pocas frases y con palabras
 sencillas qué hace cada parte y cómo se ejecuta.

@@ -9,7 +9,7 @@ import mark3 from './assets/logos/mark3.png'
 import mark4 from './assets/logos/mark4.png'
 import { useApp } from './store'
 
-/** Full logo (symbol + "AbyssCode") and the symbol alone, for each of the 4 designs. */
+/** Full logo (symbol + "Wicked Abyss") and the symbol alone, for each of the 4 designs. */
 export const LOGOS: Record<LogoId, { full: string; mark: string }> = {
   1: { full: logo1, mark: mark1 },
   2: { full: logo2, mark: mark2 },

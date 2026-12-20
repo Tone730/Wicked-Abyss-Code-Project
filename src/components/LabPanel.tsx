@@ -528,7 +528,7 @@ function DocsView({ L }: { L: L }) {
   const [question, setQuestion] = useState('')
   const [csv, setCsv] = useState('')
   const [backups, setBackups] = useState<{ name: string; createdAt: number; files: number }[]>([])
-  const [mf, setMf] = useState({ name: 'abyss-model', base: 'llama3.3', system: 'You are AbyssCode, a helpful coding assistant.', temperature: '0.7' })
+  const [mf, setMf] = useState({ name: 'abyss-model', base: 'llama3.3', system: 'You are Wicked Abyss, a helpful coding assistant.', temperature: '0.7' })
 
   const refreshBackups = useCallback(async () => setBackups(await window.abyss.lab.backups(workspace)), [workspace])
   useEffect(() => { void refreshBackups() }, [refreshBackups])

@@ -1,8 +1,8 @@
 {
   "name": "abysscode",
-  "productName": "AbyssCode",
+  "productName": "Wicked Abyss",
   "version": "1.0.0",
-  "description": "AbyssCode, asistente de programación con IA para tu PC",
+  "description": "Wicked Abyss, asistente de programación con IA para tu PC",
   "author": {
     "name": "tokkyo"
   },
@@ -23,7 +23,7 @@
     "e2e:local": "node scripts/e2e-local.mjs",
     "probar-clave": "node scripts/probar-clave.mjs",
     "release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-release.ps1",
-    "test": "node --experimental-strip-types electron/providers.test.mjs && node --import ./scripts/register-ts.mjs --experimental-transform-types --test electron/re-reconstruction.test.mjs"
+    "test": "node --import ./scripts/register-ts.mjs electron/providers.test.mjs && node --import ./scripts/register-ts.mjs --test electron/re-reconstruction.test.mjs && node --import ./scripts/register-ts.mjs --test electron/compact.test.mjs && node --import ./scripts/register-ts.mjs --test electron/artifacts.test.mjs && node --import ./scripts/register-ts.mjs --test electron/prompts-opencode.test.mjs"
   },
   "dependencies": {
     "eventsource-parser": "4.1.2",

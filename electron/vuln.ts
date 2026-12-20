@@ -252,7 +252,7 @@ export function sbom(workspace: string, format: 'cyclonedx' | 'spdx'): string {
   if (format === 'cyclonedx') {
     return JSON.stringify({
       bomFormat: 'CycloneDX', specVersion: '1.5', version: 1,
-      metadata: { timestamp: new Date().toISOString(), tools: [{ name: 'AbyssCode' }] },
+      metadata: { timestamp: new Date().toISOString(), tools: [{ name: 'Wicked Abyss' }] },
       components: deps.map(dep => ({
         type: 'library', name: dep.name, version: dep.version,
         purl: `pkg:${dep.ecosystem.toLowerCase()}/${dep.name}@${dep.version}`,
@@ -262,7 +262,7 @@ export function sbom(workspace: string, format: 'cyclonedx' | 'spdx'): string {
   return JSON.stringify({
     spdxVersion: 'SPDX-2.3', dataLicense: 'CC0-1.0', SPDXID: 'SPDXRef-DOCUMENT',
     name: path.basename(workspace),
-    creationInfo: { created: new Date().toISOString(), creators: ['Tool: AbyssCode'] },
+    creationInfo: { created: new Date().toISOString(), creators: ['Tool: Wicked Abyss'] },
     packages: deps.map((dep, i) => ({
       name: dep.name, versionInfo: dep.version, SPDXID: `SPDXRef-Package-${i}`,
       downloadLocation: 'NOASSERTION',

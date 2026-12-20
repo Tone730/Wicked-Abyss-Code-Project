@@ -1,7 +1,7 @@
 import type { Tool } from './tools'
 import { tr } from './i18n'
 
-const UA = 'AbyssCode'
+const UA = 'Wicked Abyss'
 const SEARCH_URL = 'https://r.jina.ai/http://lite.duckduckgo.com/lite/?q='
 
 function decodeTarget(url: string): string {

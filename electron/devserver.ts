@@ -150,7 +150,7 @@ export function stopDevServer(): DevServerState {
     } else {
       try { process.kill(-current.child.pid, 'SIGTERM') } catch { current.child.kill('SIGTERM') }
     }
-    current.logs.push('[stopped by AbyssCode]')
+    current.logs.push('[stopped by Wicked Abyss]')
   }
   publish()
   return devServerState()
@@ -190,7 +190,7 @@ function schema(name: string, description: string, properties: Record<string, un
 
 export const devServerTool: Tool = {
   schema: schema('dev_server',
-    'Manage the project dev server: action=list shows package.json scripts, start runs one (script name), stop kills it, logs returns output + detected localhost URL, preview opens the URL in the AbyssCode browser panel. Needs the dev server toggle in the Dev panel.',
+    'Manage the project dev server: action=list shows package.json scripts, start runs one (script name), stop kills it, logs returns output + detected localhost URL, preview opens the URL in the Wicked Abyss browser panel. Needs the dev server toggle in the Dev panel.',
     { action: { type: 'string', enum: ['list', 'start', 'stop', 'logs', 'preview'] }, script: P },
     ['action']),
   kind: 'exec',
