@@ -40,6 +40,7 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
   const [mentionIndex, setMentionIndex] = useState(0)
   const [workspaceFiles, setWorkspaceFiles] = useState<string[]>([])
   const [voiceState, setVoiceState] = useState<'idle' | 'listening' | 'recording' | 'transcribing'>('idle')
+  const [codebaseContext, setCodebaseContext] = useState(false)
   const textarea = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const recording = useRef<Recording | null>(null)
@@ -107,6 +108,7 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
   const mentionMatches = useMemo<string[]>(() => {
     if (!mention) return []
     const q = mention.query.toLowerCase()
+    const special = 'codebase'.startsWith(q) || q.startsWith('codebase') ? ['@codebase'] : []
     const scored = workspaceFiles
       .map(file => {
         const lower = file.toLowerCase()
@@ -116,7 +118,7 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
       })
       .filter(entry => entry.score >= 0)
       .sort((a, b) => a.score - b.score || a.file.length - b.file.length)
-    return scored.slice(0, 12).map(entry => entry.file)
+    return [...special, ...scored.slice(0, 12).map(entry => entry.file)]
   }, [mention, workspaceFiles])
 
   useEffect(() => setMentionIndex(0), [mention?.query])
@@ -139,6 +141,21 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
   const pickMention = async (rel: string) => {
     if (!mention) return
     const workspace = chat?.workspace ?? settings?.workspace ?? ''
+    if (rel === '@codebase') {
+      setCodebaseContext(true)
+      const cursor = textarea.current?.selectionStart ?? text.length
+      const next = `${text.slice(0, mention.start)}@codebase ${text.slice(cursor)}`
+      setText(next)
+      setMention(null)
+      requestAnimationFrame(() => {
+        const el = textarea.current
+        if (!el) return
+        el.focus()
+        const pos = mention.start + '@codebase '.length
+        el.setSelectionRange(pos, pos)
+      })
+      return
+    }
     const result = await window.abyss.workspace.readFile(workspace, rel)
     if (!result.ok || result.data === undefined) {
       toast('error', result.error ?? t('composer.mention_failed'))
@@ -215,10 +232,22 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
       toast('error', t('composer.no_vision'))
       return
     }
-    const ok = await send({ text: body, attachments: files })
+    let attachments = files
+    if (codebaseContext || /(^|\s)@codebase\b/.test(body)) {
+      const workspace = chat?.workspace ?? settings?.workspace ?? ''
+      const result = await window.abyss.codebase.context(workspace, body.replace(/@codebase/g, '').trim())
+      if (result.ok && result.text) {
+        attachments = [...files, { name: 'codebase-context.md', kind: 'text' as const, data: result.text, size: result.text.length }]
+      } else {
+        toast('error', result.error ?? t('composer.codebase_failed'))
+        return
+      }
+    }
+    const ok = await send({ text: body, attachments })
     if (ok) {
       setText('')
       setFiles([])
+      setCodebaseContext(false)
     }
   }
 
@@ -272,7 +301,9 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
               onClick={() => void pickMention(file)}
               className={cx('flex w-full cursor-pointer items-center gap-3 rounded-lg border-0 px-2.5 py-2 text-left', i === mentionIndex ? 'bg-accent-soft' : 'bg-transparent')}
             >
-              <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-fg-2">{file}</span>
+              <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-fg-2">
+                {file === '@codebase' ? `@codebase — ${t('composer.codebase')}` : file}
+              </span>
             </button>
           ))}
         </div>
@@ -303,6 +334,21 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
       )}
 
       <div className="abyss-border rounded-2xl bg-elevated shadow-[0_20px_60px_rgba(0,0,0,0.55)] transition-shadow focus-within:shadow-[0_0_0_1px_rgba(123,63,242,0.35),0_20px_60px_rgba(0,0,0,0.55)]">
+        {codebaseContext && (
+          <div className="flex flex-wrap gap-2 px-3 pt-3">
+            <span className="flex h-8 items-center gap-2 rounded-xl border border-[rgba(123,63,242,0.45)] bg-accent-soft px-2.5 font-mono text-[12px] text-accent-light">
+              @codebase
+              <button
+                type="button"
+                aria-label={t('common.delete')}
+                onClick={() => setCodebaseContext(false)}
+                className="cursor-pointer border-0 bg-transparent p-0 text-fg-3 hover:text-fg"
+              >
+                <Close size={11} />
+              </button>
+            </span>
+          </div>
+        )}
         {files.length > 0 && (
           <div className="flex flex-wrap gap-2 px-3 pt-3">
             {files.map((file, i) => (

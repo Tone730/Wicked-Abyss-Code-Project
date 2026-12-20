@@ -35,6 +35,8 @@ import { gitCommit, gitDiff, gitInit, gitPull, gitPush, gitStage, gitStageAll, g
 import { killAllTerminals, killTerminal, setTerminalHandlers, startTerminal, writeTerminal } from './terminal'
 import { isInside, stopAllBackground } from './tools'
 import { resetStats, usageData } from './store'
+import { codebaseContext, codebaseStatus, indexCodebase, searchCodebase } from './codebase'
+import { detectDevScripts, devServerState, openDevPreview, previewContext, setDevServerHandler, startDevServer, stopDevServer } from './devserver'
 import { checkForUpdate, installUpdate } from './update'
 
 // Automated tests of the unpackaged app: isolated profile, and a window that
@@ -200,7 +202,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -442,6 +444,42 @@ function registerIpc(): void {
     restoreCheckpoint(String(chatId), String(id), file ? String(file) : undefined))
   handle('checkpoints:dismiss', (chatId: string, id: string) => dismissCheckpoint(String(chatId), String(id)))
 
+  // codebase intelligence + dev preview
+  const wsOf = (dir?: string) => (typeof dir === 'string' && dir ? dir : workspaceOf(getSettings()))
+  handle('codebase:status', (dir?: string) => codebaseStatus(wsOf(dir)))
+  handle('codebase:index', async (dir?: string) => {
+    try {
+      return { ok: true, status: await indexCodebase(wsOf(dir)) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('codebase:search', (dir: string, query: string) => searchCodebase(wsOf(dir), String(query ?? ''), 10))
+  handle('codebase:context', async (dir: string, query: string) => {
+    try {
+      return { ok: true, text: await codebaseContext(wsOf(dir), String(query ?? '')) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  setDevServerHandler(state => send('dev:state', state))
+  handle('dev:scripts', (dir?: string) => detectDevScripts(wsOf(dir)))
+  handle('dev:state', () => devServerState())
+  handle('dev:start', (dir: string, script: string) => {
+    try {
+      return { ok: true, state: startDevServer(wsOf(dir), String(script ?? '')) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('dev:stop', () => stopDevServer())
+  handle('dev:preview', () => {
+    const result = openDevPreview()
+    if (result.ok) send('browser:open', undefined)
+    return result
+  })
+  handle('dev:context', (clear?: boolean) => previewContext(Boolean(clear)))
+
   // misc
   handle('prompt:quick', () => quickPrompt().text)
   handle('app:info', () => ({ version: app.getVersion(), userData: userPath() }))
@@ -482,6 +520,7 @@ if (!refuseDebugLaunch()) {
     app.on('before-quit', () => {
       agent.stopAll()
       killAllTerminals()
+      stopDevServer()
       stopAllBackground()
       stopLocal()
       destroyBrowser()

@@ -59,6 +59,14 @@ export interface Settings {
   whisperModel: string
   /** Bottom-panel terminal (spawns a real shell). Off by default. */
   terminalEnabled: boolean
+  /** Local codebase semantic index (@codebase, semantic_search). */
+  codebaseEnabled: boolean
+  /** Embedding model for the codebase index (Ollama name, or transformers:<id>). */
+  embeddingModel: string
+  /** Ollama base URL used for embeddings. */
+  ollamaUrl: string
+  /** Dev server manager (starts project scripts). Off by default. */
+  devServerEnabled: boolean
 }
 
 export interface GitFileEntry {
@@ -251,6 +259,43 @@ export interface PluginInfo {
   commands: PluginCommand[]
   builtin: boolean
   enabled: boolean
+}
+
+export interface CodebaseStatus {
+  workspace: string
+  indexed: boolean
+  files: number
+  chunks: number
+  backend: string
+  model: string
+  updatedAt: number | null
+}
+
+export interface CodebaseHit {
+  path: string
+  startLine: number
+  endLine: number
+  score: number
+  snippet: string
+}
+
+export interface DevScript {
+  name: string
+  command: string
+  detail: string
+  web: boolean
+}
+
+export interface DevServerState {
+  running: boolean
+  script: string
+  command: string
+  url: string | null
+  port: number | null
+  pid: number | null
+  startedAt: number | null
+  exitCode: number | null
+  logs: string[]
 }
 
 export interface BrowserState {

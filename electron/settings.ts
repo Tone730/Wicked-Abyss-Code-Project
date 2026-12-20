@@ -32,6 +32,10 @@ const DEFAULTS: Settings = {
   whisperUrl: 'https://api.openai.com/v1',
   whisperModel: 'whisper-1',
   terminalEnabled: false,
+  codebaseEnabled: true,
+  embeddingModel: 'nomic-embed-text',
+  ollamaUrl: 'http://localhost:11434',
+  devServerEnabled: false,
 }
 
 const THEMES: ThemeId[] = ['abyss', 'crimson', 'emerald', 'ocean', 'amber', 'mono']
@@ -79,6 +83,12 @@ function sanitize(raw: Partial<Settings>): Settings {
   }
   if (typeof raw.whisperModel === 'string' && raw.whisperModel.trim()) s.whisperModel = raw.whisperModel.trim().slice(0, 80)
   if (typeof raw.terminalEnabled === 'boolean') s.terminalEnabled = raw.terminalEnabled
+  if (typeof raw.codebaseEnabled === 'boolean') s.codebaseEnabled = raw.codebaseEnabled
+  if (typeof raw.embeddingModel === 'string' && raw.embeddingModel.trim()) s.embeddingModel = raw.embeddingModel.trim().slice(0, 120)
+  if (typeof raw.ollamaUrl === 'string' && /^https?:\/\/[^\s]+$/.test(raw.ollamaUrl.trim())) {
+    s.ollamaUrl = raw.ollamaUrl.trim().replace(/\/+$/, '')
+  }
+  if (typeof raw.devServerEnabled === 'boolean') s.devServerEnabled = raw.devServerEnabled
   return s
 }
 

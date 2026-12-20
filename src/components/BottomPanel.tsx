@@ -6,6 +6,7 @@ import type { Checkpoint, CheckpointFile, GitStatus } from '@shared/types'
 import { useT } from '../i18n'
 import { useApp, type PanelTab } from '../store'
 import { CheckCircle, Close, GitBranch, PanelBottom, Refresh } from './icons'
+import { DevPanel } from './DevPanel'
 import { Button, ConfirmButton, Spinner, cx } from './ui'
 
 /** Bottom panel: terminal, git, and agent-change review (checkpoints). */
@@ -18,6 +19,7 @@ export function BottomPanel() {
     { id: 'terminal', label: t('panel.terminal') },
     { id: 'git', label: t('panel.git') },
     { id: 'changes', label: t('panel.changes') },
+    { id: 'dev', label: t('panel.dev') },
   ]
   return (
     <section className="flex h-[320px] shrink-0 flex-col overflow-hidden rounded-2xl bg-primary">
@@ -50,6 +52,7 @@ export function BottomPanel() {
         {tab === 'terminal' && <TerminalView />}
         {tab === 'git' && <GitPanel />}
         {tab === 'changes' && <ChangesPanel />}
+        {tab === 'dev' && <DevPanel />}
       </div>
     </section>
   )

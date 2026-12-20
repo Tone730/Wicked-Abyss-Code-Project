@@ -23,6 +23,8 @@ import { FILE_TOOLS } from './files'
 import { GAMEDEV_TOOLS } from './gamedev'
 import { CONNECT_TOOLS } from './connect'
 import { IMAGE_TOOLS } from './imagegen'
+import { CODEBASE_TOOLS } from './codebase'
+import { DEV_TOOLS } from './devserver'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -654,6 +656,8 @@ export const TOOLS: Tool[] = [
   ...GAMEDEV_TOOLS,
   ...CONNECT_TOOLS,
   ...IMAGE_TOOLS,
+  ...CODEBASE_TOOLS,
+  ...DEV_TOOLS,
 ]
 
 export function findTool(name: string): Tool | undefined {
