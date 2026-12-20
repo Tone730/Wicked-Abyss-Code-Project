@@ -6,6 +6,7 @@ import path from 'node:path'
 import type { LocalTune } from '../shared/types'
 import { stopLocal } from './local'
 import { getSettings, updateSettings } from './settings'
+import { profileFor, recommendBackend } from './hardware-profiles'
 
 export interface PcInfo {
   ramGb: number
@@ -31,12 +32,11 @@ export function detectPc(): PcInfo {
 
 /** Flags llama-server can actually keep in this machine's memory. */
 export function tuneFor(info: PcInfo): LocalTune {
-  const tight = (info.vramGb !== null && info.vramGb <= 8) || info.ramGb <= 18
-  const roomy = (info.vramGb ?? 0) >= 16 && info.ramGb >= 32
-  const where = [info.gpu ? `${info.gpu} ${info.vramGb} GB` : 'sin GPU NVIDIA', `${info.ramGb} GB RAM`].join(', ')
-  if (tight) return { ctx: 16_384, batch: 1024, cacheType: 'q4_0', summary: where }
-  if (roomy) return { ctx: 65_536, batch: 4096, cacheType: 'q8_0', summary: where }
-  return { ctx: 32_768, batch: 2048, cacheType: 'q8_0', summary: where }
+  // WickedCode hardware profiles (12 GB VRAM / 16 GB RAM conservative baseline).
+  const profile = profileFor(info.vramGb, info.ramGb)
+  const backend = recommendBackend(info.gpu)
+  const where = [info.gpu ? `${info.gpu} ${info.vramGb} GB` : 'sin GPU NVIDIA', `${info.ramGb} GB RAM`, profile.label, backend.backend].join(', ')
+  return { ctx: profile.ctx, batch: profile.batch, cacheType: profile.cacheType, summary: where }
 }
 
 export function optimizeForThisPc(): LocalTune {

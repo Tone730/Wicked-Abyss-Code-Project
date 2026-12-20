@@ -20,6 +20,7 @@ export const THEMES: { id: ThemeId; label: string; swatch: string }[] = [
   { id: 'ocean', label: 'Ocean', swatch: '#1f7ae0' },
   { id: 'amber', label: 'Amber', swatch: '#d98a06' },
   { id: 'mono', label: 'Mono', swatch: '#8a8a96' },
+  { id: 'cyberpunk', label: 'Cyberpunk', swatch: '#00e5ff' },
 ]
 
 /** Ctrl+K: jump to chats, settings, models, themes and toggles by typing. */
