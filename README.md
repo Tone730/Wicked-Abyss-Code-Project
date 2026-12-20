@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/wicked-abyss-logo.svg" width="180" alt="Wicked Abyss logo" /></p>
+
 # Wicked Abyss
 
 Based on AbyssCode by tokkyo (see LICENSE/NOTICE for attribution).

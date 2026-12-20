@@ -10,3 +10,11 @@ rust/**/target/
 rust/**/pkg/
 tsconfig.tsbuildinfo
 resources/build.json
+
+# Brand binaries decoded from assets-b64/ at build time
+build/icon.png
+resources/icon.png
+public/favicon.png
+public/apple-touch-icon.png
+assets/icons/
+assets/source/
