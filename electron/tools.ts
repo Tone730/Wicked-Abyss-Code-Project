@@ -20,6 +20,7 @@ import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
 import { DESKTOP_TOOLS } from './desktop'
 import { FILE_TOOLS } from './files'
+import { GAMEDEV_TOOLS } from './gamedev'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -648,6 +649,7 @@ export const TOOLS: Tool[] = [
   mcpAdd, mcpList, mcpRemove, mcpTest, mcpTools, mcpCall,
   ...DESKTOP_TOOLS,
   ...FILE_TOOLS,
+  ...GAMEDEV_TOOLS,
 ]
 
 export function findTool(name: string): Tool | undefined {
