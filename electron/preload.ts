@@ -11,6 +11,9 @@ import type {
   PluginInfo,
   PluginInstallResult,
   SendInput,
+  Checkpoint,
+  CheckpointFile,
+  GitStatus,
   Settings,
   SettingsView,
   UsageData,
@@ -61,6 +64,31 @@ const api = {
   usage: {
     get: () => invoke<UsageData>('usage:get'),
     reset: () => invoke<UsageData>('usage:reset'),
+  },
+  terminal: {
+    start: (dir?: string) => invoke<{ ok: boolean; id?: string; shell?: string; error?: string }>('terminal:start', dir),
+    input: (id: string, data: string) => invoke<void>('terminal:input', id, data),
+    kill: (id: string) => invoke<void>('terminal:kill', id),
+    onData: (cb: (payload: { id: string; chunk: string }) => void) => listen('terminal:data', cb),
+    onExit: (cb: (payload: { id: string; code: number | null }) => void) => listen('terminal:exit', cb),
+  },
+  git: {
+    status: (dir?: string) => invoke<GitStatus>('git:status', dir),
+    diff: (dir: string, file: string, staged: boolean) => invoke<string>('git:diff', dir, file, staged),
+    stage: (dir: string, file: string) => invoke<{ ok: boolean; out: string }>('git:stage', dir, file),
+    unstage: (dir: string, file: string) => invoke<{ ok: boolean; out: string }>('git:unstage', dir, file),
+    stageAll: (dir?: string) => invoke<{ ok: boolean; out: string }>('git:stage-all', dir),
+    commit: (dir: string, message: string) => invoke<{ ok: boolean; out: string }>('git:commit', dir, message),
+    push: (dir?: string) => invoke<{ ok: boolean; out: string }>('git:push', dir),
+    pull: (dir?: string) => invoke<{ ok: boolean; out: string }>('git:pull', dir),
+    init: (dir?: string) => invoke<{ ok: boolean; out: string }>('git:init', dir),
+  },
+  checkpoints: {
+    list: (chatId: string) => invoke<Checkpoint[]>('checkpoints:list', chatId),
+    diff: (chatId: string, id: string) => invoke<CheckpointFile[]>('checkpoints:diff', chatId, id),
+    restore: (chatId: string, id: string, file?: string) =>
+      invoke<{ ok: boolean; error?: string }>('checkpoints:restore', chatId, id, file),
+    dismiss: (chatId: string, id: string) => invoke<void>('checkpoints:dismiss', chatId, id),
   },
   library: {
     info: () => invoke<{ path: string }>('library:info'),

@@ -57,6 +57,43 @@ export interface Settings {
   whisperUrl: string
   /** Whisper model id sent to the transcription endpoint. */
   whisperModel: string
+  /** Bottom-panel terminal (spawns a real shell). Off by default. */
+  terminalEnabled: boolean
+}
+
+export interface GitFileEntry {
+  path: string
+  /** Porcelain XY code, e.g. " M", "A ", "??". */
+  code: string
+  staged: boolean
+  unstaged: boolean
+  untracked: boolean
+}
+
+export interface GitStatus {
+  isRepo: boolean
+  branch: string
+  ahead: number
+  behind: number
+  entries: GitFileEntry[]
+  error?: string
+}
+
+export interface CheckpointFile {
+  path: string
+  /** Content before the agent edit; null when the file did not exist. */
+  before: string | null
+  /** Current content; null when the file no longer exists. */
+  after: string | null
+  binary: boolean
+}
+
+export interface Checkpoint {
+  id: string
+  chatId: string
+  tool: string
+  createdAt: string
+  files: { path: string; existed: boolean }[]
 }
 
 export interface ModelUsage {

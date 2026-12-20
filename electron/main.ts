@@ -30,6 +30,9 @@ import { hardenSession, hardenWindow, isAllowedExternal, refuseDebugLaunch } fro
 import { cloudflareAccountId, getApiKey, getProviderKey, getSettings, setApiKey, setProviderKey, settingsView, updateSettings, workspaceOf } from './settings'
 import { listProviderModels } from './openai'
 import { effectiveProvider, PROVIDERS, providerById } from './providers'
+import { checkpointDiff, dismissCheckpoint, listCheckpoints, restoreCheckpoint } from './checkpoints'
+import { gitCommit, gitDiff, gitInit, gitPull, gitPush, gitStage, gitStageAll, gitStatus, gitUnstage } from './git'
+import { killAllTerminals, killTerminal, setTerminalHandlers, startTerminal, writeTerminal } from './terminal'
 import { isInside, stopAllBackground } from './tools'
 import { resetStats, usageData } from './store'
 import { checkForUpdate, installUpdate } from './update'
@@ -197,7 +200,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -407,6 +410,38 @@ function registerIpc(): void {
   handle('usage:get', () => usageData())
   handle('usage:reset', () => resetStats())
 
+  // terminal panel (off by default; see Settings.terminalEnabled)
+  setTerminalHandlers(
+    (id, chunk) => send('terminal:data', { id, chunk }),
+    (id, code) => send('terminal:exit', { id, code }),
+  )
+  handle('terminal:start', (dir?: string) => {
+    if (!getSettings().terminalEnabled) return { ok: false, error: 'disabled' }
+    const cwd = typeof dir === 'string' && dir ? dir : workspaceOf(getSettings())
+    return { ok: true, ...startTerminal(cwd) }
+  })
+  handle('terminal:input', (id: string, data: string) => writeTerminal(String(id), String(data ?? '')))
+  handle('terminal:kill', (id: string) => killTerminal(String(id)))
+
+  // git panel
+  const gitCwd = (dir?: string) => (typeof dir === 'string' && dir ? dir : workspaceOf(getSettings()))
+  handle('git:status', (dir?: string) => gitStatus(gitCwd(dir)))
+  handle('git:diff', (dir: string, file: string, staged: boolean) => gitDiff(gitCwd(dir), String(file), Boolean(staged)))
+  handle('git:stage', (dir: string, file: string) => gitStage(gitCwd(dir), String(file)))
+  handle('git:unstage', (dir: string, file: string) => gitUnstage(gitCwd(dir), String(file)))
+  handle('git:stage-all', (dir?: string) => gitStageAll(gitCwd(dir)))
+  handle('git:commit', (dir: string, message: string) => gitCommit(gitCwd(dir), String(message ?? '')))
+  handle('git:push', (dir?: string) => gitPush(gitCwd(dir)))
+  handle('git:pull', (dir?: string) => gitPull(gitCwd(dir)))
+  handle('git:init', (dir?: string) => gitInit(gitCwd(dir)))
+
+  // checkpoints / diff review
+  handle('checkpoints:list', (chatId: string) => listCheckpoints(String(chatId)))
+  handle('checkpoints:diff', (chatId: string, id: string) => checkpointDiff(String(chatId), String(id)))
+  handle('checkpoints:restore', (chatId: string, id: string, file?: string) =>
+    restoreCheckpoint(String(chatId), String(id), file ? String(file) : undefined))
+  handle('checkpoints:dismiss', (chatId: string, id: string) => dismissCheckpoint(String(chatId), String(id)))
+
   // misc
   handle('prompt:quick', () => quickPrompt().text)
   handle('app:info', () => ({ version: app.getVersion(), userData: userPath() }))
@@ -446,6 +481,7 @@ if (!refuseDebugLaunch()) {
     app.on('window-all-closed', () => app.quit())
     app.on('before-quit', () => {
       agent.stopAll()
+      killAllTerminals()
       stopAllBackground()
       stopLocal()
       destroyBrowser()

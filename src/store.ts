@@ -18,6 +18,7 @@ import { parsePartialObject } from './partialJson'
 import { speak } from './voice'
 
 export type SettingsTab = 'connection' | 'language' | 'plugins' | 'skills' | 'system' | 'logos' | 'usage' | 'credits'
+export type PanelTab = 'terminal' | 'git' | 'changes'
 
 export interface Approval {
   requestId: string
@@ -63,6 +64,8 @@ interface AppState {
   settingsOpen: boolean
   settingsTab: SettingsTab
   paletteOpen: boolean
+  panelOpen: boolean
+  panelTab: PanelTab
   toasts: Toast[]
   composerSeed: { text: string; nonce: number } | null
 
@@ -86,6 +89,8 @@ interface AppState {
   openSettings(tab?: SettingsTab): void
   closeSettings(): void
   setPalette(open: boolean): void
+  togglePanel(tab?: PanelTab): void
+  setPanelTab(tab: PanelTab): void
   toggleHistory(): void
   toggleBrowser(): void
   closeBrowser(): void
@@ -126,6 +131,8 @@ export const useApp = create<AppState>((set, get) => {
     settingsOpen: false,
     settingsTab: 'connection',
     paletteOpen: false,
+    panelOpen: false,
+    panelTab: 'terminal',
     toasts: [],
     composerSeed: null,
 
@@ -352,6 +359,17 @@ export const useApp = create<AppState>((set, get) => {
 
     toggleBrowser() {
       set(state => ({ browserOpen: !state.browserOpen }))
+    },
+
+    togglePanel(tab) {
+      set(state => ({
+        panelOpen: tab && state.panelTab !== tab ? true : !state.panelOpen,
+        panelTab: tab ?? state.panelTab,
+      }))
+    },
+
+    setPanelTab(tab) {
+      set({ panelTab: tab, panelOpen: true })
     },
 
     closeBrowser() {

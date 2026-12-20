@@ -31,6 +31,7 @@ const DEFAULTS: Settings = {
   ttsEnabled: false,
   whisperUrl: 'https://api.openai.com/v1',
   whisperModel: 'whisper-1',
+  terminalEnabled: false,
 }
 
 const THEMES: ThemeId[] = ['abyss', 'crimson', 'emerald', 'ocean', 'amber', 'mono']
@@ -77,6 +78,7 @@ function sanitize(raw: Partial<Settings>): Settings {
     s.whisperUrl = raw.whisperUrl.trim().replace(/\/+$/, '')
   }
   if (typeof raw.whisperModel === 'string' && raw.whisperModel.trim()) s.whisperModel = raw.whisperModel.trim().slice(0, 80)
+  if (typeof raw.terminalEnabled === 'boolean') s.terminalEnabled = raw.terminalEnabled
   return s
 }
 

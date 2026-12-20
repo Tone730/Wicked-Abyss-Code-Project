@@ -1,7 +1,7 @@
 import { useT } from '../i18n'
 import { useLogo } from '../logos'
 import { useApp } from '../store'
-import { ChatIcon, NewChat, Settings, WidgetAdd } from './icons'
+import { ChatIcon, NewChat, PanelBottom, Settings, WidgetAdd } from './icons'
 import { Tooltip, cx } from './ui'
 
 function RailButton({ label, active, onClick, children }: { label: string; active?: boolean; onClick: () => void; children: React.ReactNode }) {
@@ -32,6 +32,8 @@ export function Rail() {
   const settingsOpen = useApp(s => s.settingsOpen)
   const settingsTab = useApp(s => s.settingsTab)
   const toggleHistory = useApp(s => s.toggleHistory)
+  const panelOpen = useApp(s => s.panelOpen)
+  const togglePanel = useApp(s => s.togglePanel)
   const openSettings = useApp(s => s.openSettings)
   const newChat = useApp(s => s.newChat)
 
@@ -49,6 +51,9 @@ export function Rail() {
         </RailButton>
         <RailButton label={t('sidebar.plugins')} active={settingsOpen && settingsTab === 'plugins'} onClick={() => openSettings('plugins')}>
           <WidgetAdd size={21} />
+        </RailButton>
+        <RailButton label={t('sidebar.panel')} active={panelOpen} onClick={() => togglePanel()}>
+          <PanelBottom size={21} />
         </RailButton>
       </nav>
       <RailButton label={t('sidebar.settings')} active={settingsOpen && settingsTab !== 'plugins'} onClick={() => openSettings(settingsTab === 'plugins' ? 'connection' : undefined)}>
