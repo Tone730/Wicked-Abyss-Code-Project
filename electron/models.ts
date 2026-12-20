@@ -51,11 +51,12 @@ const FALLBACK = ['deepseek-flash', 'deepseek-v4-pro']
  * when the list is not available, then the local models on this PC. The
  * selected model always stays visible.
  */
-export function buildCatalog(discovered: string[], selected: string): ModelInfo[] {
+export function buildCatalog(discovered: string[], selected: string, discoveredProvider: string[] = []): ModelInfo[] {
   const ids = discovered.length > 0
     ? [...Object.keys(KNOWN).filter(id => discovered.includes(id)), ...discovered.filter(id => !(id in KNOWN))]
     : [...FALLBACK]
   ids.push(...providerCatalog().map(m => m.id))
+  for (const id of discoveredProvider) if (!ids.includes(id)) ids.push(id)
   ids.push(...localModels())
   if (!ids.includes(selected)) ids.push(selected)
   return ids.map(modelInfo)

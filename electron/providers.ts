@@ -164,6 +164,12 @@ export const PROVIDERS: Provider[] = [
     ],
   },
   {
+    id: 'custom', label: 'Custom endpoint', wire: 'openai', baseUrl: 'http://localhost:9999/v1', keyless: true,
+    models: [
+      { id: 'local-model', label: 'Custom endpoint model (set URL in Settings)' },
+    ],
+  },
+  {
     id: 'pollinations', label: 'Pollinations (keyless, rate-limited)', wire: 'openai', baseUrl: 'https://text.pollinations.ai/openai', keyless: true,
     models: [
       { id: 'openai', label: 'Pollinations default (keyless)' },

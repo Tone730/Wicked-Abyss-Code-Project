@@ -21,6 +21,8 @@ const DEFAULTS: Settings = {
   libraryPath: null,
   skills: [],
   localTune: null,
+  customBaseUrl: '',
+  fallbackModel: '',
 }
 
 const LANGUAGES: Language[] = ['es', 'en']
@@ -48,6 +50,10 @@ function sanitize(raw: Partial<Settings>): Settings {
   if (typeof raw.libraryPath === 'string' && raw.libraryPath.trim()) s.libraryPath = raw.libraryPath.trim()
   if (Array.isArray(raw.skills)) s.skills = raw.skills.filter(isSkill)
   if (isTune(raw.localTune)) s.localTune = raw.localTune
+  if (typeof raw.customBaseUrl === 'string' && /^https?:\/\/[^\s]+$/.test(raw.customBaseUrl.trim())) {
+    s.customBaseUrl = raw.customBaseUrl.trim().replace(/\/+$/, '')
+  }
+  if (typeof raw.fallbackModel === 'string') s.fallbackModel = raw.fallbackModel.trim()
   return s
 }
 

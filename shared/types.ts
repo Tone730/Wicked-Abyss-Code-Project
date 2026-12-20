@@ -36,6 +36,10 @@ export interface Settings {
   libraryPath: string | null
   skills: SkillEntry[]
   localTune: LocalTune | null
+  /** Base URL for the "custom" OpenAI-compatible provider (e.g. http://localhost:9999/v1). */
+  customBaseUrl: string
+  /** Model id to retry with once when the selected model is unreachable/rate-limited. Empty = off. */
+  fallbackModel: string
 }
 
 export interface SettingsView extends Settings {

@@ -26,9 +26,9 @@ import {
 } from './plugins'
 import { buildPluginAutoprompt, quickPrompt } from './prompts'
 import { hardenSession, hardenWindow, isAllowedExternal, refuseDebugLaunch } from './security'
-import { getApiKey, getSettings, setApiKey, setProviderKey, settingsView, updateSettings, workspaceOf } from './settings'
+import { getApiKey, getProviderKey, getSettings, setApiKey, setProviderKey, settingsView, updateSettings, workspaceOf } from './settings'
 import { listProviderModels } from './openai'
-import { providerById } from './providers'
+import { PROVIDERS, providerById } from './providers'
 import { stopAllBackground } from './tools'
 import { checkForUpdate, installUpdate } from './update'
 
@@ -147,7 +147,23 @@ async function refreshModels(): Promise<ModelInfo[]> {
       // keep the last list; the known catalog is always available
     }
   }
-  return buildCatalog(discoveredModels, getSettings().model)
+  // Live discovery: models actually served by keyless local servers and by
+  // providers with a stored key join the curated catalog.
+  const discoveredProvider: string[] = []
+  await Promise.all(PROVIDERS
+    .filter(p => p.wire === 'openai' && p.id !== 'pollinations' && (p.keyless || getProviderKey(p.id)))
+    .map(async p => {
+      try {
+        const effective = p.id === 'custom' && getSettings().customBaseUrl
+          ? { ...p, baseUrl: getSettings().customBaseUrl } : p
+        const ids = await Promise.race([
+          listProviderModels(effective, getProviderKey(p.id) ?? ''),
+          new Promise<string[]>(resolve => setTimeout(() => resolve([]), 2_500)),
+        ])
+        for (const id of ids.slice(0, 200)) discoveredProvider.push(`${p.id}/${id}`)
+      } catch { /* server not running: curated catalog still shows */ }
+    }))
+  return buildCatalog(discoveredModels, getSettings().model, discoveredProvider)
 }
 
 function registerIpc(): void {
@@ -177,7 +193,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)

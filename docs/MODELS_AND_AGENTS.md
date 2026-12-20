@@ -45,3 +45,12 @@ Documentation Writer, Researcher, Performance Engineer.
 Extra review subagents (also off by default; the Verifier already reviews
 every change): Security Reviewer, Test Reviewer. Each enabled subagent adds
 one review round after a turn that changed files.
+
+Live discovery: models actually served by running keyless servers (and by
+providers with a stored key) join the picker automatically. A custom
+OpenAI-compatible endpoint URL and a fallback model (retried once when the
+selected model is unreachable or rate-limited) can be set in
+Settings -> Connection. The model picker has search.
+
+More specialist agents: Frontend Engineer, DevOps Engineer, Data Engineer,
+Game Developer, Mobile Engineer, API Designer.

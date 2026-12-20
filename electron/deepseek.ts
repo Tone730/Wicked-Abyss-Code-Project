@@ -5,7 +5,7 @@ import { tr } from './i18n'
 import { isLocal, localEndpoint } from './local'
 import { streamOpenAi } from './openai'
 import { parseModelId } from './providers'
-import { getProviderKey } from './settings'
+import { getProviderKey, getSettings } from './settings'
 import { ApiError, type MessageRequest, type MessageResult, type StreamHandlers } from './wire'
 
 export { ApiError } from './wire'
@@ -113,7 +113,10 @@ export async function streamMessage(
     const key = getProviderKey(provider.id) ?? ''
     for (let attempt = 0; ; attempt++) {
       try {
-        return await streamOpenAi(provider, key, wireModel, req, signal, handlers)
+        const effective = provider.id === 'custom' && getSettings().customBaseUrl
+          ? { ...provider, baseUrl: getSettings().customBaseUrl }
+          : provider
+        return await streamOpenAi(effective, key, wireModel, req, signal, handlers)
       } catch (error) {
         const err = error instanceof ApiError ? error : toApiError(error, signal)
         if (!err.retryable || attempt >= RETRY_DELAYS_MS.length || (err as ApiError & { started?: boolean }).started) throw err
