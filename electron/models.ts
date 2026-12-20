@@ -1,5 +1,6 @@
 import type { ModelInfo } from '../shared/types'
 import { isLocal, LOCAL_PREFIX, localModels } from './local'
+import { providerCatalog, providerModelInfo } from './providers'
 
 /**
  * Known DeepSeek models. The interface only ever shows the AbyssCode label;
@@ -28,6 +29,8 @@ export function labelFor(id: string): string {
 }
 
 export function modelInfo(id: string): ModelInfo {
+  const fromProvider = providerModelInfo(id)
+  if (fromProvider) return fromProvider
   const known = KNOWN[id]
   if (known) return { id, ...known }
   if (isLocal(id)) {
@@ -52,6 +55,7 @@ export function buildCatalog(discovered: string[], selected: string): ModelInfo[
   const ids = discovered.length > 0
     ? [...Object.keys(KNOWN).filter(id => discovered.includes(id)), ...discovered.filter(id => !(id in KNOWN))]
     : [...FALLBACK]
+  ids.push(...providerCatalog().map(m => m.id))
   ids.push(...localModels())
   if (!ids.includes(selected)) ids.push(selected)
   return ids.map(modelInfo)

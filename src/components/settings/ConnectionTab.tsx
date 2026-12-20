@@ -5,6 +5,7 @@ import { useLogo } from '../../logos'
 import { useApp } from '../../store'
 import { CheckCircle, Eye, FolderOpen, Key, Plug } from '../icons'
 import { Badge, Button, Spinner } from '../ui'
+import { PROVIDERS } from '../../../electron/providers'
 
 export function ConnectionTab() {
   const t = useT()
@@ -126,6 +127,8 @@ export function ConnectionTab() {
         </AnimatePresence>
       </div>
 
+      <ProviderKeys />
+
       <div className="flex items-center gap-4 rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-5">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-light">
           <FolderOpen size={20} />
@@ -137,6 +140,76 @@ export function ConnectionTab() {
         </div>
         <Button variant="secondary" onClick={async () => setSettingsView(await window.abyss.workspace.pick())}>{t('connection.change')}</Button>
       </div>
+    </div>
+  )
+}
+
+
+function ProviderKeys() {
+  const t = useT()
+  const settings = useApp(s => s.settings)
+  const setSettingsView = useApp(s => s.setSettingsView)
+  const toast = useApp(s => s.toast)
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  if (!settings) return null
+
+  const save = async (providerId: string) => {
+    const value = (drafts[providerId] ?? '').trim()
+    if (!value) return
+    setBusy(providerId)
+    setError(null)
+    const result = await window.abyss.key.setProvider(providerId, value)
+    setBusy(null)
+    if (result.ok && result.settings) {
+      setSettingsView(result.settings)
+      setDrafts(d => ({ ...d, [providerId]: '' }))
+      toast('ok', t('connection.success'))
+    } else {
+      setError(result.error ?? 'Error')
+    }
+  }
+
+  return (
+    <div className="rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-5">
+      <p className="m-0 text-[13.5px] font-medium text-fg">{t('connection.providers')}</p>
+      <p className="m-0 mt-0.5 text-[12.5px] text-fg-3">{t('connection.providers_desc')}</p>
+      <div className="mt-4 flex flex-col gap-2.5">
+        {PROVIDERS.map(provider => {
+          const hint = settings.providerKeys?.[provider.id]
+          return (
+            <div key={provider.id} className="flex items-center gap-3">
+              <span className="w-36 shrink-0 truncate text-[13px] text-fg-2">{provider.label}</span>
+              {provider.keyless ? (
+                <Badge tone="ok">{t('connection.provider_keyless')}</Badge>
+              ) : (
+                <>
+                  <input
+                    type="password"
+                    value={drafts[provider.id] ?? ''}
+                    onChange={e => setDrafts(d => ({ ...d, [provider.id]: e.target.value }))}
+                    placeholder={hint ? t('connection.key_hint', { hint }) : t('connection.placeholder')}
+                    spellCheck={false}
+                    autoComplete="off"
+                    className="h-9 min-w-0 flex-1 rounded-lg border border-line-2 bg-canvas px-3 font-mono text-[12.5px] text-fg outline-none placeholder:font-sans placeholder:text-fg-4 focus:border-[rgba(123,63,242,0.6)]"
+                  />
+                  <Button variant="secondary" disabled={!(drafts[provider.id] ?? '').trim() || busy === provider.id}
+                    onClick={() => void save(provider.id)}>
+                    {busy === provider.id ? t('connection.checking') : t('connection.save')}
+                  </Button>
+                  {hint && (
+                    <Button variant="danger" onClick={async () => setSettingsView(await window.abyss.key.clearProvider(provider.id))}>
+                      {t('connection.disconnect')}
+                    </Button>
+                  )}
+                </>
+              )}
+            </div>
+          )
+        })}
+      </div>
+      {error && <p className="m-0 mt-2.5 text-[12.5px] text-danger">{error}</p>}
     </div>
   )
 }

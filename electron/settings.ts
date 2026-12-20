@@ -2,10 +2,12 @@ import { safeStorage } from 'electron'
 import fs from 'node:fs'
 import type { AccessMode, Effort, Language, LocalTune, LogoId, Settings, SettingsView, SkillEntry } from '../shared/types'
 import { isLocal, localModels } from './local'
+import { parseModelId, providerById } from './providers'
 import { defaultWorkspace, userPath, writeFileAtomic } from './paths'
 
 const SETTINGS_FILE = () => userPath('settings.json')
 const KEY_FILE = () => userPath('credentials.bin')
+const PROVIDER_KEYS_FILE = () => userPath('provider-credentials.bin')
 
 // A first launch always starts in English; people can switch to Spanish in Settings.
 const DEFAULTS: Settings = {
@@ -115,13 +117,71 @@ export function setApiKey(key: string | null): void {
   cachedKey = key
 }
 
+// ── Provider API keys: one encrypted JSON map, same DPAPI protection ────────
+
+let cachedProviderKeys: Record<string, string> | undefined
+
+function providerKeys(): Record<string, string> {
+  if (cachedProviderKeys !== undefined) return cachedProviderKeys
+  cachedProviderKeys = {}
+  try {
+    const raw = fs.readFileSync(PROVIDER_KEYS_FILE())
+    if (safeStorage.isEncryptionAvailable()) {
+      const parsed = JSON.parse(safeStorage.decryptString(raw)) as unknown
+      if (parsed && typeof parsed === 'object') {
+        cachedProviderKeys = Object.fromEntries(
+          Object.entries(parsed as Record<string, unknown>)
+            .filter(([, v]) => typeof v === 'string' && v.length > 0),
+        ) as Record<string, string>
+      }
+    }
+  } catch {
+    cachedProviderKeys = {}
+  }
+  return cachedProviderKeys
+}
+
+/** Stored key for a provider, or its environment variable, or null. */
+export function getProviderKey(providerId: string): string | null {
+  const stored = providerKeys()[providerId]
+  if (stored) return stored
+  const env = providerById(providerId)?.envKey
+  const fromEnv = env ? process.env[env]?.trim() : ''
+  return fromEnv || null
+}
+
+export function setProviderKey(providerId: string, key: string | null): void {
+  const next = { ...providerKeys() }
+  if (key === null) delete next[providerId]
+  else next[providerId] = key
+  if (!safeStorage.isEncryptionAvailable()) {
+    throw new Error(getSettings().language === 'es'
+      ? 'El cifrado del sistema no está disponible en este equipo.'
+      : 'System encryption is not available on this computer.')
+  }
+  writeFileAtomic(PROVIDER_KEYS_FILE(), safeStorage.encryptString(JSON.stringify(next)))
+  cachedProviderKeys = next
+}
+
+export function providerKeyHints(): Record<string, string> {
+  return Object.fromEntries(Object.entries(providerKeys()).map(([id, key]) => [id, key.slice(-4)]))
+}
+
+/** Can the selected model actually send? DeepSeek key, provider key, keyless local server, or local model. */
+export function modelReady(model: string): boolean {
+  if (isLocal(model)) return true
+  const { provider } = parseModelId(model)
+  if (provider) return Boolean(provider.keyless || getProviderKey(provider.id))
+  return Boolean(getApiKey())
+}
+
 const LOCAL_MODEL = 'local/AbyssCode-30B-Albitrated'
 
 export function settingsView(): SettingsView {
   const s = getSettings()
   const key = getApiKey()
   // Without a DeepSeek key the app runs the local model. The home screen does not ask for a key.
-  if (!key && !isLocal(s.model)) {
+  if (!key && !isLocal(s.model) && !parseModelId(s.model).provider) {
     const locals = localModels()
     const preferred = locals.find(id => id === LOCAL_MODEL) ?? locals[0]
     if (preferred) updateSettings({ model: preferred })
@@ -131,7 +191,8 @@ export function settingsView(): SettingsView {
     ...current,
     connected: Boolean(key),
     keyHint: key ? key.slice(-4) : null,
-    ready: Boolean(key) || isLocal(current.model),
+    ready: modelReady(current.model),
+    providerKeys: providerKeyHints(),
     defaultWorkspace: defaultWorkspace(),
   }
 }

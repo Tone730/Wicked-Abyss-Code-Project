@@ -109,6 +109,19 @@ Data lives in `%APPDATA%\AbyssCode`: `knowledge.json`, `stats.json`, `mcp.json` 
 
 Not brought over, and why: the island or notch is Linux GTK, the avatar and voice are interface and microphone, Dota 2 needs its in-game GSI, mobile access opens a server on the local network, and the Claude mode depends on the Claude Code CLI.
 
+## More models and agents
+
+Beyond DeepSeek and the built-in local model, AbyssCode connects to OpenAI,
+Anthropic, OpenRouter, Gemini, Grok, Groq, Together, Fireworks, Mistral and
+Kimi with your own keys (Settings -> Connection), plus keyless local servers:
+Ollama, LM Studio, vLLM, llama.cpp, LocalAI, Jan and KoboldCpp. Uncensored
+and abliterated models (Dolphin, Hermes, WizardLM Uncensored, Qwen3/Llama/
+Gemma Abliterated) are in the picker for Ollama and work as GGUFs everywhere
+else. Specialist agents (Planner, Debugger, Security Auditor, Test Engineer,
+Refactorer, Documentation Writer, Researcher, Performance Engineer) and extra
+review subagents ship as plugins, off by default. See
+[docs/MODELS_AND_AGENTS.md](docs/MODELS_AND_AGENTS.md).
+
 ## Building it
 
 You need Node 22 or newer, and pnpm.

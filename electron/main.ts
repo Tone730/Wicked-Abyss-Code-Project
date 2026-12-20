@@ -26,7 +26,9 @@ import {
 } from './plugins'
 import { buildPluginAutoprompt, quickPrompt } from './prompts'
 import { hardenSession, hardenWindow, isAllowedExternal, refuseDebugLaunch } from './security'
-import { getApiKey, getSettings, setApiKey, settingsView, updateSettings, workspaceOf } from './settings'
+import { getApiKey, getSettings, setApiKey, setProviderKey, settingsView, updateSettings, workspaceOf } from './settings'
+import { listProviderModels } from './openai'
+import { providerById } from './providers'
 import { stopAllBackground } from './tools'
 import { checkForUpdate, installUpdate } from './update'
 
@@ -233,6 +235,26 @@ function registerIpc(): void {
   handle('key:clear', () => {
     setApiKey(null)
     discoveredModels = []
+    return settingsView()
+  })
+  handle('key:set-provider', async (providerId: string, raw: string) => {
+    const provider = providerById(String(providerId))
+    if (!provider) return { ok: false, error: 'Unknown provider' }
+    const key = typeof raw === 'string' ? raw.trim() : ''
+    if (!/^[\x21-\x7e]{8,300}$/.test(key)) return { ok: false, error: tr('Esa clave no tiene un formato válido.', 'That key does not have a valid format.') }
+    if (provider.wire === 'openai' && !provider.keyless) {
+      try {
+        await listProviderModels(provider, key)
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'AUTH') return { ok: false, error: error.message }
+      }
+    }
+    setProviderKey(provider.id, key)
+    return { ok: true, settings: settingsView() }
+  })
+  handle('key:clear-provider', (providerId: string) => {
+    const provider = providerById(String(providerId))
+    if (provider) setProviderKey(provider.id, null)
     return settingsView()
   })
   handle('models:list', () => refreshModels())

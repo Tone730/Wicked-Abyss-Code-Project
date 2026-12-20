@@ -1,8 +1,15 @@
 import type { EventSourceMessage } from 'eventsource-parser'
 import { EventSourceParserStream } from 'eventsource-parser/stream'
-import type { ContentBlock, Effort, TextBlock } from '../shared/types'
+import type { ContentBlock, TextBlock } from '../shared/types'
 import { tr } from './i18n'
 import { isLocal, localEndpoint } from './local'
+import { streamOpenAi } from './openai'
+import { parseModelId } from './providers'
+import { getProviderKey } from './settings'
+import { ApiError, type MessageRequest, type MessageResult, type StreamHandlers } from './wire'
+
+export { ApiError } from './wire'
+export type { MessageRequest, MessageResult, StreamHandlers, ToolSchema, WireMessage } from './wire'
 
 /** `ABYSS_API_BASE` points development builds at a local mock server. */
 const API_ROOT = (process.env.ABYSS_API_BASE || 'https://api.deepseek.com').replace(/\/+$/u, '')
@@ -12,47 +19,6 @@ const IDLE_TIMEOUT_MS = 300_000
 /** llama-server sends nothing while it reads a long prompt, which can take minutes on CPU-offloaded models. */
 const LOCAL_IDLE_TIMEOUT_MS = 900_000
 const RETRY_DELAYS_MS = [1_000, 3_000, 8_000]
-
-export class ApiError extends Error {
-  constructor(message: string, readonly code: string, readonly status?: number) {
-    super(message)
-  }
-
-  get retryable(): boolean {
-    return this.code === 'RATE_LIMIT' || this.code === 'SERVER' || this.code === 'NETWORK'
-  }
-}
-
-export interface WireMessage {
-  role: 'user' | 'assistant'
-  content: ContentBlock[]
-}
-
-export interface ToolSchema {
-  name: string
-  description: string
-  input_schema: Record<string, unknown>
-}
-
-export interface MessageRequest {
-  model: string
-  system: string
-  messages: WireMessage[]
-  tools?: ToolSchema[]
-  effort: Effort
-  maxTokens: number
-}
-
-export interface StreamHandlers {
-  onBlockStart?(index: number, block: ContentBlock): void
-  onDelta?(index: number, text: string): void
-}
-
-export interface MessageResult {
-  content: ContentBlock[]
-  stopReason: 'end_turn' | 'tool_use' | 'max_tokens' | 'stop_sequence' | string
-  usage: { input: number; output: number }
-}
 
 function friendly(status: number, raw: string): ApiError {
   let detail = ''
@@ -98,9 +64,16 @@ interface Target {
   url: string
   headers: Record<string, string>
   local: boolean
+  /** Model id on the wire when it differs from the catalog id (provider prefix stripped). */
+  wireModel?: string
 }
 
 async function targetFor(apiKey: string, model: string, signal: AbortSignal): Promise<Target> {
+  const { provider, wireModel } = parseModelId(model)
+  if (provider && provider.wire === 'anthropic') {
+    const key = getProviderKey(provider.id) ?? ''
+    return { url: `${provider.baseUrl}/v1/messages`, headers: { 'x-api-key': key }, local: false, wireModel }
+  }
   if (!isLocal(model)) return { url: MESSAGES_URL, headers: { 'x-api-key': apiKey }, local: false }
   try {
     const { base, key } = await localEndpoint(model, signal)
@@ -118,7 +91,7 @@ function body(req: MessageRequest, target: Target): string {
     ...req.effort === 'off' ? {} : { output_config: { effort: req.effort } },
   }
   return JSON.stringify({
-    model: req.model,
+    model: target.wireModel ?? req.model,
     stream: true,
     max_tokens: req.maxTokens,
     system: req.system,
@@ -135,6 +108,19 @@ export async function streamMessage(
   signal: AbortSignal,
   handlers: StreamHandlers = {},
 ): Promise<MessageResult> {
+  const { provider, wireModel } = parseModelId(req.model)
+  if (provider && provider.wire === 'openai') {
+    const key = getProviderKey(provider.id) ?? ''
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await streamOpenAi(provider, key, wireModel, req, signal, handlers)
+      } catch (error) {
+        const err = error instanceof ApiError ? error : toApiError(error, signal)
+        if (!err.retryable || attempt >= RETRY_DELAYS_MS.length || (err as ApiError & { started?: boolean }).started) throw err
+        await wait(RETRY_DELAYS_MS[attempt]!, signal)
+      }
+    }
+  }
   const target = await targetFor(apiKey, req.model, signal)
   for (let attempt = 0; ; attempt++) {
     try {

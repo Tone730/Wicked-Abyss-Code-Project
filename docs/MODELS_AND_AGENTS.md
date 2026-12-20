@@ -1,0 +1,47 @@
+# Models and agents
+
+## Providers
+
+AbyssCode now speaks two model wires: Anthropic Messages (DeepSeek, Anthropic,
+the built-in local model) and OpenAI Chat Completions (everyone else), with
+streaming, tool calls, images and usage translated both ways. Pick any model
+in the model picker; paste each provider's key in Settings -> Connection ->
+More model providers. Keys are stored encrypted (DPAPI on Windows), one per
+provider, and can also come from environment variables
+(`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`,
+`XAI_API_KEY`, `GROQ_API_KEY`, `TOGETHER_API_KEY`, `FIREWORKS_API_KEY`,
+`MISTRAL_API_KEY`, `MOONSHOT_API_KEY`).
+
+Cloud providers: OpenAI, Anthropic, OpenRouter, Google Gemini, xAI Grok, Groq,
+Together AI, Fireworks AI, Mistral, Moonshot Kimi, plus the original DeepSeek.
+
+### Keyless models (no API key)
+
+Local servers, all keyless: Ollama (`localhost:11434`), LM Studio (`:1234`),
+vLLM (`:8000`), llama.cpp server (`127.0.0.1:8080`), LocalAI (`:8080`),
+Jan (`:1337`), KoboldCpp (`:5001`). Start the server, load/pull a model, pick
+it in AbyssCode. Pollinations is included as a keyless, rate-limited cloud
+option. The built-in AbyssCode 30B Albitrated local model stays keyless too.
+
+### Uncensored and abliterated models
+
+The picker includes uncensored/abliterated entries for Ollama (Dolphin 3,
+Dolphin Llama 3/Mistral/Mixtral, Nous Hermes 2, Hermes 3, WizardLM
+Uncensored, Llama 2 Uncensored, Qwen3/Llama 3.1/Gemma 3 Abliterated). Pull one
+first, e.g. `ollama pull dolphin3`, or download any abliterated GGUF from
+Hugging Face and load it in LM Studio, KoboldCpp, llama.cpp, or the AbyssCode
+local models folder (`%LOCALAPPDATA%\AbyssCode\local\models`). Model ids are
+`provider/model`, so any other model a provider serves works by adding it to
+`electron/providers.ts` or selecting a close entry and editing settings.
+
+## Agents
+
+Specialist agent presets ship as built-in plugins, **off by default** so they
+never stack. Enable one at a time in Settings -> Plugins:
+
+Planner, Debugger, Security Auditor, Test Engineer, Refactorer,
+Documentation Writer, Researcher, Performance Engineer.
+
+Extra review subagents (also off by default; the Verifier already reviews
+every change): Security Reviewer, Test Reviewer. Each enabled subagent adds
+one review round after a turn that changed files.

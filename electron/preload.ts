@@ -39,6 +39,9 @@ const api = {
   key: {
     set: (key: string) => invoke<{ ok: boolean; error?: string; settings?: SettingsView }>('key:set', key),
     clear: () => invoke<SettingsView>('key:clear'),
+    setProvider: (providerId: string, key: string) =>
+      invoke<{ ok: boolean; error?: string; settings?: SettingsView }>('key:set-provider', providerId, key),
+    clearProvider: (providerId: string) => invoke<SettingsView>('key:clear-provider', providerId),
   },
   models: {
     list: () => invoke<ModelInfo[]>('models:list'),
