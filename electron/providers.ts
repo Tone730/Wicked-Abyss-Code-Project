@@ -51,6 +51,12 @@ export const PROVIDERS: Provider[] = [
       { id: 'deepseek/deepseek-chat-v3.1', label: 'DeepSeek V3.1 (OpenRouter)' },
       { id: 'qwen/qwen3-coder', label: 'Qwen3 Coder (OpenRouter)' },
       { id: 'meta-llama/llama-4-maverick', label: 'Llama 4 Maverick (OpenRouter)', vision: true },
+      { id: 'deepseek/deepseek-chat-v3.1:free', label: 'DeepSeek V3.1 Free (OpenRouter)' },
+      { id: 'qwen/qwen3-coder:free', label: 'Qwen3 Coder Free (OpenRouter)' },
+      { id: 'meta-llama/llama-3.3-70b-instruct:free', label: 'Llama 3.3 70B Free (OpenRouter)' },
+      { id: 'google/gemini-2.0-flash-exp:free', label: 'Gemini 2.0 Flash Free (OpenRouter)', vision: true },
+      { id: 'mistralai/mistral-small-3.2-24b-instruct:free', label: 'Mistral Small Free (OpenRouter)', vision: true },
+      { id: 'openai/gpt-oss-120b:free', label: 'GPT-OSS 120B Free (OpenRouter)' },
     ],
   },
   {
@@ -73,6 +79,9 @@ export const PROVIDERS: Provider[] = [
       { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B (Groq)' },
       { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B (Groq)' },
       { id: 'qwen/qwen3-32b', label: 'Qwen3 32B (Groq)' },
+      { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant (Groq)' },
+      { id: 'openai/gpt-oss-20b', label: 'GPT-OSS 20B (Groq fast)' },
+      { id: 'moonshotai/kimi-k2-instruct', label: 'Kimi K2 (Groq)' },
     ],
   },
   {
@@ -112,6 +121,8 @@ export const PROVIDERS: Provider[] = [
       { id: 'qwen-3-32b', label: 'Qwen3 32B (Cerebras)' },
       { id: 'gpt-oss-120b', label: 'GPT-OSS 120B (Cerebras)' },
       { id: 'llama-4-scout-17b-16e-instruct', label: 'Llama 4 Scout (Cerebras)', vision: true },
+      { id: 'qwen-3-235b-a22b-instruct-2507', label: 'Qwen3 235B (Cerebras)' },
+      { id: 'llama3.1-8b', label: 'Llama 3.1 8B (Cerebras)' },
     ],
   },
   {
@@ -196,6 +207,10 @@ export const PROVIDERS: Provider[] = [
       { id: 'deepseek-ai/DeepSeek-V3.1', label: 'DeepSeek V3.1 (Hugging Face)' },
       { id: 'meta-llama/Llama-3.3-70B-Instruct', label: 'Llama 3.3 70B (Hugging Face)' },
       { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B (Hugging Face)' },
+      { id: 'huihui-ai/Qwen3-32B-abliterated', label: 'Qwen3 32B Abliterated (HF)' },
+      { id: 'huihui-ai/Llama-3.3-70B-Instruct-abliterated', label: 'Llama 3.3 70B Abliterated (HF)' },
+      { id: 'cognitivecomputations/dolphin-2.9.3-mistral-nemo-12b', label: 'Dolphin Nemo 12B (HF)' },
+      { id: 'NousResearch/Hermes-4-70B', label: 'Hermes 4 70B (HF)' },
     ],
   },
   {
@@ -228,6 +243,15 @@ export const PROVIDERS: Provider[] = [
       { id: 'qwen3-abliterated', label: 'Qwen3 Abliterated (Ollama)' },
       { id: 'llama-3.1-abliterated', label: 'Llama 3.1 Abliterated (Ollama)' },
       { id: 'gemma-3-abliterated', label: 'Gemma 3 Abliterated (Ollama)', vision: true },
+      { id: 'qwen3:30b', label: 'Qwen3 30B (Ollama)' },
+      { id: 'qwen2.5-coder:32b', label: 'Qwen2.5 Coder 32B (Ollama)' },
+      { id: 'devstral', label: 'Devstral (Ollama, coding agent)' },
+      { id: 'gemma3:27b', label: 'Gemma 3 27B (Ollama)', vision: true },
+      { id: 'phi4', label: 'Phi-4 (Ollama)' },
+      { id: 'mistral-small', label: 'Mistral Small (Ollama)', vision: true },
+      { id: 'deepseek-r1:32b', label: 'DeepSeek R1 32B (Ollama)' },
+      { id: 'llava', label: 'LLaVA (Ollama, vision)', vision: true },
+      { id: 'nomic-embed-text', label: 'Nomic Embed Text (Ollama, embeddings)' },
     ],
   },
   {
@@ -294,6 +318,86 @@ export const PROVIDERS: Provider[] = [
     ],
   },
   {
+    // Azure OpenAI v1 API: base URL is https://<resource>.openai.azure.com/openai/v1
+    // (set the resource endpoint in Settings -> Connection). Model ids are your
+    // deployment names; the starters below assume deployments named like the models.
+    id: 'azure', label: 'Azure OpenAI', wire: 'openai',
+    baseUrl: 'https://{resource}.openai.azure.com/openai/v1', envKey: 'AZURE_OPENAI_API_KEY',
+    models: [
+      { id: 'gpt-5', label: 'GPT-5 (Azure deployment)', vision: true },
+      { id: 'gpt-5-mini', label: 'GPT-5 Mini (Azure deployment)', vision: true },
+      { id: 'gpt-4.1', label: 'GPT-4.1 (Azure deployment)', vision: true },
+      { id: 'o3', label: 'o3 (Azure deployment)', vision: true },
+    ],
+  },
+  {
+    // Amazon Bedrock OpenAI-compatible Chat Completions on bedrock-runtime.
+    // Auth is a Bedrock API key (bearer token) from the Bedrock console;
+    // region is set in Settings -> Connection.
+    id: 'bedrock', label: 'AWS Bedrock', wire: 'openai',
+    baseUrl: 'https://bedrock-runtime.{region}.amazonaws.com/openai/v1', envKey: 'AWS_BEARER_TOKEN_BEDROCK',
+    models: [
+      { id: 'amazon.nova-pro-v1:0', label: 'Amazon Nova Pro (Bedrock)', vision: true },
+      { id: 'amazon.nova-lite-v1:0', label: 'Amazon Nova Lite (Bedrock)', vision: true },
+      { id: 'meta.llama3-3-70b-instruct-v1:0', label: 'Llama 3.3 70B (Bedrock)' },
+      { id: 'openai.gpt-oss-120b-1:0', label: 'GPT-OSS 120B (Bedrock)' },
+      { id: 'us.anthropic.claude-sonnet-4-6', label: 'Claude Sonnet (Bedrock, Converse models may not support Chat Completions)', vision: true },
+    ],
+  },
+  {
+    // Google Vertex AI OpenAI-compatible endpoint. Project + location are set
+    // in Settings -> Connection; the "key" is a Google OAuth access token
+    // (gcloud auth print-access-token), which expires — refresh it when calls 401.
+    id: 'vertex', label: 'Google Vertex AI', wire: 'openai',
+    baseUrl: 'https://aiplatform.googleapis.com/v1/projects/{project}/locations/{location}/endpoints/openapi',
+    envKey: 'VERTEX_ACCESS_TOKEN',
+    models: [
+      { id: 'google/gemini-2.5-pro', label: 'Gemini 2.5 Pro (Vertex)', vision: true },
+      { id: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash (Vertex)', vision: true },
+      { id: 'meta/llama-3.3-70b-instruct-maas', label: 'Llama 3.3 70B (Vertex MaaS)' },
+      { id: 'deepseek-ai/deepseek-r1-0528-maas', label: 'DeepSeek R1 (Vertex MaaS)' },
+    ],
+  },
+  {
+    id: 'ai21', label: 'AI21 Jamba', wire: 'openai', baseUrl: 'https://api.ai21.com/studio/v1', envKey: 'AI21_API_KEY',
+    models: [
+      { id: 'jamba-large', label: 'Jamba Large (AI21)' },
+      { id: 'jamba-mini', label: 'Jamba Mini (AI21)' },
+    ],
+  },
+  {
+    id: 'reka', label: 'Reka', wire: 'openai', baseUrl: 'https://api.reka.ai/v1', envKey: 'REKA_API_KEY',
+    models: [
+      { id: 'reka-edge-2603', label: 'Reka Edge (tools + vision)', vision: true },
+      { id: 'reka-flash-3', label: 'Reka Flash 3 (no tool calling)' },
+    ],
+  },
+  {
+    id: 'upstage', label: 'Upstage Solar', wire: 'openai', baseUrl: 'https://api.upstage.ai/v1', envKey: 'UPSTAGE_API_KEY',
+    models: [
+      { id: 'solar-pro-4', label: 'Solar Pro 4 (Upstage)' },
+      { id: 'solar-mini-4-5', label: 'Solar Mini 4.5 (Upstage)' },
+      { id: 'solar-pro2', label: 'Solar Pro 2 (Upstage)' },
+    ],
+  },
+  {
+    id: 'minimax', label: 'MiniMax', wire: 'openai', baseUrl: 'https://api.minimax.io/v1', envKey: 'MINIMAX_API_KEY',
+    models: [
+      { id: 'MiniMax-M4', label: 'MiniMax M4', vision: true },
+      { id: 'MiniMax-M4-Highspeed', label: 'MiniMax M4 Highspeed', vision: true },
+      { id: 'MiniMax-M3.1-Flash', label: 'MiniMax M3.1 Flash', vision: true },
+      { id: 'MiniMax-M3', label: 'MiniMax M3', vision: true },
+    ],
+  },
+  {
+    id: 'stepfun', label: 'StepFun', wire: 'openai', baseUrl: 'https://api.stepfun.ai/v1', envKey: 'STEPFUN_API_KEY',
+    models: [
+      { id: 'step-5', label: 'Step 5 (StepFun)', vision: true },
+      { id: 'step-3.7-flash', label: 'Step 3.7 Flash (StepFun)', vision: true },
+      { id: 'step-3.5-flash', label: 'Step 3.5 Flash (StepFun)' },
+    ],
+  },
+  {
     id: 'custom', label: 'Custom endpoint', wire: 'openai', baseUrl: 'http://localhost:9999/v1', keyless: true,
     models: [
       { id: 'local-model', label: 'Custom endpoint model (set URL in Settings)' },
@@ -305,6 +409,10 @@ export const PROVIDERS: Provider[] = [
       { id: 'openai', label: 'Pollinations default (keyless)' },
       { id: 'openai-fast', label: 'Pollinations fast (keyless)' },
       { id: 'mistral', label: 'Pollinations Mistral (keyless)' },
+      { id: 'openai-large', label: 'GPT Large (Pollinations, keyless)', vision: true },
+      { id: 'qwen-coder', label: 'Qwen Coder (Pollinations, keyless)' },
+      { id: 'llama', label: 'Llama (Pollinations, keyless)' },
+      { id: 'deepseek', label: 'DeepSeek (Pollinations, keyless)' },
     ],
   },
 ]
@@ -336,18 +444,37 @@ export function providerById(id: string): Provider | undefined {
  * placeholder base, and Cloudflare's {account} is filled from Settings (or the
  * CLOUDFLARE_ACCOUNT_ID environment variable, read by the caller).
  */
-export function effectiveProvider(
-  provider: Provider,
-  opts: { customBaseUrl?: string; cloudflareAccountId?: string } = {},
-): Provider {
+export interface ProviderOptions {
+  customBaseUrl?: string
+  cloudflareAccountId?: string
+  azureEndpoint?: string
+  bedrockRegion?: string
+  vertexProject?: string
+  vertexLocation?: string
+}
+
+export function effectiveProvider(provider: Provider, opts: ProviderOptions = {}): Provider {
   if (provider.id === 'custom' && opts.customBaseUrl) {
     return { ...provider, baseUrl: opts.customBaseUrl }
   }
-  if (provider.baseUrl.includes('{account}')) {
-    const account = (opts.cloudflareAccountId ?? '').trim()
-    return { ...provider, baseUrl: provider.baseUrl.replace('{account}', account || '{account}') }
+  if (provider.id === 'azure' && opts.azureEndpoint?.trim()) {
+    let endpoint = opts.azureEndpoint.trim().replace(/\/+$/, '')
+    if (!endpoint.endsWith('/openai/v1')) endpoint = `${endpoint}/openai/v1`
+    return { ...provider, baseUrl: endpoint }
   }
-  return provider
+  let baseUrl = provider.baseUrl
+  if (baseUrl.includes('{account}')) {
+    baseUrl = baseUrl.replace('{account}', (opts.cloudflareAccountId ?? '').trim() || '{account}')
+  }
+  if (baseUrl.includes('{region}')) {
+    baseUrl = baseUrl.replace('{region}', (opts.bedrockRegion ?? '').trim() || 'us-east-1')
+  }
+  if (baseUrl.includes('{project}')) {
+    baseUrl = baseUrl
+      .replace('{project}', (opts.vertexProject ?? '').trim() || '{project}')
+      .replace('{location}', (opts.vertexLocation ?? '').trim() || 'global')
+  }
+  return baseUrl === provider.baseUrl ? provider : { ...provider, baseUrl }
 }
 
 /** Catalog entries for every provider model, with provider-prefixed ids. */

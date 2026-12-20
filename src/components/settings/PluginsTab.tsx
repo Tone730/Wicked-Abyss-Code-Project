@@ -90,6 +90,32 @@ function PluginRow({ plugin }: { plugin: PluginInfo }) {
             ))}
           </div>
         )}
+        {plugin.permissions.length > 0 && (
+          <p className="m-0 mt-1.5 text-[11.5px] text-fg-4">Permissions: {plugin.permissions.join(', ')}</p>
+        )}
+        {plugin.settings.length > 0 && (
+          <div className="mt-2 flex flex-col gap-1.5">
+            {plugin.settings.map(def => (
+              <label key={def.key} className="flex items-center gap-2 text-[12px] text-fg-3">
+                <span className="w-40 shrink-0 truncate">{def.label}</span>
+                {def.type === 'boolean' ? (
+                  <Toggle
+                    checked={(plugin.settingValues[def.key] ?? def.default) === 'true'}
+                    label={def.label}
+                    onChange={async value => setPlugins(await window.abyss.plugins.setSetting(plugin.id, def.key, String(value)))}
+                  />
+                ) : (
+                  <input
+                    defaultValue={plugin.settingValues[def.key] ?? def.default}
+                    type={def.type === 'number' ? 'number' : 'text'}
+                    onBlur={async e => setPlugins(await window.abyss.plugins.setSetting(plugin.id, def.key, e.target.value))}
+                    className="h-7 min-w-0 flex-1 rounded-md border border-line-2 bg-canvas px-2 text-[12px] text-fg outline-none focus:border-line-strong"
+                  />
+                )}
+              </label>
+            ))}
+          </div>
+        )}
         <p className="m-0 mt-1.5 text-[11.5px] text-fg-4">{t('plugins.by', { author: plugin.author })}</p>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
@@ -147,6 +173,7 @@ export function PluginsTab() {
         <ChevronRight size={18} className="text-fg-3 transition-transform group-hover:translate-x-0.5" />
       </button>
 
+      <ScaffoldForm />
       <div className="flex gap-2">
         <Button variant="secondary" onClick={() => void importFile()}><Upload size={16} /> {t('plugins.load')}</Button>
         <Button variant="ghost" onClick={() => void window.abyss.plugins.openFolder()}><Folder size={16} /> {t('plugins.open_folder')}</Button>
@@ -182,6 +209,55 @@ export function PluginsTab() {
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+
+function ScaffoldForm() {
+  const language = useLanguage()
+  const setPlugins = useApp(s => s.setPlugins)
+  const toast = useApp(s => s.toast)
+  const [name, setName] = useState('')
+  const [kind, setKind] = useState<'behavior' | 'subagent'>('behavior')
+  const es = language === 'es'
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-line p-3">
+      <span className="text-[13px] font-medium text-fg">{es ? 'Crear plugin desde plantilla' : 'Create plugin from template'}</span>
+      <input
+        value={name}
+        onChange={e => setName(e.target.value)}
+        placeholder={es ? 'Nombre del plugin' : 'Plugin name'}
+        className="h-8 min-w-0 flex-1 rounded-lg border border-line-2 bg-canvas px-2.5 text-[12.5px] text-fg outline-none placeholder:text-fg-4 focus:border-line-strong"
+      />
+      <select
+        value={kind}
+        onChange={e => setKind(e.target.value as 'behavior' | 'subagent')}
+        className="h-8 cursor-pointer rounded-lg border border-line-2 bg-canvas px-2 text-[12.5px] text-fg outline-none"
+        aria-label={es ? 'Tipo' : 'Kind'}
+      >
+        <option value="behavior">Behavior</option>
+        <option value="subagent">Subagent</option>
+      </select>
+      <Button
+        variant="primary"
+        disabled={!name.trim()}
+        onClick={async () => {
+          const result = await window.abyss.plugins.scaffold(name, kind)
+          if (result.ok) {
+            setPlugins(await window.abyss.plugins.list())
+            setName('')
+            toast('ok', es ? 'Plugin creado. Edítalo en la carpeta de plugins; se recarga solo.' : 'Plugin created. Edit it in the plugins folder; it hot-reloads.')
+          } else toast('error', result.error ?? 'Error')
+        }}
+      >
+        {es ? 'Crear' : 'Create'}
+      </Button>
+      <span className="w-full text-[11.5px] text-fg-4">
+        {es
+          ? 'Genera un .lua funcional con manifest, permisos y ajustes. Docs: docs/PLUGINS.md. Los cambios en la carpeta se recargan automáticamente.'
+          : 'Generates a working .lua with manifest, permissions and settings. Docs: docs/PLUGINS.md. Folder edits hot-reload automatically.'}
+      </span>
     </div>
   )
 }

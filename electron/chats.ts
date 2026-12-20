@@ -111,3 +111,103 @@ export function rename(id: string, title: string): Chat | null {
   if (isSaved(id)) save(chat)
   return chat
 }
+
+/** Branch a chat: copy it (optionally only the first N messages) into a new chat. */
+export function branch(id: string, upToMessage?: number): Chat | null {
+  const source = load(id)
+  if (!source) return null
+  const messages = typeof upToMessage === 'number' && upToMessage > 0
+    ? source.messages.slice(0, upToMessage)
+    : [...source.messages]
+  const copy: Chat = {
+    ...structuredClone(source),
+    id: randomUUID(),
+    title: source.title ? `${source.title} (branch)` : '',
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    messages,
+  }
+  save(copy)
+  return copy
+}
+
+function messageText(message: Chat['messages'][number]): string {
+  return message.content
+    .map(block => {
+      if (block.type === 'text') return (block as { text: string }).text
+      if (block.type === 'tool_use') return `[tool: ${(block as { name: string }).name}]`
+      if (block.type === 'tool_result') return '[tool result]'
+      return ''
+    })
+    .filter(Boolean)
+    .join('\n')
+}
+
+export function exportChat(id: string, format: 'markdown' | 'json'): string | null {
+  const chat = load(id)
+  if (!chat) return null
+  if (format === 'json') return JSON.stringify({ app: 'abysscode-chat', version: 1, chat }, null, 2)
+  const lines = [`# ${chat.title || 'AbyssCode chat'}`, '', `Exported ${new Date().toISOString()} · workspace: ${chat.workspace}`, '']
+  for (const message of chat.messages) {
+    lines.push(`## ${message.role === 'user' ? 'You' : 'AbyssCode'}`, '', messageText(message), '')
+  }
+  return lines.join('\n')
+}
+
+export function importChat(text: string): Chat | null {
+  try {
+    const parsed = JSON.parse(text) as { chat?: Chat } & Partial<Chat>
+    const source = (parsed.chat ?? parsed) as Chat
+    if (!source || !Array.isArray(source.messages)) return null
+    const chat: Chat = {
+      id: randomUUID(),
+      title: String(source.title ?? '').slice(0, 80),
+      mode: source.mode === 'build-plugin' ? 'build-plugin' : 'chat',
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      workspace: String(source.workspace ?? ''),
+      messages: source.messages,
+      toolMeta: source.toolMeta ?? {},
+      notices: [],
+    }
+    save(chat)
+    return chat
+  } catch {
+    return null
+  }
+}
+
+export interface ChatSearchHit {
+  id: string
+  title: string
+  updatedAt: number
+  snippet: string
+}
+
+/** Full-text search across saved chats (titles + message text). */
+export function searchChats(query: string): ChatSearchHit[] {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return []
+  const hits: ChatSearchHit[] = []
+  for (const summary of listChats()) {
+    const chat = load(summary.id)
+    if (!chat) continue
+    if (chat.title.toLowerCase().includes(needle)) {
+      hits.push({ id: chat.id, title: chat.title, updatedAt: chat.updatedAt, snippet: chat.title })
+      continue
+    }
+    for (const message of chat.messages) {
+      const text = messageText(message)
+      const at = text.toLowerCase().indexOf(needle)
+      if (at >= 0) {
+        hits.push({
+          id: chat.id, title: chat.title, updatedAt: chat.updatedAt,
+          snippet: text.slice(Math.max(0, at - 60), at + needle.length + 80).replace(/\s+/g, ' '),
+        })
+        break
+      }
+    }
+    if (hits.length >= 50) break
+  }
+  return hits
+}

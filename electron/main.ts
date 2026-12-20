@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, protocol, session, shell, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, protocol, session, shell, Tray, type IpcMainInvokeEvent } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import fg from 'fast-glob'
@@ -17,6 +17,9 @@ import { buildCatalog } from './models'
 import { APP_ROOT, isDev, logLine, RESOURCES, userPath } from './paths'
 import {
   installPlugin,
+  scaffoldPlugin,
+  setPluginSetting,
+  watchUserPlugins,
   pluginInfo,
   pluginLoadErrors,
   plugins,
@@ -27,7 +30,7 @@ import {
 } from './plugins'
 import { buildPluginAutoprompt, quickPrompt } from './prompts'
 import { hardenSession, hardenWindow, isAllowedExternal, refuseDebugLaunch } from './security'
-import { cloudflareAccountId, getApiKey, getProviderKey, getSettings, setApiKey, setProviderKey, settingsView, updateSettings, workspaceOf } from './settings'
+import { getApiKey, getProviderKey, getSettings, providerOptions, setApiKey, setProviderKey, settingsView, updateSettings, workspaceOf } from './settings'
 import { listProviderModels } from './openai'
 import { effectiveProvider, PROVIDERS, providerById } from './providers'
 import { checkpointDiff, dismissCheckpoint, listCheckpoints, restoreCheckpoint } from './checkpoints'
@@ -35,6 +38,25 @@ import { gitCommit, gitDiff, gitInit, gitPull, gitPush, gitStage, gitStageAll, g
 import { killAllTerminals, killTerminal, setTerminalHandlers, startTerminal, writeTerminal } from './terminal'
 import { isInside, stopAllBackground } from './tools'
 import { resetStats, usageData } from './store'
+import { codebaseContext, codebaseStatus, indexCodebase, searchCodebase } from './codebase'
+import { detectDevScripts, devServerState, openDevPreview, previewContext, setDevServerHandler, startDevServer, stopDevServer } from './devserver'
+import {
+  addDbConnection, apiClientState, dbQuery, dbSchema, listDbConnections, listEnvFiles,
+  readEnv, removeDbConnection, revealEnv, runApiRequest, saveApiClient, setDbWriteEnabled, setEnv,
+} from './data'
+import type { ApiClientState, ApiRequestDef, ConnectorInfo, DbKind, ScheduledTask } from '../shared/types'
+import {
+  autocomplete, dockerAction, dockerState, editorFiles, editorRead, editorWrite,
+  listSsh, npmOutdated, npmUpdate, removeSsh, reviewDiff, saveSsh, securityScan, sshExec,
+} from './quality'
+import {
+  callConnector, CONNECTOR_PRESETS, importOpenApi, listConnectors, removeConnector, saveConnector,
+} from './connectors'
+import {
+  addScheduledTask, applyProfile, claimDueTasks, deleteProfile, detectTestRunner,
+  exportBackup, importBackup, listProfiles, listScheduledTasks, recordTaskResult,
+  removeScheduledTask, runParallel, runTests, saveProfile, updateScheduledTask,
+} from './workflow'
 import { checkForUpdate, installUpdate } from './update'
 
 // Automated tests of the unpackaged app: isolated profile, and a window that
@@ -86,7 +108,44 @@ function send(channel: string, payload: unknown): void {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload)
 }
 
-const emit = (event: AgentEvent) => send('agent:event', event)
+let tray: Tray | null = null
+
+function refreshTray(): void {
+  const enabled = getSettings().trayEnabled
+  if (!enabled && tray) {
+    tray.destroy()
+    tray = null
+    return
+  }
+  if (!enabled || tray) return
+  try {
+    const icon = nativeImage.createFromPath(path.join(RESOURCES, 'icon.png')).resize({ width: 16, height: 16 })
+    tray = new Tray(icon)
+    tray.setToolTip('AbyssCode')
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: tr('Abrir AbyssCode', 'Open AbyssCode'), click: () => { mainWindow?.show(); mainWindow?.focus() } },
+      { type: 'separator' },
+      { label: tr('Salir', 'Quit'), click: () => app.quit() },
+    ]))
+    tray.on('click', () => { mainWindow?.show(); mainWindow?.focus() })
+  } catch (error) {
+    logLine(`tray: ${(error as Error).message}`)
+  }
+}
+
+const emit = (event: AgentEvent) => {
+  send('agent:event', event)
+  // Finish notification (toast is renderer-side; OS notification + tray here).
+  if (event.type === 'busy' && !event.busy && getSettings().notifyOnFinish) {
+    if (getSettings().trayEnabled && Notification.isSupported()) {
+      const chat = chats.load(event.chatId)
+      new Notification({
+        title: 'AbyssCode',
+        body: tr(`Terminado: ${chat?.title || 'chat'}`, `Finished: ${chat?.title || 'chat'}`),
+      }).show()
+    }
+  }
+}
 
 function createWindow(): void {
   const settings = getSettings()
@@ -159,10 +218,7 @@ async function refreshModels(): Promise<ModelInfo[]> {
     .filter(p => p.wire === 'openai' && p.id !== 'pollinations' && (p.keyless || getProviderKey(p.id)))
     .map(async p => {
       try {
-        const effective = effectiveProvider(p, {
-          customBaseUrl: getSettings().customBaseUrl,
-          cloudflareAccountId: cloudflareAccountId(),
-        })
+        const effective = effectiveProvider(p, providerOptions())
         const ids = await Promise.race([
           listProviderModels(effective, getProviderKey(p.id) ?? ''),
           new Promise<string[]>(resolve => setTimeout(() => resolve([]), 2_500)),
@@ -200,12 +256,13 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
     const after = getSettings()
     if (after.logo !== before.logo) mainWindow?.setIcon(nativeImage.createFromPath(iconPath(after.logo)))
+    if (after.trayEnabled !== before.trayEnabled) refreshTray()
     // Plugin load errors are written in the language active when they were read.
     if (after.language !== before.language) await reloadPlugins()
     return settingsView()
@@ -267,7 +324,7 @@ function registerIpc(): void {
     if (!/^[\x21-\x7e]{8,300}$/.test(key)) return { ok: false, error: tr('Esa clave no tiene un formato válido.', 'That key does not have a valid format.') }
     if (provider.wire === 'openai' && !provider.keyless) {
       try {
-        await listProviderModels(effectiveProvider(provider, { cloudflareAccountId: cloudflareAccountId() }), key)
+        await listProviderModels(effectiveProvider(provider, providerOptions()), key)
       } catch (error) {
         if (error instanceof ApiError && error.code === 'AUTH') return { ok: false, error: error.message }
       }
@@ -309,6 +366,28 @@ function registerIpc(): void {
     return chats.listChats()
   })
   handle('chats:rename', (id: string, title: string) => chats.rename(id, String(title ?? '')))
+  handle('chats:branch', (id: string) => chats.branch(String(id)))
+  handle('chats:search', (query: string) => chats.searchChats(String(query ?? '')))
+  handle('chats:export', async (id: string, format: 'markdown' | 'json') => {
+    const text = chats.exportChat(String(id), format === 'json' ? 'json' : 'markdown')
+    if (text === null) return { ok: false, error: tr('Ese chat no existe.', 'That chat does not exist.') }
+    const result = await dialog.showSaveDialog(mainWindow!, {
+      defaultPath: `abysscode-chat.${format === 'json' ? 'json' : 'md'}`,
+      filters: [{ name: format === 'json' ? 'JSON' : 'Markdown', extensions: [format === 'json' ? 'json' : 'md'] }],
+    })
+    if (result.canceled || !result.filePath) return { ok: false, error: '' }
+    fs.writeFileSync(result.filePath, text)
+    return { ok: true, path: result.filePath }
+  })
+  handle('chats:import', async () => {
+    const result = await dialog.showOpenDialog(mainWindow!, {
+      properties: ['openFile'],
+      filters: [{ name: 'AbyssCode chat JSON', extensions: ['json'] }],
+    })
+    if (result.canceled || !result.filePaths[0]) return { ok: false, error: '' }
+    const chat = chats.importChat(fs.readFileSync(result.filePaths[0], 'utf8'))
+    return chat ? { ok: true, chat } : { ok: false, error: tr('No es un chat de AbyssCode válido.', 'Not a valid AbyssCode chat file.') }
+  })
 
   // agent
   handle('agent:send', (chatId: string, input: SendInput) => {
@@ -347,6 +426,92 @@ function registerIpc(): void {
   })
   handle('plugins:open-folder', () => shell.openPath(userPluginDir()))
   handle('plugins:autoprompt', () => buildPluginAutoprompt())
+  handle('plugins:scaffold', (name: string, kind: 'behavior' | 'subagent') =>
+    scaffoldPlugin(String(name ?? ''), kind === 'subagent' ? 'subagent' : 'behavior'))
+  handle('plugins:set-setting', (id: string, key: string, value: string) => {
+    setPluginSetting(String(id), String(key), String(value ?? ''))
+    return plugins().map(pluginInfo)
+  })
+
+  // editor + code quality
+  const qwrap = async <T>(fn: () => Promise<T> | T) => {
+    try {
+      return { ok: true as const, value: await fn() }
+    } catch (error) {
+      return { ok: false as const, error: error instanceof Error ? error.message : String(error) }
+    }
+  }
+  handle('quality:files', (dir: string) => editorFiles(wsOf(dir)))
+  handle('quality:read', async (dir: string, file: string) => {
+    const r = await qwrap(() => editorRead(wsOf(dir), String(file)))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('quality:write', async (dir: string, file: string, text: string) => {
+    const r = await qwrap(() => editorWrite(wsOf(dir), String(file), String(text ?? '')))
+    return r.ok ? { ok: true } : r
+  })
+  handle('quality:autocomplete', async (file: string, prefix: string, suffix: string) => {
+    const r = await qwrap(() => autocomplete(String(file), String(prefix ?? ''), String(suffix ?? '')))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('quality:review', async (dir: string) => {
+    const r = await qwrap(() => reviewDiff(wsOf(dir)))
+    return r.ok ? { ok: true, findings: r.value } : r
+  })
+  handle('quality:security-scan', (dir: string) => securityScan(wsOf(dir)))
+  handle('quality:outdated', (dir: string) => npmOutdated(wsOf(dir)))
+  handle('quality:update-package', async (dir: string, name: string) => {
+    const r = await qwrap(() => npmUpdate(wsOf(dir), String(name)))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('quality:docker', (dir: string) => dockerState(wsOf(dir)))
+  handle('quality:docker-action', async (dir: string, action: 'start' | 'stop' | 'restart' | 'logs', id: string) => {
+    const r = await qwrap(() => dockerAction(wsOf(dir), action, String(id)))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('quality:ssh-list', () => listSsh())
+  handle('quality:ssh-save', (input: { name: string; host: string; user: string; port: number; keyPath: string; remoteDir: string }) => {
+    try {
+      return { ok: true, list: saveSsh(input) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('quality:ssh-remove', (id: string) => removeSsh(String(id)))
+  handle('quality:ssh-exec', async (id: string, command: string) => {
+    const r = await qwrap(() => sshExec(String(id), String(command ?? '')))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+
+  // toolbox: connector catalog + builder
+  handle('toolbox:presets', () => CONNECTOR_PRESETS)
+  handle('toolbox:connectors', () => listConnectors())
+  handle('toolbox:connector-save', (input: {
+    id?: string; name: string; baseUrl: string; auth: ConnectorInfo['auth']
+    authHeader?: string; key?: string; endpoints?: ConnectorInfo['endpoints']
+  }) => {
+    try {
+      return { ok: true, list: saveConnector(input) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('toolbox:connector-remove', (id: string) => removeConnector(String(id)))
+  handle('toolbox:connector-call', async (name: string, method: string, path: string, body?: string) => {
+    try {
+      const result = await callConnector(String(name), String(method ?? 'GET'), String(path ?? '/'), String(body ?? ''))
+      return { ok: true, ...result }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('toolbox:openapi-import', async (specUrl: string, name: string, key: string) => {
+    try {
+      return { ok: true, list: await importOpenApi(String(specUrl ?? ''), String(name ?? ''), String(key ?? '')) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
 
   // @file mentions: list + read workspace files for the composer
   handle('workspace:files', async (dir?: string) => {
@@ -442,6 +607,145 @@ function registerIpc(): void {
     restoreCheckpoint(String(chatId), String(id), file ? String(file) : undefined))
   handle('checkpoints:dismiss', (chatId: string, id: string) => dismissCheckpoint(String(chatId), String(id)))
 
+  // codebase intelligence + dev preview
+  const wsOf = (dir?: string) => (typeof dir === 'string' && dir ? dir : workspaceOf(getSettings()))
+  handle('codebase:status', (dir?: string) => codebaseStatus(wsOf(dir)))
+  handle('codebase:index', async (dir?: string) => {
+    try {
+      return { ok: true, status: await indexCodebase(wsOf(dir)) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('codebase:search', (dir: string, query: string) => searchCodebase(wsOf(dir), String(query ?? ''), 10))
+  handle('codebase:context', async (dir: string, query: string) => {
+    try {
+      return { ok: true, text: await codebaseContext(wsOf(dir), String(query ?? '')) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  setDevServerHandler(state => send('dev:state', state))
+  handle('dev:scripts', (dir?: string) => detectDevScripts(wsOf(dir)))
+  handle('dev:state', () => devServerState())
+  handle('dev:start', (dir: string, script: string) => {
+    try {
+      return { ok: true, state: startDevServer(wsOf(dir), String(script ?? '')) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('dev:stop', () => stopDevServer())
+  handle('dev:preview', () => {
+    const result = openDevPreview()
+    if (result.ok) send('browser:open', undefined)
+    return result
+  })
+  handle('dev:context', (clear?: boolean) => previewContext(Boolean(clear)))
+
+  // workflow: parallel runs, scheduled tasks, tests, backup, profiles
+  handle('workflow:parallel', async (dir: string, prompt: string, models: string[]) => {
+    try {
+      return { ok: true, results: await runParallel(String(prompt ?? ''), Array.isArray(models) ? models.map(String) : [], wsOf(dir)) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('workflow:tasks', () => listScheduledTasks())
+  handle('workflow:task-add', (name: string, cron: string, prompt: string, model: string) => {
+    try {
+      return { ok: true, tasks: addScheduledTask(String(name ?? ''), String(cron ?? ''), String(prompt ?? ''), String(model ?? '')) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('workflow:task-update', (id: string, patch: Partial<ScheduledTask>) =>
+    updateScheduledTask(String(id), { enabled: patch?.enabled, name: patch?.name, cron: patch?.cron, prompt: patch?.prompt, model: patch?.model }))
+  handle('workflow:task-remove', (id: string) => removeScheduledTask(String(id)))
+  handle('workflow:tests-detect', (dir?: string) => detectTestRunner(wsOf(dir)))
+  handle('workflow:tests-run', (dir?: string) => runTests(wsOf(dir)))
+  handle('workflow:backup-export', async (password: string) => {
+    try {
+      const text = exportBackup(String(password ?? ''))
+      const result = await dialog.showSaveDialog(mainWindow!, {
+        defaultPath: 'abysscode-backup.json',
+        filters: [{ name: 'AbyssCode backup', extensions: ['json'] }],
+      })
+      if (result.canceled || !result.filePath) return { ok: false, error: '' }
+      fs.writeFileSync(result.filePath, text)
+      return { ok: true, path: result.filePath }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('workflow:backup-import', async (password: string) => {
+    try {
+      const result = await dialog.showOpenDialog(mainWindow!, {
+        properties: ['openFile'],
+        filters: [{ name: 'AbyssCode backup', extensions: ['json'] }],
+      })
+      if (result.canceled || !result.filePaths[0]) return { ok: false, error: '' }
+      importBackup(fs.readFileSync(result.filePaths[0], 'utf8'), String(password ?? ''))
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('workflow:profiles', () => listProfiles())
+  handle('workflow:profile-save', (name: string) => {
+    try {
+      return { ok: true, profiles: saveProfile(String(name ?? '')) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('workflow:profile-apply', (name: string) => {
+    try {
+      applyProfile(String(name ?? ''))
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('workflow:profile-delete', (name: string) => deleteProfile(String(name ?? '')))
+
+  // data tools: databases, API client, .env manager
+  const wrap = async <T>(fn: () => Promise<T> | T) => {
+    try {
+      return { ok: true as const, value: await fn() }
+    } catch (error) {
+      return { ok: false as const, error: error instanceof Error ? error.message : String(error) }
+    }
+  }
+  handle('data:db-list', () => listDbConnections())
+  handle('data:db-add', async (name: string, kind: DbKind, target: string) => {
+    const result = await wrap(() => addDbConnection(String(name ?? ''), kind, String(target ?? '')))
+    return result.ok ? { ok: true, list: result.value } : result
+  })
+  handle('data:db-remove', (id: string) => removeDbConnection(String(id)))
+  handle('data:db-set-write', (id: string, enabled: boolean) => setDbWriteEnabled(String(id), Boolean(enabled)))
+  handle('data:db-schema', async (dir: string, id: string) => {
+    const result = await wrap(() => dbSchema(String(id), wsOf(dir)))
+    return result.ok ? { ok: true, tables: result.value } : result
+  })
+  handle('data:db-query', async (dir: string, id: string, query: string) => {
+    const result = await wrap(() => dbQuery(String(id), wsOf(dir), String(query ?? '')))
+    return result.ok ? { ok: true, result: result.value } : result
+  })
+  handle('data:api-state', () => apiClientState())
+  handle('data:api-save', (state: ApiClientState) => saveApiClient(state))
+  handle('data:api-run', async (request: ApiRequestDef) => {
+    const result = await wrap(() => runApiRequest(request))
+    return result.ok ? { ok: true, response: result.value } : result
+  })
+  handle('data:env-files', (dir?: string) => listEnvFiles(wsOf(dir)))
+  handle('data:env-read', (dir: string, name: string) => readEnv(wsOf(dir), String(name)))
+  handle('data:env-reveal', (dir: string, name: string, key: string) => revealEnv(wsOf(dir), String(name), String(key)))
+  handle('data:env-set', async (dir: string, name: string, key: string, value: string | null) => {
+    const result = await wrap(() => setEnv(wsOf(dir), String(name), String(key), value === null ? null : String(value)))
+    return result.ok ? { ok: true, entries: result.value } : result
+  })
+
   // misc
   handle('prompt:quick', () => quickPrompt().text)
   handle('app:info', () => ({ version: app.getVersion(), userData: userPath() }))
@@ -470,10 +774,25 @@ if (!refuseDebugLaunch()) {
       serveInterface()
       ensureBundledSkills()
       await reloadPlugins()
+      watchUserPlugins(() => send('plugins:changed', plugins().map(pluginInfo)))
       logLine(`AbyssCode ${app.getVersion()} · plugins: ${plugins().map(p => p.id).join(', ') || 'none'}`)
       for (const { file, error } of pluginLoadErrors()) logLine(`plugin con error ${path.basename(file)}: ${error}`)
       registerIpc()
       createWindow()
+      refreshTray()
+      // Scheduled agent tasks: check every 30s; master switch off by default.
+      // Each run opens a fresh chat and goes through the normal approval rules.
+      setInterval(() => {
+        for (const task of claimDueTasks()) {
+          const chat = chats.create('chat', workspaceOf(getSettings()))
+          chat.title = task.name
+          chats.save(chat)
+          if (task.model) updateSettings({ model: task.model })
+          agent.send(chat.id, { text: task.prompt, attachments: [] }, emit)
+            .then(() => recordTaskResult(task.id, tr('Completada.', 'Completed.')))
+            .catch(error => recordTaskResult(task.id, (error as Error).message))
+        }
+      }, 30_000)
       if (mainWindow) attachBrowser(mainWindow)
       void refreshModels()
     })
@@ -482,6 +801,7 @@ if (!refuseDebugLaunch()) {
     app.on('before-quit', () => {
       agent.stopAll()
       killAllTerminals()
+      stopDevServer()
       stopAllBackground()
       stopLocal()
       destroyBrowser()

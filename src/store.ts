@@ -18,7 +18,7 @@ import { parsePartialObject } from './partialJson'
 import { speak } from './voice'
 
 export type SettingsTab = 'connection' | 'language' | 'plugins' | 'skills' | 'system' | 'logos' | 'usage' | 'credits'
-export type PanelTab = 'terminal' | 'git' | 'changes'
+export type PanelTab = 'terminal' | 'git' | 'changes' | 'dev' | 'data' | 'workflow' | 'toolbox' | 'editor'
 
 export interface Approval {
   requestId: string
@@ -259,6 +259,23 @@ export const useApp = create<AppState>((set, get) => {
           patchLive(id, () => (event.busy ? { busy: true } : { busy: false, draft: null, approvals: [], verifier: null, running: {} }))
           if (!event.busy) {
             void window.abyss.chats.list().then(chats => set({ chats }))
+            const finished = get()
+            if (finished.settings?.notifyOnFinish && finished.live[id]?.busy !== undefined) {
+              finished.toast('ok', finished.settings.language === 'es' ? 'AbyssCode terminó.' : 'AbyssCode finished.')
+              if (finished.settings.notifySound) {
+                try {
+                  const ctx = new AudioContext()
+                  const osc = ctx.createOscillator()
+                  const gain = ctx.createGain()
+                  osc.frequency.value = 880
+                  gain.gain.setValueAtTime(0.08, ctx.currentTime)
+                  gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35)
+                  osc.connect(gain).connect(ctx.destination)
+                  osc.start()
+                  osc.stop(ctx.currentTime + 0.4)
+                } catch { /* audio unavailable */ }
+              }
+            }
             // Read the finished answer aloud when TTS is on and this chat is open.
             const state = get()
             if (state.settings?.ttsEnabled && state.chat?.id === id) {

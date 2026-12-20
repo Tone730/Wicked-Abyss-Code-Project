@@ -13,7 +13,30 @@ import type {
   SendInput,
   Checkpoint,
   CheckpointFile,
+  ApiClientState,
+  ApiRequestDef,
+  ApiResponse,
+  ChatSearchHit,
+  ConnectorInfo,
+  ConnectorPreset,
+  DockerState,
+  ReviewFinding,
+  SecurityFinding,
+  SshConnectionInfo,
+  CodebaseHit,
+  CodebaseStatus,
+  DevScript,
+  DbConnectionInfo,
+  DbKind,
+  DbQueryResult,
+  DbTable,
+  DevServerState,
+  EnvEntry,
   GitStatus,
+  ParallelResult,
+  ProfileInfo,
+  ScheduledTask,
+  TestRunResult,
   Settings,
   SettingsView,
   UsageData,
@@ -114,6 +137,11 @@ const api = {
     create: (mode: ChatMode = 'chat') => invoke<Chat>('chats:create', mode),
     remove: (id: string) => invoke<ChatSummary[]>('chats:delete', id),
     rename: (id: string, title: string) => invoke<Chat | null>('chats:rename', id, title),
+    branch: (id: string) => invoke<Chat | null>('chats:branch', id),
+    export: (id: string, format: 'markdown' | 'json') =>
+      invoke<{ ok: boolean; path?: string; error?: string }>('chats:export', id, format),
+    import: () => invoke<{ ok: boolean; chat?: Chat | null; error?: string }>('chats:import'),
+    search: (query: string) => invoke<ChatSearchHit[]>('chats:search', query),
   },
   agent: {
     send: (chatId: string, input: SendInput) => invoke<{ ok: boolean; error?: string }>('agent:send', chatId, input),
@@ -130,6 +158,10 @@ const api = {
     remove: (id: string) => invoke<PluginInfo[]>('plugins:remove', id),
     openFolder: () => invoke<string>('plugins:open-folder'),
     autoprompt: () => invoke<string>('plugins:autoprompt'),
+    scaffold: (name: string, kind: 'behavior' | 'subagent') =>
+      invoke<PluginInstallResult>('plugins:scaffold', name, kind),
+    setSetting: (id: string, key: string, value: string) =>
+      invoke<PluginInfo[]>('plugins:set-setting', id, key, value),
   },
   browser: {
     setBounds: (bounds: { x: number; y: number; width: number; height: number }) => invoke<void>('browser:set-bounds', bounds),
@@ -140,6 +172,100 @@ const api = {
     openExternal: () => invoke<void>('browser:external'),
     onState: (cb: (state: BrowserState) => void) => listen('browser:state', cb),
     onOpen: (cb: () => void) => listen('browser:open', cb),
+  },
+  codebase: {
+    status: (dir?: string) => invoke<CodebaseStatus>('codebase:status', dir),
+    index: (dir?: string) => invoke<{ ok: boolean; status?: CodebaseStatus; error?: string }>('codebase:index', dir),
+    search: (dir: string, query: string) => invoke<CodebaseHit[]>('codebase:search', dir, query),
+    context: (dir: string, query: string) => invoke<{ ok: boolean; text?: string; error?: string }>('codebase:context', dir, query),
+  },
+  dev: {
+    scripts: (dir?: string) => invoke<DevScript[]>('dev:scripts', dir),
+    state: () => invoke<DevServerState>('dev:state'),
+    start: (dir: string, script: string) => invoke<{ ok: boolean; state?: DevServerState; error?: string }>('dev:start', dir, script),
+    stop: () => invoke<DevServerState>('dev:stop'),
+    preview: () => invoke<{ ok: boolean; url?: string; error?: string }>('dev:preview'),
+    context: (clear?: boolean) => invoke<string>('dev:context', clear),
+    onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
+  },
+  quality: {
+    files: (dir: string) => invoke<string[]>('quality:files', dir),
+    read: (dir: string, file: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('quality:read', dir, file),
+    write: (dir: string, file: string, text: string) =>
+      invoke<{ ok: boolean; error?: string }>('quality:write', dir, file, text),
+    autocomplete: (file: string, prefix: string, suffix: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('quality:autocomplete', file, prefix, suffix),
+    review: (dir: string) =>
+      invoke<{ ok: boolean; findings?: ReviewFinding[]; error?: string }>('quality:review', dir),
+    securityScan: (dir: string) => invoke<SecurityFinding[]>('quality:security-scan', dir),
+    outdated: (dir: string) =>
+      invoke<{ name: string; current: string; latest: string }[]>('quality:outdated', dir),
+    updatePackage: (dir: string, name: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('quality:update-package', dir, name),
+    docker: (dir: string) => invoke<DockerState>('quality:docker', dir),
+    dockerAction: (dir: string, action: 'start' | 'stop' | 'restart' | 'logs', id: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('quality:docker-action', dir, action, id),
+    sshList: () => invoke<SshConnectionInfo[]>('quality:ssh-list'),
+    sshSave: (input: { name: string; host: string; user: string; port: number; keyPath: string; remoteDir: string }) =>
+      invoke<{ ok: boolean; list?: SshConnectionInfo[]; error?: string }>('quality:ssh-save', input),
+    sshRemove: (id: string) => invoke<SshConnectionInfo[]>('quality:ssh-remove', id),
+    sshExec: (id: string, command: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('quality:ssh-exec', id, command),
+  },
+  toolbox: {
+    presets: () => invoke<ConnectorPreset[]>('toolbox:presets'),
+    connectors: () => invoke<ConnectorInfo[]>('toolbox:connectors'),
+    connectorSave: (input: {
+      id?: string; name: string; baseUrl: string
+      auth: ConnectorInfo['auth']; authHeader?: string; key?: string
+      endpoints?: ConnectorInfo['endpoints']
+    }) => invoke<{ ok: boolean; list?: ConnectorInfo[]; error?: string }>('toolbox:connector-save', input),
+    connectorRemove: (id: string) => invoke<ConnectorInfo[]>('toolbox:connector-remove', id),
+    connectorCall: (name: string, method: string, path: string, body?: string) =>
+      invoke<{ ok: boolean; status?: number; text?: string; error?: string }>('toolbox:connector-call', name, method, path, body),
+    openApiImport: (specUrl: string, name: string, key: string) =>
+      invoke<{ ok: boolean; list?: ConnectorInfo[]; error?: string }>('toolbox:openapi-import', specUrl, name, key),
+  },
+  workflow: {
+    parallel: (dir: string, prompt: string, models: string[]) =>
+      invoke<{ ok: boolean; results?: ParallelResult[]; error?: string }>('workflow:parallel', dir, prompt, models),
+    tasks: () => invoke<ScheduledTask[]>('workflow:tasks'),
+    taskAdd: (name: string, cron: string, prompt: string, model: string) =>
+      invoke<{ ok: boolean; tasks?: ScheduledTask[]; error?: string }>('workflow:task-add', name, cron, prompt, model),
+    taskUpdate: (id: string, patch: Partial<ScheduledTask>) =>
+      invoke<ScheduledTask[]>('workflow:task-update', id, patch),
+    taskRemove: (id: string) => invoke<ScheduledTask[]>('workflow:task-remove', id),
+    testsDetect: (dir?: string) => invoke<{ runner: string; command: string } | null>('workflow:tests-detect', dir),
+    testsRun: (dir?: string) => invoke<TestRunResult>('workflow:tests-run', dir),
+    backupExport: (password: string) =>
+      invoke<{ ok: boolean; path?: string; error?: string }>('workflow:backup-export', password),
+    backupImport: (password: string) =>
+      invoke<{ ok: boolean; error?: string }>('workflow:backup-import', password),
+    profiles: () => invoke<ProfileInfo[]>('workflow:profiles'),
+    profileSave: (name: string) => invoke<{ ok: boolean; profiles?: ProfileInfo[]; error?: string }>('workflow:profile-save', name),
+    profileApply: (name: string) => invoke<{ ok: boolean; error?: string }>('workflow:profile-apply', name),
+    profileDelete: (name: string) => invoke<ProfileInfo[]>('workflow:profile-delete', name),
+  },
+  data: {
+    dbList: () => invoke<DbConnectionInfo[]>('data:db-list'),
+    dbAdd: (name: string, kind: DbKind, target: string) =>
+      invoke<{ ok: boolean; list?: DbConnectionInfo[]; error?: string }>('data:db-add', name, kind, target),
+    dbRemove: (id: string) => invoke<DbConnectionInfo[]>('data:db-remove', id),
+    dbSetWrite: (id: string, enabled: boolean) => invoke<DbConnectionInfo[]>('data:db-set-write', id, enabled),
+    dbSchema: (dir: string, id: string) =>
+      invoke<{ ok: boolean; tables?: DbTable[]; error?: string }>('data:db-schema', dir, id),
+    dbQuery: (dir: string, id: string, query: string) =>
+      invoke<{ ok: boolean; result?: DbQueryResult; error?: string }>('data:db-query', dir, id, query),
+    apiState: () => invoke<ApiClientState>('data:api-state'),
+    apiSave: (state: ApiClientState) => invoke<ApiClientState>('data:api-save', state),
+    apiRun: (request: ApiRequestDef) =>
+      invoke<{ ok: boolean; response?: ApiResponse; error?: string }>('data:api-run', request),
+    envFiles: (dir?: string) => invoke<string[]>('data:env-files', dir),
+    envRead: (dir: string, name: string) => invoke<EnvEntry[]>('data:env-read', dir, name),
+    envReveal: (dir: string, name: string, key: string) => invoke<string>('data:env-reveal', dir, name, key),
+    envSet: (dir: string, name: string, key: string, value: string | null) =>
+      invoke<{ ok: boolean; entries?: EnvEntry[]; error?: string }>('data:env-set', dir, name, key, value),
   },
   prompts: {
     quick: () => invoke<string>('prompt:quick'),

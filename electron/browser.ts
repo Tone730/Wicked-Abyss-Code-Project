@@ -313,6 +313,15 @@ export const browserClick: Tool = {
   },
 }
 
+/** Console lines captured from the preview page (for the Dev panel / agent context). */
+export function browserConsoleLines(): string[] {
+  return [...consoleLines]
+}
+
+export function clearBrowserConsole(): void {
+  consoleLines.length = 0
+}
+
 export const browserConsole: Tool = {
   kind: 'read',
   schema: {

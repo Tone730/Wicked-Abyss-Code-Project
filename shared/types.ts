@@ -59,6 +59,40 @@ export interface Settings {
   whisperModel: string
   /** Bottom-panel terminal (spawns a real shell). Off by default. */
   terminalEnabled: boolean
+  /** Local codebase semantic index (@codebase, semantic_search). */
+  codebaseEnabled: boolean
+  /** Embedding model for the codebase index (Ollama name, or transformers:<id>). */
+  embeddingModel: string
+  /** Ollama base URL used for embeddings. */
+  ollamaUrl: string
+  /** Dev server manager (starts project scripts). Off by default. */
+  devServerEnabled: boolean
+  /** Global database-write switch. Off by default; per-connection toggle also required. */
+  dbWritesEnabled: boolean
+  /** Azure OpenAI resource endpoint, e.g. https://my-resource.openai.azure.com */
+  azureEndpoint: string
+  /** AWS region for Bedrock. */
+  bedrockRegion: string
+  /** Google Cloud project id for Vertex AI. */
+  vertexProject: string
+  /** Vertex AI location (global, us-central1, ...). */
+  vertexLocation: string
+  /** Toast when an agent run finishes. */
+  notifyOnFinish: boolean
+  /** Play a sound when an agent run finishes. Off by default. */
+  notifySound: boolean
+  /** Tray icon + OS notification when a run finishes. Off by default. */
+  trayEnabled: boolean
+  /** Scheduled agent tasks master switch. Off by default. */
+  scheduledTasksEnabled: boolean
+  /** Desktop Commander-style system tools. Off by default. */
+  powerToolsEnabled: boolean
+  /** Per-plugin setting values: pluginId -> key -> value. */
+  pluginSettings: Record<string, Record<string, string>>
+  /** AI inline autocomplete in the editor. Off by default. */
+  editorAutocompleteEnabled: boolean
+  /** Model for autocomplete; empty = the main selected model. */
+  autocompleteModel: string
 }
 
 export interface GitFileEntry {
@@ -241,6 +275,13 @@ export type AgentEvent =
 
 export interface PluginCommand { name: string; description: string; prompt: string }
 
+export interface PluginSettingDef {
+  key: string
+  label: string
+  type: 'text' | 'number' | 'boolean'
+  default: string
+}
+
 export interface PluginInfo {
   id: string
   name: string
@@ -251,6 +292,206 @@ export interface PluginInfo {
   commands: PluginCommand[]
   builtin: boolean
   enabled: boolean
+  /** Declared permissions (informational; plugins run sandboxed with no IO). */
+  permissions: string[]
+  /** Settings the plugin declares; values are stored per plugin. */
+  settings: PluginSettingDef[]
+  settingValues: Record<string, string>
+}
+
+export interface ConnectorPreset {
+  id: string
+  label: string
+  baseUrl: string
+  auth: 'none' | 'api-key' | 'bearer' | 'basic'
+  keyLabel: string
+  docs: string
+}
+
+export interface ConnectorInfo {
+  id: string
+  name: string
+  baseUrl: string
+  auth: 'none' | 'api-key' | 'bearer' | 'basic' | 'oauth2'
+  hasKey: boolean
+  endpoints: { name: string; method: string; path: string; description: string }[]
+}
+
+export interface CodebaseStatus {
+  workspace: string
+  indexed: boolean
+  files: number
+  chunks: number
+  backend: string
+  model: string
+  updatedAt: number | null
+}
+
+export interface CodebaseHit {
+  path: string
+  startLine: number
+  endLine: number
+  score: number
+  snippet: string
+}
+
+export interface DevScript {
+  name: string
+  command: string
+  detail: string
+  web: boolean
+}
+
+export interface DevServerState {
+  running: boolean
+  script: string
+  command: string
+  url: string | null
+  port: number | null
+  pid: number | null
+  startedAt: number | null
+  exitCode: number | null
+  logs: string[]
+}
+
+export type DbKind = 'sqlite' | 'postgres' | 'mysql' | 'redis'
+
+export interface DbConnectionInfo {
+  id: string
+  name: string
+  kind: DbKind
+  /** Masked target (passwords never reach the renderer). */
+  detail: string
+  writeEnabled: boolean
+}
+
+export interface DbTable {
+  name: string
+  kind: string
+  columns: string[]
+}
+
+export interface DbQueryResult {
+  columns: string[]
+  rows: Record<string, string | null>[]
+  rowCount: number
+  message: string
+}
+
+export interface ApiRequestDef {
+  id: string
+  name: string
+  method: string
+  url: string
+  headers: string
+  body: string
+  auth: 'none' | 'bearer' | 'basic' | 'api-key'
+  authValue: string
+  authHeader: string
+}
+
+export interface ApiCollection {
+  id: string
+  name: string
+  requests: ApiRequestDef[]
+}
+
+export interface ApiClientState {
+  collections: ApiCollection[]
+  /** Values are masked when sent to the renderer. */
+  env: { name: string; value: string }[]
+}
+
+export interface ApiResponse {
+  status: number
+  statusText: string
+  ms: number
+  headers: string
+  body: string
+}
+
+export interface EnvEntry {
+  key: string
+  masked: string
+}
+
+export interface ParallelResult {
+  model: string
+  text: string
+  ms: number
+  tokensIn: number
+  tokensOut: number
+  error?: string
+}
+
+export interface ScheduledTask {
+  id: string
+  name: string
+  cron: string
+  prompt: string
+  model: string
+  enabled: boolean
+  lastRun: number | null
+  nextRun: number | null
+  lastResult: string
+}
+
+export interface TestRunResult {
+  runner: string
+  command: string
+  exitCode: number | null
+  passed: number
+  failed: number
+  output: string
+  failures: string[]
+}
+
+export interface ProfileInfo {
+  name: string
+  savedAt: number
+  model: string
+}
+
+export interface ChatSearchHit {
+  id: string
+  title: string
+  updatedAt: number
+  snippet: string
+}
+
+export interface ReviewFinding {
+  file: string
+  line: number
+  severity: 'high' | 'medium' | 'low'
+  title: string
+  detail: string
+  suggestion: string
+}
+
+export interface SecurityFinding {
+  kind: 'secret' | 'sast' | 'dependency'
+  severity: 'high' | 'medium' | 'low'
+  file: string
+  line: number
+  title: string
+  detail: string
+}
+
+export interface DockerState {
+  available: boolean
+  version: string
+  containers: { id: string; name: string; image: string; status: string; ports: string }[]
+  images: { name: string; size: string; id: string }[]
+  compose: { name: string; service: string; state: string }[]
+}
+
+export interface SshConnectionInfo {
+  id: string
+  name: string
+  host: string
+  user: string
+  port: number
+  remoteDir: string
 }
 
 export interface BrowserState {
