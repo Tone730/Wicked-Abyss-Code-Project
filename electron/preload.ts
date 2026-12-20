@@ -199,6 +199,12 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  modelhub: {
+    hfSearch: (query: string) => invoke<unknown[]>('models:hf-search', query),
+    hfFiles: (repo: string) => invoke<string>('models:hf-files', repo),
+    cards: () => invoke<unknown[]>('models:cards'),
+    abliterationGuide: () => invoke<string>('models:abliteration-guide'),
+  },
   importers: {
     chatExport: (file: string) => invoke<string>('import:chat-export', file),
     promptLibrary: (file: string) => invoke<string>('import:prompt-library', file),
