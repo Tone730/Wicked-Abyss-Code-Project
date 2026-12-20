@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion'
 import { useT, type TranslationKey } from '../../i18n'
 import { useApp, type SettingsTab } from '../../store'
-import { Close, Cpu, Globe, Heart, MagicWand, Palette, Plug, WidgetAdd } from '../icons'
+import { Chart, Close, Cpu, Globe, Heart, MagicWand, Palette, Plug, WidgetAdd } from '../icons'
 import { Dialog, cx } from '../ui'
 import { ConnectionTab } from './ConnectionTab'
 import { CreditsTab } from './CreditsTab'
@@ -10,6 +10,7 @@ import { LogosTab } from './LogosTab'
 import { PluginsTab } from './PluginsTab'
 import { SkillsTab } from './SkillsTab'
 import { SystemTab } from './SystemTab'
+import { UsageTab } from './UsageTab'
 
 const TABS: { id: SettingsTab; icon: typeof Plug }[] = [
   { id: 'connection', icon: Plug },
@@ -18,6 +19,7 @@ const TABS: { id: SettingsTab; icon: typeof Plug }[] = [
   { id: 'skills', icon: MagicWand },
   { id: 'system', icon: Cpu },
   { id: 'logos', icon: Palette },
+  { id: 'usage', icon: Chart },
   { id: 'credits', icon: Heart },
 ]
 
@@ -79,6 +81,7 @@ export function SettingsModal() {
             {tab === 'skills' && <SkillsTab />}
             {tab === 'system' && <SystemTab />}
             {tab === 'logos' && <LogosTab />}
+            {tab === 'usage' && <UsageTab />}
             {tab === 'credits' && <CreditsTab />}
           </motion.div>
         </div>

@@ -2,6 +2,7 @@
 
 export type Language = 'es' | 'en'
 export type LogoId = 1 | 2 | 3 | 4
+export type ThemeId = 'abyss' | 'crimson' | 'emerald' | 'ocean' | 'amber' | 'mono'
 export type Effort = 'off' | 'low' | 'high' | 'max'
 /** ask: confirm edits and commands. auto-edit: edits run alone, commands ask. full: everything runs. */
 export type AccessMode = 'ask' | 'auto-edit' | 'full'
@@ -48,6 +49,36 @@ export interface Settings {
   a1111Url: string
   /** ComfyUI base URL for local image generation. */
   comfyUrl: string
+  /** Interface accent theme. */
+  theme: ThemeId
+  /** Read assistant answers aloud (text to speech). */
+  ttsEnabled: boolean
+  /** OpenAI-compatible base URL for Whisper transcription (mic input). */
+  whisperUrl: string
+  /** Whisper model id sent to the transcription endpoint. */
+  whisperModel: string
+}
+
+export interface ModelUsage {
+  model: string
+  messages: number
+  tokensIn: number
+  tokensOut: number
+  /** Rough estimate from public list prices; local/keyless models are 0. */
+  estCostUsd: number
+}
+
+export interface UsageData {
+  totalMessages: number
+  totalTokensIn: number
+  totalTokensOut: number
+  avgResponseMs: number
+  toolCalls: number
+  knowledgeEntries: number
+  estCostUsd: number
+  byModel: ModelUsage[]
+  created: string
+  lastUsed: string | null
 }
 
 export interface SettingsView extends Settings {

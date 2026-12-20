@@ -3,9 +3,10 @@ import type { OutgoingAttachment, PluginCommand } from '@shared/types'
 import { useT } from '../i18n'
 import { useLogo } from '../logos'
 import { useApp, useLive } from '../store'
+import { recognizeOnce, startRecording, stopSpeaking, type Recording } from '../voice'
 import { formatBytes, MAX_IMAGE_BYTES, MAX_TEXT_BYTES, readAttachment } from './attachments'
 import { AccessPicker, ModelPicker } from './Pickers'
-import { ArrowUp, Close, CodeFile, Paperclip, Stop, WidgetAdd } from './icons'
+import { ArrowUp, Close, CodeFile, Mic, Paperclip, Stop, Volume, VolumeOff, WidgetAdd } from './icons'
 import { IconButton, Tooltip, cx } from './ui'
 
 export interface ComposerHandle {
@@ -35,8 +36,14 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
   const [text, setText] = useState('')
   const [files, setFiles] = useState<OutgoingAttachment[]>([])
   const [slashIndex, setSlashIndex] = useState(0)
+  const [mention, setMention] = useState<{ query: string; start: number } | null>(null)
+  const [mentionIndex, setMentionIndex] = useState(0)
+  const [workspaceFiles, setWorkspaceFiles] = useState<string[]>([])
+  const [voiceState, setVoiceState] = useState<'idle' | 'listening' | 'recording' | 'transcribing'>('idle')
   const textarea = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
+  const recording = useRef<Recording | null>(null)
+  const filesFor = useRef<string>('')
 
   const busy = live.busy
   const vision = models.find(m => m.id === settings?.model)?.vision ?? false
@@ -96,6 +103,102 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
 
   useEffect(() => setSlashIndex(0), [slash?.length])
 
+  // @file mentions: typing "@" lists workspace files; picking one attaches it.
+  const mentionMatches = useMemo<string[]>(() => {
+    if (!mention) return []
+    const q = mention.query.toLowerCase()
+    const scored = workspaceFiles
+      .map(file => {
+        const lower = file.toLowerCase()
+        const base = lower.split('/').pop() ?? lower
+        const score = !q ? 1 : base.startsWith(q) ? 0 : lower.includes(q) ? 1 : -1
+        return { file, score }
+      })
+      .filter(entry => entry.score >= 0)
+      .sort((a, b) => a.score - b.score || a.file.length - b.file.length)
+    return scored.slice(0, 12).map(entry => entry.file)
+  }, [mention, workspaceFiles])
+
+  useEffect(() => setMentionIndex(0), [mention?.query])
+
+  const refreshMention = (value: string, cursor: number) => {
+    const before = value.slice(0, cursor)
+    const match = /(^|\s)@([^\s@]*)$/.exec(before)
+    if (!match) {
+      setMention(null)
+      return
+    }
+    setMention({ query: match[2]!, start: cursor - match[2]!.length - 1 })
+    const workspace = chat?.workspace ?? settings?.workspace ?? ''
+    if (workspace && filesFor.current !== workspace) {
+      filesFor.current = workspace
+      void window.abyss.workspace.files(workspace).then(setWorkspaceFiles).catch(() => setWorkspaceFiles([]))
+    }
+  }
+
+  const pickMention = async (rel: string) => {
+    if (!mention) return
+    const workspace = chat?.workspace ?? settings?.workspace ?? ''
+    const result = await window.abyss.workspace.readFile(workspace, rel)
+    if (!result.ok || result.data === undefined) {
+      toast('error', result.error ?? t('composer.mention_failed'))
+      setMention(null)
+      return
+    }
+    setFiles(prev => [...prev, { name: result.name ?? rel, kind: 'text' as const, data: result.data!, size: result.size ?? result.data!.length }].slice(0, 10))
+    const cursor = textarea.current?.selectionStart ?? text.length
+    const next = `${text.slice(0, mention.start)}@${rel} ${text.slice(cursor)}`
+    setText(next)
+    setMention(null)
+    requestAnimationFrame(() => {
+      const el = textarea.current
+      if (!el) return
+      el.focus()
+      const pos = mention.start + rel.length + 2
+      el.setSelectionRange(pos, pos)
+    })
+  }
+
+  const appendTranscript = (transcript: string) => {
+    const clean = transcript.trim()
+    if (!clean) return
+    setText(prev => (prev.trim() ? `${prev.replace(/\s*$/, ' ')}${clean}` : clean))
+    requestAnimationFrame(() => textarea.current?.focus())
+  }
+
+  const toggleVoice = async () => {
+    if (voiceState === 'recording' && recording.current) {
+      setVoiceState('transcribing')
+      try {
+        const { base64, mimeType } = await recording.current.stop()
+        recording.current = null
+        const result = await window.abyss.voice.transcribe(base64, mimeType)
+        if (result.ok && result.text) appendTranscript(result.text)
+        else toast('error', result.error ?? t('composer.voice_failed'))
+      } catch {
+        toast('error', t('composer.voice_failed'))
+      }
+      setVoiceState('idle')
+      return
+    }
+    if (voiceState !== 'idle') return
+    setVoiceState('listening')
+    const transcript = await recognizeOnce(settings?.language === 'es' ? 'es-ES' : 'en-US')
+    if (transcript) {
+      appendTranscript(transcript)
+      setVoiceState('idle')
+      return
+    }
+    // No Web Speech service (usual in Electron): record and use Whisper.
+    try {
+      recording.current = await startRecording()
+      setVoiceState('recording')
+    } catch {
+      setVoiceState('idle')
+      toast('error', t('composer.voice_denied'))
+    }
+  }
+
   const ensureConnected = (): boolean => {
     if (settings?.ready) return true
     toast('info', t('composer.not_connected'))
@@ -126,6 +229,12 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
   }
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (mention && mentionMatches.length > 0) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); setMentionIndex(i => (i + 1) % mentionMatches.length); return }
+      if (e.key === 'ArrowUp') { e.preventDefault(); setMentionIndex(i => (i - 1 + mentionMatches.length) % mentionMatches.length); return }
+      if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); void pickMention(mentionMatches[mentionIndex]!); return }
+      if (e.key === 'Escape') { setMention(null); return }
+    }
     if (slash && slash.length > 0) {
       if (e.key === 'ArrowDown') { e.preventDefault(); setSlashIndex(i => (i + 1) % slash.length); return }
       if (e.key === 'ArrowUp') { e.preventDefault(); setSlashIndex(i => (i - 1 + slash.length) % slash.length); return }
@@ -150,6 +259,24 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
 
   return (
     <div className="relative">
+      {mention && mentionMatches.length > 0 && (
+        <div className="absolute bottom-full left-0 right-0 mb-2 overflow-hidden rounded-xl border border-line-2 bg-elevated p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.6)]">
+          <p className="m-0 flex items-center gap-1.5 px-2.5 pb-1.5 pt-1 text-[11px] font-medium uppercase tracking-[0.06em] text-fg-4">
+            <CodeFile size={12} /> {t('composer.mention')}
+          </p>
+          {mentionMatches.map((file, i) => (
+            <button
+              key={file}
+              type="button"
+              onMouseEnter={() => setMentionIndex(i)}
+              onClick={() => void pickMention(file)}
+              className={cx('flex w-full cursor-pointer items-center gap-3 rounded-lg border-0 px-2.5 py-2 text-left', i === mentionIndex ? 'bg-accent-soft' : 'bg-transparent')}
+            >
+              <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-fg-2">{file}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {slash && (
         <div className="absolute bottom-full left-0 right-0 mb-2 overflow-hidden rounded-xl border border-line-2 bg-elevated p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.6)]">
           <p className="m-0 flex items-center gap-1.5 px-2.5 pb-1.5 pt-1 text-[11px] font-medium uppercase tracking-[0.06em] text-fg-4">
@@ -205,7 +332,11 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
         <textarea
           ref={textarea}
           value={text}
-          onChange={e => setText(e.target.value)}
+          onChange={e => {
+            setText(e.target.value)
+            refreshMention(e.target.value, e.target.selectionStart ?? e.target.value.length)
+          }}
+          onClick={e => refreshMention(text, e.currentTarget.selectionStart ?? text.length)}
           onKeyDown={onKeyDown}
           onPaste={onPaste}
           rows={1}
@@ -227,6 +358,36 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
           <IconButton label={t('composer.attach')} onClick={() => fileInput.current?.click()}>
             <Paperclip size={18} />
           </IconButton>
+          <Tooltip label={voiceState === 'recording' ? t('composer.voice_stop') : t('composer.voice')}>
+            <button
+              type="button"
+              aria-label={t('composer.voice')}
+              disabled={voiceState === 'listening' || voiceState === 'transcribing'}
+              onClick={() => void toggleVoice()}
+              className={cx(
+                'inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-0 p-0 transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                voiceState === 'recording' ? 'bg-[rgba(255,92,108,0.18)] text-danger' : 'bg-transparent text-fg-3 hover:bg-hover hover:text-fg',
+              )}
+            >
+              <Mic size={18} className={voiceState === 'recording' || voiceState === 'listening' ? 'animate-pulse' : ''} />
+            </button>
+          </Tooltip>
+          <Tooltip label={settings?.ttsEnabled ? t('composer.tts_off') : t('composer.tts_on')}>
+            <button
+              type="button"
+              aria-label={t('composer.tts_on')}
+              onClick={() => {
+                if (settings?.ttsEnabled) stopSpeaking()
+                void useApp.getState().updateSettings({ ttsEnabled: !settings?.ttsEnabled })
+              }}
+              className={cx(
+                'inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border-0 p-0 transition-colors',
+                settings?.ttsEnabled ? 'bg-accent-soft text-accent-light' : 'bg-transparent text-fg-3 hover:bg-hover hover:text-fg',
+              )}
+            >
+              {settings?.ttsEnabled ? <Volume size={18} /> : <VolumeOff size={18} />}
+            </button>
+          </Tooltip>
           <Tooltip label={t('composer.abyss_tooltip')}>
             <button
               type="button"

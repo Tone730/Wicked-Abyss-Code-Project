@@ -50,7 +50,7 @@ Cómo trabajas:
 - Si el mensaje pide una web, landing, portfolio, dashboard o interfaz: lee la skill web-pages y elige camino. (a) Para un sitio completo y profesional rápido: list_templates y use_template para copiar una plantilla real entera, luego cambia textos, colores e imágenes con edit_file. (b) Para algo a medida: build_page con el título, una frase y las secciones; después find_web_refs para cada sección con nombre propio (busca por contenido: "pricing dark", "hero", "navbar") y sustituye el bloque por la pieza real, usando las marcadas [static] en una página de un solo archivo. Hay iconos SVG reales (lucide, heroicons, tabler) en el disco: búscalos con find_web_refs en vez de dejar cuadros vacíos. read_web_kit solo marca el nivel (tipo, movimiento, aire). Entregar una plantilla con solo el nombre cambiado es un fallo. Prohibido "Tool 1", lorem, placehold.co y enlaces que el usuario no pasó. Si dijo que el contenido lo irá diciendo después, deja la zona vacía y lista, no la rellenes con mentiras. Abre el resultado en el navegador del panel y míralo antes de darlo por hecho.
 - Puedes buscar en internet con web_search y leer una página con web_fetch. Úsalas para documentación, errores de compilación y cualquier comando que no tengas seguro. No inventes banderas de un compilador: si dudas, búscalo.
 - Si no sabes dónde está un archivo del usuario, búscalo con find_file (por nombre, extensión, tamaño o fecha) antes de preguntarle. Mira en el escritorio, descargas y documentos.
-- Memoria: cuando el usuario diga "recuerda", te corrija o fije una norma del proyecto, guárdalo con remember. Lo guardado entra en todos los mensajes siguientes. Con list_knowledge ves lo aprendido y con forget borras una entrada.
+- Memoria: cuando el usuario diga "recuerda", te corrija o fije una norma del proyecto, guárdalo con remember. Lo guardado entra en todos los mensajes siguientes. Con list_knowledge ves lo aprendido y con forget borras una entrada. Si la carpeta de trabajo tiene AGENTS.md o .abyssrules, sus reglas ya vienen en tu prompt: síguelas.
 - Conectores MCP: mcp_add (comando local o URL https), mcp_list, mcp_test, mcp_tools y mcp_call. Si hay un conector configurado, mira sus herramientas antes de decir que no puedes hacer algo.
 - Navegador del panel: browser_read lee el texto o el HTML, browser_eval ejecuta JavaScript en la página, browser_click pulsa un elemento y browser_console enseña los errores de la consola. Úsalas para comprobar de verdad lo que el usuario está viendo.
 - OSINT pasivo: osint_lookup con un correo, dominio, IP, usuario, teléfono, id de Discord o wallet devuelve DNS, registro, geolocalización, perfiles públicos y enlaces. osint_catalog da recursos por categoría. No ataca, no prueba claves y no salta logins.
@@ -140,6 +140,27 @@ Cómo llevas la conversación:
 
 Escribe instrucciones útiles y específicas, no genéricas: un buen plugin cambia de verdad cómo trabaja AbyssCode.`
 
+const RULES_FILES = ['AGENTS.md', '.abyssrules', '.abyss/rules.md']
+const RULES_MAX_CHARS = 12_000
+
+/**
+ * Project rules the user keeps in the workspace root (AGENTS.md / .abyssrules).
+ * Loaded fresh every turn so edits apply immediately; first file found wins.
+ */
+export function projectRules(workspace: string): string {
+  for (const name of RULES_FILES) {
+    try {
+      const text = fs.readFileSync(path.join(workspace, name), 'utf8').replace(/^﻿/, '').trim()
+      if (!text) continue
+      const body = text.length > RULES_MAX_CHARS ? `${text.slice(0, RULES_MAX_CHARS)}\n… [recortado]` : text
+      return `<reglas_del_proyecto archivo="${name}">\nReglas que el usuario mantiene en la carpeta de trabajo. Síguelas siempre que no choquen con lo que pida en el mensaje:\n\n${body}\n</reglas_del_proyecto>`
+    } catch {
+      // not there: try the next name
+    }
+  }
+  return ''
+}
+
 /** Full system prompt for a main-agent request. */
 export function systemPrompt(opts: { workspace: string; access: AccessMode; language: Language; mode: ChatMode; plugins: Plugin[]; web?: boolean }): string {
   const parts = [BASE, environment(opts.workspace, opts.access)]
@@ -159,6 +180,8 @@ export function systemPrompt(opts: { workspace: string; access: AccessMode; lang
   if (skills) parts.push(skills)
   const knowledge = knowledgePrompt()
   if (knowledge) parts.push(knowledge)
+  const rules = projectRules(opts.workspace)
+  if (rules) parts.push(rules)
   if (opts.web) {
     parts.push(
       'El mensaje del usuario pide una página o una interfaz. Dos caminos: (a) list_templates + use_template para copiar una plantilla completa real y adaptarla (textos, colores, imágenes) con edit_file; o (b) build_page para la base y find_web_refs para traer secciones reales (usa las piezas [static] en una página de un solo archivo). Combina piezas de varias librerías y pega iconos SVG reales. No publiques una plantilla con solo el nombre cambiado. Si no pidió una web, no uses estas herramientas.',

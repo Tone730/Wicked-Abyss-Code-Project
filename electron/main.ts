@@ -1,6 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, protocol, session, shell, type IpcMainInvokeEvent } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
+import fg from 'fast-glob'
 import type { AgentEvent, ApprovalDecision, ChatMode, ModelInfo, SendInput, Settings } from '../shared/types'
 import * as agent from './agent'
 import { closeMcp } from './mcp'
@@ -29,7 +30,8 @@ import { hardenSession, hardenWindow, isAllowedExternal, refuseDebugLaunch } fro
 import { cloudflareAccountId, getApiKey, getProviderKey, getSettings, setApiKey, setProviderKey, settingsView, updateSettings, workspaceOf } from './settings'
 import { listProviderModels } from './openai'
 import { effectiveProvider, PROVIDERS, providerById } from './providers'
-import { stopAllBackground } from './tools'
+import { isInside, stopAllBackground } from './tools'
+import { resetStats, usageData } from './store'
 import { checkForUpdate, installUpdate } from './update'
 
 // Automated tests of the unpackaged app: isolated profile, and a window that
@@ -195,7 +197,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -342,6 +344,68 @@ function registerIpc(): void {
   })
   handle('plugins:open-folder', () => shell.openPath(userPluginDir()))
   handle('plugins:autoprompt', () => buildPluginAutoprompt())
+
+  // @file mentions: list + read workspace files for the composer
+  handle('workspace:files', async (dir?: string) => {
+    const root = typeof dir === 'string' && dir ? dir : workspaceOf(getSettings())
+    const files = await fg('**/*', {
+      cwd: root,
+      ignore: ['**/node_modules/**', '**/.git/**', '**/dist/**', '**/dist-electron/**', '**/.next/**', '**/__pycache__/**'],
+      dot: true,
+      onlyFiles: true,
+      suppressErrors: true,
+    }).catch(() => [] as string[])
+    return files.sort((a, b) => a.localeCompare(b)).slice(0, 3_000)
+  })
+  handle('workspace:read-file', async (dir: string, rel: string) => {
+    const root = typeof dir === 'string' && dir ? dir : workspaceOf(getSettings())
+    const file = path.resolve(root, String(rel ?? ''))
+    if (!isInside(file, root)) return { ok: false, error: tr('Ese archivo está fuera de la carpeta de trabajo.', 'That file is outside the working folder.') }
+    const stat = await fs.promises.stat(file).catch(() => null)
+    if (!stat?.isFile()) return { ok: false, error: tr('No existe ese archivo.', 'That file does not exist.') }
+    if (stat.size > 512 * 1024) return { ok: false, error: tr('El archivo es demasiado grande para adjuntarlo (máx. 512 KB).', 'The file is too large to attach (max 512 KB).') }
+    const buf = await fs.promises.readFile(file)
+    if (buf.subarray(0, 8_000).includes(0)) return { ok: false, error: tr('Ese archivo es binario; no se puede adjuntar como texto.', 'That file is binary; it cannot be attached as text.') }
+    return { ok: true, name: path.relative(root, file).split(path.sep).join('/'), data: buf.toString('utf8'), size: stat.size }
+  })
+
+  // voice: Whisper transcription for mic input (OpenAI-compatible endpoint)
+  handle('voice:transcribe', async (base64: string, mimeType: string) => {
+    const settings = getSettings()
+    const audio = Buffer.from(String(base64 ?? ''), 'base64')
+    if (audio.length === 0) return { ok: false, error: tr('No se grabó audio.', 'No audio was recorded.') }
+    if (audio.length > 25 * 1024 * 1024) return { ok: false, error: tr('La grabación es demasiado larga (máx. 25 MB).', 'The recording is too long (max 25 MB).') }
+    const form = new FormData()
+    const ext = /mp4|m4a/.test(mimeType ?? '') ? 'm4a' : /ogg/.test(mimeType ?? '') ? 'ogg' : 'webm'
+    form.append('file', new Blob([audio], { type: mimeType || 'audio/webm' }), `voice.${ext}`)
+    form.append('model', settings.whisperModel || 'whisper-1')
+    const key = getProviderKey('openai')
+    try {
+      const res = await fetch(`${settings.whisperUrl}/audio/transcriptions`, {
+        method: 'POST',
+        headers: key ? { authorization: `Bearer ${key}` } : {},
+        body: form,
+        signal: AbortSignal.timeout(120_000),
+      })
+      if (!res.ok) {
+        const detail = (await res.text()).slice(0, 200)
+        return {
+          ok: false,
+          error: res.status === 401 || res.status === 403
+            ? tr('Whisper rechazó la clave. Pega tu clave de OpenAI en Ajustes → Conexión, o apunta la URL de Whisper a un servidor local.', 'Whisper rejected the key. Paste your OpenAI key in Settings → Connection, or point the Whisper URL at a local server.')
+            : tr(`Whisper respondió ${res.status}: ${detail}`, `Whisper answered ${res.status}: ${detail}`),
+        }
+      }
+      const data = await res.json() as { text?: string }
+      return { ok: true, text: (data.text ?? '').trim() }
+    } catch (error) {
+      return { ok: false, error: tr(`No se pudo transcribir: ${(error as Error).message}`, `Could not transcribe: ${(error as Error).message}`) }
+    }
+  })
+
+  // usage dashboard
+  handle('usage:get', () => usageData())
+  handle('usage:reset', () => resetStats())
 
   // misc
   handle('prompt:quick', () => quickPrompt().text)

@@ -280,6 +280,33 @@ function ProviderKeys() {
           </div>
         )}
       </div>
+
+      <div className="mt-5 border-t border-line-2 pt-4">
+        <p className="m-0 text-[13.5px] font-medium text-fg">{t('connection.voice')}</p>
+        <p className="m-0 mt-0.5 text-[12.5px] text-fg-3">{t('connection.voice_desc')}</p>
+        <div className="mt-3 flex flex-col gap-2.5">
+          <label className="flex items-center gap-3">
+            <span className="w-36 shrink-0 truncate text-[13px] text-fg-2">{t('connection.whisper_url')}</span>
+            <input
+              defaultValue={settings.whisperUrl}
+              placeholder="https://api.openai.com/v1"
+              spellCheck={false}
+              onBlur={e => void useApp.getState().updateSettings({ whisperUrl: e.target.value.trim() })}
+              className="h-9 min-w-0 flex-1 rounded-lg border border-line-2 bg-canvas px-3 font-mono text-[12.5px] text-fg outline-none placeholder:text-fg-4 focus:border-[rgba(123,63,242,0.6)]"
+            />
+          </label>
+          <label className="flex items-center gap-3">
+            <span className="w-36 shrink-0 truncate text-[13px] text-fg-2">{t('connection.whisper_model')}</span>
+            <input
+              defaultValue={settings.whisperModel}
+              placeholder="whisper-1"
+              spellCheck={false}
+              onBlur={e => void useApp.getState().updateSettings({ whisperModel: e.target.value.trim() })}
+              className="h-9 min-w-0 flex-1 rounded-lg border border-line-2 bg-canvas px-3 font-mono text-[12.5px] text-fg outline-none placeholder:text-fg-4 focus:border-[rgba(123,63,242,0.6)]"
+            />
+          </label>
+        </div>
+      </div>
     </div>
   )
 }
