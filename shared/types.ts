@@ -120,6 +120,8 @@ export interface Settings {
   uncensoredMode: boolean
   uncensoredPrompt: string
   agentMode: 'build' | 'plan' | 'explore'
+  autonomousEnabled: boolean
+  autonomyLevel: 'supervised' | 'semi-auto' | 'full-auto'
   obsidianVaultPath: string
 }
 
