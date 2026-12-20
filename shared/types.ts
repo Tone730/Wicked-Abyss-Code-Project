@@ -45,6 +45,8 @@ export interface SettingsView extends Settings {
   keyHint: string | null
   /** Messages can be sent: a key is stored or the selected model runs on this PC. */
   ready: boolean
+  /** Provider id -> last four chars of its stored key (key itself never reaches the interface). */
+  providerKeys: Record<string, string>
   defaultWorkspace: string
 }
 

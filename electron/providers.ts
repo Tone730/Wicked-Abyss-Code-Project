@@ -1,0 +1,216 @@
+/**
+ * Model providers. AbyssCode speaks two wires:
+ *  - "anthropic": Anthropic Messages format (DeepSeek, Anthropic, local llama.cpp)
+ *  - "openai": OpenAI Chat Completions format (everyone else)
+ *
+ * A model id may carry its provider as a prefix: "openrouter/anthropic/claude-sonnet-4"
+ * is provider "openrouter", wire model "anthropic/claude-sonnet-4". Ids without a
+ * known provider prefix keep the original meaning (DeepSeek cloud, or local/).
+ */
+
+export type ProviderWire = 'anthropic' | 'openai'
+
+export interface Provider {
+  id: string
+  label: string
+  wire: ProviderWire
+  /** Base URL; chat endpoint is `${baseUrl}/chat/completions` (openai) or `${baseUrl}/v1/messages` (anthropic). */
+  baseUrl: string
+  /** Local servers need no key. */
+  keyless?: boolean
+  /** Environment variable that can supply the key instead of Settings. */
+  envKey?: string
+  /** Curated starter models shown in the picker; any other id works too. */
+  models: { id: string; label: string; vision?: boolean }[]
+}
+
+export const PROVIDERS: Provider[] = [
+  {
+    id: 'openai', label: 'OpenAI', wire: 'openai', baseUrl: 'https://api.openai.com/v1', envKey: 'OPENAI_API_KEY',
+    models: [
+      { id: 'gpt-5', label: 'GPT-5', vision: true },
+      { id: 'gpt-5-mini', label: 'GPT-5 Mini', vision: true },
+      { id: 'gpt-4.1', label: 'GPT-4.1', vision: true },
+      { id: 'o3', label: 'o3', vision: true },
+    ],
+  },
+  {
+    id: 'anthropic', label: 'Anthropic', wire: 'anthropic', baseUrl: 'https://api.anthropic.com', envKey: 'ANTHROPIC_API_KEY',
+    models: [
+      { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5', vision: true },
+      { id: 'claude-opus-4-1', label: 'Claude Opus 4.1', vision: true },
+      { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5', vision: true },
+    ],
+  },
+  {
+    id: 'openrouter', label: 'OpenRouter', wire: 'openai', baseUrl: 'https://openrouter.ai/api/v1', envKey: 'OPENROUTER_API_KEY',
+    models: [
+      { id: 'anthropic/claude-sonnet-4.5', label: 'Claude Sonnet 4.5 (OpenRouter)', vision: true },
+      { id: 'openai/gpt-5', label: 'GPT-5 (OpenRouter)', vision: true },
+      { id: 'google/gemini-2.5-pro', label: 'Gemini 2.5 Pro (OpenRouter)', vision: true },
+      { id: 'deepseek/deepseek-chat-v3.1', label: 'DeepSeek V3.1 (OpenRouter)' },
+      { id: 'qwen/qwen3-coder', label: 'Qwen3 Coder (OpenRouter)' },
+      { id: 'meta-llama/llama-4-maverick', label: 'Llama 4 Maverick (OpenRouter)', vision: true },
+    ],
+  },
+  {
+    id: 'gemini', label: 'Google Gemini', wire: 'openai', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', envKey: 'GEMINI_API_KEY',
+    models: [
+      { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', vision: true },
+      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', vision: true },
+    ],
+  },
+  {
+    id: 'xai', label: 'xAI Grok', wire: 'openai', baseUrl: 'https://api.x.ai/v1', envKey: 'XAI_API_KEY',
+    models: [
+      { id: 'grok-4', label: 'Grok 4', vision: true },
+      { id: 'grok-code-fast-1', label: 'Grok Code Fast' },
+    ],
+  },
+  {
+    id: 'groq', label: 'Groq', wire: 'openai', baseUrl: 'https://api.groq.com/openai/v1', envKey: 'GROQ_API_KEY',
+    models: [
+      { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B (Groq)' },
+      { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B (Groq)' },
+      { id: 'qwen/qwen3-32b', label: 'Qwen3 32B (Groq)' },
+    ],
+  },
+  {
+    id: 'together', label: 'Together AI', wire: 'openai', baseUrl: 'https://api.together.xyz/v1', envKey: 'TOGETHER_API_KEY',
+    models: [
+      { id: 'Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8', label: 'Qwen3 Coder 480B (Together)' },
+      { id: 'meta-llama/Llama-4-Maverick-17B-128E-Instruct-FP8', label: 'Llama 4 Maverick (Together)', vision: true },
+      { id: 'deepseek-ai/DeepSeek-V3.1', label: 'DeepSeek V3.1 (Together)' },
+    ],
+  },
+  {
+    id: 'fireworks', label: 'Fireworks AI', wire: 'openai', baseUrl: 'https://api.fireworks.ai/inference/v1', envKey: 'FIREWORKS_API_KEY',
+    models: [
+      { id: 'accounts/fireworks/models/qwen3-coder-480b-a35b-instruct', label: 'Qwen3 Coder (Fireworks)' },
+      { id: 'accounts/fireworks/models/deepseek-v3p1', label: 'DeepSeek V3.1 (Fireworks)' },
+    ],
+  },
+  {
+    id: 'mistral', label: 'Mistral', wire: 'openai', baseUrl: 'https://api.mistral.ai/v1', envKey: 'MISTRAL_API_KEY',
+    models: [
+      { id: 'mistral-large-latest', label: 'Mistral Large', vision: true },
+      { id: 'codestral-latest', label: 'Codestral' },
+      { id: 'devstral-medium-latest', label: 'Devstral Medium' },
+    ],
+  },
+  {
+    id: 'moonshot', label: 'Moonshot Kimi', wire: 'openai', baseUrl: 'https://api.moonshot.ai/v1', envKey: 'MOONSHOT_API_KEY',
+    models: [
+      { id: 'kimi-k2-0905-preview', label: 'Kimi K2' },
+      { id: 'kimi-latest', label: 'Kimi Latest', vision: true },
+    ],
+  },
+  {
+    id: 'ollama', label: 'Ollama (local)', wire: 'openai', baseUrl: 'http://localhost:11434/v1', keyless: true,
+    models: [
+      { id: 'qwen3-coder', label: 'Qwen3 Coder (Ollama)' },
+      { id: 'llama3.3', label: 'Llama 3.3 (Ollama)' },
+      { id: 'deepseek-r1', label: 'DeepSeek R1 (Ollama)' },
+      { id: 'gpt-oss:20b', label: 'GPT-OSS 20B (Ollama)' },
+      // Uncensored / abliterated builds: pull them first (ollama pull <id>),
+      // or load the GGUF in LM Studio / the local models folder. See docs/MODELS_AND_AGENTS.md.
+      { id: 'dolphin3', label: 'Dolphin 3 Uncensored (Ollama)' },
+      { id: 'dolphin-llama3', label: 'Dolphin Llama 3 Uncensored (Ollama)' },
+      { id: 'dolphin-mistral', label: 'Dolphin Mistral Uncensored (Ollama)' },
+      { id: 'dolphin-mixtral', label: 'Dolphin Mixtral Uncensored (Ollama)' },
+      { id: 'nous-hermes2', label: 'Nous Hermes 2 (Ollama)' },
+      { id: 'hermes3', label: 'Hermes 3 (Ollama)' },
+      { id: 'wizardlm-uncensored', label: 'WizardLM Uncensored (Ollama)' },
+      { id: 'llama2-uncensored', label: 'Llama 2 Uncensored (Ollama)' },
+      { id: 'qwen3-abliterated', label: 'Qwen3 Abliterated (Ollama)' },
+      { id: 'llama-3.1-abliterated', label: 'Llama 3.1 Abliterated (Ollama)' },
+      { id: 'gemma-3-abliterated', label: 'Gemma 3 Abliterated (Ollama)', vision: true },
+    ],
+  },
+  {
+    id: 'lmstudio', label: 'LM Studio (local)', wire: 'openai', baseUrl: 'http://localhost:1234/v1', keyless: true,
+    models: [
+      { id: 'local-model', label: 'LM Studio loaded model' },
+    ],
+  },
+  {
+    id: 'vllm', label: 'vLLM (local)', wire: 'openai', baseUrl: 'http://localhost:8000/v1', keyless: true,
+    models: [
+      { id: 'local-model', label: 'vLLM served model' },
+    ],
+  },
+  {
+    id: 'llamacpp', label: 'llama.cpp server (local)', wire: 'openai', baseUrl: 'http://127.0.0.1:8080/v1', keyless: true,
+    models: [
+      { id: 'local-model', label: 'llama.cpp loaded model (any GGUF, incl. abliterated)' },
+    ],
+  },
+  {
+    id: 'localai', label: 'LocalAI (local)', wire: 'openai', baseUrl: 'http://127.0.0.1:8080/v1', keyless: true,
+    models: [
+      { id: 'local-model', label: 'LocalAI loaded model' },
+    ],
+  },
+  {
+    id: 'jan', label: 'Jan (local)', wire: 'openai', baseUrl: 'http://127.0.0.1:1337/v1', keyless: true,
+    models: [
+      { id: 'local-model', label: 'Jan loaded model' },
+    ],
+  },
+  {
+    id: 'koboldcpp', label: 'KoboldCpp (local)', wire: 'openai', baseUrl: 'http://127.0.0.1:5001/v1', keyless: true,
+    models: [
+      { id: 'local-model', label: 'KoboldCpp loaded model (any GGUF, incl. abliterated)' },
+    ],
+  },
+  {
+    id: 'pollinations', label: 'Pollinations (keyless, rate-limited)', wire: 'openai', baseUrl: 'https://text.pollinations.ai/openai', keyless: true,
+    models: [
+      { id: 'openai', label: 'Pollinations default (keyless)' },
+      { id: 'openai-fast', label: 'Pollinations fast (keyless)' },
+      { id: 'mistral', label: 'Pollinations Mistral (keyless)' },
+    ],
+  },
+]
+
+const BY_ID = new Map(PROVIDERS.map(p => [p.id, p]))
+
+export interface ParsedModel {
+  provider: Provider | null
+  /** Model id as sent on the wire. */
+  wireModel: string
+}
+
+/** Split "provider/model" when the first segment is a known provider. */
+export function parseModelId(id: string): ParsedModel {
+  const slash = id.indexOf('/')
+  if (slash > 0) {
+    const provider = BY_ID.get(id.slice(0, slash))
+    if (provider) return { provider, wireModel: id.slice(slash + 1) }
+  }
+  return { provider: null, wireModel: id }
+}
+
+export function providerById(id: string): Provider | undefined {
+  return BY_ID.get(id)
+}
+
+/** Catalog entries for every provider model, with provider-prefixed ids. */
+export function providerCatalog(): { id: string; label: string; vision: boolean }[] {
+  return PROVIDERS.flatMap(p => p.models.map(m => ({
+    id: `${p.id}/${m.id}`,
+    label: m.label,
+    vision: Boolean(m.vision),
+  })))
+}
+
+export function providerModelInfo(id: string): { id: string; label: string; vision: boolean } | null {
+  const { provider, wireModel } = parseModelId(id)
+  if (!provider) return null
+  const known = provider.models.find(m => m.id === wireModel)
+  return {
+    id,
+    label: known?.label ?? `${provider.label} ${wireModel}`,
+    vision: Boolean(known?.vision) || /vision|vl|gpt-5|claude|gemini|grok-4/i.test(wireModel),
+  }
+}

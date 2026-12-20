@@ -32,6 +32,8 @@ export interface Plugin {
   subagent?: SubagentSpec
   builtin: boolean
   enabled: boolean
+  /** State before the user ever toggles it. Specialist agents ship off so they never stack. */
+  defaultEnabled: boolean
   file: string
 }
 
@@ -271,6 +273,7 @@ function validate(raw: Record<string, unknown>, file: string, builtin: boolean):
     subagent,
     builtin,
     enabled: false,
+    defaultEnabled: raw.default_enabled !== false,
     file,
   }
 }
@@ -300,7 +303,7 @@ const loadErrors: { file: string; error: string }[] = []
 
 function enabledState(plugin: Plugin): boolean {
   const saved = getSettings().plugins[plugin.id]
-  return saved ?? true
+  return saved ?? plugin.defaultEnabled
 }
 
 async function loadDir(dir: string, builtin: boolean): Promise<Plugin[]> {
