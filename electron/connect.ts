@@ -71,6 +71,12 @@ const MCP_PRESETS: McpPreset[] = [
   { id: 'notion', label: 'Notion', command: 'npx', args: () => ['-y', '@notionhq/notion-mcp-server'], note: 'needs NOTION_TOKEN env' },
   { id: 'context7', label: 'Context7 docs', command: 'npx', args: () => ['-y', '@upstash/context7-mcp'], note: 'live library documentation' },
   { id: 'exa', label: 'Exa search', command: 'npx', args: () => ['-y', 'exa-mcp-server'], note: 'needs EXA_API_KEY env' },
+  { id: 'tavily', label: 'Tavily search/extract', command: 'npx', args: () => ['-y', 'tavily-mcp'], note: 'needs TAVILY_API_KEY env' },
+  { id: 'brave-search', label: 'Brave Search', command: 'npx', args: () => ['-y', '@brave/brave-search-mcp-server'], note: 'needs BRAVE_API_KEY env' },
+  { id: 'composio', label: 'Composio (2000+ apps)', command: 'npx', args: () => ['-y', '@composio/mcp'], note: 'needs COMPOSIO_API_KEY env, managed OAuth' },
+  { id: 'mem0', label: 'Mem0 memory', command: 'npx', args: () => ['-y', '@mem0/mcp-server'], note: 'needs MEM0_API_KEY env' },
+  { id: 'supermemory', label: 'Supermemory', command: 'npx', args: () => ['-y', 'supermemory-mcp'], note: 'needs SUPERMEMORY_API_KEY env' },
+  { id: 'docker-mcp', label: 'Docker MCP Toolkit', command: 'docker', args: () => ['mcp', 'gateway', 'run'], note: 'signed containerized servers via Docker Desktop' },
   { id: 'everything', label: 'Everything (reference)', command: 'npx', args: () => ['-y', '@modelcontextprotocol/server-everything'], note: 'reference/test server' },
 ]
 
@@ -138,6 +144,15 @@ const CLI_CATALOG: { name: string; check: string[]; winget?: string; npm?: strin
   { name: 'uvx', check: ['--version'], winget: 'astral-sh.uv' },
   { name: 'pnpm', check: ['--version'], npm: 'pnpm' },
   { name: 'yarn', check: ['--version'], npm: 'yarn' },
+  { name: 'goose', check: ['--version'], winget: 'Block.Goose' },
+  { name: 'opencode', check: ['--version'], npm: 'opencode-ai' },
+  { name: 'cline', check: ['--version'], npm: 'cline' },
+  { name: 'crewai', check: ['--version'], pip: 'crewai' },
+  { name: 'fastmcp', check: ['--version'], pip: 'fastmcp' },
+  { name: 'smithery', check: ['--version'], npm: '@smithery/cli' },
+  { name: 'composio', check: ['--version'], pip: 'composio' },
+  { name: 'mem0', check: ['--version'], pip: 'mem0ai' },
+  { name: 'langgraph', check: ['--version'], pip: 'langgraph' },
 ]
 
 export const cliCheck: Tool = {
@@ -470,8 +485,42 @@ export const webScrape: Tool = {
   },
 }
 
+export const mcpRegistry: Tool = {
+  schema: schema('mcp_registry',
+    'Search MCP server registries (Smithery, Glama) for servers to install, or list agent frameworks/tool platforms worth connecting (Composio, Zapier MCP, Pipedream, Arcade, FastMCP, CrewAI, LangGraph, smolagents, Goose, OpenHands, OpenCode, Cline).',
+    { query: P }, []),
+  kind: 'read',
+  paths: () => [],
+  async run(i, ctx) {
+    const q = str(i, 'query', false)
+    if (!q) {
+      return { text: [
+        'Tool platforms: Composio (2000+ apps, managed OAuth, free tier), Zapier MCP (9000+ apps), Pipedream Connect (3000+ APIs), Arcade (per-user auth).',
+        'Registries: Smithery (smithery.ai), Glama (glama.ai/mcp/servers), Docker MCP Catalog (signed containers), official MCP Registry.',
+        'Build servers: FastMCP (pip install fastmcp), gabrielekarra/mcp-anything (mcp_generate), cuongtranba/mcp-anything (mcp_anything).',
+        'Agent frameworks: CrewAI, LangGraph, smolagents, Microsoft Agent Framework, Pydantic AI, OpenAI Agents SDK.',
+        'Coding agents: Goose, OpenCode, Cline, Aider, OpenHands, Open Interpreter, Continue.',
+        'Memory: Mem0, Supermemory, Zep. Search: Tavily, Exa, Brave. Sandboxes: E2B, Daytona, Modal. Browsers: Browserbase/Stagehand, Hyperbrowser, agent-browser, Browser MCP.',
+        'Pass query to search Smithery + Glama live.',
+      ].join('\n') }
+    }
+    const out: string[] = []
+    try {
+      const res = await fetch(`https://registry.smithery.ai/servers?q=${encodeURIComponent(q)}&pageSize=10`, { signal: ctx.signal })
+      const data = await res.json() as { servers?: { qualifiedName?: string; displayName?: string; description?: string }[] }
+      for (const srv of data.servers ?? []) out.push(`Smithery: ${srv.qualifiedName} - ${srv.description ?? ''}`)
+    } catch { out.push('Smithery lookup failed') }
+    try {
+      const res = await fetch(`https://glama.ai/api/mcp/v1/servers?query=${encodeURIComponent(q)}&first=10`, { signal: ctx.signal })
+      const data = await res.json() as { servers?: { name?: string; description?: string; url?: string }[] }
+      for (const srv of data.servers ?? []) out.push(`Glama: ${srv.name} - ${srv.description ?? ''} ${srv.url ?? ''}`)
+    } catch { out.push('Glama lookup failed') }
+    return { text: out.join('\n').slice(0, 12_000) || 'no results' }
+  },
+}
+
 export const CONNECT_TOOLS: Tool[] = [
   mcpPresets, mcpInstallPreset, cliCheck, cliInstall, cliRun,
   apiConnect, apiList, apiCall, openapiList, webhookSend, envInfo,
-  apiAnythingCall, apiAnythingList, cliHub, mcpAnything, mcpGenerate, webScrape,
+  apiAnythingCall, apiAnythingList, cliHub, mcpAnything, mcpGenerate, webScrape, mcpRegistry,
 ]

@@ -108,3 +108,7 @@ Similar agent tools: MCP presets for Firecrawl, Browserbase/Stagehand, E2B
 sandbox, Browser MCP, Hyperbrowser, Apify, Notion, Context7, Exa; CLI
 catalog gains aider, crawl4ai, n8n, agent-browser, open-interpreter, bun,
 deno, uv/uvx, pnpm, yarn; web_scrape tool (Firecrawl/Crawl4AI/fetch).
+More: presets Tavily, Brave Search, Composio, Mem0, Supermemory, Docker MCP;
+CLIs goose, opencode, cline, crewai, fastmcp, smithery, composio, mem0,
+langgraph; mcp_registry tool searches Smithery + Glama and lists platforms
+(Zapier MCP, Pipedream, Arcade), frameworks and coding agents.
