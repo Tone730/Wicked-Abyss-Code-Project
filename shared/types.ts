@@ -117,6 +117,7 @@ export interface Settings {
   learningApprovalRequired: boolean
   wicked730LearningEnabled: boolean
   wicked730DataDir: string
+  obsidianVaultPath: string
 }
 
 export interface GitFileEntry {

@@ -49,6 +49,11 @@ import { analyzeBinary, extractIocs } from './binary'
 import { HARDENING, TOPICS } from './secknowledge'
 import { LIFE_PRESETS, loadLife, pdfInfo, saveLife } from './lifeos'
 import {
+  dailyNote, dataviewQuery, detectVaults, ensureVault, importFolder,
+  ingestChat, ingestText, listNotes, vaultBackup, vaultDigest,
+  vaultHealth, vaultRoot, vaultSearch, vaultTemplates,
+} from './vault'
+import {
   addMemory, consolidate, extractFromChat, growthMetrics,
   loadLearning, projectProfile, saveLearning, searchMemories,
 } from './learning'
@@ -328,7 +333,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled', 'networkToolsEnabled', 'reToolsEnabled', 'nvdApiKey', 'secKnowledgeEnabled', 'updateChannel', 'telemetryEnabled', 'learningEnabled', 'learningApprovalRequired', 'wicked730LearningEnabled', 'wicked730DataDir']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled', 'networkToolsEnabled', 'reToolsEnabled', 'nvdApiKey', 'secKnowledgeEnabled', 'updateChannel', 'telemetryEnabled', 'learningEnabled', 'learningApprovalRequired', 'wicked730LearningEnabled', 'wicked730DataDir', 'obsidianVaultPath']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -504,6 +509,22 @@ function registerIpc(): void {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
   })
+
+  // obsidian vault deep integration
+  handle('vault:detect', () => ({ vaults: detectVaults(), current: vaultRoot() }))
+  handle('vault:ensure', () => ensureVault())
+  handle('vault:health', () => vaultHealth())
+  handle('vault:notes', () => listNotes().map(n => ({ file: n.file, title: n.title, tags: n.tags, mtime: n.mtime })))
+  handle('vault:search', (query: string) => vaultSearch(String(query ?? '')))
+  handle('vault:ingest-chat', (chatId: string) => ingestChat(String(chatId)))
+  handle('vault:ingest', (kind: string, title: string, body: string) =>
+    ingestText(String(kind), String(title), String(body)))
+  handle('vault:daily', (text: string) => dailyNote(String(text)))
+  handle('vault:digest', () => vaultDigest())
+  handle('vault:backup', () => vaultBackup())
+  handle('vault:templates', () => vaultTemplates())
+  handle('vault:dataview', (expression: string) => dataviewQuery(String(expression ?? '')))
+  handle('vault:import', (dir: string, kind: string) => importFolder(String(dir), String(kind || 'markdown')))
 
   // self-improving learning system
   handle('learning:state', () => loadLearning())
