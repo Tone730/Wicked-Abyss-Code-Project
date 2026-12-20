@@ -51,6 +51,7 @@ import { LIFE_PRESETS, loadLife, pdfInfo, saveLife } from './lifeos'
 import { INSTANT_OPTIONS, instantHealth } from './instant'
 import { freeAggregator, probeEndpoint } from './harness'
 import { importSkillMd, modelsDevSync, ollamaDiscovery } from './compat'
+import { refreshCatalogs } from './catalogs'
 import { MODEL_CARDS, abliterationGuide, hfFiles, hfSearch } from './modelhub'
 import {
   importAiPlugin, importChatExport, importIdeConfigs,
@@ -522,6 +523,7 @@ function registerIpc(): void {
     return plugins().map(pluginInfo)
   })
 
+  handle('catalogs:refresh', () => refreshCatalogs())
   handle('compat:models-dev', () => modelsDevSync())
   handle('compat:skill-import', (folder: string) => importSkillMd(folder))
   handle('compat:ollama-discovery', () => ollamaDiscovery())
