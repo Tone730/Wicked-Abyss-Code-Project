@@ -78,3 +78,11 @@ Paths accept downloads:/desktop:/documents:/pictures:/music:/videos:/home:
 prefixes. Developer tools: scaffold_project (node/typescript/python/rust/
 go/csharp/electron/react-vite), install_deps, dev_check (lint/format/tests),
 http_request, port_check.
+
+Game development: blender_script/blender_scene (Blender headless bpy, .blend
++ render), roblox_project (Rojo + Luau) and roblox_place (.rbxmx Studio
+opens directly), fivem_resource (standalone/ESX/QBCore + NUI), game_engine
+(Unity/Godot/Unreal detect + headless build). Binary/modding: binary_info,
+strings_extract, hex_patch (with .bak). Expanded passive OSINT: osint_dns,
+osint_whois (RDAP), osint_certs (crt.sh), osint_ip, osint_username. Agents:
+Roblox Developer, FiveM Developer, Blender Artist, OSINT Analyst.
