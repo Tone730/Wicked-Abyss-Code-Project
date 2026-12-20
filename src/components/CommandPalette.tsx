@@ -14,7 +14,7 @@ interface PaletteAction {
 }
 
 export const THEMES: { id: ThemeId; label: string; swatch: string }[] = [
-  { id: 'abyss', label: 'Abyss', swatch: '#7b3ff2' },
+  { id: 'abyss', label: 'Wicked Abyss', swatch: '#7b3ff2' },
   { id: 'crimson', label: 'Crimson', swatch: '#e63b52' },
   { id: 'emerald', label: 'Emerald', swatch: '#0fa968' },
   { id: 'ocean', label: 'Ocean', swatch: '#1f7ae0' },

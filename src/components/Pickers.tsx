@@ -23,7 +23,7 @@ function Pill({ children, onClick, active, tone = 'default', anchorRef, label }:
       aria-expanded={active}
       onClick={onClick}
       className={cx(
-        'inline-flex h-8 min-w-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-0 px-2.5 text-[12.5px] font-medium transition-colors [&>svg]:shrink-0',
+        'inline-flex h-8 min-w-0 max-w-full cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border-0 px-2.5 text-[12.5px] font-medium transition-colors [&>svg]:shrink-0',
         tone === 'warn'
           ? 'bg-[rgba(245,181,68,0.1)] text-warn hover:bg-[rgba(245,181,68,0.16)]'
           : active ? 'bg-active text-fg' : 'bg-transparent text-fg-2 hover:bg-hover hover:text-fg',
@@ -51,7 +51,7 @@ export function ModelPicker() {
     <>
       <Pill anchorRef={anchor} active={open} onClick={() => setOpen(!open)} label={t('model.title')}>
         <Cpu size={15} className="text-accent-light" />
-        <span className="min-w-0 truncate" title={label}>{label.replace(/^Wicked Abyss /, '')}</span>
+        <span className="min-w-0 max-w-[220px] truncate sm:max-w-[320px]" title={label}>{label.replace(/^Wicked Abyss /, '')}</span>
         <span className="text-fg-4">·</span>
         <span className="text-fg-3">{t(`model.effort.${settings.effort}` as TranslationKey)}</span>
         <ChevronDown size={13} className="text-fg-4" />

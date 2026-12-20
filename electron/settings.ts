@@ -77,6 +77,10 @@ const DEFAULTS: Settings = {
   autonomyLevel: 'supervised',
   obsidianVaultPath: '',
   operatorPolicy: 'warn',
+  infinityLoopGuard: true,
+  infinityThreshold: 3,
+  infiniteContinuation: false,
+  infiniteMaxSteps: 0,
 }
 
 const THEMES: ThemeId[] = ['abyss', 'crimson', 'emerald', 'ocean', 'amber', 'mono', 'cyberpunk']
@@ -196,6 +200,10 @@ function sanitize(raw: Partial<Settings>): Settings {
   if (raw.autonomyLevel === 'supervised' || raw.autonomyLevel === 'semi-auto' || raw.autonomyLevel === 'full-auto') s.autonomyLevel = raw.autonomyLevel
   if (typeof raw.obsidianVaultPath === 'string') s.obsidianVaultPath = raw.obsidianVaultPath
   if (raw.operatorPolicy === 'off' || raw.operatorPolicy === 'warn' || raw.operatorPolicy === 'enforce') s.operatorPolicy = raw.operatorPolicy
+  if (typeof raw.infinityLoopGuard === 'boolean') s.infinityLoopGuard = raw.infinityLoopGuard
+  if (typeof raw.infinityThreshold === 'number' && raw.infinityThreshold >= 2 && raw.infinityThreshold <= 10) s.infinityThreshold = Math.floor(raw.infinityThreshold)
+  if (typeof raw.infiniteContinuation === 'boolean') s.infiniteContinuation = raw.infiniteContinuation
+  if (typeof raw.infiniteMaxSteps === 'number' && raw.infiniteMaxSteps >= 0 && raw.infiniteMaxSteps <= 100000) s.infiniteMaxSteps = Math.floor(raw.infiniteMaxSteps)
   return s
 }
 

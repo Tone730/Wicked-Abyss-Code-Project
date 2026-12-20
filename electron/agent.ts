@@ -33,6 +33,7 @@ import { getApiKey, getSettings, modelReady, workspaceOf } from './settings'
 import { bump, recordChat } from './store'
 import { findTool, isInside, runTool, TOOLS, type Tool, type ToolKind } from './tools'
 import { classifyShellCommand } from './operator-policy'
+import { InfinityLoopGuard, effectiveMaxSteps } from './infinity-guard'
 
 type Emit = (event: AgentEvent) => void
 
@@ -549,17 +550,19 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
     const plugins = activePlugins()
     const subagents = plugins.filter(p => p.type === 'subagent' && p.subagent)
     const web = /p[aá]gina|sitio|landing|portfolio|portafolio|website|\bweb\b|html|interfaz/i.test(input.text)
+    const loopGuard = new InfinityLoopGuard(getSettings().infinityLoopGuard, getSettings().infinityThreshold)
+    const maxSteps = effectiveMaxSteps(getSettings(), MAX_STEPS)
     let fixRounds = 0
     let changed = false
     let tight = false
     for (let step = 0; ; step++) {
-      if (step >= MAX_STEPS) {
+      if (step >= maxSteps) {
         addNotice(chat, emit, {
           type: 'error',
           afterIndex: chat.messages.length - 1,
           message: tr(
-            `Wicked Abyss se detuvo tras ${MAX_STEPS} pasos seguidos. Escribe "continúa" si quieres que siga.`,
-            `Wicked Abyss stopped after ${MAX_STEPS} steps in a row. Type "continue" if you want it to keep going.`,
+            `Wicked Abyss se detuvo tras ${maxSteps} pasos seguidos. Escribe "continúa" si quieres que siga.`,
+            `Wicked Abyss stopped after ${maxSteps} steps in a row. Type "continue" if you want it to keep going.`,
           ),
         })
         break
@@ -599,6 +602,11 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
       if (uses.length > 0 && result.stopReason === 'tool_use') {
         const results: ToolResultBlock[] = []
         for (const use of uses) {
+          const guardBlock = loopGuard.check(use.name, use.input)
+          if (guardBlock) {
+            results.push({ type: 'tool_result', tool_use_id: use.id, content: [{ type: 'text', text: guardBlock }], is_error: true })
+            continue
+          }
           const { block, meta, kind } = await executeTool(chat, run, emit, use, () => true)
           chat.toolMeta[use.id] = meta
           if (meta.status === 'ok' && (kind === 'write' || kind === 'exec')) changed = true

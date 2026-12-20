@@ -419,7 +419,7 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
           className="block max-h-[240px] min-h-[52px] w-full resize-none border-0 bg-transparent px-4 pt-3.5 pb-1 text-[14.5px] leading-relaxed text-fg outline-none placeholder:text-fg-4"
         />
 
-        <div className="flex items-center gap-1 px-2 pb-2 pt-1">
+        <div className="flex flex-wrap items-center gap-1 px-2 pb-2 pt-1">
           <input
             ref={fileInput}
             type="file"
@@ -474,7 +474,7 @@ export const Composer = forwardRef<ComposerHandle>(function Composer(_props, ref
             </button>
           </Tooltip>
           <AccessPicker />
-          <div className="flex-1" />
+          <div className="min-w-2 flex-1" />
           <ModelPicker />
           {busy && (
             <Tooltip label={t('composer.stop')}>

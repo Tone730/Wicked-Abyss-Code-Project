@@ -134,6 +134,14 @@ export interface Settings {
   obsidianVaultPath: string
   /** WickedCode operator command policy: off | warn (approval) | enforce (block destructive). */
   operatorPolicy: 'off' | 'warn' | 'enforce'
+  /** Infinity loop guard: block repeated identical tool calls / repetitive prose. */
+  infinityLoopGuard: boolean
+  /** Identical tool call count that gets blocked (default 3 = third call). */
+  infinityThreshold: number
+  /** Infinite continuation: no fixed step cap (guard + Stop + budget still apply). Default off. */
+  infiniteContinuation: boolean
+  /** Step budget when infiniteContinuation is on. 0 = unlimited until Stop/guard. */
+  infiniteMaxSteps: number
 }
 
 export interface GitFileEntry {
