@@ -52,6 +52,7 @@ import { INSTANT_OPTIONS, instantHealth } from './instant'
 import { freeAggregator, probeEndpoint } from './harness'
 import { importSkillMd, modelsDevSync, ollamaDiscovery } from './compat'
 import { refreshCatalogs } from './catalogs'
+import { computeGuidance, modelfile, modelCard, trainingConfig } from './foundry'
 import { MODEL_CARDS, abliterationGuide, hfFiles, hfSearch } from './modelhub'
 import {
   importAiPlugin, importChatExport, importIdeConfigs,
@@ -523,6 +524,10 @@ function registerIpc(): void {
     return plugins().map(pluginInfo)
   })
 
+  handle('foundry:config', (tool: string, base: string) => trainingConfig(tool, base))
+  handle('foundry:modelfile', (base: string) => modelfile(base))
+  handle('foundry:model-card', (version: string, base: string) => modelCard(version, base))
+  handle('foundry:compute', (paramsB: number) => computeGuidance(paramsB))
   handle('catalogs:refresh', () => refreshCatalogs())
   handle('compat:models-dev', () => modelsDevSync())
   handle('compat:skill-import', (folder: string) => importSkillMd(folder))

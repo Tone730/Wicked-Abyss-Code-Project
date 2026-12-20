@@ -199,6 +199,12 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  foundry: {
+    config: (tool: string, base: string) => invoke<string>('foundry:config', tool, base),
+    modelfile: (base: string) => invoke<string>('foundry:modelfile', base),
+    modelCard: (version: string, base: string) => invoke<string>('foundry:model-card', version, base),
+    compute: (paramsB: number) => invoke<string>('foundry:compute', paramsB),
+  },
   catalogs: {
     refresh: () => invoke<string>('catalogs:refresh'),
   },

@@ -228,6 +228,7 @@ export const PROVIDERS: Provider[] = [
   {
     id: 'ollama', label: 'Ollama (local)', wire: 'openai', baseUrl: 'http://localhost:11434/v1', keyless: true,
     models: [
+      { id: 'wicked730', label: 'Wicked730 (ours, uncensored/abliterated, local)' },
       { id: 'qwen3-coder', label: 'Qwen3 Coder (Ollama)' },
       { id: 'llama3.3', label: 'Llama 3.3 (Ollama)' },
       { id: 'deepseek-r1', label: 'DeepSeek R1 (Ollama)' },

@@ -122,6 +122,23 @@ export function ModelsPanel() {
             </section>
           ))}
         </div>
+        <h3 className="m-0 pb-1 pt-4 text-[12.5px] font-semibold text-fg">
+          {L('Foundry: Wicked730 (nuestro modelo)', 'Foundry: Wicked730 (our model)')}
+        </h3>
+        <p className="m-0 pb-2 text-[12px] leading-relaxed text-fg-2">
+          {L('Uncensored + abliterated, convive con todos los demás modelos. Genera configs de entrenamiento, Modelfile y model card:',
+            'Uncensored + abliterated, coexists with every other model. Generate training configs, Modelfile and model card:')}
+        </p>
+        <div className="flex flex-wrap gap-1.5">
+          <Button variant="secondary" onClick={() => void run(() => window.abyss.foundry.config('unsloth', ''))}>Unsloth</Button>
+          <Button variant="secondary" onClick={() => void run(() => window.abyss.foundry.config('axolotl', ''))}>Axolotl</Button>
+          <Button variant="secondary" onClick={() => void run(() => window.abyss.foundry.config('llama-factory', ''))}>LLaMA-Factory</Button>
+          <Button variant="secondary" onClick={() => void run(() => window.abyss.foundry.modelfile(''))}>Modelfile</Button>
+          <Button variant="secondary" onClick={() => void run(() => window.abyss.foundry.modelCard('0.1', ''))}>Model card</Button>
+          <Button variant="secondary" onClick={() => void run(() => window.abyss.foundry.compute(30))}>
+            {L('Cómputo 30B', 'Compute 30B')}
+          </Button>
+        </div>
         <p className="pt-3 text-[12px] leading-relaxed text-fg-2">
           {L('Compara candidatos en Council; prueba rápida: selecciona el modelo en el picker y pregunta. Proveedores uncensored-friendly: Venice, Abliteration.ai, Featherless (claves cifradas).',
             'Compare candidates in Council; quick test: pick the model in the picker and ask. Uncensored-friendly providers: Venice, Abliteration.ai, Featherless (encrypted keys).')}
