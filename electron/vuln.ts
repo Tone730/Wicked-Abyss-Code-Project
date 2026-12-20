@@ -6,7 +6,7 @@ import { userPath, writeFileAtomic } from './paths'
 import { getSettings } from './settings'
 
 /**
- * Vulnerability intelligence for Rafael's own systems/projects (defensive).
+ * Vulnerability intelligence for John's own systems/projects (defensive).
  * Official APIs: NVD, CVE.org, FIRST EPSS, CISA KEV, OSV, GitHub Advisory.
  * Reference/remediation only — no exploit weaponization.
  */

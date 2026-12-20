@@ -113,7 +113,7 @@ Cursor, VS Code, etc. CLI: cli_check (30 dev CLIs), cli_install
 (winget/npm/pip/cargo/go/scoop), cli_run. API: api_connect (encrypted key),
 api_call, openapi_list, webhook_send, env_info.
 
-Anything trio (repos Rafael supplied): API Anything
+Anything trio (repos John supplied): API Anything
 (github.com/goodnight000/api-anything) as MCP preset + api_anything_list/
 call tools; CLI-Anything (github.com/HKUDS/CLI-Anything) via cli_hub
 (list/search/install/run agent-native CLIs for 60+ apps); MCP-Anything

@@ -4,9 +4,9 @@ import type { Tool } from './tools'
 
 /**
  * Network Intelligence: DNS/ISP/IP/website diagnostics from public data.
- * Legitimate diagnostics for domains/IPs Rafael owns or that are public.
+ * Legitimate diagnostics for domains/IPs John owns or that are public.
  * Keyed presets (Shodan, Censys, VirusTotal…) live in the connector catalog
- * and use Rafael's own keys, encrypted like providers.
+ * and use John's own keys, encrypted like providers.
  */
 
 const str = (input: Record<string, unknown>, key: string): string => String(input[key] ?? '')

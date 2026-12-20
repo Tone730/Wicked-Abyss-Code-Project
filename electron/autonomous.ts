@@ -6,7 +6,7 @@ import { addMemory, exportLearningEvent } from './learning'
 /**
  * Autonomous Agent Mode: persistent task queue, autonomy levels, budgets,
  * audit log, goals continuity. Execution is toggleable and OFF by default;
- * full-auto only when Rafael enables it. Risky actions always gated.
+ * full-auto only when John enables it. Risky actions always gated.
  */
 
 export interface AutoTask {
@@ -89,7 +89,7 @@ export function killSwitch(): string {
   for (const task of state.tasks) {
     if (task.status === 'running' || task.status === 'queued') {
       task.status = 'paused'
-      task.log.push('Kill switch: paused by Rafael')
+      task.log.push('Kill switch: paused by John')
       stopped += 1
     }
   }
