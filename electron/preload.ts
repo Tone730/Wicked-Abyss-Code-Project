@@ -20,6 +20,10 @@ import type {
   ConnectorInfo,
   ConnectorPreset,
   DockerState,
+  EvalSuite,
+  KanbanCard,
+  LabWorkflow,
+  WorkflowRun,
   ReviewFinding,
   SecurityFinding,
   SshConnectionInfo,
@@ -187,6 +191,35 @@ const api = {
     preview: () => invoke<{ ok: boolean; url?: string; error?: string }>('dev:preview'),
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
+  },
+  lab: {
+    workflows: () => invoke<LabWorkflow[]>('lab:workflows'),
+    workflowSave: (workflow: LabWorkflow) => invoke<LabWorkflow[]>('lab:workflow-save', workflow),
+    workflowDelete: (id: string) => invoke<LabWorkflow[]>('lab:workflow-delete', id),
+    workflowRun: (dir: string, id: string, input: string) =>
+      invoke<{ ok: boolean; run?: WorkflowRun; error?: string }>('lab:workflow-run', dir, id, input),
+    workflowRuns: () => invoke<WorkflowRun[]>('lab:workflow-runs'),
+    suites: () => invoke<EvalSuite[]>('lab:suites'),
+    suiteSave: (suite: EvalSuite) => invoke<EvalSuite[]>('lab:suite-save', suite),
+    suiteDelete: (id: string) => invoke<EvalSuite[]>('lab:suite-delete', id),
+    benchmark: (dir: string, suiteId: string, models: string[]) =>
+      invoke<{ ok: boolean; rows?: unknown[]; error?: string }>('lab:benchmark', dir, suiteId, models),
+    datasetExport: () => invoke<{ ok: boolean; path?: string; lines?: number; error?: string }>('lab:dataset-export'),
+    modelfile: (dir: string, name: string, base: string, system: string, temperature: number) =>
+      invoke<{ ok: boolean; path?: string; error?: string }>('lab:modelfile', dir, name, base, system, temperature),
+    kanban: () => invoke<KanbanCard[]>('lab:kanban'),
+    kanbanSave: (cards: KanbanCard[]) => invoke<KanbanCard[]>('lab:kanban-save', cards),
+    backups: (dir: string) => invoke<{ name: string; createdAt: number; files: number }[]>('lab:backups', dir),
+    backupCreate: (dir: string) =>
+      invoke<{ ok: boolean; backup?: { name: string; files: number }; error?: string }>('lab:backup-create', dir),
+    backupRestore: (dir: string, name: string) =>
+      invoke<{ ok: boolean; restored?: number; error?: string }>('lab:backup-restore', dir, name),
+    askDocs: (dir: string, folder: string, question: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('lab:ask-docs', dir, folder, question),
+    analyzeCsv: (dir: string, file: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('lab:analyze-csv', dir, file),
+    generateDoc: (dir: string, kind: 'readme' | 'changelog' | 'api' | 'architecture') =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('lab:generate-doc', dir, kind),
   },
   quality: {
     files: (dir: string) => invoke<string[]>('quality:files', dir),

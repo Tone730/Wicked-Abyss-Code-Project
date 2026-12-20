@@ -11,6 +11,7 @@ import { DataPanel } from './DataPanel'
 import { WorkflowPanel } from './WorkflowPanel'
 import { ToolboxPanel } from './ToolboxPanel'
 import { EditorPanel } from './EditorPanel'
+import { LabPanel } from './LabPanel'
 import { Button, ConfirmButton, Spinner, cx } from './ui'
 
 /** Bottom panel: terminal, git, and agent-change review (checkpoints). */
@@ -28,6 +29,7 @@ export function BottomPanel() {
     { id: 'workflow', label: t('panel.workflow') },
     { id: 'toolbox', label: t('panel.toolbox') },
     { id: 'editor', label: t('panel.editor') },
+    { id: 'lab', label: t('panel.lab') },
   ]
   return (
     <section className="flex h-[320px] shrink-0 flex-col overflow-hidden rounded-2xl bg-primary">
@@ -65,6 +67,7 @@ export function BottomPanel() {
         {tab === 'workflow' && <WorkflowPanel />}
         {tab === 'toolbox' && <ToolboxPanel />}
         {tab === 'editor' && <EditorPanel />}
+        {tab === 'lab' && <LabPanel />}
       </div>
     </section>
   )
