@@ -46,6 +46,14 @@ import {
 } from './data'
 import type { ApiClientState, ApiRequestDef, ConnectorInfo, DbKind, EvalSuite, KanbanCard, LabWorkflow, ScheduledTask } from '../shared/types'
 import {
+  bumpVersion, bundleAnalysis, companionState, envDoctor, explainError,
+  extractStrings, githubRelease, loadNotebook, loadTest, mockState,
+  notebookIpynb, publishPackage, releaseNotes, replayRequest, runCell,
+  saveNotebook, startCompanion, startMock, stopCompanion, stopMock,
+  tailLog, translateLocale, webQuality, writeLocale,
+} from './companion'
+import type { MockRequest, Notebook, NotebookCell } from '../shared/types'
+import {
   analyzeCsv, askDocs, createBackup, datasetJsonl, deleteSuite, deleteWorkflow,
   generateDoc, listBackups, listKanban, listSuites, listWorkflows, restoreBackup,
   runBenchmark, runWorkflow, saveKanban, saveSuite, saveWorkflow, workflowRuns,
@@ -139,8 +147,19 @@ function refreshTray(): void {
   }
 }
 
+const pendingApprovals = new Map<string, { requestId: string; name: string; chatId: string }>()
+const busyChats = new Set<string>()
+
 const emit = (event: AgentEvent) => {
   send('agent:event', event)
+  if (event.type === 'approval') {
+    pendingApprovals.set(event.requestId, { requestId: event.requestId, name: event.name, chatId: event.chatId })
+  }
+  if (event.type === 'approval-done') pendingApprovals.delete(event.requestId)
+  if (event.type === 'busy') {
+    if (event.busy) busyChats.add(event.chatId)
+    else busyChats.delete(event.chatId)
+  }
   // Finish notification (toast is renderer-side; OS notification + tray here).
   if (event.type === 'busy' && !event.busy && getSettings().notifyOnFinish) {
     if (getSettings().trayEnabled && Notification.isSupported()) {
@@ -262,7 +281,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -437,6 +456,107 @@ function registerIpc(): void {
   handle('plugins:set-setting', (id: string, key: string, value: string) => {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
+  })
+
+  // studio: companion, notebook, quality, mock, load, release
+  const swrap = async <T>(fn: () => Promise<T> | T) => {
+    try {
+      return { ok: true as const, value: await fn() }
+    } catch (error) {
+      return { ok: false as const, error: error instanceof Error ? error.message : String(error) }
+    }
+  }
+  const companionHooks = {
+    status: () => ({
+      chats: chats.listChats().slice(0, 20).map(c => ({ id: c.id, title: c.title || 'Chat', busy: busyChats.has(c.id) })),
+      approvals: [...pendingApprovals.values()],
+    }),
+    send: async (text: string) => {
+      const chat = chats.create('chat', workspaceOf(getSettings()))
+      chat.title = text.slice(0, 60)
+      chats.save(chat)
+      void agent.send(chat.id, { text, attachments: [] }, emit).catch(() => undefined)
+      return { chatId: chat.id }
+    },
+    approve: (requestId: string, decision: 'allow' | 'deny') => agent.approve(requestId, decision),
+  }
+  handle('studio:companion-state', () => companionState())
+  handle('studio:companion-start', () => startCompanion(companionHooks))
+  handle('studio:companion-stop', () => { stopCompanion(); return companionState() })
+  handle('studio:notebook', () => loadNotebook())
+  handle('studio:notebook-save', (notebook: Notebook) => saveNotebook(notebook))
+  handle('studio:notebook-run', async (dir: string, cell: NotebookCell) => {
+    const r = await swrap(() => runCell(cell, wsOf(dir)))
+    return r.ok ? { ok: true, output: r.value } : r
+  })
+  handle('studio:notebook-export', async (notebook: Notebook) => {
+    const result = await dialog.showSaveDialog(mainWindow!, {
+      defaultPath: 'abysscode-notebook.ipynb',
+      filters: [{ name: 'Jupyter notebook', extensions: ['ipynb'] }],
+    })
+    if (result.canceled || !result.filePath) return { ok: false, error: '' }
+    fs.writeFileSync(result.filePath, notebookIpynb(notebook))
+    return { ok: true, path: result.filePath }
+  })
+  handle('studio:web-quality', async (url: string) => {
+    const r = await swrap(() => webQuality(String(url ?? '')))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('studio:bundle', async (dir: string) => {
+    const r = await swrap(() => bundleAnalysis(wsOf(dir)))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('studio:extract-strings', (dir: string) => extractStrings(wsOf(dir)))
+  handle('studio:translate-locale', async (json: string, lang: string) => {
+    const r = await swrap(() => translateLocale(String(json ?? ''), String(lang ?? 'es')))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('studio:write-locale', (dir: string, name: string, json: string) => {
+    try {
+      return { ok: true, path: writeLocale(wsOf(dir), String(name), String(json ?? '')) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('studio:tail-log', (dir: string, file: string, filter: string) => {
+    try {
+      return { ok: true, text: tailLog(wsOf(dir), String(file), String(filter ?? '')) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('studio:explain-error', async (text: string) => {
+    const r = await swrap(() => explainError(String(text ?? '')))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('studio:env-doctor', () => envDoctor())
+  handle('studio:mock-state', () => mockState())
+  handle('studio:mock-start', (routes: { method: string; path: string; status: number; body: string }[]) =>
+    startMock(Array.isArray(routes) ? routes : []))
+  handle('studio:mock-stop', () => { stopMock(); return mockState() })
+  handle('studio:mock-replay', async (request: MockRequest, target: string) => {
+    const r = await swrap(() => replayRequest(request, String(target ?? '')))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('studio:load-test', async (url: string, concurrency: number, seconds: number) => {
+    const r = await swrap(() => loadTest(String(url ?? ''), Number(concurrency) || 5, Number(seconds) || 5))
+    return r.ok ? { ok: true, result: r.value } : r
+  })
+  handle('studio:bump-version', (dir: string, part: 'major' | 'minor' | 'patch') => {
+    try {
+      return { ok: true, version: bumpVersion(wsOf(dir), part) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('studio:release-notes', (dir: string) => releaseNotes(wsOf(dir)))
+  handle('studio:github-release', async (dir: string, tag: string, notes: string) => {
+    const r = await swrap(() => githubRelease(wsOf(dir), String(tag ?? ''), String(notes ?? '')))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('studio:publish', async (dir: string, registry: 'npm' | 'pypi' | 'crates') => {
+    const r = await swrap(() => publishPackage(wsOf(dir), registry))
+    return r.ok ? { ok: true, text: r.value } : r
   })
 
   // agent lab
@@ -884,6 +1004,8 @@ if (!refuseDebugLaunch()) {
 
     app.on('window-all-closed', () => app.quit())
     app.on('before-quit', () => {
+      stopCompanion()
+      stopMock()
       agent.stopAll()
       killAllTerminals()
       stopDevServer()

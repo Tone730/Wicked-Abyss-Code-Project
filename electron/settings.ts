@@ -49,6 +49,8 @@ const DEFAULTS: Settings = {
   pluginSettings: {},
   editorAutocompleteEnabled: false,
   autocompleteModel: '',
+  companionEnabled: false,
+  mockServerEnabled: false,
 }
 
 const THEMES: ThemeId[] = ['abyss', 'crimson', 'emerald', 'ocean', 'amber', 'mono']
@@ -127,6 +129,8 @@ function sanitize(raw: Partial<Settings>): Settings {
   }
   if (typeof raw.editorAutocompleteEnabled === 'boolean') s.editorAutocompleteEnabled = raw.editorAutocompleteEnabled
   if (typeof raw.autocompleteModel === 'string') s.autocompleteModel = raw.autocompleteModel.trim().slice(0, 160)
+  if (typeof raw.companionEnabled === 'boolean') s.companionEnabled = raw.companionEnabled
+  if (typeof raw.mockServerEnabled === 'boolean') s.mockServerEnabled = raw.mockServerEnabled
   return s
 }
 
