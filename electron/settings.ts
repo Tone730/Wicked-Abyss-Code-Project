@@ -58,6 +58,7 @@ const DEFAULTS: Settings = {
   collabEnabled: false,
   networkToolsEnabled: false,
   reToolsEnabled: false,
+  nvdApiKey: '',
 }
 
 const THEMES: ThemeId[] = ['abyss', 'crimson', 'emerald', 'ocean', 'amber', 'mono']
@@ -145,6 +146,7 @@ function sanitize(raw: Partial<Settings>): Settings {
   if (typeof raw.collabEnabled === 'boolean') s.collabEnabled = raw.collabEnabled
   if (typeof raw.networkToolsEnabled === 'boolean') s.networkToolsEnabled = raw.networkToolsEnabled
   if (typeof raw.reToolsEnabled === 'boolean') s.reToolsEnabled = raw.reToolsEnabled
+  if (typeof raw.nvdApiKey === 'string') s.nvdApiKey = raw.nvdApiKey
   return s
 }
 

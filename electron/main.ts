@@ -46,6 +46,10 @@ import {
 } from './data'
 import type { ApiClientState, ApiRequestDef, ConnectorInfo, DbKind, EvalSuite, KanbanCard, LabWorkflow, ScheduledTask } from '../shared/types'
 import { analyzeBinary, extractIocs } from './binary'
+import {
+  SCANNERS, cveDetail, cveSearch, loadWatchlist, probeScanners, saveWatchlist,
+  sbom, setAccepted, vulnDashboard, watchlistCheck,
+} from './vuln'
 import { CHECKLISTS, LAB_TOOLS, parseScanXml, probeLabTools, runLabPreset } from './labtools'
 import {
   asnInfo, blocklistCheck, commonCrawl, dnsLookup, dnsPropagation, dnssecCheck,
@@ -304,7 +308,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled', 'networkToolsEnabled', 'reToolsEnabled']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled', 'networkToolsEnabled', 'reToolsEnabled', 'nvdApiKey']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -480,6 +484,27 @@ function registerIpc(): void {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
   })
+
+  // vulnerability intelligence (defensive)
+  handle('vuln:cve', async (id: string) => {
+    try { return { ok: true, detail: await cveDetail(String(id)) } }
+    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  handle('vuln:search', async (keyword: string) => {
+    try { return { ok: true, results: await cveSearch(String(keyword)) } }
+    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  handle('vuln:dashboard', async (dir: string) => {
+    try { return { ok: true, findings: await vulnDashboard(wsOf(dir)) } }
+    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
+  })
+  handle('vuln:sbom', (dir: string, format: 'cyclonedx' | 'spdx') => sbom(wsOf(dir), format))
+  handle('vuln:accept', (id: string, note: string | null) => setAccepted(String(id), note))
+  handle('vuln:scanners', () => SCANNERS)
+  handle('vuln:probe-scanners', () => probeScanners())
+  handle('vuln:watchlist', () => loadWatchlist())
+  handle('vuln:watchlist-save', (items: string[]) => saveWatchlist(Array.isArray(items) ? items.map(String) : []))
+  handle('vuln:watchlist-check', () => watchlistCheck())
 
   // lab analysis (own systems / lab / CTF, off by default)
   handle('relab:analyze', (file: string) => {

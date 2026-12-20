@@ -199,6 +199,18 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  vuln: {
+    cve: (id: string) => invoke<{ ok: boolean; detail?: unknown; error?: string }>('vuln:cve', id),
+    search: (keyword: string) => invoke<{ ok: boolean; results?: unknown[]; error?: string }>('vuln:search', keyword),
+    dashboard: (dir: string) => invoke<{ ok: boolean; findings?: unknown[]; error?: string }>('vuln:dashboard', dir),
+    sbom: (dir: string, format: 'cyclonedx' | 'spdx') => invoke<string>('vuln:sbom', dir, format),
+    accept: (id: string, note: string | null) => invoke<Record<string, string>>('vuln:accept', id, note),
+    scanners: () => invoke<unknown[]>('vuln:scanners'),
+    probeScanners: () => invoke<{ id: string; installed: boolean }[]>('vuln:probe-scanners'),
+    watchlist: () => invoke<string[]>('vuln:watchlist'),
+    watchlistSave: (items: string[]) => invoke<string[]>('vuln:watchlist-save', items),
+    watchlistCheck: () => invoke<unknown[]>('vuln:watchlist-check'),
+  },
   relab: {
     analyze: (file: string) => invoke<{ ok: boolean; report?: unknown; error?: string }>('relab:analyze', file),
     iocs: (text: string) => invoke<string>('relab:iocs', text),
