@@ -62,6 +62,15 @@ const MCP_PRESETS: McpPreset[] = [
   { id: 'unity', label: 'Unity MCP', command: 'uvx', args: () => ['unity-mcp'], note: 'control Unity Editor' },
   { id: 'api-anything', label: 'API Anything (122 websites as APIs)', command: 'npx', args: () => ['-y', 'api-anything', 'mcp'], note: 'github.com/goodnight000/api-anything, MIT' },
   { id: 'mcp-anything', label: 'MCP Anything (any website as MCP server)', command: 'bunx', args: () => ['@cuongtran001/mcp-anything', 'serve'], note: 'github.com/cuongtranba/mcp-anything, needs Bun + agent-browser' },
+  { id: 'firecrawl', label: 'Firecrawl (web to markdown/JSON)', command: 'npx', args: () => ['-y', 'firecrawl-mcp'], note: 'needs FIRECRAWL_API_KEY env' },
+  { id: 'browserbase', label: 'Browserbase/Stagehand cloud browser', command: 'npx', args: () => ['-y', '@browserbasehq/mcp-server-browserbase'], note: 'needs BROWSERBASE_API_KEY + PROJECT_ID env' },
+  { id: 'e2b', label: 'E2B cloud sandbox', command: 'npx', args: () => ['-y', '@e2b/mcp-server'], note: 'needs E2B_API_KEY env' },
+  { id: 'browsermcp', label: 'Browser MCP (your Chrome)', command: 'npx', args: () => ['-y', '@browsermcp/mcp'], note: 'drives your real browser via extension' },
+  { id: 'hyperbrowser', label: 'Hyperbrowser', command: 'npx', args: () => ['-y', 'hyperbrowser-mcp'], note: 'needs API key argument/env' },
+  { id: 'apify', label: 'Apify actors', command: 'npx', args: () => ['-y', '@apify/actors-mcp-server'], note: 'needs APIFY_TOKEN env' },
+  { id: 'notion', label: 'Notion', command: 'npx', args: () => ['-y', '@notionhq/notion-mcp-server'], note: 'needs NOTION_TOKEN env' },
+  { id: 'context7', label: 'Context7 docs', command: 'npx', args: () => ['-y', '@upstash/context7-mcp'], note: 'live library documentation' },
+  { id: 'exa', label: 'Exa search', command: 'npx', args: () => ['-y', 'exa-mcp-server'], note: 'needs EXA_API_KEY env' },
   { id: 'everything', label: 'Everything (reference)', command: 'npx', args: () => ['-y', '@modelcontextprotocol/server-everything'], note: 'reference/test server' },
 ]
 
@@ -118,6 +127,17 @@ const CLI_CATALOG: { name: string; check: string[]; winget?: string; npm?: strin
   { name: 'sqlite3', check: ['--version'], winget: 'SQLite.SQLite' },
   { name: 'psql', check: ['--version'], winget: 'PostgreSQL.PostgreSQL' },
   { name: 'redis-cli', check: ['--version'] },
+  { name: 'aider', check: ['--version'], pip: 'aider-chat' },
+  { name: 'crawl4ai', check: ['--version'], pip: 'crawl4ai' },
+  { name: 'n8n', check: ['--version'], npm: 'n8n' },
+  { name: 'agent-browser', check: ['--version'], npm: 'agent-browser' },
+  { name: 'interpreter', check: ['--version'], pip: 'open-interpreter' },
+  { name: 'bun', check: ['--version'], winget: 'Oven-sh.Bun' },
+  { name: 'deno', check: ['--version'], winget: 'DenoLand.Deno' },
+  { name: 'uv', check: ['--version'], winget: 'astral-sh.uv' },
+  { name: 'uvx', check: ['--version'], winget: 'astral-sh.uv' },
+  { name: 'pnpm', check: ['--version'], npm: 'pnpm' },
+  { name: 'yarn', check: ['--version'], npm: 'yarn' },
 ]
 
 export const cliCheck: Tool = {
@@ -418,8 +438,40 @@ export const mcpGenerate: Tool = {
   },
 }
 
+export const webScrape: Tool = {
+  schema: schema('web_scrape',
+    'Scrape a URL to clean markdown: Firecrawl when FIRECRAWL_API_KEY is set, Crawl4AI CLI when installed, else plain fetch + tag strip.',
+    { url: P }, ['url']),
+  kind: 'exec',
+  paths: () => [],
+  async run(i, ctx) {
+    const url = str(i, 'url')
+    if (process.env.FIRECRAWL_API_KEY) {
+      const res = await fetch('https://api.firecrawl.dev/v1/scrape', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.FIRECRAWL_API_KEY}` },
+        body: JSON.stringify({ url, formats: ['markdown'] }),
+        signal: ctx.signal,
+      })
+      const data = await res.json() as { data?: { markdown?: string } }
+      if (data.data?.markdown) return { text: data.data.markdown.slice(0, 28_000) }
+    }
+    const crawl = await run('crawl4ai', [url], ctx.workspace, ctx, 300_000)
+    if (!crawl.isError && crawl.text.length > 200) return { text: crawl.text.slice(0, 28_000) }
+    const res = await fetch(url, { signal: ctx.signal })
+    const html = await res.text()
+    const text = html
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+      .replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim()
+    return { text: text.slice(0, 28_000) }
+  },
+}
+
 export const CONNECT_TOOLS: Tool[] = [
   mcpPresets, mcpInstallPreset, cliCheck, cliInstall, cliRun,
   apiConnect, apiList, apiCall, openapiList, webhookSend, envInfo,
-  apiAnythingCall, apiAnythingList, cliHub, mcpAnything, mcpGenerate,
+  apiAnythingCall, apiAnythingList, cliHub, mcpAnything, mcpGenerate, webScrape,
 ]
