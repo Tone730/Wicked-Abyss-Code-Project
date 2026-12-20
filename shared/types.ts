@@ -93,6 +93,10 @@ export interface Settings {
   editorAutocompleteEnabled: boolean
   /** Model for autocomplete; empty = the main selected model. */
   autocompleteModel: string
+  /** LAN mobile companion server. Off by default. */
+  companionEnabled: boolean
+  /** Local mock API / webhook receiver. Off by default. */
+  mockServerEnabled: boolean
 }
 
 export interface GitFileEntry {
@@ -530,6 +534,25 @@ export interface KanbanCard {
   column: 'todo' | 'doing' | 'done'
   minutes: number
   createdAt: number
+}
+
+export interface NotebookCell {
+  id: string
+  kind: 'code' | 'markdown' | 'ai'
+  source: string
+  output: string
+}
+
+export interface Notebook {
+  cells: NotebookCell[]
+}
+
+export interface MockRequest {
+  at: number
+  method: string
+  path: string
+  headers: string
+  body: string
 }
 
 export interface BrowserState {

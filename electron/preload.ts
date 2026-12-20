@@ -23,6 +23,9 @@ import type {
   EvalSuite,
   KanbanCard,
   LabWorkflow,
+  MockRequest,
+  Notebook,
+  NotebookCell,
   WorkflowRun,
   ReviewFinding,
   SecurityFinding,
@@ -191,6 +194,43 @@ const api = {
     preview: () => invoke<{ ok: boolean; url?: string; error?: string }>('dev:preview'),
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
+  },
+  studio: {
+    companionState: () => invoke<{ running: boolean; url: string; qr: string }>('studio:companion-state'),
+    companionStart: () => invoke<{ running: boolean; url: string; qr: string }>('studio:companion-start'),
+    companionStop: () => invoke<{ running: boolean; url: string; qr: string }>('studio:companion-stop'),
+    notebook: () => invoke<Notebook>('studio:notebook'),
+    notebookSave: (notebook: Notebook) => invoke<Notebook>('studio:notebook-save', notebook),
+    notebookRun: (dir: string, cell: NotebookCell) =>
+      invoke<{ ok: boolean; output?: string; error?: string }>('studio:notebook-run', dir, cell),
+    notebookExport: (notebook: Notebook) =>
+      invoke<{ ok: boolean; path?: string; error?: string }>('studio:notebook-export', notebook),
+    webQuality: (url: string) => invoke<{ ok: boolean; text?: string; error?: string }>('studio:web-quality', url),
+    bundle: (dir: string) => invoke<{ ok: boolean; text?: string; error?: string }>('studio:bundle', dir),
+    extractStrings: (dir: string) => invoke<string>('studio:extract-strings', dir),
+    translateLocale: (json: string, lang: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('studio:translate-locale', json, lang),
+    writeLocale: (dir: string, name: string, json: string) =>
+      invoke<{ ok: boolean; path?: string; error?: string }>('studio:write-locale', dir, name, json),
+    tailLog: (dir: string, file: string, filter: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('studio:tail-log', dir, file, filter),
+    explainError: (text: string) => invoke<{ ok: boolean; text?: string; error?: string }>('studio:explain-error', text),
+    envDoctor: () => invoke<{ name: string; version: string; hint: string }[]>('studio:env-doctor'),
+    mockState: () => invoke<{ running: boolean; url: string; requests: MockRequest[] }>('studio:mock-state'),
+    mockStart: (routes: { method: string; path: string; status: number; body: string }[]) =>
+      invoke<{ running: boolean; url: string }>('studio:mock-start', routes),
+    mockStop: () => invoke<{ running: boolean; url: string; requests: MockRequest[] }>('studio:mock-stop'),
+    mockReplay: (request: MockRequest, target: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('studio:mock-replay', request, target),
+    loadTest: (url: string, concurrency: number, seconds: number) =>
+      invoke<{ ok: boolean; result?: { total: number; ok: number; failed: number; avgMs: number; p95Ms: number; buckets: number[] }; error?: string }>('studio:load-test', url, concurrency, seconds),
+    bumpVersion: (dir: string, part: 'major' | 'minor' | 'patch') =>
+      invoke<{ ok: boolean; version?: string; error?: string }>('studio:bump-version', dir, part),
+    releaseNotes: (dir: string) => invoke<string>('studio:release-notes', dir),
+    githubRelease: (dir: string, tag: string, notes: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('studio:github-release', dir, tag, notes),
+    publish: (dir: string, registry: 'npm' | 'pypi' | 'crates') =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('studio:publish', dir, registry),
   },
   lab: {
     workflows: () => invoke<LabWorkflow[]>('lab:workflows'),
