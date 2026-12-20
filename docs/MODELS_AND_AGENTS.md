@@ -70,3 +70,11 @@ More uncensored APIs: Venice AI (Venice Uncensored, DeepSeek V4.1 Flash
 Uncensored, Obliteratus Kimi K3.1 Pro, Gemma 4 Uncensored, GLM Heretic,
 Abliterated Large Flash), Abliteration.ai (Abliterated Model/Large Flash/
 Large v2), Featherless (Dolphin, Hermes). Keys in Settings -> Connection.
+
+Files of every type: image_view (see images from disk), document_read
+(PDF/Word/PowerPoint/Excel/CSV/JSON/XML/HTML), create_file (any text type
+plus real .xlsx and .pdf), download_file, file_info (SHA-256), file_diff.
+Paths accept downloads:/desktop:/documents:/pictures:/music:/videos:/home:
+prefixes. Developer tools: scaffold_project (node/typescript/python/rust/
+go/csharp/electron/react-vite), install_deps, dev_check (lint/format/tests),
+http_request, port_check.

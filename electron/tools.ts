@@ -19,6 +19,7 @@ import { osintLookup, osintCatalog } from './osint'
 import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
 import { DESKTOP_TOOLS } from './desktop'
+import { FILE_TOOLS } from './files'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -646,6 +647,7 @@ export const TOOLS: Tool[] = [
   remember, forget, listKnowledgeTool, usageStats, exportTraining,
   mcpAdd, mcpList, mcpRemove, mcpTest, mcpTools, mcpCall,
   ...DESKTOP_TOOLS,
+  ...FILE_TOOLS,
 ]
 
 export function findTool(name: string): Tool | undefined {
