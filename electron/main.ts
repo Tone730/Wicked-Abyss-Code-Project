@@ -49,6 +49,10 @@ import { analyzeBinary, extractIocs } from './binary'
 import { HARDENING, TOPICS } from './secknowledge'
 import { LIFE_PRESETS, loadLife, pdfInfo, saveLife } from './lifeos'
 import {
+  importAiPlugin, importChatExport, importIdeConfigs,
+  importPromptLibrary, mcpRegistrySearch,
+} from './importers'
+import {
   CAPABILITIES, autoBackup, fallbackChain, growthDashboard,
   hardware, healthCheck, selfHeal,
 } from './resilience'
@@ -513,6 +517,13 @@ function registerIpc(): void {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
   })
+
+  // ai ecosystem importers
+  handle('import:chat-export', (file: string) => importChatExport(file))
+  handle('import:prompt-library', (file: string) => importPromptLibrary(file))
+  handle('import:ai-plugin', (url: string) => importAiPlugin(url))
+  handle('import:ide-configs', () => importIdeConfigs(getSettings().workspace ?? process.cwd()))
+  handle('import:mcp-registry', (query: string) => mcpRegistrySearch(query))
 
   // out-of-the-box + resilience
   handle('resilience:hardware', () => hardware())
