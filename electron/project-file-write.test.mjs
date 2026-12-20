@@ -80,10 +80,9 @@ test('serializes simultaneous saves so only the first draft based on a disk vers
     ])
     assert.equal(results.filter(result => result.status === 'fulfilled').length, 1)
     assert.equal(results.filter(result => result.status === 'rejected').length, 1)
-    assert.match(
-      (results.find(result => result.status === 'rejected') as PromiseRejectedResult).reason.message,
-      /changed on disk during save; refusing to overwrite it/,
-    )
+    const rejected = results.find(result => result.status === 'rejected')
+    assert.ok(rejected)
+    assert.match(rejected.reason.message, /changed on disk during save; refusing to overwrite it/)
     assert.ok(['first draft', 'second draft'].includes(await fs.promises.readFile(target, 'utf8')))
     assert.deepEqual(await fs.promises.readdir(directory), ['project.txt'])
   })
