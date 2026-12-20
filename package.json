@@ -22,7 +22,8 @@
     "e2e": "node scripts/e2e.mjs",
     "e2e:local": "node scripts/e2e-local.mjs",
     "probar-clave": "node scripts/probar-clave.mjs",
-    "release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-release.ps1"
+    "release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-release.ps1",
+    "test": "node --experimental-strip-types electron/providers.test.mjs && node --import ./scripts/register-ts.mjs --experimental-transform-types --test electron/re-reconstruction.test.mjs"
   },
   "dependencies": {
     "eventsource-parser": "4.1.2",

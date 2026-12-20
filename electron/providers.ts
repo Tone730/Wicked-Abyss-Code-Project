@@ -102,7 +102,7 @@ export const PROVIDERS: Provider[] = [
     ],
   },
   {
-    id: 'mistral', label: 'Mistral', wire: 'openai', baseUrl: 'https://api.mistral.ai/v1', envKey: 'MISTRAL_API_KEY',
+    id: 'mistral', label: 'Mistral (paid API — no free tier)', wire: 'openai', baseUrl: 'https://api.mistral.ai/v1', envKey: 'MISTRAL_API_KEY',
     models: [
       { id: 'mistral-large-latest', label: 'Mistral Large', vision: true },
       { id: 'codestral-latest', label: 'Codestral' },
@@ -128,7 +128,7 @@ export const PROVIDERS: Provider[] = [
     ],
   },
   {
-    id: 'sambanova', label: 'SambaNova', wire: 'openai', baseUrl: 'https://api.sambanova.ai/v1', envKey: 'SAMBANOVA_API_KEY',
+    id: 'sambanova', label: 'SambaNova (paid — payment at signup, not free)', wire: 'openai', baseUrl: 'https://api.sambanova.ai/v1', envKey: 'SAMBANOVA_API_KEY',
     models: [
       { id: 'Meta-Llama-3.3-70B-Instruct', label: 'Llama 3.3 70B (SambaNova)' },
       { id: 'DeepSeek-V3.1', label: 'DeepSeek V3.1 (SambaNova)' },
@@ -216,7 +216,7 @@ export const PROVIDERS: Provider[] = [
     ],
   },
   {
-    id: 'github', label: 'GitHub Models', wire: 'openai', baseUrl: 'https://models.github.ai/inference', envKey: 'GITHUB_TOKEN',
+    id: 'github', label: 'GitHub Models (retired 2026-07-30 — may not work)', wire: 'openai', baseUrl: 'https://models.github.ai/inference', envKey: 'GITHUB_TOKEN',
     models: [
       { id: 'openai/gpt-5', label: 'GPT-5 (GitHub Models)', vision: true },
       { id: 'openai/gpt-4.1', label: 'GPT-4.1 (GitHub Models)', vision: true },
@@ -472,6 +472,18 @@ export const PROVIDERS: Provider[] = [
       { id: 'qwen-coder', label: 'Qwen Coder (Pollinations, keyless)' },
       { id: 'llama', label: 'Llama (Pollinations, keyless)' },
       { id: 'deepseek', label: 'DeepSeek (Pollinations, keyless)' },
+    ],
+  },
+  {
+    id: 'kilo', label: 'Kilo Gateway (keyless free, may train on prompts)', wire: 'openai', baseUrl: 'https://ai-gateway.kilo.ai/api/v1', keyless: true,
+    models: [
+      { id: 'kilo-auto/free', label: 'Kilo Auto Free router (keyless)' },
+    ],
+  },
+  {
+    id: 'jarvisclaw', label: 'JarvisClaw (keyless free router)', wire: 'openai', baseUrl: 'https://api.jarvisclaw.ai/v1', keyless: true,
+    models: [
+      { id: 'auto/free', label: 'JarvisClaw Auto Free (keyless)' },
     ],
   },
 ]

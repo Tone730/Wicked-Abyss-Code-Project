@@ -49,7 +49,7 @@ export const INSTANT_OPTIONS: InstantOption[] = [
     privacy: 'Free tier: prompts may be reviewed/used — label honestly',
   },
   {
-    name: 'Cerebras / SambaNova free tiers', kind: 'free-tier',
+    name: 'Cerebras free tier (SambaNova is paid — payment at signup)', kind: 'free-tier',
     detail: 'Fast inference free keys',
     limits: 'Rate/token caps',
     privacy: 'Hosted; check provider policy',
@@ -61,13 +61,13 @@ export const INSTANT_OPTIONS: InstantOption[] = [
     privacy: 'Cloudflare hosted',
   },
   {
-    name: 'GitHub Models', kind: 'free-tier',
-    detail: 'Free prototyping with GitHub token',
-    limits: 'Rate limits by model tier',
+    name: 'GitHub Models (RETIRED 2026-07-30)', kind: 'free-tier',
+    detail: 'Retired — do not sign up; preset kept for existing tokens only',
+    limits: 'Closed to new customers',
     privacy: 'GitHub/Microsoft hosted',
   },
   {
-    name: 'Mistral free tier / Cohere trial', kind: 'free-tier',
+    name: 'Cohere trial (Mistral API is paid — no free tier)', kind: 'free-tier',
     detail: 'Free experimentation keys',
     limits: 'Trial/rate caps',
     privacy: 'Hosted; check policy',

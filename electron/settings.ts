@@ -23,6 +23,7 @@ const DEFAULTS: Settings = {
   localTune: null,
   customBaseUrl: '',
   fallbackModel: '',
+  autoRotate: true,
   cloudflareAccountId: '',
   imageGenEnabled: true,
   a1111Url: 'http://127.0.0.1:7860',
@@ -104,6 +105,7 @@ function sanitize(raw: Partial<Settings>): Settings {
     s.customBaseUrl = raw.customBaseUrl.trim().replace(/\/+$/, '')
   }
   if (typeof raw.fallbackModel === 'string') s.fallbackModel = raw.fallbackModel.trim()
+  if (typeof raw.autoRotate === 'boolean') s.autoRotate = raw.autoRotate
   if (typeof raw.cloudflareAccountId === 'string') s.cloudflareAccountId = raw.cloudflareAccountId.trim().slice(0, 64)
   if (typeof raw.imageGenEnabled === 'boolean') s.imageGenEnabled = raw.imageGenEnabled
   if (typeof raw.a1111Url === 'string' && /^https?:\/\/[^\s]+$/.test(raw.a1111Url.trim())) {

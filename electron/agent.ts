@@ -327,20 +327,32 @@ async function callModel(chat: Chat, run: Run, emit: Emit, apiKey: string, syste
       },
     })
   }
+  // Auto-rotation chain: selected model -> configured fallback -> keyless pool.
+  // On a retryable error (429 rate limit, 5xx, capacity) with nothing streamed
+  // yet, immediately move to the next model instead of failing the turn.
+  const KEYLESS_ROTATION = [
+    'ovh/gpt-oss-120b', 'kilo/kilo-auto/free', 'ovh/Qwen3.8-27B',
+    'jarvisclaw/auto/free', 'ovh/DeepSeek-V4.1-Flash-1017', 'pollinations/openai-fast',
+  ]
+  const chain = [...new Set([
+    settings.model,
+    ...(settings.fallbackModel ? [settings.fallbackModel] : []),
+    ...(settings.autoRotate ? KEYLESS_ROTATION : []),
+  ])]
+  let lastError: unknown = null
   try {
-    return await attempt(settings.model)
-  } catch (error) {
-    // One retry on the fallback model when the selected one is down/rate-limited
-    // and nothing streamed yet.
-    const fallback = settings.fallbackModel
-    if (fallback && fallback !== settings.model && partial.length === 0
-      && error instanceof ApiError && error.retryable && !run.controller.signal.aborted) {
-      try {
-        return await attempt(fallback)
-      } catch {
-        throw error
-      }
+  for (const model of chain) {
+    try {
+      return await attempt(model)
+    } catch (error) {
+      lastError = error
+      const canRotate = partial.length === 0 && error instanceof ApiError && error.retryable
+        && !run.controller.signal.aborted && model !== chain[chain.length - 1]
+      if (!canRotate) break
+      partial.length = 0
     }
+  }
+    const error = lastError
     // Keep whatever text arrived before a stop or a dropped connection.
     const kept = partial.filter((b): b is TextBlock => b?.type === 'text' && b.text.trim().length > 0)
     if (kept.length > 0) {

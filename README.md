@@ -1,4 +1,20 @@
-![AbyssCode](src/assets/logos/logo1.png)
+# AbyssCode
+
+Windows AI coding app (Electron + TypeScript). 200+ model catalog: keyless
+(OVHcloud, Kilo Gateway, JarvisClaw, Pollinations), free-tier keys (Groq,
+Gemini, OpenRouter, Cloudflare, NVIDIA, Cohere, Baseten), local Ollama
+including uncensored/abliterated models and the Wicked730 family
+(Wicked730 / Wicked730-Deep / Wicked730-Vision), council mode, Obsidian
+vault, autonomous mode (off by default), Auto JB uncensored toggle
+(off by default), auto-rotation to the next model on rate limits.
+
+Not free / retired, labeled in-app: Z.ai and SambaNova (payment at signup),
+GitHub Models (retired 2026-07-30), Mistral API (paid).
+
+Windows smoke test, one step at a time: [docs/JOHN_CHECKLIST.md](docs/JOHN_CHECKLIST.md).
+Build: `npm run build` · Test: `npm test` · Dev: `npm run dev`.
+
+---
 
 # AbyssCode
 
