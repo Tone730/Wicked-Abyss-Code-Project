@@ -8,6 +8,7 @@ import { useApp, type PanelTab } from '../store'
 import { CheckCircle, Close, GitBranch, PanelBottom, Refresh } from './icons'
 import { DevPanel } from './DevPanel'
 import { DataPanel } from './DataPanel'
+import { WorkflowPanel } from './WorkflowPanel'
 import { Button, ConfirmButton, Spinner, cx } from './ui'
 
 /** Bottom panel: terminal, git, and agent-change review (checkpoints). */
@@ -22,6 +23,7 @@ export function BottomPanel() {
     { id: 'changes', label: t('panel.changes') },
     { id: 'dev', label: t('panel.dev') },
     { id: 'data', label: t('panel.data') },
+    { id: 'workflow', label: t('panel.workflow') },
   ]
   return (
     <section className="flex h-[320px] shrink-0 flex-col overflow-hidden rounded-2xl bg-primary">
@@ -56,6 +58,7 @@ export function BottomPanel() {
         {tab === 'changes' && <ChangesPanel />}
         {tab === 'dev' && <DevPanel />}
         {tab === 'data' && <DataPanel />}
+        {tab === 'workflow' && <WorkflowPanel />}
       </div>
     </section>
   )

@@ -37,6 +37,14 @@ const DEFAULTS: Settings = {
   ollamaUrl: 'http://localhost:11434',
   devServerEnabled: false,
   dbWritesEnabled: false,
+  azureEndpoint: '',
+  bedrockRegion: 'us-east-1',
+  vertexProject: '',
+  vertexLocation: 'global',
+  notifyOnFinish: true,
+  notifySound: false,
+  trayEnabled: false,
+  scheduledTasksEnabled: false,
 }
 
 const THEMES: ThemeId[] = ['abyss', 'crimson', 'emerald', 'ocean', 'amber', 'mono']
@@ -91,6 +99,18 @@ function sanitize(raw: Partial<Settings>): Settings {
   }
   if (typeof raw.devServerEnabled === 'boolean') s.devServerEnabled = raw.devServerEnabled
   if (typeof raw.dbWritesEnabled === 'boolean') s.dbWritesEnabled = raw.dbWritesEnabled
+  if (typeof raw.azureEndpoint === 'string' && /^https:\/\/[^\s]+$/.test(raw.azureEndpoint.trim())) {
+    s.azureEndpoint = raw.azureEndpoint.trim().replace(/\/+$/, '')
+  }
+  if (typeof raw.bedrockRegion === 'string' && /^[a-z]{2}-[a-z]+-\d$/.test(raw.bedrockRegion.trim())) {
+    s.bedrockRegion = raw.bedrockRegion.trim()
+  }
+  if (typeof raw.vertexProject === 'string') s.vertexProject = raw.vertexProject.trim().slice(0, 80)
+  if (typeof raw.vertexLocation === 'string' && raw.vertexLocation.trim()) s.vertexLocation = raw.vertexLocation.trim().slice(0, 40)
+  if (typeof raw.notifyOnFinish === 'boolean') s.notifyOnFinish = raw.notifyOnFinish
+  if (typeof raw.notifySound === 'boolean') s.notifySound = raw.notifySound
+  if (typeof raw.trayEnabled === 'boolean') s.trayEnabled = raw.trayEnabled
+  if (typeof raw.scheduledTasksEnabled === 'boolean') s.scheduledTasksEnabled = raw.scheduledTasksEnabled
   return s
 }
 
@@ -221,9 +241,27 @@ export function modelReady(model: string): boolean {
   const { provider } = parseModelId(model)
   if (provider) {
     if (provider.id === 'cloudflare' && !cloudflareAccountId()) return false
+    if (provider.id === 'azure' && !getSettings().azureEndpoint && !process.env.AZURE_OPENAI_ENDPOINT) return false
+    if (provider.id === 'vertex' && !getSettings().vertexProject && !process.env.GOOGLE_CLOUD_PROJECT) return false
     return Boolean(provider.keyless || getProviderKey(provider.id))
   }
   return Boolean(getApiKey())
+}
+
+/** Provider URL placeholders filled from Settings/environment. */
+export function providerOptions(): {
+  customBaseUrl: string; cloudflareAccountId: string; azureEndpoint: string
+  bedrockRegion: string; vertexProject: string; vertexLocation: string
+} {
+  const s = getSettings()
+  return {
+    customBaseUrl: s.customBaseUrl,
+    cloudflareAccountId: cloudflareAccountId(),
+    azureEndpoint: s.azureEndpoint || process.env.AZURE_OPENAI_ENDPOINT?.trim() || '',
+    bedrockRegion: s.bedrockRegion || process.env.AWS_REGION?.trim() || 'us-east-1',
+    vertexProject: s.vertexProject || process.env.GOOGLE_CLOUD_PROJECT?.trim() || '',
+    vertexLocation: s.vertexLocation || 'global',
+  }
 }
 
 const LOCAL_MODEL = 'local/AbyssCode-30B-Albitrated'
@@ -245,5 +283,17 @@ export function settingsView(): SettingsView {
     ready: modelReady(current.model),
     providerKeys: providerKeyHints(),
     defaultWorkspace: defaultWorkspace(),
+  }
+}
+
+/** All credentials, for the password-encrypted backup. Main process only. */
+export function exportCredentials(): { apiKey: string | null; providerKeys: Record<string, string> } {
+  return { apiKey: getApiKey(), providerKeys: { ...providerKeys() } }
+}
+
+export function importCredentials(creds: { apiKey: string | null; providerKeys: Record<string, string> }): void {
+  if (creds.apiKey) setApiKey(creds.apiKey)
+  for (const [id, key] of Object.entries(creds.providerKeys ?? {})) {
+    if (typeof key === 'string' && key) setProviderKey(id, key)
   }
 }

@@ -68,6 +68,8 @@ export async function streamOpenAi(
       body: JSON.stringify((() => {
         const body = toOpenAiMessages(req, wireModel)
         if (provider.id === 'venice' || provider.id === 'abliteration') delete body.stream_options
+        // Jamba caps max_tokens at 4096.
+        if (provider.id === 'ai21' && typeof body.max_tokens === 'number') body.max_tokens = Math.min(body.max_tokens, 4096)
         return body
       })()),
     })

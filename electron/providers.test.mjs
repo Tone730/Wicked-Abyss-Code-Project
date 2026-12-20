@@ -58,4 +58,24 @@ assert.equal(body.messages[3].role, 'tool')
 assert.equal(body.messages[3].tool_call_id, 'call_1')
 assert.equal(body.tools[0].function.parameters.type, 'object')
 
+// Round: Azure, Bedrock, Vertex, AI21, Reka, Upstage, MiniMax, StepFun
+for (const id of ['azure', 'bedrock', 'vertex', 'ai21', 'reka', 'upstage', 'minimax', 'stepfun']) {
+  const provider = providerById(id)
+  assert.ok(provider, `missing provider ${id}`)
+  assert.equal(provider.wire, 'openai')
+  assert.ok(provider.models.length >= 2, `${id} needs starter models`)
+}
+assert.equal(
+  effectiveProvider(providerById('azure'), { azureEndpoint: 'https://res.openai.azure.com' }).baseUrl,
+  'https://res.openai.azure.com/openai/v1',
+)
+assert.equal(
+  effectiveProvider(providerById('bedrock'), { bedrockRegion: 'eu-west-1' }).baseUrl,
+  'https://bedrock-runtime.eu-west-1.amazonaws.com/openai/v1',
+)
+assert.equal(
+  effectiveProvider(providerById('vertex'), { vertexProject: 'p1', vertexLocation: 'us-central1' }).baseUrl,
+  'https://aiplatform.googleapis.com/v1/projects/p1/locations/us-central1/endpoints/openapi',
+)
+
 console.log('providers.test.mjs: all assertions passed')

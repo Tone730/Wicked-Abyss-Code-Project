@@ -294,6 +294,86 @@ export const PROVIDERS: Provider[] = [
     ],
   },
   {
+    // Azure OpenAI v1 API: base URL is https://<resource>.openai.azure.com/openai/v1
+    // (set the resource endpoint in Settings -> Connection). Model ids are your
+    // deployment names; the starters below assume deployments named like the models.
+    id: 'azure', label: 'Azure OpenAI', wire: 'openai',
+    baseUrl: 'https://{resource}.openai.azure.com/openai/v1', envKey: 'AZURE_OPENAI_API_KEY',
+    models: [
+      { id: 'gpt-5', label: 'GPT-5 (Azure deployment)', vision: true },
+      { id: 'gpt-5-mini', label: 'GPT-5 Mini (Azure deployment)', vision: true },
+      { id: 'gpt-4.1', label: 'GPT-4.1 (Azure deployment)', vision: true },
+      { id: 'o3', label: 'o3 (Azure deployment)', vision: true },
+    ],
+  },
+  {
+    // Amazon Bedrock OpenAI-compatible Chat Completions on bedrock-runtime.
+    // Auth is a Bedrock API key (bearer token) from the Bedrock console;
+    // region is set in Settings -> Connection.
+    id: 'bedrock', label: 'AWS Bedrock', wire: 'openai',
+    baseUrl: 'https://bedrock-runtime.{region}.amazonaws.com/openai/v1', envKey: 'AWS_BEARER_TOKEN_BEDROCK',
+    models: [
+      { id: 'amazon.nova-pro-v1:0', label: 'Amazon Nova Pro (Bedrock)', vision: true },
+      { id: 'amazon.nova-lite-v1:0', label: 'Amazon Nova Lite (Bedrock)', vision: true },
+      { id: 'meta.llama3-3-70b-instruct-v1:0', label: 'Llama 3.3 70B (Bedrock)' },
+      { id: 'openai.gpt-oss-120b-1:0', label: 'GPT-OSS 120B (Bedrock)' },
+      { id: 'us.anthropic.claude-sonnet-4-6', label: 'Claude Sonnet (Bedrock, Converse models may not support Chat Completions)', vision: true },
+    ],
+  },
+  {
+    // Google Vertex AI OpenAI-compatible endpoint. Project + location are set
+    // in Settings -> Connection; the "key" is a Google OAuth access token
+    // (gcloud auth print-access-token), which expires — refresh it when calls 401.
+    id: 'vertex', label: 'Google Vertex AI', wire: 'openai',
+    baseUrl: 'https://aiplatform.googleapis.com/v1/projects/{project}/locations/{location}/endpoints/openapi',
+    envKey: 'VERTEX_ACCESS_TOKEN',
+    models: [
+      { id: 'google/gemini-2.5-pro', label: 'Gemini 2.5 Pro (Vertex)', vision: true },
+      { id: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash (Vertex)', vision: true },
+      { id: 'meta/llama-3.3-70b-instruct-maas', label: 'Llama 3.3 70B (Vertex MaaS)' },
+      { id: 'deepseek-ai/deepseek-r1-0528-maas', label: 'DeepSeek R1 (Vertex MaaS)' },
+    ],
+  },
+  {
+    id: 'ai21', label: 'AI21 Jamba', wire: 'openai', baseUrl: 'https://api.ai21.com/studio/v1', envKey: 'AI21_API_KEY',
+    models: [
+      { id: 'jamba-large', label: 'Jamba Large (AI21)' },
+      { id: 'jamba-mini', label: 'Jamba Mini (AI21)' },
+    ],
+  },
+  {
+    id: 'reka', label: 'Reka', wire: 'openai', baseUrl: 'https://api.reka.ai/v1', envKey: 'REKA_API_KEY',
+    models: [
+      { id: 'reka-edge-2603', label: 'Reka Edge (tools + vision)', vision: true },
+      { id: 'reka-flash-3', label: 'Reka Flash 3 (no tool calling)' },
+    ],
+  },
+  {
+    id: 'upstage', label: 'Upstage Solar', wire: 'openai', baseUrl: 'https://api.upstage.ai/v1', envKey: 'UPSTAGE_API_KEY',
+    models: [
+      { id: 'solar-pro-4', label: 'Solar Pro 4 (Upstage)' },
+      { id: 'solar-mini-4-5', label: 'Solar Mini 4.5 (Upstage)' },
+      { id: 'solar-pro2', label: 'Solar Pro 2 (Upstage)' },
+    ],
+  },
+  {
+    id: 'minimax', label: 'MiniMax', wire: 'openai', baseUrl: 'https://api.minimax.io/v1', envKey: 'MINIMAX_API_KEY',
+    models: [
+      { id: 'MiniMax-M4', label: 'MiniMax M4', vision: true },
+      { id: 'MiniMax-M4-Highspeed', label: 'MiniMax M4 Highspeed', vision: true },
+      { id: 'MiniMax-M3.1-Flash', label: 'MiniMax M3.1 Flash', vision: true },
+      { id: 'MiniMax-M3', label: 'MiniMax M3', vision: true },
+    ],
+  },
+  {
+    id: 'stepfun', label: 'StepFun', wire: 'openai', baseUrl: 'https://api.stepfun.ai/v1', envKey: 'STEPFUN_API_KEY',
+    models: [
+      { id: 'step-5', label: 'Step 5 (StepFun)', vision: true },
+      { id: 'step-3.7-flash', label: 'Step 3.7 Flash (StepFun)', vision: true },
+      { id: 'step-3.5-flash', label: 'Step 3.5 Flash (StepFun)' },
+    ],
+  },
+  {
     id: 'custom', label: 'Custom endpoint', wire: 'openai', baseUrl: 'http://localhost:9999/v1', keyless: true,
     models: [
       { id: 'local-model', label: 'Custom endpoint model (set URL in Settings)' },
@@ -336,18 +416,37 @@ export function providerById(id: string): Provider | undefined {
  * placeholder base, and Cloudflare's {account} is filled from Settings (or the
  * CLOUDFLARE_ACCOUNT_ID environment variable, read by the caller).
  */
-export function effectiveProvider(
-  provider: Provider,
-  opts: { customBaseUrl?: string; cloudflareAccountId?: string } = {},
-): Provider {
+export interface ProviderOptions {
+  customBaseUrl?: string
+  cloudflareAccountId?: string
+  azureEndpoint?: string
+  bedrockRegion?: string
+  vertexProject?: string
+  vertexLocation?: string
+}
+
+export function effectiveProvider(provider: Provider, opts: ProviderOptions = {}): Provider {
   if (provider.id === 'custom' && opts.customBaseUrl) {
     return { ...provider, baseUrl: opts.customBaseUrl }
   }
-  if (provider.baseUrl.includes('{account}')) {
-    const account = (opts.cloudflareAccountId ?? '').trim()
-    return { ...provider, baseUrl: provider.baseUrl.replace('{account}', account || '{account}') }
+  if (provider.id === 'azure' && opts.azureEndpoint?.trim()) {
+    let endpoint = opts.azureEndpoint.trim().replace(/\/+$/, '')
+    if (!endpoint.endsWith('/openai/v1')) endpoint = `${endpoint}/openai/v1`
+    return { ...provider, baseUrl: endpoint }
   }
-  return provider
+  let baseUrl = provider.baseUrl
+  if (baseUrl.includes('{account}')) {
+    baseUrl = baseUrl.replace('{account}', (opts.cloudflareAccountId ?? '').trim() || '{account}')
+  }
+  if (baseUrl.includes('{region}')) {
+    baseUrl = baseUrl.replace('{region}', (opts.bedrockRegion ?? '').trim() || 'us-east-1')
+  }
+  if (baseUrl.includes('{project}')) {
+    baseUrl = baseUrl
+      .replace('{project}', (opts.vertexProject ?? '').trim() || '{project}')
+      .replace('{location}', (opts.vertexLocation ?? '').trim() || 'global')
+  }
+  return baseUrl === provider.baseUrl ? provider : { ...provider, baseUrl }
 }
 
 /** Catalog entries for every provider model, with provider-prefixed ids. */

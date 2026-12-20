@@ -241,6 +241,23 @@ function ProviderKeys() {
             className="h-9 min-w-0 flex-1 rounded-lg border border-line-2 bg-canvas px-3 font-mono text-[12.5px] text-fg outline-none placeholder:text-fg-4 focus:border-[rgba(123,63,242,0.6)]"
           />
         </label>
+        {([
+          ['Azure endpoint', 'azureEndpoint', 'https://my-resource.openai.azure.com'],
+          ['Bedrock region', 'bedrockRegion', 'us-east-1'],
+          ['Vertex project', 'vertexProject', 'my-gcp-project'],
+          ['Vertex location', 'vertexLocation', 'global'],
+        ] as const).map(([label, field, placeholder]) => (
+          <label key={field} className="flex items-center gap-3">
+            <span className="w-36 shrink-0 truncate text-[13px] text-fg-2">{label}</span>
+            <input
+              defaultValue={settings[field]}
+              placeholder={placeholder}
+              spellCheck={false}
+              onBlur={e => void useApp.getState().updateSettings({ [field]: e.target.value.trim() })}
+              className="h-9 min-w-0 flex-1 rounded-lg border border-line-2 bg-canvas px-3 font-mono text-[12.5px] text-fg outline-none placeholder:text-fg-4 focus:border-[rgba(123,63,242,0.6)]"
+            />
+          </label>
+        ))}
       </div>
 
       <div className="mt-5 border-t border-line-2 pt-4">

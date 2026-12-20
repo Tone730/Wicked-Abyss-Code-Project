@@ -69,6 +69,22 @@ export interface Settings {
   devServerEnabled: boolean
   /** Global database-write switch. Off by default; per-connection toggle also required. */
   dbWritesEnabled: boolean
+  /** Azure OpenAI resource endpoint, e.g. https://my-resource.openai.azure.com */
+  azureEndpoint: string
+  /** AWS region for Bedrock. */
+  bedrockRegion: string
+  /** Google Cloud project id for Vertex AI. */
+  vertexProject: string
+  /** Vertex AI location (global, us-central1, ...). */
+  vertexLocation: string
+  /** Toast when an agent run finishes. */
+  notifyOnFinish: boolean
+  /** Play a sound when an agent run finishes. Off by default. */
+  notifySound: boolean
+  /** Tray icon + OS notification when a run finishes. Off by default. */
+  trayEnabled: boolean
+  /** Scheduled agent tasks master switch. Off by default. */
+  scheduledTasksEnabled: boolean
 }
 
 export interface GitFileEntry {
@@ -359,6 +375,50 @@ export interface ApiResponse {
 export interface EnvEntry {
   key: string
   masked: string
+}
+
+export interface ParallelResult {
+  model: string
+  text: string
+  ms: number
+  tokensIn: number
+  tokensOut: number
+  error?: string
+}
+
+export interface ScheduledTask {
+  id: string
+  name: string
+  cron: string
+  prompt: string
+  model: string
+  enabled: boolean
+  lastRun: number | null
+  nextRun: number | null
+  lastResult: string
+}
+
+export interface TestRunResult {
+  runner: string
+  command: string
+  exitCode: number | null
+  passed: number
+  failed: number
+  output: string
+  failures: string[]
+}
+
+export interface ProfileInfo {
+  name: string
+  savedAt: number
+  model: string
+}
+
+export interface ChatSearchHit {
+  id: string
+  title: string
+  updatedAt: number
+  snippet: string
 }
 
 export interface BrowserState {

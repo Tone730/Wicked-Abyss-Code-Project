@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, protocol, session, shell, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, protocol, session, shell, Tray, type IpcMainInvokeEvent } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import fg from 'fast-glob'
@@ -27,7 +27,7 @@ import {
 } from './plugins'
 import { buildPluginAutoprompt, quickPrompt } from './prompts'
 import { hardenSession, hardenWindow, isAllowedExternal, refuseDebugLaunch } from './security'
-import { cloudflareAccountId, getApiKey, getProviderKey, getSettings, setApiKey, setProviderKey, settingsView, updateSettings, workspaceOf } from './settings'
+import { getApiKey, getProviderKey, getSettings, providerOptions, setApiKey, setProviderKey, settingsView, updateSettings, workspaceOf } from './settings'
 import { listProviderModels } from './openai'
 import { effectiveProvider, PROVIDERS, providerById } from './providers'
 import { checkpointDiff, dismissCheckpoint, listCheckpoints, restoreCheckpoint } from './checkpoints'
@@ -41,7 +41,12 @@ import {
   addDbConnection, apiClientState, dbQuery, dbSchema, listDbConnections, listEnvFiles,
   readEnv, removeDbConnection, revealEnv, runApiRequest, saveApiClient, setDbWriteEnabled, setEnv,
 } from './data'
-import type { ApiClientState, ApiRequestDef, DbKind } from '../shared/types'
+import type { ApiClientState, ApiRequestDef, DbKind, ScheduledTask } from '../shared/types'
+import {
+  addScheduledTask, applyProfile, claimDueTasks, deleteProfile, detectTestRunner,
+  exportBackup, importBackup, listProfiles, listScheduledTasks, recordTaskResult,
+  removeScheduledTask, runParallel, runTests, saveProfile, updateScheduledTask,
+} from './workflow'
 import { checkForUpdate, installUpdate } from './update'
 
 // Automated tests of the unpackaged app: isolated profile, and a window that
@@ -93,7 +98,44 @@ function send(channel: string, payload: unknown): void {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload)
 }
 
-const emit = (event: AgentEvent) => send('agent:event', event)
+let tray: Tray | null = null
+
+function refreshTray(): void {
+  const enabled = getSettings().trayEnabled
+  if (!enabled && tray) {
+    tray.destroy()
+    tray = null
+    return
+  }
+  if (!enabled || tray) return
+  try {
+    const icon = nativeImage.createFromPath(path.join(RESOURCES, 'icon.png')).resize({ width: 16, height: 16 })
+    tray = new Tray(icon)
+    tray.setToolTip('AbyssCode')
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: tr('Abrir AbyssCode', 'Open AbyssCode'), click: () => { mainWindow?.show(); mainWindow?.focus() } },
+      { type: 'separator' },
+      { label: tr('Salir', 'Quit'), click: () => app.quit() },
+    ]))
+    tray.on('click', () => { mainWindow?.show(); mainWindow?.focus() })
+  } catch (error) {
+    logLine(`tray: ${(error as Error).message}`)
+  }
+}
+
+const emit = (event: AgentEvent) => {
+  send('agent:event', event)
+  // Finish notification (toast is renderer-side; OS notification + tray here).
+  if (event.type === 'busy' && !event.busy && getSettings().notifyOnFinish) {
+    if (getSettings().trayEnabled && Notification.isSupported()) {
+      const chat = chats.load(event.chatId)
+      new Notification({
+        title: 'AbyssCode',
+        body: tr(`Terminado: ${chat?.title || 'chat'}`, `Finished: ${chat?.title || 'chat'}`),
+      }).show()
+    }
+  }
+}
 
 function createWindow(): void {
   const settings = getSettings()
@@ -166,10 +208,7 @@ async function refreshModels(): Promise<ModelInfo[]> {
     .filter(p => p.wire === 'openai' && p.id !== 'pollinations' && (p.keyless || getProviderKey(p.id)))
     .map(async p => {
       try {
-        const effective = effectiveProvider(p, {
-          customBaseUrl: getSettings().customBaseUrl,
-          cloudflareAccountId: cloudflareAccountId(),
-        })
+        const effective = effectiveProvider(p, providerOptions())
         const ids = await Promise.race([
           listProviderModels(effective, getProviderKey(p.id) ?? ''),
           new Promise<string[]>(resolve => setTimeout(() => resolve([]), 2_500)),
@@ -207,12 +246,13 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
     const after = getSettings()
     if (after.logo !== before.logo) mainWindow?.setIcon(nativeImage.createFromPath(iconPath(after.logo)))
+    if (after.trayEnabled !== before.trayEnabled) refreshTray()
     // Plugin load errors are written in the language active when they were read.
     if (after.language !== before.language) await reloadPlugins()
     return settingsView()
@@ -274,7 +314,7 @@ function registerIpc(): void {
     if (!/^[\x21-\x7e]{8,300}$/.test(key)) return { ok: false, error: tr('Esa clave no tiene un formato válido.', 'That key does not have a valid format.') }
     if (provider.wire === 'openai' && !provider.keyless) {
       try {
-        await listProviderModels(effectiveProvider(provider, { cloudflareAccountId: cloudflareAccountId() }), key)
+        await listProviderModels(effectiveProvider(provider, providerOptions()), key)
       } catch (error) {
         if (error instanceof ApiError && error.code === 'AUTH') return { ok: false, error: error.message }
       }
@@ -316,6 +356,28 @@ function registerIpc(): void {
     return chats.listChats()
   })
   handle('chats:rename', (id: string, title: string) => chats.rename(id, String(title ?? '')))
+  handle('chats:branch', (id: string) => chats.branch(String(id)))
+  handle('chats:search', (query: string) => chats.searchChats(String(query ?? '')))
+  handle('chats:export', async (id: string, format: 'markdown' | 'json') => {
+    const text = chats.exportChat(String(id), format === 'json' ? 'json' : 'markdown')
+    if (text === null) return { ok: false, error: tr('Ese chat no existe.', 'That chat does not exist.') }
+    const result = await dialog.showSaveDialog(mainWindow!, {
+      defaultPath: `abysscode-chat.${format === 'json' ? 'json' : 'md'}`,
+      filters: [{ name: format === 'json' ? 'JSON' : 'Markdown', extensions: [format === 'json' ? 'json' : 'md'] }],
+    })
+    if (result.canceled || !result.filePath) return { ok: false, error: '' }
+    fs.writeFileSync(result.filePath, text)
+    return { ok: true, path: result.filePath }
+  })
+  handle('chats:import', async () => {
+    const result = await dialog.showOpenDialog(mainWindow!, {
+      properties: ['openFile'],
+      filters: [{ name: 'AbyssCode chat JSON', extensions: ['json'] }],
+    })
+    if (result.canceled || !result.filePaths[0]) return { ok: false, error: '' }
+    const chat = chats.importChat(fs.readFileSync(result.filePaths[0], 'utf8'))
+    return chat ? { ok: true, chat } : { ok: false, error: tr('No es un chat de AbyssCode válido.', 'Not a valid AbyssCode chat file.') }
+  })
 
   // agent
   handle('agent:send', (chatId: string, input: SendInput) => {
@@ -485,6 +547,72 @@ function registerIpc(): void {
   })
   handle('dev:context', (clear?: boolean) => previewContext(Boolean(clear)))
 
+  // workflow: parallel runs, scheduled tasks, tests, backup, profiles
+  handle('workflow:parallel', async (dir: string, prompt: string, models: string[]) => {
+    try {
+      return { ok: true, results: await runParallel(String(prompt ?? ''), Array.isArray(models) ? models.map(String) : [], wsOf(dir)) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('workflow:tasks', () => listScheduledTasks())
+  handle('workflow:task-add', (name: string, cron: string, prompt: string, model: string) => {
+    try {
+      return { ok: true, tasks: addScheduledTask(String(name ?? ''), String(cron ?? ''), String(prompt ?? ''), String(model ?? '')) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('workflow:task-update', (id: string, patch: Partial<ScheduledTask>) =>
+    updateScheduledTask(String(id), { enabled: patch?.enabled, name: patch?.name, cron: patch?.cron, prompt: patch?.prompt, model: patch?.model }))
+  handle('workflow:task-remove', (id: string) => removeScheduledTask(String(id)))
+  handle('workflow:tests-detect', (dir?: string) => detectTestRunner(wsOf(dir)))
+  handle('workflow:tests-run', (dir?: string) => runTests(wsOf(dir)))
+  handle('workflow:backup-export', async (password: string) => {
+    try {
+      const text = exportBackup(String(password ?? ''))
+      const result = await dialog.showSaveDialog(mainWindow!, {
+        defaultPath: 'abysscode-backup.json',
+        filters: [{ name: 'AbyssCode backup', extensions: ['json'] }],
+      })
+      if (result.canceled || !result.filePath) return { ok: false, error: '' }
+      fs.writeFileSync(result.filePath, text)
+      return { ok: true, path: result.filePath }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('workflow:backup-import', async (password: string) => {
+    try {
+      const result = await dialog.showOpenDialog(mainWindow!, {
+        properties: ['openFile'],
+        filters: [{ name: 'AbyssCode backup', extensions: ['json'] }],
+      })
+      if (result.canceled || !result.filePaths[0]) return { ok: false, error: '' }
+      importBackup(fs.readFileSync(result.filePaths[0], 'utf8'), String(password ?? ''))
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('workflow:profiles', () => listProfiles())
+  handle('workflow:profile-save', (name: string) => {
+    try {
+      return { ok: true, profiles: saveProfile(String(name ?? '')) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('workflow:profile-apply', (name: string) => {
+    try {
+      applyProfile(String(name ?? ''))
+      return { ok: true }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('workflow:profile-delete', (name: string) => deleteProfile(String(name ?? '')))
+
   // data tools: databases, API client, .env manager
   const wrap = async <T>(fn: () => Promise<T> | T) => {
     try {
@@ -554,6 +682,20 @@ if (!refuseDebugLaunch()) {
       for (const { file, error } of pluginLoadErrors()) logLine(`plugin con error ${path.basename(file)}: ${error}`)
       registerIpc()
       createWindow()
+      refreshTray()
+      // Scheduled agent tasks: check every 30s; master switch off by default.
+      // Each run opens a fresh chat and goes through the normal approval rules.
+      setInterval(() => {
+        for (const task of claimDueTasks()) {
+          const chat = chats.create('chat', workspaceOf(getSettings()))
+          chat.title = task.name
+          chats.save(chat)
+          if (task.model) updateSettings({ model: task.model })
+          agent.send(chat.id, { text: task.prompt, attachments: [] }, emit)
+            .then(() => recordTaskResult(task.id, tr('Completada.', 'Completed.')))
+            .catch(error => recordTaskResult(task.id, (error as Error).message))
+        }
+      }, 30_000)
       if (mainWindow) attachBrowser(mainWindow)
       void refreshModels()
     })

@@ -5,7 +5,7 @@ import { tr } from './i18n'
 import { isLocal, localEndpoint } from './local'
 import { streamOpenAi } from './openai'
 import { effectiveProvider, parseModelId } from './providers'
-import { cloudflareAccountId, getProviderKey, getSettings } from './settings'
+import { getProviderKey, providerOptions } from './settings'
 import { ApiError, type MessageRequest, type MessageResult, type StreamHandlers } from './wire'
 
 export { ApiError } from './wire'
@@ -113,10 +113,7 @@ export async function streamMessage(
     const key = getProviderKey(provider.id) ?? ''
     for (let attempt = 0; ; attempt++) {
       try {
-        const effective = effectiveProvider(provider, {
-          customBaseUrl: getSettings().customBaseUrl,
-          cloudflareAccountId: cloudflareAccountId(),
-        })
+        const effective = effectiveProvider(provider, providerOptions())
         return await streamOpenAi(effective, key, wireModel, req, signal, handlers)
       } catch (error) {
         const err = error instanceof ApiError ? error : toApiError(error, signal)

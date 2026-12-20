@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import type { ChatSummary } from '@shared/types'
+import { useEffect, useMemo, useState } from 'react'
+import type { ChatSearchHit, ChatSummary } from '@shared/types'
 import { useT, type TranslationKey } from '../i18n'
 import { useApp } from '../store'
 import { ChatIcon, Pen, Search, Trash, WidgetAdd } from './icons'
@@ -73,6 +73,43 @@ function ChatRow({ chat, active }: { chat: ChatSummary; active: boolean }) {
               <Pen size={14} />
             </button>
           </Tooltip>
+          <Tooltip label="Branch">
+            <button
+              type="button"
+              aria-label="Branch chat"
+              onClick={async e => {
+                e.stopPropagation()
+                const copy = await window.abyss.chats.branch(chat.id)
+                if (copy) {
+                  useApp.setState({ chats: await window.abyss.chats.list() })
+                  void openChat(copy.id)
+                }
+              }}
+              className="inline-flex h-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent px-1.5 text-[11px] font-semibold text-fg-3 hover:bg-hover hover:text-fg"
+            >
+              ⑂
+            </button>
+          </Tooltip>
+          <Tooltip label="Export .md">
+            <button
+              type="button"
+              aria-label="Export chat as Markdown"
+              onClick={e => { e.stopPropagation(); void window.abyss.chats.export(chat.id, 'markdown') }}
+              className="inline-flex h-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent px-1.5 text-[11px] font-semibold text-fg-3 hover:bg-hover hover:text-fg"
+            >
+              MD
+            </button>
+          </Tooltip>
+          <Tooltip label="Export JSON">
+            <button
+              type="button"
+              aria-label="Export chat as JSON"
+              onClick={e => { e.stopPropagation(); void window.abyss.chats.export(chat.id, 'json') }}
+              className="inline-flex h-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent px-1.5 text-[11px] font-semibold text-fg-3 hover:bg-hover hover:text-fg"
+            >
+              {'{}'}
+            </button>
+          </Tooltip>
           <ConfirmButton label={t('common.delete')} confirmLabel={t('common.sure')} onConfirm={() => void deleteChat(chat.id)}>
             <Trash size={14} />
           </ConfirmButton>
@@ -88,6 +125,20 @@ export function HistoryPanel() {
   const chats = useApp(s => s.chats)
   const current = useApp(s => s.chat?.id)
   const [query, setQuery] = useState('')
+  const [hits, setHits] = useState<ChatSearchHit[] | null>(null)
+  const openChat = useApp(s => s.openChat)
+
+  useEffect(() => {
+    const q = query.trim()
+    if (q.length < 2) {
+      setHits(null)
+      return
+    }
+    const timer = setTimeout(() => {
+      void window.abyss.chats.search(q).then(setHits).catch(() => setHits(null))
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [query])
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -119,7 +170,23 @@ export function HistoryPanel() {
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        {groups.length === 0 ? (
+        {hits !== null ? (
+          hits.length === 0 ? (
+            <p className="m-0 px-3 py-6 text-center text-[12.5px] text-fg-4">{t('history.no_results')}</p>
+          ) : (
+            hits.map(hit => (
+              <button
+                key={hit.id}
+                type="button"
+                onClick={() => void openChat(hit.id)}
+                className="mb-0.5 block w-full cursor-pointer rounded-lg border-0 bg-transparent px-2.5 py-2 text-left hover:bg-hover"
+              >
+                <span className="block truncate text-[13px] text-fg">{hit.title || t('history.untitled')}</span>
+                <span className="block truncate text-[11.5px] text-fg-4">{hit.snippet}</span>
+              </button>
+            ))
+          )
+        ) : groups.length === 0 ? (
           <p className="m-0 px-3 py-6 text-center text-[12.5px] leading-relaxed text-fg-4">
             {query ? t('history.no_results') : t('history.empty')}
           </p>
@@ -133,6 +200,21 @@ export function HistoryPanel() {
             </div>
           ))
         )}
+      </div>
+      <div className="px-3 pb-3">
+        <button
+          type="button"
+          onClick={async () => {
+            const res = await window.abyss.chats.import()
+            if (res.ok && res.chat) {
+              useApp.setState({ chats: await window.abyss.chats.list() })
+              void openChat(res.chat.id)
+            }
+          }}
+          className="w-full cursor-pointer rounded-lg border border-line-2 bg-transparent px-2 py-1.5 text-[12px] text-fg-2 hover:bg-hover hover:text-fg"
+        >
+          Import chat JSON
+        </button>
       </div>
     </aside>
   )

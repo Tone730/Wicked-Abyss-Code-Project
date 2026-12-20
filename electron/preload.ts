@@ -16,6 +16,7 @@ import type {
   ApiClientState,
   ApiRequestDef,
   ApiResponse,
+  ChatSearchHit,
   CodebaseHit,
   CodebaseStatus,
   DevScript,
@@ -26,6 +27,10 @@ import type {
   DevServerState,
   EnvEntry,
   GitStatus,
+  ParallelResult,
+  ProfileInfo,
+  ScheduledTask,
+  TestRunResult,
   Settings,
   SettingsView,
   UsageData,
@@ -126,6 +131,11 @@ const api = {
     create: (mode: ChatMode = 'chat') => invoke<Chat>('chats:create', mode),
     remove: (id: string) => invoke<ChatSummary[]>('chats:delete', id),
     rename: (id: string, title: string) => invoke<Chat | null>('chats:rename', id, title),
+    branch: (id: string) => invoke<Chat | null>('chats:branch', id),
+    export: (id: string, format: 'markdown' | 'json') =>
+      invoke<{ ok: boolean; path?: string; error?: string }>('chats:export', id, format),
+    import: () => invoke<{ ok: boolean; chat?: Chat | null; error?: string }>('chats:import'),
+    search: (query: string) => invoke<ChatSearchHit[]>('chats:search', query),
   },
   agent: {
     send: (chatId: string, input: SendInput) => invoke<{ ok: boolean; error?: string }>('agent:send', chatId, input),
@@ -167,6 +177,26 @@ const api = {
     preview: () => invoke<{ ok: boolean; url?: string; error?: string }>('dev:preview'),
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
+  },
+  workflow: {
+    parallel: (dir: string, prompt: string, models: string[]) =>
+      invoke<{ ok: boolean; results?: ParallelResult[]; error?: string }>('workflow:parallel', dir, prompt, models),
+    tasks: () => invoke<ScheduledTask[]>('workflow:tasks'),
+    taskAdd: (name: string, cron: string, prompt: string, model: string) =>
+      invoke<{ ok: boolean; tasks?: ScheduledTask[]; error?: string }>('workflow:task-add', name, cron, prompt, model),
+    taskUpdate: (id: string, patch: Partial<ScheduledTask>) =>
+      invoke<ScheduledTask[]>('workflow:task-update', id, patch),
+    taskRemove: (id: string) => invoke<ScheduledTask[]>('workflow:task-remove', id),
+    testsDetect: (dir?: string) => invoke<{ runner: string; command: string } | null>('workflow:tests-detect', dir),
+    testsRun: (dir?: string) => invoke<TestRunResult>('workflow:tests-run', dir),
+    backupExport: (password: string) =>
+      invoke<{ ok: boolean; path?: string; error?: string }>('workflow:backup-export', password),
+    backupImport: (password: string) =>
+      invoke<{ ok: boolean; error?: string }>('workflow:backup-import', password),
+    profiles: () => invoke<ProfileInfo[]>('workflow:profiles'),
+    profileSave: (name: string) => invoke<{ ok: boolean; profiles?: ProfileInfo[]; error?: string }>('workflow:profile-save', name),
+    profileApply: (name: string) => invoke<{ ok: boolean; error?: string }>('workflow:profile-apply', name),
+    profileDelete: (name: string) => invoke<ProfileInfo[]>('workflow:profile-delete', name),
   },
   data: {
     dbList: () => invoke<DbConnectionInfo[]>('data:db-list'),
