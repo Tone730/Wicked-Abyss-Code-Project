@@ -19,6 +19,9 @@ import type {
   ChatSearchHit,
   ConnectorInfo,
   ConnectorPreset,
+  ContextInfo,
+  CouncilPreset,
+  CouncilResult,
   DockerState,
   EvalSuite,
   KanbanCard,
@@ -195,6 +198,15 @@ const api = {
     preview: () => invoke<{ ok: boolean; url?: string; error?: string }>('dev:preview'),
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
+  },
+  council: {
+    contextInfo: (chatId: string, model: string) =>
+      invoke<ContextInfo | null>('council:context-info', chatId, model),
+    run: (input: { chatId?: string; dir: string; question: string; models: string[]; judgeModel?: string; debateRounds?: number }) =>
+      invoke<{ ok: boolean; result?: CouncilResult; error?: string }>('council:run', input),
+    presets: () => invoke<CouncilPreset[]>('council:presets'),
+    presetSave: (preset: CouncilPreset) => invoke<CouncilPreset[]>('council:preset-save', preset),
+    presetDelete: (id: string) => invoke<CouncilPreset[]>('council:preset-delete', id),
   },
   reach: {
     routerRules: () => invoke<RouterRule[]>('reach:router-rules'),

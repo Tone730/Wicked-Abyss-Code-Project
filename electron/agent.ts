@@ -18,6 +18,7 @@ import type {
 } from '../shared/types'
 import { snapshotBefore } from './checkpoints'
 import { fitHistory, modelWindow } from './compact'
+import { handoffBrief } from './council'
 import * as chats from './chats'
 import { ApiError, quickText, streamMessage, type MessageResult, type WireMessage } from './deepseek'
 import { tr } from './i18n'
@@ -290,13 +291,19 @@ async function executeTool(
 
 async function callModel(chat: Chat, run: Run, emit: Emit, apiKey: string, system: string, tools: Tool[], tight = false): Promise<MessageResult> {
   const settings = getSettings()
-  const window = modelWindow(settings.model)
   const partial: ContentBlock[] = []
   emit({ type: 'stream-start', chatId: chat.id })
-  const attempt = (model: string) => streamMessage(apiKey, {
+  // Context portability: when the model changed mid-chat, the new model gets
+  // a handoff brief on top of the full fitted history.
+  const lastModel = [...chat.messages].reverse().find(m => m.role === 'assistant' && m.meta?.model)?.meta?.model ?? ''
+  const briefFor = (model: string) =>
+    lastModel && lastModel !== model ? `${system}\n\n${handoffBrief(chat, lastModel, model)}` : system
+  const attempt = (model: string) => {
+    const window = modelWindow(model)
+    return streamMessage(apiKey, {
       model,
-      system,
-      messages: toWire(fitHistory(chat.messages, window.budgetChars, tight), settings.model),
+      system: briefFor(model),
+      messages: toWire(fitHistory(chat.messages, window.budgetChars, tight), model),
       tools: tools.map(t => t.schema),
       effort: settings.effort,
       maxTokens: window.maxTokens,
@@ -312,6 +319,7 @@ async function callModel(chat: Chat, run: Run, emit: Emit, apiKey: string, syste
         emit({ type: 'stream-delta', chatId: chat.id, index, text })
       },
     })
+  }
   try {
     return await attempt(settings.model)
   } catch (error) {

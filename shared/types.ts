@@ -573,6 +573,43 @@ export interface RouterRule {
   enabled: boolean
 }
 
+export interface CouncilAnswer {
+  model: string
+  text: string
+  ms: number
+  tokensIn: number
+  tokensOut: number
+  cost: number
+  error?: string
+}
+
+export interface CouncilResult {
+  question: string
+  answers: CouncilAnswer[]
+  consensus: string
+  judgeModel: string
+  debateRounds: number
+}
+
+export interface CouncilPreset {
+  id: string
+  name: string
+  models: string[]
+  judgeModel: string
+  debateRounds: number
+}
+
+export interface ContextInfo {
+  model: string
+  windowTokens: number
+  usedTokens: number
+  messages: number
+  carriedMessages: number
+  compressed: boolean
+  lastModel: string
+  switched: boolean
+}
+
 export interface BrowserState {
   url: string
   title: string

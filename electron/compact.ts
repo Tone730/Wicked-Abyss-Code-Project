@@ -2,12 +2,31 @@ import type { ContentBlock, StoredMessage, TextBlock, ToolResultBlock } from '..
 import { isLocal, contextLimit } from './local'
 
 /** How much of the context the next request may use, and how long the answer may be. */
-export function modelWindow(model: string): { maxTokens: number; budgetChars: number } {
-  if (!isLocal(model)) return { maxTokens: 64_000, budgetChars: 280_000 }
+const WINDOW_HINTS: [RegExp, number][] = [
+  [/gemini/i, 1_000_000],
+  [/claude/i, 200_000],
+  [/gpt-5|gpt-4\.1/i, 400_000],
+  [/gpt-4o|o3|o4/i, 128_000],
+  [/deepseek/i, 128_000],
+  [/llama|qwen|mistral|gemma|phi|dolphin|hermes|grok/i, 128_000],
+  [/jamba/i, 256_000],
+]
+
+export function modelWindow(model: string): { maxTokens: number; budgetChars: number; windowTokens: number } {
+  if (!isLocal(model)) {
+    const windowTokens = WINDOW_HINTS.find(([re]) => re.test(model))?.[1] ?? 128_000
+    const budgetTokens = Math.max(8_000, windowTokens - 8_000)
+    return { maxTokens: 64_000, budgetChars: budgetTokens * 3, windowTokens }
+  }
   const ctx = contextLimit()
   const maxTokens = Math.max(1024, Math.min(8192, Math.floor(ctx * 0.2)))
   const promptTokens = Math.max(2048, ctx - maxTokens - 768)
-  return { maxTokens, budgetChars: promptTokens * 3 }
+  return { maxTokens, budgetChars: promptTokens * 3, windowTokens: ctx }
+}
+
+/** Rough token estimate (~3 chars/token for code-heavy text). */
+export function estimateTokens(messages: StoredMessage[]): number {
+  return Math.ceil(weight(messages) / 3)
 }
 
 function piece(block: ContentBlock): string {
