@@ -46,6 +46,12 @@ import {
 } from './data'
 import type { ApiClientState, ApiRequestDef, ConnectorInfo, DbKind, EvalSuite, KanbanCard, LabWorkflow, ScheduledTask } from '../shared/types'
 import {
+  asnInfo, blocklistCheck, commonCrawl, dnsLookup, dnsPropagation, dnssecCheck,
+  emailFormatCheck, emailHealth, ipIntel, ipv6Forms, macVendor, pingHost,
+  publicIpInfo, resolverBenchmark, siteIntel, speedTest, subnetCalc,
+  subdomainDiscovery, tracerouteHost, typosquatCheck, waybackCdx,
+} from './network'
+import {
   CODING_AGENTS, FONT_PAIRS, designTokens, graphqlRequest, iconSearch,
   mqttProbe, portCheck, securityHeaders, sslCheck, uptimeCheck, wsTest,
 } from './design'
@@ -296,7 +302,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled', 'networkToolsEnabled']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -471,6 +477,39 @@ function registerIpc(): void {
   handle('plugins:set-setting', (id: string, key: string, value: string) => {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
+  })
+
+  // network intelligence
+  handle('network:run', async (action: string, value: string) => {
+    const v = String(value ?? '').trim()
+    try {
+      switch (action) {
+        case 'dns': return { ok: true, text: await dnsLookup(v) }
+        case 'propagation': return { ok: true, text: await dnsPropagation(v) }
+        case 'dnssec': return { ok: true, text: await dnssecCheck(v) }
+        case 'email': return { ok: true, text: await emailHealth(v) }
+        case 'email-format': return { ok: true, text: await emailFormatCheck(v) }
+        case 'subdomains': return { ok: true, text: await subdomainDiscovery(v) }
+        case 'typosquat': return { ok: true, text: await typosquatCheck(v) }
+        case 'resolvers': return { ok: true, text: await resolverBenchmark() }
+        case 'ip': return { ok: true, text: await ipIntel(v) }
+        case 'asn': return { ok: true, text: await asnInfo(v) }
+        case 'blocklist': return { ok: true, text: await blocklistCheck(v) }
+        case 'subnet': return { ok: true, text: subnetCalc(v) }
+        case 'ipv6': return { ok: true, text: ipv6Forms(v) }
+        case 'mac': return { ok: true, text: await macVendor(v) }
+        case 'public-ip': return { ok: true, text: await publicIpInfo() }
+        case 'speed': return { ok: true, text: await speedTest() }
+        case 'ping': return { ok: true, text: await pingHost(v) }
+        case 'traceroute': return { ok: true, text: await tracerouteHost(v) }
+        case 'site': return { ok: true, text: await siteIntel(v) }
+        case 'wayback': return { ok: true, text: await waybackCdx(v) }
+        case 'commoncrawl': return { ok: true, text: await commonCrawl(v) }
+        default: return { ok: false, error: `Unknown action ${action}` }
+      }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
   })
 
   // design + dev tools

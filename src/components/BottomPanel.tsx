@@ -16,6 +16,7 @@ import { StudioPanel } from './StudioPanel'
 import { ReachPanel } from './ReachPanel'
 import { CouncilPanel } from './CouncilPanel'
 import { DesignPanel } from './DesignPanel'
+import { NetworkPanel } from './NetworkPanel'
 import { Button, ConfirmButton, Spinner, cx } from './ui'
 
 /** Bottom panel: terminal, git, and agent-change review (checkpoints). */
@@ -38,6 +39,7 @@ export function BottomPanel() {
     { id: 'reach', label: t('panel.reach') },
     { id: 'council', label: t('panel.council') },
     { id: 'design', label: t('panel.design') },
+    { id: 'network', label: t('panel.network') },
   ]
   return (
     <section className="flex h-[320px] shrink-0 flex-col overflow-hidden rounded-2xl bg-primary">
@@ -80,6 +82,7 @@ export function BottomPanel() {
         {tab === 'reach' && <ReachPanel />}
         {tab === 'council' && <CouncilPanel />}
         {tab === 'design' && <DesignPanel />}
+        {tab === 'network' && <NetworkPanel />}
       </div>
     </section>
   )

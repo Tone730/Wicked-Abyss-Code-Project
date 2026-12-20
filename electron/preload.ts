@@ -199,6 +199,10 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  network: {
+    run: (action: string, value: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('network:run', action, value),
+  },
   design: {
     agents: () => invoke<unknown[]>('design:agents'),
     icons: (query: string) => invoke<{ icons: string[] }>('design:icons', query),

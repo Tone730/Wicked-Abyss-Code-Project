@@ -107,6 +107,7 @@ export interface Settings {
   dyslexiaFont: boolean
   /** LAN collaborative session sharing. Off by default. */
   collabEnabled: boolean
+  networkToolsEnabled: boolean
 }
 
 export interface GitFileEntry {
