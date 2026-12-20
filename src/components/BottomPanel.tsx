@@ -17,6 +17,7 @@ import { ReachPanel } from './ReachPanel'
 import { CouncilPanel } from './CouncilPanel'
 import { DesignPanel } from './DesignPanel'
 import { NetworkPanel } from './NetworkPanel'
+import { ReversePanel } from './ReversePanel'
 import { Button, ConfirmButton, Spinner, cx } from './ui'
 
 /** Bottom panel: terminal, git, and agent-change review (checkpoints). */
@@ -40,6 +41,7 @@ export function BottomPanel() {
     { id: 'council', label: t('panel.council') },
     { id: 'design', label: t('panel.design') },
     { id: 'network', label: t('panel.network') },
+    { id: 'reverse', label: t('panel.reverse') },
   ]
   return (
     <section className="flex h-[320px] shrink-0 flex-col overflow-hidden rounded-2xl bg-primary">
@@ -83,6 +85,7 @@ export function BottomPanel() {
         {tab === 'council' && <CouncilPanel />}
         {tab === 'design' && <DesignPanel />}
         {tab === 'network' && <NetworkPanel />}
+        {tab === 'reverse' && <ReversePanel />}
       </div>
     </section>
   )

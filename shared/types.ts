@@ -108,6 +108,7 @@ export interface Settings {
   /** LAN collaborative session sharing. Off by default. */
   collabEnabled: boolean
   networkToolsEnabled: boolean
+  reToolsEnabled: boolean
 }
 
 export interface GitFileEntry {
