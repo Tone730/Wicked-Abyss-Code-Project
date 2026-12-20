@@ -7,6 +7,9 @@ type L = (spanish: string, english: string) => string
 interface HfModel {
   id: string; downloads: number; likes: number; pipeline: string; gguf: boolean; updated: string
 }
+interface Instant {
+  name: string; kind: string; detail: string; limits: string; privacy: string
+}
 interface Card {
   name: string; family: string; strengths: string; limits: string; settings: string; run: string
 }
@@ -17,11 +20,13 @@ export function ModelsPanel() {
   const [query, setQuery] = useState('abliterated')
   const [models, setModels] = useState<HfModel[]>([])
   const [cards, setCards] = useState<Card[]>([])
+  const [instant, setInstant] = useState<Instant[]>([])
   const [out, setOut] = useState('')
   const [busy, setBusy] = useState(false)
 
   const refresh = useCallback(async () => {
     setCards(await window.abyss.modelhub.cards() as Card[])
+    setInstant(await window.abyss.instant.options() as Instant[])
   }, [])
   useEffect(() => { void refresh() }, [refresh])
 
@@ -93,6 +98,26 @@ export function ModelsPanel() {
                 <strong>{L('Límites', 'Limits')}:</strong> {card.limits}<br />
                 <strong>Settings:</strong> {card.settings}<br />
                 <strong>{L('Ejecutar', 'Run')}:</strong> {card.run}
+              </p>
+            </section>
+          ))}
+        </div>
+        <h3 className="m-0 pb-1 pt-4 text-[12.5px] font-semibold text-fg">
+          {L('Instantáneos / gratis / sin instalar', 'Instant / free / no-install')}
+        </h3>
+        <Button variant="secondary" onClick={() => void run(() => window.abyss.instant.health())}>
+          {L('Verificar endpoints keyless', 'Verify keyless endpoints')}
+        </Button>
+        <div className="grid grid-cols-2 gap-2 pt-2">
+          {instant.map(option => (
+            <section key={option.name} className="rounded-xl border border-line p-3">
+              <h4 className="m-0 text-[12.5px] font-semibold text-fg">
+                {option.name} <span className="text-[11px] text-fg-2">[{option.kind}]</span>
+              </h4>
+              <p className="m-0 pt-1 text-[12px] leading-relaxed text-fg-2">
+                {option.detail}<br />
+                <strong>{L('Límites', 'Limits')}:</strong> {option.limits}<br />
+                <strong>{L('Privacidad', 'Privacy')}:</strong> {option.privacy}
               </p>
             </section>
           ))}
