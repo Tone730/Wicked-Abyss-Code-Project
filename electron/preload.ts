@@ -199,6 +199,13 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  importers: {
+    chatExport: (file: string) => invoke<string>('import:chat-export', file),
+    promptLibrary: (file: string) => invoke<string>('import:prompt-library', file),
+    aiPlugin: (url: string) => invoke<string>('import:ai-plugin', url),
+    ideConfigs: () => invoke<string>('import:ide-configs'),
+    mcpRegistry: (query: string) => invoke<string>('import:mcp-registry', query),
+  },
   resilience: {
     hardware: () => invoke<unknown>('resilience:hardware'),
     health: () => invoke<string>('resilience:health'),

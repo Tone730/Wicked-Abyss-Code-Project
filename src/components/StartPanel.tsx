@@ -97,6 +97,33 @@ export function StartPanel() {
             {L('Crecimiento', 'Growth')}
           </Button>
         </div>
+        <section className="rounded-xl border border-line p-3">
+          <h4 className="m-0 pb-1 text-[12.5px] font-semibold text-fg">
+            {L('Importar de otras IA', 'Import from other AIs')}
+          </h4>
+          <p className="m-0 pb-2 text-[12px] leading-relaxed text-fg-2">
+            {L('Conectores en Toolbox (OpenAI, Anthropic, Gemini, Replicate, Fal, Runway, ElevenLabs, LangSmith, Dify…). Importa chats/prompts/reglas IDE al vault:',
+              'Connectors live in Toolbox (OpenAI, Anthropic, Gemini, Replicate, Fal, Runway, ElevenLabs, LangSmith, Dify…). Import chats/prompts/IDE rules into the vault:')}
+          </p>
+          <input id="import-file" placeholder="C:\path\conversations.json | prompts.csv"
+            className="w-full rounded-lg border border-line bg-bg px-2 py-1.5 text-[12px] text-fg outline-none" />
+          <div className="flex flex-wrap gap-1.5 pt-2">
+            <Button variant="secondary" onClick={() => void run(() => window.abyss.importers.chatExport(
+              (document.getElementById('import-file') as HTMLInputElement)?.value ?? ''))}>
+              {L('Chats ChatGPT/Claude', 'ChatGPT/Claude chats')}
+            </Button>
+            <Button variant="secondary" onClick={() => void run(() => window.abyss.importers.promptLibrary(
+              (document.getElementById('import-file') as HTMLInputElement)?.value ?? ''))}>
+              {L('Librería de prompts', 'Prompt library')}
+            </Button>
+            <Button variant="secondary" onClick={() => void run(() => window.abyss.importers.ideConfigs())}>
+              {L('Reglas Cursor/Windsurf', 'Cursor/Windsurf rules')}
+            </Button>
+            <Button variant="secondary" onClick={() => void run(() => window.abyss.importers.mcpRegistry('filesystem'))}>
+              {L('Buscar MCP', 'Search MCP registries')}
+            </Button>
+          </div>
+        </section>
         {out && <pre className="m-0 whitespace-pre-wrap rounded-xl border border-line p-3 text-[12px] leading-relaxed text-fg-2">{out}</pre>}
       </div>
 
