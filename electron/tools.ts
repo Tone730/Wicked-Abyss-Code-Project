@@ -18,6 +18,7 @@ import { mcpAdd, mcpList, mcpRemove, mcpTest, mcpTools, mcpCall } from './mcp'
 import { osintLookup, osintCatalog } from './osint'
 import { findFile } from './locate'
 import { webFetch, webSearch } from './web'
+import { DESKTOP_TOOLS } from './desktop'
 
 export type ToolKind = 'read' | 'write' | 'exec' | 'control'
 
@@ -30,6 +31,8 @@ export interface ToolContext {
 export interface ToolResult {
   text: string
   isError?: boolean
+  /** Optional image returned to the model (e.g. a screenshot). */
+  image?: { data: string; mediaType: string }
 }
 
 export interface Tool {
@@ -642,6 +645,7 @@ export const TOOLS: Tool[] = [
   findUi, readUi, readSkill, saveSkill, listSkills, deleteSkill, readWebKit, findWebRefs, listTemplates, useTemplate, buildPage,
   remember, forget, listKnowledgeTool, usageStats, exportTraining,
   mcpAdd, mcpList, mcpRemove, mcpTest, mcpTools, mcpCall,
+  ...DESKTOP_TOOLS,
 ]
 
 export function findTool(name: string): Tool | undefined {

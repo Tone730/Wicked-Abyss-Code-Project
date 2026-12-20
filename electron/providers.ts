@@ -164,6 +164,33 @@ export const PROVIDERS: Provider[] = [
     ],
   },
   {
+    id: 'venice', label: 'Venice AI (uncensored)', wire: 'openai', baseUrl: 'https://api.venice.ai/api/v1', envKey: 'VENICE_API_KEY',
+    models: [
+      { id: 'venice-uncensored-1-2', label: 'Venice Uncensored 1.2' },
+      { id: 'deepseek-v4-1-flash-uncensored', label: 'DeepSeek V4.1 Flash Uncensored (Venice)', vision: true },
+      { id: 'obliteratus-kimi-k3-1-pro', label: 'Obliteratus Kimi K3.1 Pro (Venice)', vision: true },
+      { id: 'gemma-4-uncensored', label: 'Gemma 4 Uncensored (Venice)' },
+      { id: 'olafangensan-glm-4.7-flash-heretic', label: 'GLM 4.7 Flash Heretic (Venice)' },
+      { id: 'abliteration-abliterated-model-large-flash', label: 'Abliterated Large Flash (Venice)', vision: true },
+      { id: 'qwen3-coder-480b-a35b-instruct-turbo', label: 'Qwen3 Coder 480B Turbo (Venice)' },
+    ],
+  },
+  {
+    id: 'abliteration', label: 'Abliteration.ai (abliterated)', wire: 'openai', baseUrl: 'https://api.abliteration.ai/v1', envKey: 'ABLITERATION_API_KEY',
+    models: [
+      { id: 'abliterated-model', label: 'Abliterated Model' },
+      { id: 'abliterated-model-large-flash', label: 'Abliterated Large Flash', vision: true },
+      { id: 'abliterated-model-large-v2', label: 'Abliterated Large v2', vision: true },
+    ],
+  },
+  {
+    id: 'featherless', label: 'Featherless (open/uncensored)', wire: 'openai', baseUrl: 'https://api.featherless.ai/v1', envKey: 'FEATHERLESS_API_KEY',
+    models: [
+      { id: 'cognitivecomputations/dolphin-2.9.2-qwen2-72b', label: 'Dolphin 2.9.2 Qwen2 72B (Featherless)' },
+      { id: 'NousResearch/Hermes-3-Llama-3.1-405B', label: 'Hermes 3 405B (Featherless)' },
+    ],
+  },
+  {
     id: 'custom', label: 'Custom endpoint', wire: 'openai', baseUrl: 'http://localhost:9999/v1', keyless: true,
     models: [
       { id: 'local-model', label: 'Custom endpoint model (set URL in Settings)' },
