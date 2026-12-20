@@ -228,7 +228,13 @@ export const PROVIDERS: Provider[] = [
   {
     id: 'ollama', label: 'Ollama (local)', wire: 'openai', baseUrl: 'http://localhost:11434/v1', keyless: true,
     models: [
-      { id: 'wicked730', label: 'Wicked730 (ours, uncensored/abliterated, local)' },
+      { id: 'wicked730', label: 'Wicked730 Qwen-Coder (ours, uncensored/abliterated, local)' },
+      { id: 'wicked730-deep', label: 'Wicked730-Deep DeepSeek-base (ours, uncensored, local)' },
+      { id: 'wicked730-vision', label: 'Wicked730-Vision General (ours, uncensored, local)', vision: true },
+      { id: 'deepseek-v3', label: 'DeepSeek V3 Featured (Ollama) [MIT]' },
+      { id: 'deepseek-coder-v2', label: 'DeepSeek Coder V2 Featured (Ollama) [MIT]' },
+      { id: 'deepseek-r1:70b', label: 'DeepSeek R1 70B Featured (Ollama) [MIT]' },
+      { id: 'deepseek-ocr', label: 'DeepSeek OCR (Ollama) [MIT]', vision: true },
       { id: 'qwen3-coder', label: 'Qwen3 Coder (Ollama)' },
       { id: 'llama3.3', label: 'Llama 3.3 (Ollama)' },
       { id: 'deepseek-r1', label: 'DeepSeek R1 (Ollama)' },
