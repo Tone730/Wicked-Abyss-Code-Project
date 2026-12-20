@@ -126,7 +126,7 @@ const es = {
   'composer.placeholder': 'Pídele algo a Wicked Abyss…',
   'composer.placeholder_build': 'Responde a Wicked Abyss…',
   'composer.attach': 'Adjuntar archivos o imágenes',
-  'composer.abyss': 'Abyss',
+  'composer.abyss': 'Wicked',
   'composer.abyss_tooltip': 'Enviar el prompt de Wicked Abyss',
   'composer.send': 'Enviar',
   'composer.stop': 'Detener',
@@ -264,7 +264,7 @@ const es = {
 
   'notice.stopped': 'Detenido',
   'chat.autoprompt': 'AutoPrompt',
-  'chat.quick': 'Prompt Abyss',
+  'chat.quick': 'Prompt Wicked',
 
   'settings.title': 'Ajustes',
   'settings.tab.connection': 'Conexión',
@@ -495,7 +495,7 @@ const en: Record<Key, string> = {
   'composer.placeholder': 'Ask Wicked Abyss anything…',
   'composer.placeholder_build': 'Reply to Wicked Abyss…',
   'composer.attach': 'Attach files or images',
-  'composer.abyss': 'Abyss',
+  'composer.abyss': 'Wicked',
   'composer.abyss_tooltip': 'Send the Wicked Abyss prompt',
   'composer.send': 'Send',
   'composer.stop': 'Stop',
@@ -633,7 +633,7 @@ const en: Record<Key, string> = {
 
   'notice.stopped': 'Stopped',
   'chat.autoprompt': 'AutoPrompt',
-  'chat.quick': 'Abyss prompt',
+  'chat.quick': 'Wicked prompt',
 
   'settings.title': 'Settings',
   'settings.tab.connection': 'Connection',

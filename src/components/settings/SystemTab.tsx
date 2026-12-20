@@ -23,6 +23,8 @@ function formatBytes(bytes: number): string {
 export function SystemTab() {
   const t = useT()
   const tune = useApp(s => s.settings?.localTune ?? null)
+  const settings = useApp(s => s.settings)
+  const updateSettings = useApp(s => s.updateSettings)
   const setSettingsView = useApp(s => s.setSettingsView)
   const toast = useApp(s => s.toast)
   const [info, setInfo] = useState<Info | null>(null)
@@ -100,6 +102,23 @@ export function SystemTab() {
             <Bolt size={16} /> {t('system.optimize_button')}
           </Button>
         </div>
+      </section>
+
+
+      <section className="rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-4">
+        <p className="m-0 flex items-center gap-2 text-[13.5px] font-medium text-fg"><Bolt size={16} className="text-accent-light" /> Infinity</p>
+        <p className="m-0 mt-1 text-[12.5px] leading-relaxed text-fg-3">Loop guard blocks repeated identical tool calls. Infinite continuation removes the fixed step cap — Stop, the guard, and the budget still apply.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button variant={settings?.infinityLoopGuard ? 'primary' : 'secondary'}
+            onClick={() => void updateSettings({ infinityLoopGuard: !settings?.infinityLoopGuard })}>
+            {settings?.infinityLoopGuard ? 'Loop guard ON' : 'Loop guard OFF'}
+          </Button>
+          <Button variant={settings?.infiniteContinuation ? 'primary' : 'secondary'}
+            onClick={() => void updateSettings({ infiniteContinuation: !settings?.infiniteContinuation })}>
+            {settings?.infiniteContinuation ? 'Infinite continuation ON' : 'Infinite continuation OFF'}
+          </Button>
+        </div>
+        <p className="m-0 mt-2 text-[12px] text-fg-4">Guard threshold: {settings?.infinityThreshold ?? 3} identical calls · Step budget: {settings?.infiniteMaxSteps ? settings.infiniteMaxSteps : 'unlimited (Stop/guard)'}</p>
       </section>
 
       <section className="rounded-2xl border border-line bg-[rgba(255,255,255,0.015)] p-4">
