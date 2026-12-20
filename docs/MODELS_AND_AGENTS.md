@@ -112,3 +112,9 @@ More: presets Tavily, Brave Search, Composio, Mem0, Supermemory, Docker MCP;
 CLIs goose, opencode, cline, crewai, fastmcp, smithery, composio, mem0,
 langgraph; mcp_registry tool searches Smithery + Glama and lists platforms
 (Zapier MCP, Pipedream, Arcade), frameworks and coding agents.
+Memory + tokens: obsidian_memory (auto-detect vault, search/read/write/append/
+daily notes, matching lines only), memory_note (.abyss-memory.jsonl),
+token_saver (estimate, outline-only summarize_file, dir_map with token sizes,
+dedupe). Presets: obsidian (uvx mcp-obsidian), basic-memory. Prompt caching
+is provider-side (Anthropic/OpenAI cache repeated prefixes automatically);
+keep system prompt stable and put changing content last.
