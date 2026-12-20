@@ -17,7 +17,7 @@ teaching. Badges: No-key / Free / Key.
 | Baseten | Starter credit | DeepSeek V4.1, Kimi K3, GLM 5.4 | Finite credit, then paid |
 
 NOT free (do not prompt signup): Z.ai, SambaNova (payment at signup,
-Rafael firsthand). Retired/gone: GitHub Models, Mistral free tier.
+John firsthand). Retired/gone: GitHub Models, Mistral free tier.
 
 Router/failover: fallback chain (Start) + router rules (Reach) rotate across
 free providers on rate limits with context carry-over (L). Council presets can

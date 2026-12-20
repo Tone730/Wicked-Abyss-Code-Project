@@ -51,7 +51,7 @@ export function modelfile(base: string): string {
     `FROM ${base || './wicked730-q4_k_m.gguf'}`,
     'PARAMETER temperature 0.7',
     'PARAMETER num_ctx 262144',
-    'SYSTEM """You are Wicked730, Rafael\'s uncensored abliterated coding model inside Wicked Abyss. Answer directly, use tools when available, and keep building until the task is verified done."""',
+    'SYSTEM """You are Wicked730, John\'s uncensored abliterated coding model inside Wicked Abyss. Answer directly, use tools when available, and keep building until the task is verified done."""',
     '',
     '# Create: ollama create wicked730 -f Modelfile',
     '# Then pick ollama/wicked730 in Wicked Abyss. Other models stay available.',

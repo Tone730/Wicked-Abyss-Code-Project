@@ -1,7 +1,7 @@
 /**
  * Uncensored/abliterated model hub: live Hugging Face discovery (verified
  * repos only), GGUF quant browsing, model cards, abliteration helper for
- * open weights Rafael controls.
+ * open weights John controls.
  */
 
 export interface HfModel {
@@ -105,7 +105,7 @@ export const MODEL_CARDS: {
   },
   {
     name: 'Wicked730 (ours)', family: 'Wicked Abyss foundry',
-    strengths: 'Built for Rafael: uncensored + abliterated, learns from everything',
+    strengths: 'Built for John: uncensored + abliterated, learns from everything',
     limits: 'In active development (PR AG foundry)',
     settings: 'Foundry presets',
     run: 'Model Foundry panel (PR AG)',

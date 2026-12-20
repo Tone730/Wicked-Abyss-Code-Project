@@ -311,7 +311,7 @@ async function callModel(chat: Chat, run: Run, emit: Emit, apiKey: string, syste
   // a handoff brief on top of the full fitted history.
   const lastModel = [...chat.messages].reverse().find(m => m.role === 'assistant' && m.meta?.model)?.meta?.model ?? ''
   const modeNote = settings.agentMode === 'plan'
-    ? '\n\nAgent mode: PLAN. Research and propose a concrete plan; do not edit files or run mutating commands until Rafael approves.'
+    ? '\n\nAgent mode: PLAN. Research and propose a concrete plan; do not edit files or run mutating commands until John approves.'
     : settings.agentMode === 'explore'
       ? '\n\nAgent mode: EXPLORE. Read-only investigation: search, read and explain; do not modify anything.'
       : ''

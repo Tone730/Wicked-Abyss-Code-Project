@@ -8,7 +8,7 @@ import * as chats from './chats'
 
 /**
  * Obsidian vault deep integration. Works whether or not Obsidian is
- * installed/running: direct Markdown file access, plain files Rafael owns.
+ * installed/running: direct Markdown file access, plain files John owns.
  * Universal ingestion, health/repair, RAG search, templates, digest.
  */
 
