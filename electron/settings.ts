@@ -47,6 +47,8 @@ const DEFAULTS: Settings = {
   scheduledTasksEnabled: false,
   powerToolsEnabled: false,
   pluginSettings: {},
+  editorAutocompleteEnabled: false,
+  autocompleteModel: '',
 }
 
 const THEMES: ThemeId[] = ['abyss', 'crimson', 'emerald', 'ocean', 'amber', 'mono']
@@ -123,6 +125,8 @@ function sanitize(raw: Partial<Settings>): Settings {
         ) as Record<string, string>]),
     )
   }
+  if (typeof raw.editorAutocompleteEnabled === 'boolean') s.editorAutocompleteEnabled = raw.editorAutocompleteEnabled
+  if (typeof raw.autocompleteModel === 'string') s.autocompleteModel = raw.autocompleteModel.trim().slice(0, 160)
   return s
 }
 

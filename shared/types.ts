@@ -89,6 +89,10 @@ export interface Settings {
   powerToolsEnabled: boolean
   /** Per-plugin setting values: pluginId -> key -> value. */
   pluginSettings: Record<string, Record<string, string>>
+  /** AI inline autocomplete in the editor. Off by default. */
+  editorAutocompleteEnabled: boolean
+  /** Model for autocomplete; empty = the main selected model. */
+  autocompleteModel: string
 }
 
 export interface GitFileEntry {
@@ -453,6 +457,41 @@ export interface ChatSearchHit {
   title: string
   updatedAt: number
   snippet: string
+}
+
+export interface ReviewFinding {
+  file: string
+  line: number
+  severity: 'high' | 'medium' | 'low'
+  title: string
+  detail: string
+  suggestion: string
+}
+
+export interface SecurityFinding {
+  kind: 'secret' | 'sast' | 'dependency'
+  severity: 'high' | 'medium' | 'low'
+  file: string
+  line: number
+  title: string
+  detail: string
+}
+
+export interface DockerState {
+  available: boolean
+  version: string
+  containers: { id: string; name: string; image: string; status: string; ports: string }[]
+  images: { name: string; size: string; id: string }[]
+  compose: { name: string; service: string; state: string }[]
+}
+
+export interface SshConnectionInfo {
+  id: string
+  name: string
+  host: string
+  user: string
+  port: number
+  remoteDir: string
 }
 
 export interface BrowserState {

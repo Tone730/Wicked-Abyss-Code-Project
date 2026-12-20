@@ -46,6 +46,10 @@ import {
 } from './data'
 import type { ApiClientState, ApiRequestDef, ConnectorInfo, DbKind, ScheduledTask } from '../shared/types'
 import {
+  autocomplete, dockerAction, dockerState, editorFiles, editorRead, editorWrite,
+  listSsh, npmOutdated, npmUpdate, removeSsh, reviewDiff, saveSsh, securityScan, sshExec,
+} from './quality'
+import {
   callConnector, CONNECTOR_PRESETS, importOpenApi, listConnectors, removeConnector, saveConnector,
 } from './connectors'
 import {
@@ -252,7 +256,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)
@@ -427,6 +431,56 @@ function registerIpc(): void {
   handle('plugins:set-setting', (id: string, key: string, value: string) => {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
+  })
+
+  // editor + code quality
+  const qwrap = async <T>(fn: () => Promise<T> | T) => {
+    try {
+      return { ok: true as const, value: await fn() }
+    } catch (error) {
+      return { ok: false as const, error: error instanceof Error ? error.message : String(error) }
+    }
+  }
+  handle('quality:files', (dir: string) => editorFiles(wsOf(dir)))
+  handle('quality:read', async (dir: string, file: string) => {
+    const r = await qwrap(() => editorRead(wsOf(dir), String(file)))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('quality:write', async (dir: string, file: string, text: string) => {
+    const r = await qwrap(() => editorWrite(wsOf(dir), String(file), String(text ?? '')))
+    return r.ok ? { ok: true } : r
+  })
+  handle('quality:autocomplete', async (file: string, prefix: string, suffix: string) => {
+    const r = await qwrap(() => autocomplete(String(file), String(prefix ?? ''), String(suffix ?? '')))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('quality:review', async (dir: string) => {
+    const r = await qwrap(() => reviewDiff(wsOf(dir)))
+    return r.ok ? { ok: true, findings: r.value } : r
+  })
+  handle('quality:security-scan', (dir: string) => securityScan(wsOf(dir)))
+  handle('quality:outdated', (dir: string) => npmOutdated(wsOf(dir)))
+  handle('quality:update-package', async (dir: string, name: string) => {
+    const r = await qwrap(() => npmUpdate(wsOf(dir), String(name)))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('quality:docker', (dir: string) => dockerState(wsOf(dir)))
+  handle('quality:docker-action', async (dir: string, action: 'start' | 'stop' | 'restart' | 'logs', id: string) => {
+    const r = await qwrap(() => dockerAction(wsOf(dir), action, String(id)))
+    return r.ok ? { ok: true, text: r.value } : r
+  })
+  handle('quality:ssh-list', () => listSsh())
+  handle('quality:ssh-save', (input: { name: string; host: string; user: string; port: number; keyPath: string; remoteDir: string }) => {
+    try {
+      return { ok: true, list: saveSsh(input) }
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+  })
+  handle('quality:ssh-remove', (id: string) => removeSsh(String(id)))
+  handle('quality:ssh-exec', async (id: string, command: string) => {
+    const r = await qwrap(() => sshExec(String(id), String(command ?? '')))
+    return r.ok ? { ok: true, text: r.value } : r
   })
 
   // toolbox: connector catalog + builder

@@ -19,6 +19,10 @@ import type {
   ChatSearchHit,
   ConnectorInfo,
   ConnectorPreset,
+  DockerState,
+  ReviewFinding,
+  SecurityFinding,
+  SshConnectionInfo,
   CodebaseHit,
   CodebaseStatus,
   DevScript,
@@ -183,6 +187,31 @@ const api = {
     preview: () => invoke<{ ok: boolean; url?: string; error?: string }>('dev:preview'),
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
+  },
+  quality: {
+    files: (dir: string) => invoke<string[]>('quality:files', dir),
+    read: (dir: string, file: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('quality:read', dir, file),
+    write: (dir: string, file: string, text: string) =>
+      invoke<{ ok: boolean; error?: string }>('quality:write', dir, file, text),
+    autocomplete: (file: string, prefix: string, suffix: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('quality:autocomplete', file, prefix, suffix),
+    review: (dir: string) =>
+      invoke<{ ok: boolean; findings?: ReviewFinding[]; error?: string }>('quality:review', dir),
+    securityScan: (dir: string) => invoke<SecurityFinding[]>('quality:security-scan', dir),
+    outdated: (dir: string) =>
+      invoke<{ name: string; current: string; latest: string }[]>('quality:outdated', dir),
+    updatePackage: (dir: string, name: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('quality:update-package', dir, name),
+    docker: (dir: string) => invoke<DockerState>('quality:docker', dir),
+    dockerAction: (dir: string, action: 'start' | 'stop' | 'restart' | 'logs', id: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('quality:docker-action', dir, action, id),
+    sshList: () => invoke<SshConnectionInfo[]>('quality:ssh-list'),
+    sshSave: (input: { name: string; host: string; user: string; port: number; keyPath: string; remoteDir: string }) =>
+      invoke<{ ok: boolean; list?: SshConnectionInfo[]; error?: string }>('quality:ssh-save', input),
+    sshRemove: (id: string) => invoke<SshConnectionInfo[]>('quality:ssh-remove', id),
+    sshExec: (id: string, command: string) =>
+      invoke<{ ok: boolean; text?: string; error?: string }>('quality:ssh-exec', id, command),
   },
   toolbox: {
     presets: () => invoke<ConnectorPreset[]>('toolbox:presets'),
