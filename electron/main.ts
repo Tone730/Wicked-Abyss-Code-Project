@@ -47,6 +47,7 @@ import {
 import type { ApiClientState, ApiRequestDef, ConnectorInfo, DbKind, EvalSuite, KanbanCard, LabWorkflow, ScheduledTask } from '../shared/types'
 import { analyzeBinary, extractIocs } from './binary'
 import { HARDENING, TOPICS } from './secknowledge'
+import { LIFE_PRESETS, loadLife, pdfInfo, saveLife } from './lifeos'
 import {
   SYSTEM_PRESETS, diskCleanupScan, driversAndNetwork, duplicateFiles,
   forensicTimeline, phishingCheck, scheduledTasksOs, scrubMetadata,
@@ -494,6 +495,15 @@ function registerIpc(): void {
   handle('plugins:set-setting', (id: string, key: string, value: string) => {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
+  })
+
+  // productivity / life OS
+  handle('life:load', () => loadLife())
+  handle('life:save', (data: never) => saveLife(data))
+  handle('life:presets', () => LIFE_PRESETS)
+  handle('life:pdf-info', (file: string) => {
+    try { return { ok: true, text: pdfInfo(String(file)) } }
+    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
   // system + privacy + AI infra

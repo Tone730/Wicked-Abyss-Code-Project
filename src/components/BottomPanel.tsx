@@ -22,6 +22,7 @@ import { VulnPanel } from './VulnPanel'
 import { SecKnowPanel } from './SecKnowPanel'
 import { CreatorPanel } from './CreatorPanel'
 import { SystemPanel } from './SystemPanel'
+import { LifePanel } from './LifePanel'
 import { Button, ConfirmButton, Spinner, cx } from './ui'
 
 /** Bottom panel: terminal, git, and agent-change review (checkpoints). */
@@ -50,6 +51,7 @@ export function BottomPanel() {
     { id: 'seck', label: t('panel.seck') },
     { id: 'creator', label: t('panel.creator') },
     { id: 'system', label: t('panel.system') },
+    { id: 'life', label: t('panel.life') },
   ]
   return (
     <section className="flex h-[320px] shrink-0 flex-col overflow-hidden rounded-2xl bg-primary">
@@ -98,6 +100,7 @@ export function BottomPanel() {
         {tab === 'seck' && <SecKnowPanel />}
         {tab === 'creator' && <CreatorPanel />}
         {tab === 'system' && <SystemPanel />}
+        {tab === 'life' && <LifePanel />}
       </div>
     </section>
   )
