@@ -7,7 +7,10 @@ import { randomUUID } from 'node:crypto'
 const writeTails = new Map<string, Promise<void>>()
 
 async function withTargetWriteLock<T>(target: string, write: () => Promise<T>): Promise<T> {
-  const key = path.resolve(target)
+  // Windows paths are case-insensitive by default. Normalize the lock key so
+  // differently-cased spellings of the same file cannot bypass serialization.
+  const resolved = path.resolve(target)
+  const key = process.platform === 'win32' ? resolved.toLowerCase() : resolved
   const previous = writeTails.get(key) ?? Promise.resolve()
   let release!: () => void
   const gate = new Promise<void>(resolve => { release = resolve })
