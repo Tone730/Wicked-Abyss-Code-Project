@@ -86,3 +86,12 @@ opens directly), fivem_resource (standalone/ESX/QBCore + NUI), game_engine
 strings_extract, hex_patch (with .bak). Expanded passive OSINT: osint_dns,
 osint_whois (RDAP), osint_certs (crt.sh), osint_ip, osint_username. Agents:
 Roblox Developer, FiveM Developer, Blender Artist, OSINT Analyst.
+
+Connect anything: mcp_presets/mcp_install_preset (filesystem, memory,
+sequential-thinking, fetch, git, sqlite, playwright, github, postgres,
+brave-search, desktop-commander, blender, unity, everything) plus mcp_add
+for any other MCP server by command or URL. AbyssCode is also an MCP server
+itself: `node scripts/mcp-server.mjs [workspace]` for Claude Desktop,
+Cursor, VS Code, etc. CLI: cli_check (30 dev CLIs), cli_install
+(winget/npm/pip/cargo/go/scoop), cli_run. API: api_connect (encrypted key),
+api_call, openapi_list, webhook_send, env_info.
