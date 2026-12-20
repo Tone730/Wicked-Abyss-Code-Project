@@ -21,7 +21,7 @@ export function ModelsPanel() {
   const [busy, setBusy] = useState(false)
 
   const refresh = useCallback(async () => {
-    setCards(await window.abyss.models.cards() as Card[])
+    setCards(await window.abyss.modelhub.cards() as Card[])
   }, [])
   useEffect(() => { void refresh() }, [refresh])
 
@@ -36,7 +36,7 @@ export function ModelsPanel() {
   const search = async () => {
     setBusy(true)
     try {
-      setModels(await window.abyss.models.hfSearch(query) as HfModel[])
+      setModels(await window.abyss.modelhub.hfSearch(query) as HfModel[])
     } catch (error) {
       setOut(`Error: ${error instanceof Error ? error.message : String(error)}`)
     }
@@ -61,13 +61,13 @@ export function ModelsPanel() {
           {['abliterated', 'uncensored', 'dolphin', 'hermes', 'mythomax'].map(term => (
             <Button key={term} variant="secondary" onClick={() => setQuery(term)}>{term}</Button>
           ))}
-          <Button variant="secondary" onClick={() => void run(() => window.abyss.models.abliterationGuide())}>
+          <Button variant="secondary" onClick={() => void run(() => window.abyss.modelhub.abliterationGuide())}>
             {L('Guía abliteration', 'Abliteration guide')}
           </Button>
         </div>
         {models.map(model => (
           <button key={model.id} type="button"
-            onClick={() => void run(() => window.abyss.models.hfFiles(model.id))}
+            onClick={() => void run(() => window.abyss.modelhub.hfFiles(model.id))}
             className="cursor-pointer rounded-xl border border-line bg-transparent p-2.5 text-left hover:bg-hover">
             <span className="block break-all text-[12.5px] font-semibold text-fg">{model.id}</span>
             <span className="block text-[12px] text-fg-2">
