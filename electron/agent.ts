@@ -296,8 +296,15 @@ async function callModel(chat: Chat, run: Run, emit: Emit, apiKey: string, syste
   // Context portability: when the model changed mid-chat, the new model gets
   // a handoff brief on top of the full fitted history.
   const lastModel = [...chat.messages].reverse().find(m => m.role === 'assistant' && m.meta?.model)?.meta?.model ?? ''
+  const modeNote = settings.agentMode === 'plan'
+    ? '\n\nAgent mode: PLAN. Research and propose a concrete plan; do not edit files or run mutating commands until Rafael approves.'
+    : settings.agentMode === 'explore'
+      ? '\n\nAgent mode: EXPLORE. Read-only investigation: search, read and explain; do not modify anything.'
+      : ''
+  const uncensoredNote = settings.uncensoredMode ? `\n\n${settings.uncensoredPrompt}` : ''
   const briefFor = (model: string) =>
-    lastModel && lastModel !== model ? `${system}\n\n${handoffBrief(chat, lastModel, model)}` : system
+    `${system}${modeNote}${uncensoredNote}` +
+    (lastModel && lastModel !== model ? `\n\n${handoffBrief(chat, lastModel, model)}` : '')
   const attempt = (model: string) => {
     const window = modelWindow(model)
     return streamMessage(apiKey, {

@@ -14,6 +14,8 @@ export function StartPanel() {
   const es = useLanguage() === 'es'
   const L: L = (spanish, english) => (es ? spanish : english)
   const seedComposer = useApp(s => s.seedComposer)
+  const settings = useApp(s => s.settings)
+  const updateSettings = useApp(s => s.updateSettings)
   const [hardware, setHardware] = useState<Hardware | null>(null)
   const [capabilities, setCapabilities] = useState<{ area: string; examples: string[] }[]>([])
   const [out, setOut] = useState('')
@@ -97,6 +99,34 @@ export function StartPanel() {
             {L('Crecimiento', 'Growth')}
           </Button>
         </div>
+        <section className="rounded-xl border border-line p-3">
+          <h4 className="m-0 pb-1 text-[12.5px] font-semibold text-fg">
+            {L('Modos (olliEcode/OpenCode)', 'Modes (olliEcode/OpenCode)')}
+          </h4>
+          <div className="flex flex-wrap gap-1.5">
+            {(['build', 'plan', 'explore'] as const).map(mode => (
+              <Button key={mode} variant={settings?.agentMode === mode ? 'primary' : 'secondary'}
+                onClick={() => void updateSettings({ agentMode: mode })}>
+                {mode}
+              </Button>
+            ))}
+            <Button variant={settings?.uncensoredMode ? 'primary' : 'secondary'}
+              onClick={() => void updateSettings({ uncensoredMode: !settings?.uncensoredMode })}>
+              {L('Modo uncensored (Auto JB)', 'Uncensored mode (Auto JB)')}
+            </Button>
+          </div>
+          <textarea defaultValue={settings?.uncensoredPrompt ?? ''} rows={3}
+            onBlur={event => void updateSettings({ uncensoredPrompt: event.target.value })}
+            className="mt-2 w-full rounded-lg border border-line bg-bg px-2 py-1.5 text-[12px] text-fg outline-none" />
+          <div className="flex flex-wrap gap-1.5 pt-2">
+            <Button variant="secondary" onClick={() => void run(() => window.abyss.compat.modelsDev())}>
+              Models.dev
+            </Button>
+            <Button variant="secondary" onClick={() => void run(() => window.abyss.compat.ollamaDiscovery())}>
+              {L('Detectar Ollama', 'Discover Ollama')}
+            </Button>
+          </div>
+        </section>
         <section className="rounded-xl border border-line p-3">
           <h4 className="m-0 pb-1 text-[12.5px] font-semibold text-fg">
             {L('Importar de otras IA', 'Import from other AIs')}
