@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types electron/providers.test.mjs
 import assert from 'node:assert'
-import { parseModelId, providerCatalog, providerModelInfo, PROVIDERS } from './providers.ts'
+import { effectiveProvider, parseModelId, providerById, providerCatalog, providerModelInfo, PROVIDERS } from './providers.ts'
 import { toOpenAiMessages } from './openai-translate.ts'
 
 // Provider prefix parsing (wire model may itself contain slashes)
@@ -17,6 +17,24 @@ assert.ok(catalog.some(m => m.id === 'ollama/dolphin3'))
 assert.ok(catalog.some(m => /abliterated/i.test(m.id)))
 assert.ok(PROVIDERS.filter(p => p.keyless).length >= 7)
 assert.equal(providerModelInfo('openai/gpt-5').vision, true)
+
+// Round: Cerebras, SambaNova, NVIDIA, DeepInfra, Hyperbolic, Novita,
+// Perplexity, Cohere, Cloudflare, Hugging Face, GitHub Models
+for (const id of ['cerebras', 'sambanova', 'nvidia', 'deepinfra', 'hyperbolic', 'novita', 'perplexity', 'cohere', 'cloudflare', 'huggingface', 'github']) {
+  const provider = providerById(id)
+  assert.ok(provider, `missing provider ${id}`)
+  assert.equal(provider.wire, 'openai')
+  assert.ok(provider.models.length >= 3, `${id} needs starter models`)
+  assert.ok(catalog.some(m => m.id.startsWith(`${id}/`)), `${id} models in catalog`)
+}
+// Wire ids may contain slashes (GitHub Models, Cloudflare @cf/...)
+assert.equal(parseModelId('github/openai/gpt-5').wireModel, 'openai/gpt-5')
+assert.equal(parseModelId('cloudflare/@cf/meta/llama-3.3-70b-instruct-fp8-fast').provider.id, 'cloudflare')
+// Cloudflare account id substitution + custom endpoint override
+const cf = effectiveProvider(providerById('cloudflare'), { cloudflareAccountId: 'abc123' })
+assert.equal(cf.baseUrl, 'https://api.cloudflare.com/client/v4/accounts/abc123/ai/v1')
+const custom = effectiveProvider(providerById('custom'), { customBaseUrl: 'http://localhost:1234/v1' })
+assert.equal(custom.baseUrl, 'http://localhost:1234/v1')
 
 // Anthropic blocks -> OpenAI messages translation
 const body = toOpenAiMessages({

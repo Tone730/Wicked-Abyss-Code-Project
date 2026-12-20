@@ -10,10 +10,27 @@ More model providers. Keys are stored encrypted (DPAPI on Windows), one per
 provider, and can also come from environment variables
 (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`,
 `XAI_API_KEY`, `GROQ_API_KEY`, `TOGETHER_API_KEY`, `FIREWORKS_API_KEY`,
-`MISTRAL_API_KEY`, `MOONSHOT_API_KEY`).
+`MISTRAL_API_KEY`, `MOONSHOT_API_KEY`, `CEREBRAS_API_KEY`, `SAMBANOVA_API_KEY`,
+`NVIDIA_API_KEY`, `DEEPINFRA_TOKEN`, `HYPERBOLIC_API_KEY`, `NOVITA_API_KEY`,
+`PERPLEXITY_API_KEY`, `COHERE_API_KEY`, `CLOUDFLARE_API_TOKEN`, `HF_TOKEN`,
+`GITHUB_TOKEN`).
 
 Cloud providers: OpenAI, Anthropic, OpenRouter, Google Gemini, xAI Grok, Groq,
-Together AI, Fireworks AI, Mistral, Moonshot Kimi, plus the original DeepSeek.
+Together AI, Fireworks AI, Mistral, Moonshot Kimi, Cerebras, SambaNova,
+NVIDIA NIM, DeepInfra, Hyperbolic, Novita AI, Perplexity (Sonar, searches the
+web), Cohere, Cloudflare Workers AI, Hugging Face, GitHub Models, plus the
+original DeepSeek. Cloudflare also needs the account id (Settings ->
+Connection, or `CLOUDFLARE_ACCOUNT_ID`); GitHub Models takes a GitHub token.
+
+### Image generation
+
+The `image_generate` tool draws from a prompt and saves into the workspace
+(`abyss-images/` by default), returning the image to the chat. Engines:
+Pollinations (keyless cloud, rate-limited), AUTOMATIC1111/Forge
+(`http://127.0.0.1:7860`, start it with `--api`) and ComfyUI
+(`http://127.0.0.1:8188`, needs a checkpoint in `models/checkpoints`).
+`engine: "auto"` prefers a running local engine and falls back to
+Pollinations. Toggle and local URLs live in Settings -> Connection.
 
 ### Keyless models (no API key)
 

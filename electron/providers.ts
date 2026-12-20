@@ -106,6 +106,109 @@ export const PROVIDERS: Provider[] = [
     ],
   },
   {
+    id: 'cerebras', label: 'Cerebras', wire: 'openai', baseUrl: 'https://api.cerebras.ai/v1', envKey: 'CEREBRAS_API_KEY',
+    models: [
+      { id: 'llama-3.3-70b', label: 'Llama 3.3 70B (Cerebras, very fast)' },
+      { id: 'qwen-3-32b', label: 'Qwen3 32B (Cerebras)' },
+      { id: 'gpt-oss-120b', label: 'GPT-OSS 120B (Cerebras)' },
+      { id: 'llama-4-scout-17b-16e-instruct', label: 'Llama 4 Scout (Cerebras)', vision: true },
+    ],
+  },
+  {
+    id: 'sambanova', label: 'SambaNova', wire: 'openai', baseUrl: 'https://api.sambanova.ai/v1', envKey: 'SAMBANOVA_API_KEY',
+    models: [
+      { id: 'Meta-Llama-3.3-70B-Instruct', label: 'Llama 3.3 70B (SambaNova)' },
+      { id: 'DeepSeek-V3.1', label: 'DeepSeek V3.1 (SambaNova)' },
+      { id: 'DeepSeek-R1', label: 'DeepSeek R1 (SambaNova)' },
+      { id: 'Qwen3-32B', label: 'Qwen3 32B (SambaNova)' },
+      { id: 'gpt-oss-120b', label: 'GPT-OSS 120B (SambaNova)' },
+    ],
+  },
+  {
+    id: 'nvidia', label: 'NVIDIA NIM', wire: 'openai', baseUrl: 'https://integrate.api.nvidia.com/v1', envKey: 'NVIDIA_API_KEY',
+    models: [
+      { id: 'meta/llama-3.3-70b-instruct', label: 'Llama 3.3 70B (NVIDIA)' },
+      { id: 'deepseek-ai/deepseek-r1', label: 'DeepSeek R1 (NVIDIA)' },
+      { id: 'qwen/qwen3-coder-480b-a35b-instruct', label: 'Qwen3 Coder 480B (NVIDIA)' },
+      { id: 'nvidia/llama-3.1-nemotron-ultra-253b-v1', label: 'Nemotron Ultra 253B (NVIDIA)' },
+      { id: 'moonshotai/kimi-k2-instruct', label: 'Kimi K2 (NVIDIA)' },
+    ],
+  },
+  {
+    id: 'deepinfra', label: 'DeepInfra', wire: 'openai', baseUrl: 'https://api.deepinfra.com/v1/openai', envKey: 'DEEPINFRA_TOKEN',
+    models: [
+      { id: 'deepseek-ai/DeepSeek-V3.1', label: 'DeepSeek V3.1 (DeepInfra)' },
+      { id: 'Qwen/Qwen3-Coder-480B-A35B-Instruct', label: 'Qwen3 Coder 480B (DeepInfra)' },
+      { id: 'meta-llama/Llama-4-Maverick-17B-128E-Instruct-FP8', label: 'Llama 4 Maverick (DeepInfra)', vision: true },
+      { id: 'cognitivecomputations/dolphin-2.9.2-qwen2-72b', label: 'Dolphin 2.9.2 Uncensored (DeepInfra)' },
+    ],
+  },
+  {
+    id: 'hyperbolic', label: 'Hyperbolic', wire: 'openai', baseUrl: 'https://api.hyperbolic.xyz/v1', envKey: 'HYPERBOLIC_API_KEY',
+    models: [
+      { id: 'deepseek-ai/DeepSeek-V3', label: 'DeepSeek V3 (Hyperbolic)' },
+      { id: 'Qwen/Qwen3-Coder-480B-A35B-Instruct', label: 'Qwen3 Coder 480B (Hyperbolic)' },
+      { id: 'meta-llama/Llama-3.3-70B-Instruct', label: 'Llama 3.3 70B (Hyperbolic)' },
+    ],
+  },
+  {
+    id: 'novita', label: 'Novita AI', wire: 'openai', baseUrl: 'https://api.novita.ai/v3/openai', envKey: 'NOVITA_API_KEY',
+    models: [
+      { id: 'deepseek/deepseek-v3.1', label: 'DeepSeek V3.1 (Novita)' },
+      { id: 'qwen/qwen3-coder-480b-a35b-instruct', label: 'Qwen3 Coder 480B (Novita)' },
+      { id: 'meta-llama/llama-4-maverick-17b-128e-instruct-fp8', label: 'Llama 4 Maverick (Novita)', vision: true },
+    ],
+  },
+  {
+    id: 'perplexity', label: 'Perplexity (web search)', wire: 'openai', baseUrl: 'https://api.perplexity.ai', envKey: 'PERPLEXITY_API_KEY',
+    models: [
+      { id: 'sonar', label: 'Sonar (Perplexity, searches the web)' },
+      { id: 'sonar-pro', label: 'Sonar Pro (Perplexity)' },
+      { id: 'sonar-reasoning-pro', label: 'Sonar Reasoning Pro (Perplexity)' },
+      { id: 'sonar-deep-research', label: 'Sonar Deep Research (Perplexity)' },
+    ],
+  },
+  {
+    id: 'cohere', label: 'Cohere', wire: 'openai', baseUrl: 'https://api.cohere.ai/compatibility/v1', envKey: 'COHERE_API_KEY',
+    models: [
+      { id: 'command-a-03-2025', label: 'Command A (Cohere)' },
+      { id: 'command-r-plus-08-2024', label: 'Command R+ (Cohere)' },
+      { id: 'command-r7b-12-2024', label: 'Command R7B (Cohere)' },
+    ],
+  },
+  {
+    // Workers AI needs the account id in the URL; set it in Settings -> Connection
+    // (or the CLOUDFLARE_ACCOUNT_ID environment variable). {account} is replaced
+    // by effectiveProvider() before any request.
+    id: 'cloudflare', label: 'Cloudflare Workers AI', wire: 'openai',
+    baseUrl: 'https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1', envKey: 'CLOUDFLARE_API_TOKEN',
+    models: [
+      { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', label: 'Llama 3.3 70B (Cloudflare)' },
+      { id: '@cf/qwen/qwen3-30b-a3b-fp8', label: 'Qwen3 30B (Cloudflare)' },
+      { id: '@cf/deepseek-ai/deepseek-r1-distill-qwen-32b', label: 'DeepSeek R1 Distill 32B (Cloudflare)' },
+      { id: '@cf/openai/gpt-oss-120b', label: 'GPT-OSS 120B (Cloudflare)' },
+    ],
+  },
+  {
+    id: 'huggingface', label: 'Hugging Face', wire: 'openai', baseUrl: 'https://router.huggingface.co/v1', envKey: 'HF_TOKEN',
+    models: [
+      { id: 'Qwen/Qwen3-Coder-480B-A35B-Instruct', label: 'Qwen3 Coder 480B (Hugging Face)' },
+      { id: 'deepseek-ai/DeepSeek-V3.1', label: 'DeepSeek V3.1 (Hugging Face)' },
+      { id: 'meta-llama/Llama-3.3-70B-Instruct', label: 'Llama 3.3 70B (Hugging Face)' },
+      { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B (Hugging Face)' },
+    ],
+  },
+  {
+    id: 'github', label: 'GitHub Models', wire: 'openai', baseUrl: 'https://models.github.ai/inference', envKey: 'GITHUB_TOKEN',
+    models: [
+      { id: 'openai/gpt-5', label: 'GPT-5 (GitHub Models)', vision: true },
+      { id: 'openai/gpt-4.1', label: 'GPT-4.1 (GitHub Models)', vision: true },
+      { id: 'meta/llama-4-maverick-17b-128e-instruct-fp8', label: 'Llama 4 Maverick (GitHub Models)', vision: true },
+      { id: 'deepseek/deepseek-r1', label: 'DeepSeek R1 (GitHub Models)' },
+      { id: 'xai/grok-3', label: 'Grok 3 (GitHub Models)' },
+    ],
+  },
+  {
     id: 'ollama', label: 'Ollama (local)', wire: 'openai', baseUrl: 'http://localhost:11434/v1', keyless: true,
     models: [
       { id: 'qwen3-coder', label: 'Qwen3 Coder (Ollama)' },
@@ -226,6 +329,25 @@ export function parseModelId(id: string): ParsedModel {
 
 export function providerById(id: string): Provider | undefined {
   return BY_ID.get(id)
+}
+
+/**
+ * The provider as requests should see it: the custom endpoint URL replaces the
+ * placeholder base, and Cloudflare's {account} is filled from Settings (or the
+ * CLOUDFLARE_ACCOUNT_ID environment variable, read by the caller).
+ */
+export function effectiveProvider(
+  provider: Provider,
+  opts: { customBaseUrl?: string; cloudflareAccountId?: string } = {},
+): Provider {
+  if (provider.id === 'custom' && opts.customBaseUrl) {
+    return { ...provider, baseUrl: opts.customBaseUrl }
+  }
+  if (provider.baseUrl.includes('{account}')) {
+    const account = (opts.cloudflareAccountId ?? '').trim()
+    return { ...provider, baseUrl: provider.baseUrl.replace('{account}', account || '{account}') }
+  }
+  return provider
 }
 
 /** Catalog entries for every provider model, with provider-prefixed ids. */
