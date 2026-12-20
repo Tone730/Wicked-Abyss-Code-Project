@@ -2,7 +2,7 @@
   "name": "abysscode",
   "productName": "Wicked Abyss",
   "version": "1.0.0",
-  "description": "Wicked Abyss, asistente de programaci\u00f3n con IA para tu PC",
+  "description": "Wicked Abyss, asistente de programación con IA para tu PC",
   "author": {
     "name": "tokkyo"
   },
@@ -23,8 +23,8 @@
     "e2e:local": "node scripts/e2e-local.mjs",
     "probar-clave": "node scripts/probar-clave.mjs",
     "release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-release.ps1",
-    "test": "node --import ./scripts/register-ts.mjs electron/providers.test.mjs && node --import ./scripts/register-ts.mjs --test electron/re-reconstruction.test.mjs && node --import ./scripts/register-ts.mjs --test electron/compact.test.mjs && node --import ./scripts/register-ts.mjs --test electron/artifacts.test.mjs && node --import ./scripts/register-ts.mjs --test electron/prompts-opencode.test.mjs && node --import ./scripts/register-ts.mjs electron/wickedcode-harvest.test.mjs",
-    "assets:decode": "node scripts/decode-assets.mjs"
+    "assets:decode": "node scripts/decode-assets.mjs",
+    "test": "node --import ./scripts/register-ts.mjs electron/providers.test.mjs && node --import ./scripts/register-ts.mjs --test electron/re-reconstruction.test.mjs && node --import ./scripts/register-ts.mjs --test electron/compact.test.mjs && node --import ./scripts/register-ts.mjs --test electron/artifacts.test.mjs && node --import ./scripts/register-ts.mjs --test electron/prompts-opencode.test.mjs && node --import ./scripts/register-ts.mjs electron/wickedcode-harvest.test.mjs"
   },
   "dependencies": {
     "eventsource-parser": "4.1.2",
