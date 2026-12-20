@@ -310,7 +310,7 @@ async function refreshModels(): Promise<ModelInfo[]> {
   // providers with a stored key join the curated catalog.
   const discoveredProvider: string[] = []
   await Promise.all(PROVIDERS
-    .filter(p => p.wire === 'openai' && p.id !== 'pollinations' && (p.keyless || getProviderKey(p.id)))
+    .filter(p => p.wire === 'openai' && (['ollama','lmstudio','vllm','llamacpp','localai','jan','koboldcpp'].includes(p.id) || getProviderKey(p.id)))
     .map(async p => {
       try {
         const effective = effectiveProvider(p, providerOptions())
@@ -351,7 +351,7 @@ function registerIpc(): void {
   // settings
   handle('settings:get', () => settingsView())
   handle('settings:update', async (patch: Partial<Settings>) => {
-    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled', 'networkToolsEnabled', 'reToolsEnabled', 'nvdApiKey', 'secKnowledgeEnabled', 'updateChannel', 'telemetryEnabled', 'learningEnabled', 'learningApprovalRequired', 'wicked730LearningEnabled', 'wicked730DataDir', 'obsidianVaultPath', 'uncensoredMode', 'uncensoredPrompt', 'promptPresets', 'activePromptPresetId', 'promptAssignments', 'agentMode', 'autonomousEnabled', 'autonomyLevel']
+    const allowed: (keyof Settings)[] = ['language', 'logo', 'model', 'effort', 'access', 'customBaseUrl', 'fallbackModel', 'autoRotate', 'cloudflareAccountId', 'imageGenEnabled', 'a1111Url', 'comfyUrl', 'theme', 'ttsEnabled', 'whisperUrl', 'whisperModel', 'terminalEnabled', 'codebaseEnabled', 'embeddingModel', 'ollamaUrl', 'devServerEnabled', 'dbWritesEnabled', 'azureEndpoint', 'bedrockRegion', 'vertexProject', 'vertexLocation', 'notifyOnFinish', 'notifySound', 'trayEnabled', 'scheduledTasksEnabled', 'powerToolsEnabled', 'editorAutocompleteEnabled', 'autocompleteModel', 'companionEnabled', 'mockServerEnabled', 'routerEnabled', 'offlineMode', 'highContrast', 'dyslexiaFont', 'collabEnabled', 'networkToolsEnabled', 'reToolsEnabled', 'nvdApiKey', 'secKnowledgeEnabled', 'updateChannel', 'telemetryEnabled', 'learningEnabled', 'learningApprovalRequired', 'wicked730LearningEnabled', 'wicked730DataDir', 'obsidianVaultPath', 'uncensoredMode', 'uncensoredPrompt', 'promptPresets', 'activePromptPresetId', 'promptAssignments', 'agentMode', 'autonomousEnabled', 'autonomyLevel']
     const clean = Object.fromEntries(Object.entries(patch ?? {}).filter(([k]) => allowed.includes(k as keyof Settings)))
     const before = getSettings()
     updateSettings(clean)

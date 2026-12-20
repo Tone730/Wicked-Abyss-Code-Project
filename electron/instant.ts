@@ -19,6 +19,12 @@ export const INSTANT_OPTIONS: InstantOption[] = [
     privacy: 'Third-party hosted; do not send secrets',
   },
   {
+    name: 'OVHcloud / Kilo / BlockRun / JarvisClaw / VLM Run / flm (keyless)', kind: 'no-key',
+    detail: 'Verified anonymous gateways preconfigured with auto-rotation on rate limits. Kilo free models may train on prompts; flm privacy unknown; Vireonix trains on prompts (non-sensitive only, never auto-rotated).',
+    limits: 'Per-IP/per-model caps; BlockRun capacity 429s rotate to next lane',
+    privacy: 'Third-party hosted; no secrets or private code',
+  },
+  {
     name: 'WebLLM / WebGPU in-app models', kind: 'in-app-download',
     detail: 'Small Llama/Qwen/Phi/Gemma variants run inside Wicked Abyss via WebGPU; weights cached after first approved download, offline after.',
     limits: 'Download size shown before approval; small-model quality; needs WebGPU',
@@ -49,8 +55,8 @@ export const INSTANT_OPTIONS: InstantOption[] = [
     privacy: 'Free tier: prompts may be reviewed/used — label honestly',
   },
   {
-    name: 'Cerebras free tier (SambaNova is paid — payment at signup)', kind: 'free-tier',
-    detail: 'Fast inference free keys',
+    name: 'Cerebras (trial credit — payment method may be required; SambaNova/Z.ai paid at signup)', kind: 'free-tier',
+    detail: 'Fast inference; not a standing free tier',
     limits: 'Rate/token caps',
     privacy: 'Hosted; check provider policy',
   },
