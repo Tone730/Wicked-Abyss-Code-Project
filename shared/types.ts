@@ -67,6 +67,8 @@ export interface Settings {
   ollamaUrl: string
   /** Dev server manager (starts project scripts). Off by default. */
   devServerEnabled: boolean
+  /** Global database-write switch. Off by default; per-connection toggle also required. */
+  dbWritesEnabled: boolean
 }
 
 export interface GitFileEntry {
@@ -296,6 +298,67 @@ export interface DevServerState {
   startedAt: number | null
   exitCode: number | null
   logs: string[]
+}
+
+export type DbKind = 'sqlite' | 'postgres' | 'mysql' | 'redis'
+
+export interface DbConnectionInfo {
+  id: string
+  name: string
+  kind: DbKind
+  /** Masked target (passwords never reach the renderer). */
+  detail: string
+  writeEnabled: boolean
+}
+
+export interface DbTable {
+  name: string
+  kind: string
+  columns: string[]
+}
+
+export interface DbQueryResult {
+  columns: string[]
+  rows: Record<string, string | null>[]
+  rowCount: number
+  message: string
+}
+
+export interface ApiRequestDef {
+  id: string
+  name: string
+  method: string
+  url: string
+  headers: string
+  body: string
+  auth: 'none' | 'bearer' | 'basic' | 'api-key'
+  authValue: string
+  authHeader: string
+}
+
+export interface ApiCollection {
+  id: string
+  name: string
+  requests: ApiRequestDef[]
+}
+
+export interface ApiClientState {
+  collections: ApiCollection[]
+  /** Values are masked when sent to the renderer. */
+  env: { name: string; value: string }[]
+}
+
+export interface ApiResponse {
+  status: number
+  statusText: string
+  ms: number
+  headers: string
+  body: string
+}
+
+export interface EnvEntry {
+  key: string
+  masked: string
 }
 
 export interface BrowserState {

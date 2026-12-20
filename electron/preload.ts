@@ -13,10 +13,18 @@ import type {
   SendInput,
   Checkpoint,
   CheckpointFile,
+  ApiClientState,
+  ApiRequestDef,
+  ApiResponse,
   CodebaseHit,
   CodebaseStatus,
   DevScript,
+  DbConnectionInfo,
+  DbKind,
+  DbQueryResult,
+  DbTable,
   DevServerState,
+  EnvEntry,
   GitStatus,
   Settings,
   SettingsView,
@@ -159,6 +167,26 @@ const api = {
     preview: () => invoke<{ ok: boolean; url?: string; error?: string }>('dev:preview'),
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
+  },
+  data: {
+    dbList: () => invoke<DbConnectionInfo[]>('data:db-list'),
+    dbAdd: (name: string, kind: DbKind, target: string) =>
+      invoke<{ ok: boolean; list?: DbConnectionInfo[]; error?: string }>('data:db-add', name, kind, target),
+    dbRemove: (id: string) => invoke<DbConnectionInfo[]>('data:db-remove', id),
+    dbSetWrite: (id: string, enabled: boolean) => invoke<DbConnectionInfo[]>('data:db-set-write', id, enabled),
+    dbSchema: (dir: string, id: string) =>
+      invoke<{ ok: boolean; tables?: DbTable[]; error?: string }>('data:db-schema', dir, id),
+    dbQuery: (dir: string, id: string, query: string) =>
+      invoke<{ ok: boolean; result?: DbQueryResult; error?: string }>('data:db-query', dir, id, query),
+    apiState: () => invoke<ApiClientState>('data:api-state'),
+    apiSave: (state: ApiClientState) => invoke<ApiClientState>('data:api-save', state),
+    apiRun: (request: ApiRequestDef) =>
+      invoke<{ ok: boolean; response?: ApiResponse; error?: string }>('data:api-run', request),
+    envFiles: (dir?: string) => invoke<string[]>('data:env-files', dir),
+    envRead: (dir: string, name: string) => invoke<EnvEntry[]>('data:env-read', dir, name),
+    envReveal: (dir: string, name: string, key: string) => invoke<string>('data:env-reveal', dir, name, key),
+    envSet: (dir: string, name: string, key: string, value: string | null) =>
+      invoke<{ ok: boolean; entries?: EnvEntry[]; error?: string }>('data:env-set', dir, name, key, value),
   },
   prompts: {
     quick: () => invoke<string>('prompt:quick'),
