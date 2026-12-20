@@ -199,6 +199,15 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  resilience: {
+    hardware: () => invoke<unknown>('resilience:hardware'),
+    health: () => invoke<string>('resilience:health'),
+    fallback: () => invoke<string[]>('resilience:fallback'),
+    selfHeal: () => invoke<string>('resilience:self-heal'),
+    backup: () => invoke<string>('resilience:backup'),
+    capabilities: () => invoke<unknown[]>('resilience:capabilities'),
+    growth: () => invoke<string>('resilience:growth'),
+  },
   vault: {
     detect: () => invoke<{ vaults: string[]; current: string }>('vault:detect'),
     ensure: () => invoke<string>('vault:ensure'),

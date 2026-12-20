@@ -1,0 +1,123 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useLanguage } from '../i18n'
+import { useApp } from '../store'
+import { Button, Spinner } from './ui'
+
+type L = (spanish: string, english: string) => string
+
+interface Hardware {
+  cpu: string; cores: number; ramGb: number; platform: string
+  recommendedLocalModel: string; recommendation: string
+}
+
+export function StartPanel() {
+  const es = useLanguage() === 'es'
+  const L: L = (spanish, english) => (es ? spanish : english)
+  const seedComposer = useApp(s => s.seedComposer)
+  const [hardware, setHardware] = useState<Hardware | null>(null)
+  const [capabilities, setCapabilities] = useState<{ area: string; examples: string[] }[]>([])
+  const [out, setOut] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [step, setStep] = useState(0)
+
+  const refresh = useCallback(async () => {
+    setHardware(await window.abyss.resilience.hardware() as Hardware)
+    setCapabilities(await window.abyss.resilience.capabilities() as typeof capabilities)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => { void refresh() }, [refresh])
+
+  const run = async (fn: () => Promise<string>) => {
+    setBusy(true)
+    try { setOut(await fn()) } catch (error) {
+      setOut(`Error: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    setBusy(false)
+  }
+
+  const wizard = [
+    {
+      title: L('1. Modelo listo sin configurar', '1. Model ready with zero setup'),
+      body: L('Los modelos keyless ya están preconfigurados. Para local, descarga el recomendado en la pestaña DX (Ollama).',
+        'Keyless models are preconfigured. For local, pull the recommended model in the DX tab (Ollama).'),
+    },
+    {
+      title: L('2. Memoria y vault', '2. Memory and vault'),
+      body: L('El aprendizaje está activo desde el día uno. Conecta o crea tu vault en la pestaña Vault: todo puede ir ahí.',
+        'Learning is on from day one. Connect or create your vault in the Vault tab: everything can go there.'),
+    },
+    {
+      title: L('3. Resiliencia', '3. Resilience'),
+      body: L('Cadena de respaldo nube → keyless → local, auto-reparación y copias de seguridad. Sin internet sigues con local + memoria + vault.',
+        'Fallback chain cloud → keyless → local, self-healing and backups. Offline you keep local + memory + vault.'),
+    },
+  ]
+
+  return (
+    <div className="flex h-full min-h-0">
+      <div className="flex w-[340px] shrink-0 flex-col gap-2 overflow-y-auto border-r border-line p-3">
+        <h3 className="m-0 text-[13px] font-semibold text-fg">
+          {L('Inteligente desde el inicio', 'Smart right out of the box')}
+        </h3>
+        {hardware && (
+          <section className="rounded-xl border border-line p-3">
+            <p className="m-0 text-[12.5px] leading-relaxed text-fg-2">
+              {hardware.cpu} ×{hardware.cores} · {hardware.ramGb} GB RAM · {hardware.platform}
+            </p>
+            <p className="m-0 pt-1 text-[12.5px] leading-relaxed text-fg-2">{hardware.recommendation}</p>
+          </section>
+        )}
+        <section className="rounded-xl border border-line p-3">
+          <p className="m-0 text-[13px] font-semibold text-fg">{wizard[step]?.title}</p>
+          <p className="m-0 min-h-14 pt-1 text-[12.5px] leading-relaxed text-fg-2">{wizard[step]?.body}</p>
+          <div className="flex gap-1.5 pt-2">
+            <Button variant="secondary" disabled={step === 0} onClick={() => setStep(step - 1)}>
+              {L('Atrás', 'Back')}
+            </Button>
+            <Button variant="primary" disabled={step >= wizard.length - 1} onClick={() => setStep(step + 1)}>
+              {L('Siguiente', 'Next')}
+            </Button>
+          </div>
+        </section>
+        <div className="flex flex-wrap gap-1.5">
+          <Button variant="primary" disabled={busy} onClick={() => void run(() => window.abyss.resilience.health())}>
+            {busy ? <Spinner size={13} /> : null} {L('Salud del sistema', 'Health check')}
+          </Button>
+          <Button variant="secondary" onClick={() => void run(() => window.abyss.resilience.selfHeal())}>
+            {L('Auto-reparar', 'Self-heal')}
+          </Button>
+          <Button variant="secondary" onClick={() => void run(async () =>
+            `${L('Cadena de respaldo', 'Fallback chain')}: ${(await window.abyss.resilience.fallback()).join(' → ') || '(none)'}`)}>
+            {L('Cadena de respaldo', 'Fallback chain')}
+          </Button>
+          <Button variant="secondary" onClick={() => void run(() => window.abyss.resilience.backup())}>
+            {L('Respaldo ahora', 'Backup now')}
+          </Button>
+          <Button variant="secondary" onClick={() => void run(() => window.abyss.resilience.growth())}>
+            {L('Crecimiento', 'Growth')}
+          </Button>
+        </div>
+        {out && <pre className="m-0 whitespace-pre-wrap rounded-xl border border-line p-3 text-[12px] leading-relaxed text-fg-2">{out}</pre>}
+      </div>
+
+      <div className="min-w-0 flex-1 overflow-y-auto p-3">
+        <h3 className="m-0 pb-2 text-[12.5px] font-semibold text-fg">
+          {L('Puedes pedirme…', 'You can ask me to…')}
+        </h3>
+        <div className="grid grid-cols-2 gap-2">
+          {capabilities.map(capability => (
+            <section key={capability.area} className="rounded-xl border border-line p-3">
+              <h4 className="m-0 pb-1 text-[12.5px] font-semibold text-fg">{capability.area}</h4>
+              {capability.examples.map(example => (
+                <button key={example} type="button" onClick={() => seedComposer(example)}
+                  className="block w-full cursor-pointer border-0 bg-transparent px-1 py-1 text-left text-[12.5px] text-fg-2 hover:bg-hover">
+                  “{example}”
+                </button>
+              ))}
+            </section>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}

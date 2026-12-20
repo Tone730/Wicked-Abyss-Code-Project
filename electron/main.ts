@@ -49,6 +49,10 @@ import { analyzeBinary, extractIocs } from './binary'
 import { HARDENING, TOPICS } from './secknowledge'
 import { LIFE_PRESETS, loadLife, pdfInfo, saveLife } from './lifeos'
 import {
+  CAPABILITIES, autoBackup, fallbackChain, growthDashboard,
+  hardware, healthCheck, selfHeal,
+} from './resilience'
+import {
   dailyNote, dataviewQuery, detectVaults, ensureVault, importFolder,
   ingestChat, ingestText, listNotes, vaultBackup, vaultDigest,
   vaultHealth, vaultRoot, vaultSearch, vaultTemplates,
@@ -509,6 +513,15 @@ function registerIpc(): void {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
   })
+
+  // out-of-the-box + resilience
+  handle('resilience:hardware', () => hardware())
+  handle('resilience:health', () => healthCheck())
+  handle('resilience:fallback', () => fallbackChain())
+  handle('resilience:self-heal', () => selfHeal())
+  handle('resilience:backup', () => autoBackup())
+  handle('resilience:capabilities', () => CAPABILITIES)
+  handle('resilience:growth', () => growthDashboard())
 
   // obsidian vault deep integration
   handle('vault:detect', () => ({ vaults: detectVaults(), current: vaultRoot() }))
