@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect } from 'react'
+import { BottomPanel } from './components/BottomPanel'
 import { BrowserPanel } from './components/BrowserPanel'
 import { ChatView } from './components/ChatView'
 import { CommandPalette } from './components/CommandPalette'
@@ -24,6 +25,7 @@ export function App() {
   const ready = useApp(s => s.ready)
   const historyOpen = useApp(s => s.historyOpen)
   const browserOpen = useApp(s => s.browserOpen)
+  const panelOpen = useApp(s => s.panelOpen)
   const theme = useApp(s => s.settings?.theme ?? 'abyss')
   const language = useLanguage()
   const init = useApp(s => s.init)
@@ -44,6 +46,7 @@ export function App() {
       else if (key === 'h') { e.preventDefault(); app.toggleHistory() }
       else if (key === 'b') { e.preventDefault(); app.toggleBrowser() }
       else if (key === ',') { e.preventDefault(); app.openSettings() }
+      else if (key === '`') { e.preventDefault(); app.togglePanel() }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
@@ -68,7 +71,10 @@ export function App() {
           </motion.div>
         )}
       </AnimatePresence>
-      <ChatView />
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <ChatView />
+        {panelOpen && <BottomPanel />}
+      </div>
       <AnimatePresence initial={false}>
         {browserOpen && <BrowserPanel key="browser" />}
       </AnimatePresence>

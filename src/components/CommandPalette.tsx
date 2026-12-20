@@ -49,6 +49,9 @@ export function CommandPalette() {
       { id: 'history', label: t('palette.history'), hint: 'Ctrl+H', run: () => { close(); app.toggleHistory() } },
       { id: 'browser', label: t('palette.browser'), hint: 'Ctrl+B', run: () => { close(); app.toggleBrowser() } },
       { id: 'build-plugin', label: t('palette.build_plugin'), run: () => { close(); void app.startBuildPlugin() } },
+      { id: 'panel-terminal', label: t('panel.terminal'), hint: 'Ctrl+`', run: () => { close(); app.togglePanel('terminal') } },
+      { id: 'panel-git', label: t('panel.git'), run: () => { close(); app.togglePanel('git') } },
+      { id: 'panel-changes', label: t('panel.changes'), run: () => { close(); app.togglePanel('changes') } },
       {
         id: 'tts',
         label: settings?.ttsEnabled ? t('palette.tts_off') : t('palette.tts_on'),

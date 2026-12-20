@@ -16,6 +16,7 @@ import type {
   ToolUseBlock,
   VerifierStep,
 } from '../shared/types'
+import { snapshotBefore } from './checkpoints'
 import { fitHistory, modelWindow } from './compact'
 import * as chats from './chats'
 import { ApiError, quickText, streamMessage, type MessageResult, type WireMessage } from './deepseek'
@@ -245,6 +246,16 @@ async function executeTool(
     if (decision === 'allow-chat') {
       allowed.add(tool.kind)
       chatAllow.set(chat.id, allowed)
+    }
+  }
+
+  // Checkpoint: snapshot files before a write tool touches them, so the
+  // Changes panel can show the diff and undo the edit.
+  if (tool.kind === 'write') {
+    try {
+      snapshotBefore(chat.id, use.name, tool.paths(use.input, chat.workspace))
+    } catch {
+      // paths() must never block the tool
     }
   }
 

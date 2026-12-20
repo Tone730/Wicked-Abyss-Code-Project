@@ -147,3 +147,15 @@ then records and transcribes via an OpenAI-compatible Whisper endpoint
 themes (Settings → Logos). Settings → Usage shows tokens, estimated cost
 (rough public list prices; local/keyless = $0) and a per-model breakdown
 from stats.json.
+
+Terminal, git, diff review (PR C): bottom panel (rail button or Ctrl+`) with
+three tabs. Terminal is off by default (Settings.terminalEnabled, enable
+button in the panel); it spawns a real shell (PowerShell on Windows,
+$SHELL/bash elsewhere) over pipes rendered by xterm.js — no native PTY, so
+full-screen TUIs (vim, top) will not behave. Git tab: status, per-file diff,
+stage/unstage/stage-all, commit, pull --ff-only, push, git init; no
+force-push or history rewriting. Changes tab: before every agent write tool
+runs, the touched files are snapshotted to <userData>/checkpoints/<chatId>/
+(last 50 per chat); each checkpoint shows a line diff and can be accepted
+(dismiss) or reverted per file or all at once. Shell-command edits are not
+snapshotted.
