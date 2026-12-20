@@ -117,6 +117,9 @@ export interface Settings {
   learningApprovalRequired: boolean
   wicked730LearningEnabled: boolean
   wicked730DataDir: string
+  uncensoredMode: boolean
+  uncensoredPrompt: string
+  agentMode: 'build' | 'plan' | 'explore'
   obsidianVaultPath: string
 }
 
