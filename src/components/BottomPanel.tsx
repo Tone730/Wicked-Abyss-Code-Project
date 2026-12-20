@@ -20,6 +20,7 @@ import { NetworkPanel } from './NetworkPanel'
 import { ReversePanel } from './ReversePanel'
 import { VulnPanel } from './VulnPanel'
 import { SecKnowPanel } from './SecKnowPanel'
+import { CreatorPanel } from './CreatorPanel'
 import { Button, ConfirmButton, Spinner, cx } from './ui'
 
 /** Bottom panel: terminal, git, and agent-change review (checkpoints). */
@@ -46,6 +47,7 @@ export function BottomPanel() {
     { id: 'reverse', label: t('panel.reverse') },
     { id: 'vuln', label: t('panel.vuln') },
     { id: 'seck', label: t('panel.seck') },
+    { id: 'creator', label: t('panel.creator') },
   ]
   return (
     <section className="flex h-[320px] shrink-0 flex-col overflow-hidden rounded-2xl bg-primary">
@@ -92,6 +94,7 @@ export function BottomPanel() {
         {tab === 'reverse' && <ReversePanel />}
         {tab === 'vuln' && <VulnPanel />}
         {tab === 'seck' && <SecKnowPanel />}
+        {tab === 'creator' && <CreatorPanel />}
       </div>
     </section>
   )

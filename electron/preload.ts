@@ -199,6 +199,18 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  creator: {
+    presets: () => invoke<unknown[]>('creator:presets'),
+    macros: () => invoke<unknown[]>('creator:macros'),
+    macroSave: (macro: unknown) => invoke<unknown[]>('creator:macro-save', macro),
+    macroDelete: (id: string) => invoke<unknown[]>('creator:macro-delete', id),
+    contacts: () => invoke<unknown[]>('creator:contacts'),
+    contactSave: (contact: unknown) => invoke<unknown[]>('creator:contact-save', contact),
+    contactDelete: (id: string) => invoke<unknown[]>('creator:contact-delete', id),
+    invoice: (input: unknown) => invoke<string>('creator:invoice', input),
+    grammar: (text: string) => invoke<string>('creator:grammar', text),
+    ai: (system: string, prompt: string) => invoke<{ ok: boolean; text?: string; error?: string }>('creator:ai', system, prompt),
+  },
   seck: {
     topics: () => invoke<unknown[]>('seck:topics'),
     hardening: () => invoke<Record<string, string[]>>('seck:hardening'),

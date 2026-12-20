@@ -47,6 +47,10 @@ import {
 import type { ApiClientState, ApiRequestDef, ConnectorInfo, DbKind, EvalSuite, KanbanCard, LabWorkflow, ScheduledTask } from '../shared/types'
 import { analyzeBinary, extractIocs } from './binary'
 import { HARDENING, TOPICS } from './secknowledge'
+import {
+  CREATOR_PRESETS, aiText, deleteContact, deleteMacro, grammarCheck, invoiceHtml,
+  listContacts, listMacros, saveContact, saveMacro,
+} from './creator'
 import { LAB_PRESETS, identifyHash, probePresets, sigmaTemplate, yaraTemplate } from './detect'
 import {
   SCANNERS, cveDetail, cveSearch, loadWatchlist, probeScanners, saveWatchlist,
@@ -485,6 +489,21 @@ function registerIpc(): void {
   handle('plugins:set-setting', (id: string, key: string, value: string) => {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
+  })
+
+  // creator + business
+  handle('creator:presets', () => CREATOR_PRESETS)
+  handle('creator:macros', () => listMacros())
+  handle('creator:macro-save', (macro: never) => saveMacro(macro))
+  handle('creator:macro-delete', (id: string) => deleteMacro(String(id)))
+  handle('creator:contacts', () => listContacts())
+  handle('creator:contact-save', (contact: never) => saveContact(contact))
+  handle('creator:contact-delete', (id: string) => deleteContact(String(id)))
+  handle('creator:invoice', (input: never) => invoiceHtml(input))
+  handle('creator:grammar', (text: string) => grammarCheck(String(text ?? '')))
+  handle('creator:ai', async (system: string, prompt: string) => {
+    try { return { ok: true, text: await aiText(String(system), String(prompt)) } }
+    catch (error) { return { ok: false, error: error instanceof Error ? error.message : String(error) } }
   })
 
   // security knowledge + detection (educational/defensive)
