@@ -2,7 +2,7 @@
   "name": "abysscode",
   "productName": "Wicked Abyss",
   "version": "1.0.0",
-  "description": "Wicked Abyss, asistente de programación con IA para tu PC",
+  "description": "Wicked Abyss, asistente de programaci\u00f3n con IA para tu PC",
   "author": {
     "name": "tokkyo"
   },
@@ -12,18 +12,19 @@
   "main": "dist-electron/main.js",
   "scripts": {
     "postinstall": "node node_modules/electron/install.js",
-    "dev": "vite",
-    "build": "tsc -b && vite build",
+    "dev": "node scripts/decode-assets.mjs && vite",
+    "build": "node scripts/decode-assets.mjs && tsc -b && vite build",
     "typecheck": "tsc -b",
-    "dist": "tsc -b && vite build && electron-builder --win --x64",
-    "dist:dir": "tsc -b && vite build && electron-builder --win --x64 --dir",
+    "dist": "node scripts/decode-assets.mjs && tsc -b && vite build && electron-builder --win --x64",
+    "dist:dir": "node scripts/decode-assets.mjs && tsc -b && vite build && electron-builder --win --x64 --dir",
     "assets": "python -I scripts/make-assets.py",
     "mock": "node scripts/mock-deepseek.mjs",
     "e2e": "node scripts/e2e.mjs",
     "e2e:local": "node scripts/e2e-local.mjs",
     "probar-clave": "node scripts/probar-clave.mjs",
     "release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/publish-release.ps1",
-    "test": "node --import ./scripts/register-ts.mjs electron/providers.test.mjs && node --import ./scripts/register-ts.mjs --test electron/re-reconstruction.test.mjs && node --import ./scripts/register-ts.mjs --test electron/compact.test.mjs && node --import ./scripts/register-ts.mjs --test electron/artifacts.test.mjs && node --import ./scripts/register-ts.mjs --test electron/prompts-opencode.test.mjs"
+    "test": "node --import ./scripts/register-ts.mjs electron/providers.test.mjs && node --import ./scripts/register-ts.mjs --test electron/re-reconstruction.test.mjs && node --import ./scripts/register-ts.mjs --test electron/compact.test.mjs && node --import ./scripts/register-ts.mjs --test electron/artifacts.test.mjs && node --import ./scripts/register-ts.mjs --test electron/prompts-opencode.test.mjs",
+    "assets:decode": "node scripts/decode-assets.mjs"
   },
   "dependencies": {
     "eventsource-parser": "4.1.2",
