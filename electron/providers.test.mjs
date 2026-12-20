@@ -79,3 +79,13 @@ assert.equal(
 )
 
 console.log('providers.test.mjs: all assertions passed')
+
+// Perfection pass: keyless Kilo/JarvisClaw + honest not-free/retired labels
+for (const id of ['kilo', 'jarvisclaw', 'ovh', 'pollinations']) {
+  assert.equal(providerById(id)?.keyless, true, `${id} keyless`)
+}
+assert.match(providerById('sambanova').label, /not free/i)
+assert.match(providerById('github').label, /retired/i)
+assert.match(providerById('mistral').label, /no free tier/i)
+assert.equal(parseModelId('kilo/kilo-auto/free').wireModel, 'kilo-auto/free')
+console.log('perfection-pass assertions passed')

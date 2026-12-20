@@ -41,6 +41,8 @@ export interface Settings {
   customBaseUrl: string
   /** Model id to retry with once when the selected model is unreachable/rate-limited. Empty = off. */
   fallbackModel: string
+  /** On rate-limit/down errors, auto-rotate through fallback + keyless models. */
+  autoRotate: boolean
   /** Cloudflare account id, needed in the Workers AI URL. Empty = use CLOUDFLARE_ACCOUNT_ID. */
   cloudflareAccountId: string
   /** The image_generate tool (Pollinations keyless + local Stable Diffusion). */

@@ -186,6 +186,18 @@ export function extractIocs(text: string): string {
   ].join('\n\n')
 }
 
+
+/** Resolve a workspace-relative path, rejecting symlink escapes. */
+export function resolveInsideWorkspace(workspace: string, rel: string): string {
+  const root = fs.realpathSync(workspace)
+  const target = path.resolve(root, rel)
+  const real = fs.realpathSync(target)
+  if (real !== root && !real.startsWith(root + path.sep)) {
+    throw new Error(`Refusing to analyze ${rel}: external symlink targets outside the workspace are not allowed.`)
+  }
+  return real
+}
+
 export const BINARY_TOOLS: Tool[] = [
   {
     schema: {
@@ -196,7 +208,7 @@ export const BINARY_TOOLS: Tool[] = [
     kind: 'read',
     paths: (input, workspace) => [path.resolve(workspace, str(input, 'path'))],
     run: async (input, ctx) => {
-      const report = analyzeBinary(path.resolve(ctx.workspace, str(input, 'path')))
+      const report = analyzeBinary(resolveInsideWorkspace(ctx.workspace, str(input, 'path')))
       return {
         text: [
           `${report.file} - ${report.type}, ${report.size} bytes, entropy ${report.entropy}`,
@@ -221,9 +233,56 @@ export const BINARY_TOOLS: Tool[] = [
     run: async (input, ctx) => {
       requireLabEnabled()
       const text = str(input, 'path')
-        ? fs.readFileSync(path.resolve(ctx.workspace, str(input, 'path')), 'utf8').slice(0, 2_000_000)
+        ? fs.readFileSync(resolveInsideWorkspace(ctx.workspace, str(input, 'path')), 'utf8').slice(0, 2_000_000)
         : str(input, 'text')
       return { text: extractIocs(text) }
+    },
+  },
+  {
+    schema: {
+      name: 'inspect_binary_header',
+      description: 'Static binary header inspection: magic/type, size, hashes, entropy, PE/ELF summary. Read-only; workspace files only, symlink escapes rejected.',
+      input_schema: { type: 'object', properties: { path: { type: 'string' } }, required: ['path'] },
+    },
+    kind: 'read',
+    paths: (input, workspace) => [path.resolve(workspace, str(input, 'path'))],
+    run: async (input, ctx) => {
+      const file = resolveInsideWorkspace(ctx.workspace, str(input, 'path'))
+      const buf = fs.readFileSync(file)
+      const type = magic(buf)
+      const summary = type.startsWith('PE') ? parsePe(buf).summary : type.startsWith('ELF') ? parseElf(buf) : []
+      return { text: [
+        `Binary header: ${path.basename(file)} - ${type}, ${buf.length} bytes, entropy ${entropy(buf).toFixed(3)}`,
+        `SHA-256: ${createHash('sha256').update(buf).digest('hex')}`,
+        ...summary,
+      ].join('\n') }
+    },
+  },
+  {
+    schema: {
+      name: 'build_reconstruction_dossier',
+      description: 'Build a static reconstruction dossier for a binary: hash, type, entropy, header observations, strings, limitations. Read-only; does not decompile into original source. Workspace files only, symlink escapes rejected.',
+      input_schema: { type: 'object', properties: { path: { type: 'string' }, max_strings: { type: 'number' } }, required: ['path'] },
+    },
+    kind: 'read',
+    paths: (input, workspace) => [path.resolve(workspace, str(input, 'path'))],
+    run: async (input, ctx) => {
+      const file = resolveInsideWorkspace(ctx.workspace, str(input, 'path'))
+      const buf = fs.readFileSync(file)
+      const type = magic(buf)
+      const maxStrings = Math.min(200, Math.max(1, Number(input.max_strings ?? 40) || 40))
+      const strings = extractStrings(buf)
+      const summary = type.startsWith('PE') ? parsePe(buf).summary : type.startsWith('ELF') ? parseElf(buf) : []
+      return { text: [
+        `# Reverse-engineering reconstruction dossier: ${path.basename(file)}`,
+        `Type: ${type}, ${buf.length} bytes, entropy ${entropy(buf).toFixed(3)}`,
+        `SHA-256: ${createHash('sha256').update(buf).digest('hex')}`,
+        `MD5: ${createHash('md5').update(buf).digest('hex')}`,
+        '## Observations', ...summary,
+        `## Strings (ascii, first ${maxStrings})`, ...strings.ascii.slice(0, maxStrings),
+        '## Limitations',
+        'Static analysis only: this does not decompile into original source. Original comments, variable names and build structure cannot be recovered from the binary alone.',
+      ].join('\n') }
     },
   },
 ]
