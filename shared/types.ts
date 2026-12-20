@@ -109,6 +109,7 @@ export interface Settings {
   collabEnabled: boolean
   networkToolsEnabled: boolean
   reToolsEnabled: boolean
+  nvdApiKey: string
 }
 
 export interface GitFileEntry {
