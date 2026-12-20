@@ -199,6 +199,15 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  seck: {
+    topics: () => invoke<unknown[]>('seck:topics'),
+    hardening: () => invoke<Record<string, string[]>>('seck:hardening'),
+    presets: () => invoke<unknown[]>('seck:presets'),
+    probe: () => invoke<{ id: string; installed: boolean }[]>('seck:probe'),
+    hash: (value: string) => invoke<string>('seck:hash', value),
+    sigma: (title: string, process: string, contains: string) => invoke<string>('seck:sigma', title, process, contains),
+    yara: (name: string, strings: string[]) => invoke<string>('seck:yara', name, strings),
+  },
   vuln: {
     cve: (id: string) => invoke<{ ok: boolean; detail?: unknown; error?: string }>('vuln:cve', id),
     search: (keyword: string) => invoke<{ ok: boolean; results?: unknown[]; error?: string }>('vuln:search', keyword),

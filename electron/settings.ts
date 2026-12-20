@@ -59,6 +59,7 @@ const DEFAULTS: Settings = {
   networkToolsEnabled: false,
   reToolsEnabled: false,
   nvdApiKey: '',
+  secKnowledgeEnabled: false,
 }
 
 const THEMES: ThemeId[] = ['abyss', 'crimson', 'emerald', 'ocean', 'amber', 'mono']
@@ -147,6 +148,7 @@ function sanitize(raw: Partial<Settings>): Settings {
   if (typeof raw.networkToolsEnabled === 'boolean') s.networkToolsEnabled = raw.networkToolsEnabled
   if (typeof raw.reToolsEnabled === 'boolean') s.reToolsEnabled = raw.reToolsEnabled
   if (typeof raw.nvdApiKey === 'string') s.nvdApiKey = raw.nvdApiKey
+  if (typeof raw.secKnowledgeEnabled === 'boolean') s.secKnowledgeEnabled = raw.secKnowledgeEnabled
   return s
 }
 

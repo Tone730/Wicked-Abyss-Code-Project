@@ -110,6 +110,7 @@ export interface Settings {
   networkToolsEnabled: boolean
   reToolsEnabled: boolean
   nvdApiKey: string
+  secKnowledgeEnabled: boolean
 }
 
 export interface GitFileEntry {
