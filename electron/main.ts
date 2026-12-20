@@ -48,6 +48,7 @@ import type { ApiClientState, ApiRequestDef, ConnectorInfo, DbKind, EvalSuite, K
 import { analyzeBinary, extractIocs } from './binary'
 import { HARDENING, TOPICS } from './secknowledge'
 import { LIFE_PRESETS, loadLife, pdfInfo, saveLife } from './lifeos'
+import { MODEL_CARDS, abliterationGuide, hfFiles, hfSearch } from './modelhub'
 import {
   importAiPlugin, importChatExport, importIdeConfigs,
   importPromptLibrary, mcpRegistrySearch,
@@ -517,6 +518,12 @@ function registerIpc(): void {
     setPluginSetting(String(id), String(key), String(value ?? ''))
     return plugins().map(pluginInfo)
   })
+
+  // uncensored model hub
+  handle('models:hf-search', (query: string) => hfSearch(query))
+  handle('models:hf-files', (repo: string) => hfFiles(repo))
+  handle('models:cards', () => MODEL_CARDS)
+  handle('models:abliteration-guide', () => abliterationGuide())
 
   // ai ecosystem importers
   handle('import:chat-export', (file: string) => importChatExport(file))
