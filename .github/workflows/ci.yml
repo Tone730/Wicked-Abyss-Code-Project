@@ -1,0 +1,262 @@
+name: Wicked AI CI
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - main
+      - wicked-ai-foundation
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install FFmpeg and monospace test font
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Type-check
+        run: pnpm typecheck
+
+      - name: Run focused network-capture parser tests
+        run: pnpm test:netcapture
+      - name: Run local model validation tests
+        run: pnpm test:local-model
+      - name: Run DeepSeek thinking and effort request tests
+        run: pnpm test:deepseek-request
+      - name: Run curated model library tests
+        run: pnpm test:model-library
+      - name: Run community model discovery catalogue tests
+        run: pnpm test:model-discovery
+      - name: Run model evaluation record validation tests
+        run: pnpm test:model-evaluation
+      - name: Run trusted plugin lifecycle tests
+        run: pnpm test:plugin-runtime
+      - name: Run multi-agent workflow scheduler tests
+        run: pnpm test:agent-workflow
+      - name: Run bundled creative skills catalogue tests
+        run: pnpm test:skills
+      - name: Run video-to-ASCII conversion tests
+        run: pnpm test:video-ascii
+      - name: Render ASCII GIF and MP4 with FFmpeg
+        run: pnpm test:ascii-render
+      - name: Run subtitle parser and conversion tests
+        run: pnpm test:subtitles
+      - name: Run creative media tool integration tests
+        run: pnpm test:media-tools
+      - name: Run procedural game asset tests
+        run: pnpm test:game-assets
+      - name: Run game project scaffold and manifest validation tests
+        run: pnpm test:game-project
+      - name: Run Roblox toolchain discovery tests
+        run: pnpm test:roblox-toolchain
+      - name: Run Roblox remote contract tests
+        run: pnpm test:roblox-remotes
+      - name: Run FiveM resource dependency graph tests
+        run: pnpm test:fivem-dependencies
+      - name: Run FiveM server configuration audit tests
+        run: pnpm test:fivem-config
+
+      - name: Run capability-aware provider routing tests
+        run: pnpm test:provider-routing
+      - name: Run xAI Grok provider tests
+        run: pnpm test:xai-provider
+      - name: Run isolated xAI Responses API tests
+        run: pnpm test:xai-responses
+      - name: Run native Gemini provider tests
+        run: pnpm test:gemini-provider
+      - name: Run OpenAI-compatible provider mapping tests
+        run: pnpm test:provider-compat
+      - name: Run encrypted provider credential vault tests
+        run: pnpm test:provider-credentials
+      - name: Run legacy and branded user profile preservation tests
+        run: pnpm test:user-data-path
+
+      - name: Run durable agent progress tests
+        run: pnpm test:agent-progress
+
+      - name: Run reviewer verdict validation tests
+        run: pnpm test:reviewer-verdict
+      - name: Run reviewer workspace path boundary tests
+        run: pnpm test:reviewer-paths
+      - name: Run reviewer approval isolation tests
+        run: pnpm test:approval-scope
+      - name: Run desktop control permission boundary tests
+        run: pnpm test:desktop-control-policy
+      - name: Run desktop control audit storage tests
+        run: pnpm test:desktop-control-audit
+      - name: Run desktop control approval coordinator tests
+        run: pnpm test:desktop-control-coordinator
+      - name: Run fail-closed tool path resolution tests
+        run: pnpm test:tool-path-scope
+      - name: Run universal file identification tests
+        run: pnpm test:file-intelligence
+
+      - name: Run bounded archive inspection tests
+        run: pnpm test:archive-inspection
+
+      - name: Run bounded Office document preview tests
+        run: pnpm test:office-preview
+
+      - name: Run contained scan-file boundary tests
+        run: pnpm test:contained-scan-file
+      - name: Run contained project-file boundary tests
+        run: pnpm test:contained-project-file
+      - name: Run CLI Anything registry tests
+        run: pnpm test:cli-anything
+      - name: Run symlink-safe recursive tool scan tests
+        run: pnpm test:tool-symlink-scan
+      - name: Run symlink-safe game project inventory tests
+        run: pnpm test:game-project-scan
+      - name: Run canonical game manifest symlink boundary tests
+        run: pnpm test:game-project-manifest
+      - name: Run updater URL, digest, and download-bound tests
+        run: pnpm test:update-integrity
+      - name: Run canonical workspace path boundary tests
+        run: pnpm test:path-boundary
+      - name: Run release-script safety tests
+        run: pnpm test:release-script
+
+      - name: Run reverse-engineering case workflow tests
+        run: pnpm test:re-case
+      - name: Run persistent network investigation case tests
+        run: pnpm test:network-case
+      - name: Run static binary string extraction tests
+        run: pnpm test:re-strings
+
+      - name: Run reconstruction dossier tests
+        run: pnpm test:re-reconstruction
+      - name: Run PE, ELF, and Mach-O static binary analysis tests
+        run: pnpm test:re-binary
+      - name: Run bounded Ghidra installation discovery tests
+        run: pnpm test:re-tools
+      - name: Verify studio catalog capability claims
+        run: pnpm test:studio-catalog
+      - name: Verify IDA MCP connector profile
+        run: pnpm test:ida-mcp-config
+      - name: Verify API Anything connector and bundled skill
+        run: pnpm test:api-anything
+      - name: Verify native HAR-to-OpenAPI conversion and redaction
+        run: pnpm test:har-openapi
+      - name: Verify offline OpenAPI structural validation
+        run: pnpm test:openapi-validation
+      - name: Run approved project script launch and lifecycle-hook policy tests
+        run: pnpm test:project-script-launch
+      - name: Run active chat workspace resolution tests
+        run: pnpm test:chat-workspace
+      - name: Run project health report content and privacy tests
+        run: pnpm test:project-health-report
+      - name: Run project editor search-result line navigation tests
+        run: pnpm test:project-line-navigation
+      - name: Run read-only project inventory tests
+        run: pnpm test:project-inventory
+      - name: Run project editor external-change protection tests
+        run: pnpm test:project-editor-safety
+      - name: Run project editor recovery validation tests
+        run: pnpm test:project-editor-recovery
+      - name: Run atomic project file write tests
+        run: pnpm test:project-file-write
+      - name: Build renderer and Electron bundles
+        run: pnpm build
+  windows-installer:
+    needs: validate
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate release script PowerShell syntax
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'scripts/publish-release.ps1'), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_ }
+            exit 1
+          }
+
+      - name: Generate 256px+ Wicked AI Windows icon
+        shell: pwsh
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP 'wicked-icon-tools'
+          npm install --prefix $tools @resvg/resvg-js png-to-ico
+          @'
+          const fs = require('node:fs')
+          const path = require('node:path')
+          const root = path.join(process.env.RUNNER_TEMP, 'wicked-icon-tools', 'node_modules')
+          const { Resvg } = require(path.join(root, '@resvg', 'resvg-js'))
+          const icoModule = require(path.join(root, 'png-to-ico'))
+          const pngToIco = icoModule.default || icoModule
+          async function main() {
+            const svg = fs.readFileSync('resources/icons/wicked-ai.svg')
+            const png = new Resvg(svg, { fitTo: { mode: 'width', value: 1024 } }).render().asPng()
+            fs.writeFileSync('build/icon.ico', await pngToIco(png))
+          }
+          main().catch(error => { console.error(error); process.exit(1) })
+          '@ | node
+
+      - name: Build Windows x64 installer
+        run: pnpm dist
+
+      - name: Run Electron end-to-end workflow
+        run: pnpm e2e wicked-ai-e2e-shots
+        timeout-minutes: 15
+
+      - name: Upload Electron end-to-end screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wicked-ai-e2e-screenshots
+          path: wicked-ai-e2e-shots/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wicked-ai-windows-x64-installer
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 14

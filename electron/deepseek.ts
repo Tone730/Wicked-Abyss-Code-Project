@@ -1,8 +1,9 @@
 import type { EventSourceMessage } from 'eventsource-parser'
 import { EventSourceParserStream } from 'eventsource-parser/stream'
 import type { ContentBlock, Effort, TextBlock } from '../shared/types'
+import { buildDeepSeekRequestBody } from '../shared/deepseek-request'
 import { tr } from './i18n'
-import { isLocal, localEndpoint } from './local'
+import { isLocal, localEndpoint, localModelFallbacks } from './local'
 
 /** `ABYSS_API_BASE` points development builds at a local mock server. */
 const API_ROOT = (process.env.ABYSS_API_BASE || 'https://api.deepseek.com').replace(/\/+$/u, '')
@@ -26,6 +27,8 @@ export class ApiError extends Error {
 export interface WireMessage {
   role: 'user' | 'assistant'
   content: ContentBlock[]
+  /** Provider-native assistant output context; ignored by providers that do not use it. */
+  providerOutputItems?: Record<string, unknown>[]
 }
 
 export interface ToolSchema {
@@ -52,6 +55,8 @@ export interface MessageResult {
   content: ContentBlock[]
   stopReason: 'end_turn' | 'tool_use' | 'max_tokens' | 'stop_sequence' | string
   usage: { input: number; output: number }
+  /** Provider-native assistant output context to persist with this message. */
+  providerOutputItems?: Record<string, unknown>[]
 }
 
 function friendly(status: number, raw: string): ApiError {
@@ -63,9 +68,9 @@ function friendly(status: number, raw: string): ApiError {
     detail = raw.slice(0, 200)
   }
   if (status === 401 || status === 403) {
-    return new ApiError(tr('La clave de AbyssCode API no es válida. Revísala en Ajustes → Conexión.', 'The AbyssCode API key is not valid. Check it in Settings → Connection.'), 'AUTH', status)
+    return new ApiError(tr('La clave de DeepSeek API no es válida. Revísala en Ajustes → Conexión.', 'The DeepSeek API key is not valid. Check it in Settings → Connection.'), 'AUTH', status)
   }
-  if (status === 402) return new ApiError(tr('Tu cuenta de AbyssCode API no tiene saldo suficiente.', 'Your AbyssCode API account does not have enough balance.'), 'QUOTA', status)
+  if (status === 402) return new ApiError(tr('Tu cuenta de DeepSeek API no tiene saldo suficiente.', 'Your DeepSeek API account does not have enough balance.'), 'QUOTA', status)
   if (status === 429) {
     return new ApiError(tr('Demasiadas peticiones seguidas. Espera un momento y vuelve a intentarlo.', 'Too many requests in a row. Wait a moment and try again.'), 'RATE_LIMIT', status)
   }
@@ -98,34 +103,43 @@ interface Target {
   url: string
   headers: Record<string, string>
   local: boolean
+  model?: string
+  nativeAnthropic?: boolean
 }
 
 async function targetFor(apiKey: string, model: string, signal: AbortSignal): Promise<Target> {
-  if (!isLocal(model)) return { url: MESSAGES_URL, headers: { 'x-api-key': apiKey }, local: false }
-  try {
-    const { base, key } = await localEndpoint(model, signal)
-    return { url: `${base}/v1/messages`, headers: { 'x-api-key': key, 'authorization': `Bearer ${key}` }, local: true }
-  } catch (error) {
-    if (signal.aborted) throw aborted()
-    throw new ApiError(error instanceof Error ? error.message : String(error), 'LOCAL')
+  if (!isLocal(model)) return { url: MESSAGES_URL, headers: { 'x-api-key': apiKey }, local: false, nativeAnthropic: true }
+  const candidates = [model, ...localModelFallbacks(model)]
+  let lastError: unknown
+  for (const candidate of candidates) {
+    try {
+      const { base, key, model: activeModel } = await localEndpoint(candidate, signal)
+      return {
+        url: `${base}/v1/messages`,
+        headers: { 'x-api-key': key, 'authorization': `Bearer ${key}` },
+        local: true,
+        model: activeModel,
+      }
+    } catch (error) {
+      if (signal.aborted) throw aborted()
+      lastError = error
+    }
   }
+  throw new ApiError(lastError instanceof Error ? lastError.message : String(lastError ?? 'No installed local model could start.'), 'LOCAL')
 }
 
-function body(req: MessageRequest, target: Target): string {
-  // Local models get no thinking options: llama-server follows the model's own chat template.
-  const thinking = target.local ? {} : {
-    thinking: { type: req.effort === 'off' ? 'disabled' : 'enabled' },
-    ...req.effort === 'off' ? {} : { output_config: { effort: req.effort } },
+
+/** Native Anthropic Messages API adapter. */
+export async function streamAnthropicMessage(apiKey: string, req: MessageRequest, signal: AbortSignal, handlers: StreamHandlers = {}): Promise<MessageResult> {
+  const target: Target = { url: 'https://api.anthropic.com/v1/messages', headers: { 'x-api-key': apiKey }, local: false }
+  for (let attempt = 0; ; attempt++) {
+    try { return await streamOnce(target, req, signal, handlers) }
+    catch (error) {
+      const err = error instanceof ApiError ? error : toApiError(error, signal)
+      if (!err.retryable || attempt >= RETRY_DELAYS_MS.length || (err as ApiError & { started?: boolean }).started) throw err
+      await wait(RETRY_DELAYS_MS[attempt]!, signal)
+    }
   }
-  return JSON.stringify({
-    model: req.model,
-    stream: true,
-    max_tokens: req.maxTokens,
-    system: req.system,
-    messages: req.messages,
-    ...thinking,
-    ...req.tools && req.tools.length > 0 ? { tools: req.tools } : {},
-  })
 }
 
 /** Stream one model reply. Retries rate limits, server errors and network failures before the first byte. */
@@ -184,7 +198,7 @@ async function streamOnce(target: Target, req: MessageRequest, signal: AbortSign
         ...target.headers,
         'anthropic-version': '2023-06-01',
       },
-      body: body(req, target),
+      body: buildDeepSeekRequestBody(req, target),
     })
   } catch (error) {
     clearTimeout(idleTimer)

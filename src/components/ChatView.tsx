@@ -9,6 +9,7 @@ import { Messages } from './Messages'
 import { WindowControls } from './WindowControls'
 import { FolderOpen, Globe, NewChat, Paperclip, SidebarIcon, WidgetAdd } from './icons'
 import { Tooltip, cx } from './ui'
+import { resolveChatWorkspace } from '../studios/chatWorkspace'
 
 function folderName(p: string): string {
   const parts = p.replace(/[\\/]+$/, '').split(/[\\/]/)
@@ -19,17 +20,22 @@ function WorkspaceChip() {
   const t = useT()
   const chat = useApp(s => s.chat)
   const settings = useApp(s => s.settings)
-  const setSettingsView = useApp(s => s.setSettingsView)
+  const updateSettings = useApp(s => s.updateSettings)
+  const newChat = useApp(s => s.newChat)
   if (!chat || !settings) return null
   const empty = chat.messages.length === 0
-  const path = empty ? settings.workspace ?? settings.defaultWorkspace : chat.workspace
+  const path = resolveChatWorkspace(chat.workspace, settings.workspace, settings.defaultWorkspace)
   return (
     <Tooltip label={<span><b>{empty ? t('header.change_workspace') : t('header.open_workspace')}</b><br /><span className="font-mono text-[11px] text-fg-3">{path}</span></span>} side="bottom">
       <button
         type="button"
         onClick={async () => {
-          if (empty) setSettingsView(await window.abyss.workspace.pick())
-          else void window.abyss.workspace.open(path)
+          if (empty) {
+            const selectedWorkspace = await window.abyss.workspace.pickProjectFolder()
+            if (!selectedWorkspace || selectedWorkspace === chat.workspace) return
+            await updateSettings({ workspace: selectedWorkspace })
+            await newChat(chat.mode, selectedWorkspace)
+          } else void window.abyss.workspace.open(path)
         }}
         className="no-drag inline-flex h-7 max-w-[260px] cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-[rgba(255,255,255,0.02)] px-2.5 text-[12px] text-fg-2 transition-colors hover:border-line-strong hover:text-fg"
       >
@@ -156,6 +162,20 @@ export function ChatView() {
           {chat?.mode === 'build-plugin' && <WidgetAdd size={16} className="shrink-0 text-accent-light" />}
           <h1 className="m-0 truncate text-[13.5px] font-medium text-fg-2">{title}</h1>
         </div>
+        {chat?.taskProgress && chat.messages.length > 0 && (
+          <span
+            title={chat.taskProgress.checkpoint}
+            className={cx(
+              'hidden max-w-[220px] truncate rounded-full border px-2.5 py-1 text-[10.5px] font-medium sm:inline-flex',
+              chat.taskProgress.status === 'running' ? 'border-accent/40 bg-accent/10 text-accent-light'
+                : chat.taskProgress.status === 'failed' ? 'border-red-500/30 bg-red-500/10 text-red-300'
+                  : 'border-line-2 bg-elevated text-fg-3',
+            )}
+          >
+            {t(`task.status.${chat.taskProgress.status}`)} · 
+            {chat.taskProgress.stepsCompleted} steps
+          </span>
+        )}
         <WorkspaceChip />
         <BrowserButton />
         <WindowControls />

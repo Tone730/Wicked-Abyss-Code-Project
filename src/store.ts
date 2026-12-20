@@ -70,7 +70,7 @@ interface AppState {
   refreshModels(): Promise<void>
   refreshPlugins(): Promise<void>
   setPlugins(list: PluginInfo[]): void
-  newChat(mode?: ChatMode): Promise<Chat | null>
+  newChat(mode?: ChatMode, workspace?: string): Promise<Chat | null>
   ensureWorkspace(): Promise<boolean>
   openChat(id: string): Promise<void>
   deleteChat(id: string): Promise<void>
@@ -154,11 +154,19 @@ export const useApp = create<AppState>((set, get) => {
     },
 
     async refreshModels() {
-      set({ models: await window.abyss.models.list() })
+      try {
+        set({ models: await window.abyss.models.list() })
+      } catch (error) {
+        get().toast('error', error instanceof Error ? error.message : String(error))
+      }
     },
 
     async refreshPlugins() {
-      set({ plugins: await window.abyss.plugins.list() })
+      try {
+        set({ plugins: await window.abyss.plugins.list() })
+      } catch (error) {
+        get().toast('error', error instanceof Error ? error.message : String(error))
+      }
     },
 
     setPlugins(list) {
@@ -176,11 +184,11 @@ export const useApp = create<AppState>((set, get) => {
       return true
     },
 
-    async newChat(mode = 'chat') {
-      if (!(await get().ensureWorkspace())) return null
+    async newChat(mode = 'chat', workspace) {
+      if (!workspace && !(await get().ensureWorkspace())) return null
       const current = get().chat
-      if (current && mode === 'chat' && current.mode === 'chat' && current.messages.length === 0) return current
-      const chat = await window.abyss.chats.create(mode)
+      if (!workspace && current && mode === 'chat' && current.mode === 'chat' && current.messages.length === 0) return current
+      const chat = await window.abyss.chats.create(mode, workspace)
       set({ chat })
       return chat
     },
@@ -221,7 +229,7 @@ export const useApp = create<AppState>((set, get) => {
 
     async sendQuickPrompt() {
       const text = await window.abyss.prompts.quick()
-      await get().send({ text, attachments: [], kind: 'quick', label: 'Abyss' })
+      await get().send({ text, attachments: [], kind: 'quick', label: 'Wicked AI' })
     },
 
     async startBuildPlugin() {
@@ -247,6 +255,9 @@ export const useApp = create<AppState>((set, get) => {
         case 'busy':
           patchLive(id, () => (event.busy ? { busy: true } : { busy: false, draft: null, approvals: [], verifier: null, running: {} }))
           if (!event.busy) void window.abyss.chats.list().then(chats => set({ chats }))
+          break
+        case 'task-progress':
+          patchChat(id, () => ({ taskProgress: event.progress }))
           break
         case 'message':
           patchChat(id, chat => {

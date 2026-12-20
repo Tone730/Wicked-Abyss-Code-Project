@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import type {
   AgentEvent,
   ApprovalDecision,
@@ -18,21 +18,106 @@ import type {
 } from '../shared/types'
 import { fitHistory, modelWindow } from './compact'
 import * as chats from './chats'
-import { ApiError, quickText, streamMessage, type MessageResult, type WireMessage } from './deepseek'
+import { startTaskProgress, advanceTaskProgress, finishTaskProgress } from '../shared/agent-progress'
+import { runAgentWorkflow, type WorkflowTask } from '../shared/agent-workflow'
+import { ApiError, streamAnthropicMessage, streamMessage, type MessageRequest, type MessageResult, type StreamHandlers, type WireMessage } from './deepseek'
+import { streamCompatibleChat } from './provider-compat'
+import { streamGemini } from './gemini-provider'
+import { streamXaiResponses } from './xai-responses'
+import { DEFAULT_XAI_MODEL } from './xai-provider'
+import { getProviderCredential } from './provider-credentials'
 import { tr } from './i18n'
 import { isLocal } from './local'
 import { supportsVision } from './models'
 import { activePlugins, pick, type Plugin } from './plugins'
 import { subagentPrompt, systemPrompt, TITLE_SYSTEM } from './prompts'
 import { askedToRepeat, cutLoop, looping } from './repeat'
+import { parseReviewerVerdict } from './reviewer-verdict'
+import { reviewerReadRequiresApproval } from './reviewer-paths'
+import { pathsRequireOutsideApproval } from './tool-path-scope'
+import { shouldPersistChatGrant } from './approval-scope'
 import { getApiKey, getSettings, workspaceOf } from './settings'
 import { bump, recordChat } from './store'
 import { findTool, isInside, runTool, TOOLS, type Tool, type ToolKind } from './tools'
 
 type Emit = (event: AgentEvent) => void
 
+/** Resolve the model actually sent to the active provider; provider-specific model IDs must also drive context sizing and chat metadata. */
+function activeModelId(settings: Settings): string {
+  switch (settings.providerMode) {
+    case 'openai-compatible': return settings.compatibleModel ?? 'gpt-4o-mini'
+    case 'anthropic': return settings.anthropicModel ?? 'claude-sonnet-4-5'
+    case 'gemini': return settings.geminiModel ?? 'gemini-2.5-flash'
+    case 'xai': return settings.xaiModel ?? 'grok-4.7'
+    default: return settings.model
+  }
+}
+
+async function streamAgentProvider(apiKey: string, req: MessageRequest, signal: AbortSignal, handlers: StreamHandlers = {}): Promise<MessageResult> {
+  const settings = getSettings()
+  if (settings.providerMode === 'gemini') {
+    const credential = getProviderCredential('gemini')
+    if (!credential) throw new ApiError('Connect Gemini in Settings → Connection.', 'AUTH')
+    let textStarted = false
+    return streamGemini({ apiKey: credential, signal, request: { model: settings.geminiModel ?? 'gemini-2.5-flash', system: req.system, messages: req.messages, tools: req.tools, maxTokens: req.maxTokens }, onTextDelta(delta) { if (!textStarted) { textStarted = true; handlers.onBlockStart?.(0, { type: 'text', text: '' }) } handlers.onDelta?.(0, delta) } })
+  }
+  if (settings.providerMode === 'anthropic') {
+    const credential = getProviderCredential('anthropic')
+    if (!credential) throw new ApiError('Connect Anthropic in Settings → Connection.', 'AUTH')
+    return streamAnthropicMessage(credential, { ...req, model: settings.anthropicModel ?? 'claude-sonnet-4-5' }, signal, handlers)
+  }
+  if (settings.providerMode !== 'openai-compatible' && settings.providerMode !== 'xai') return streamMessage(apiKey, req, signal, handlers)
+  const isXai = settings.providerMode === 'xai'
+  const credential = getProviderCredential(isXai ? 'xai' : 'openai-compatible')
+  if (!credential) throw new ApiError(isXai ? 'Connect xAI Grok in Settings → Connection.' : 'Connect an OpenAI-compatible provider in Settings → Connection.', 'AUTH')
+  let textStarted = false
+  if (isXai) {
+    const result = await streamXaiResponses({
+      apiKey: credential,
+      signal,
+      request: {
+        model: settings.xaiModel ?? DEFAULT_XAI_MODEL,
+        system: req.system,
+        messages: req.messages,
+        tools: req.tools,
+        maxTokens: req.maxTokens,
+        webSearch: settings.xaiWebSearch === true,
+        xSearch: settings.xaiXSearch === true,
+      },
+      onTextDelta(delta) {
+        if (!textStarted) {
+          textStarted = true
+          handlers.onBlockStart?.(0, { type: 'text', text: '' })
+        }
+        handlers.onDelta?.(0, delta)
+      },
+    })
+    return result
+  }
+  return streamCompatibleChat({
+    baseUrl: settings.compatibleBaseUrl ?? 'https://api.openai.com/v1',
+    apiKey: credential,
+    signal,
+    request: {
+      model: settings.compatibleModel ?? 'gpt-4o-mini',
+      system: req.system,
+      messages: req.messages,
+      tools: req.tools,
+      maxTokens: req.maxTokens,
+    },
+    onTextDelta(delta) {
+      if (!textStarted) {
+        textStarted = true
+        handlers.onBlockStart?.(0, { type: 'text', text: '' })
+      }
+      handlers.onDelta?.(0, delta)
+    },
+  })
+}
+
 const MAX_STEPS = 80
 const MAX_SUBAGENT_STEPS = 30
+const MAX_SUBAGENT_TOOL_CALLS = 60
 const MAX_FIX_ROUNDS = 2
 
 interface Run {
@@ -113,10 +198,20 @@ function toWire(messages: StoredMessage[], model: string): WireMessage[] {
       return true
     })
     if (message.role === 'assistant' && content.every(b => b.type === 'thinking')) content = []
-    if (content.length === 0) continue
+    if (content.length === 0 && !message.providerOutputItems?.length) continue
     const last = out.at(-1)
-    if (last && last.role === message.role) last.content.push(...content)
-    else out.push({ role: message.role, content: [...content] })
+    if (last && last.role === message.role) {
+      last.content.push(...content)
+      if (message.providerOutputItems?.length) {
+        last.providerOutputItems = [...(last.providerOutputItems ?? []), ...message.providerOutputItems]
+      }
+    } else {
+      out.push({
+        role: message.role,
+        content: [...content],
+        ...(message.providerOutputItems?.length ? { providerOutputItems: [...message.providerOutputItems] } : {}),
+      })
+    }
   }
   for (const message of out) {
     if (message.role !== 'user') continue
@@ -169,12 +264,7 @@ function repairHistory(chat: Chat): void {
 /** Why a call needs the user's approval (a code the interface translates), or null when it may run. */
 function approvalReason(tool: Tool, input: Record<string, unknown>, settings: Settings, workspace: string, allowed: Set<ToolKind>): string | null {
   if (tool.kind === 'control' || settings.access === 'full' || allowed.has(tool.kind)) return null
-  let outside = false
-  try {
-    outside = tool.paths(input, workspace).some(p => !isInside(p, workspace))
-  } catch {
-    outside = false
-  }
+  const outside = pathsRequireOutsideApproval(() => tool.paths(input, workspace), workspace, isInside)
   if (tool.kind === 'read') return outside ? 'read-outside' : null
   if (tool.kind === 'write') {
     if (settings.access === 'auto-edit' && !outside) return null
@@ -204,6 +294,7 @@ async function executeTool(
   emit: Emit,
   use: ToolUseBlock,
   allowedKinds: (kind: ToolKind) => boolean,
+  forceExecApproval = false,
 ): Promise<{ block: ToolResultBlock; meta: ToolRunMeta; kind?: ToolKind }> {
   const result = (text: string, meta: ToolRunMeta, kind?: ToolKind) => ({
     block: { type: 'tool_result' as const, tool_use_id: use.id, content: [{ type: 'text' as const, text }], ...meta.status === 'ok' ? {} : { is_error: true } },
@@ -219,7 +310,16 @@ async function executeTool(
 
   const settings = getSettings()
   const allowed = chatAllow.get(chat.id) ?? new Set<ToolKind>()
-  const reason = approvalReason(tool, use.input, settings, chat.workspace, allowed)
+  // Subagents may inspect freely, but every shell/exec action requires a fresh user decision.
+  // Do not let full-access mode or a prior chat-wide grant silently authorize reviewer execution.
+  const reviewerReadOutside = forceExecApproval && tool.kind === 'read'
+    ? reviewerReadRequiresApproval(chat.workspace, tool.paths(use.input, chat.workspace))
+    : false
+  const reason = forceExecApproval && tool.kind === 'exec'
+    ? (use.input.visible === true ? 'exec-window' : 'exec')
+    : reviewerReadOutside
+      ? 'read-outside'
+      : approvalReason(tool, use.input, settings, chat.workspace, allowed)
   if (reason) {
     const decision = await requestApproval(chat, run, emit, use, reason)
     if (decision === 'deny') {
@@ -235,10 +335,16 @@ async function executeTool(
         tool.kind,
       )
     }
-    if (decision === 'allow-chat') {
+    if (shouldPersistChatGrant(decision, forceExecApproval)) {
       allowed.add(tool.kind)
       chatAllow.set(chat.id, allowed)
     }
+  }
+
+  // A user may approve at the same moment the run is cancelled. Re-check here
+  // so a late approval can never start a command or other tool after cancellation.
+  if (run.controller.signal.aborted) {
+    return result(cancelledText, { status: 'cancelled', durationMs: 0 }, tool.kind)
   }
 
   emit({ type: 'tool-start', chatId: chat.id, toolUseId: use.id })
@@ -272,14 +378,15 @@ async function executeTool(
 
 async function callModel(chat: Chat, run: Run, emit: Emit, apiKey: string, system: string, tools: Tool[], tight = false): Promise<MessageResult> {
   const settings = getSettings()
-  const window = modelWindow(settings.model)
+  const modelId = activeModelId(settings)
+  const window = modelWindow(modelId)
   const partial: ContentBlock[] = []
   emit({ type: 'stream-start', chatId: chat.id })
   try {
-    return await streamMessage(apiKey, {
-      model: settings.model,
+    return await streamAgentProvider(apiKey, {
+      model: modelId,
       system,
-      messages: toWire(fitHistory(chat.messages, window.budgetChars, tight), settings.model),
+      messages: toWire(fitHistory(chat.messages, window.budgetChars, tight), modelId),
       tools: tools.map(t => t.schema),
       effort: settings.effort,
       maxTokens: window.maxTokens,
@@ -300,7 +407,7 @@ async function callModel(chat: Chat, run: Run, emit: Emit, apiKey: string, syste
     const kept = partial.filter((b): b is TextBlock => b?.type === 'text' && b.text.trim().length > 0)
     if (kept.length > 0) {
       emit({ type: 'stream-end', chatId: chat.id })
-      pushMessage(chat, emit, { role: 'assistant', content: kept, meta: { model: settings.model, stopped: true } })
+      pushMessage(chat, emit, { role: 'assistant', content: kept, meta: { model: modelId, stopped: true } })
     }
     throw error
   } finally {
@@ -323,6 +430,7 @@ async function runSubagent(plugin: Plugin, chat: Chat, run: Run, emit: Emit, api
   const tools = TOOLS.filter(t => t.kind === 'read' || (canRun && t.kind === 'exec'))
   const allowedKinds = (kind: ToolKind) => kind === 'read' || (canRun && kind === 'exec')
   const steps: VerifierStep[] = []
+  let toolCalls = 0
   const status = () => emit({ type: 'verifier', chatId: chat.id, status: 'running', name, steps: [...steps] })
   status()
 
@@ -335,25 +443,39 @@ async function runSubagent(plugin: Plugin, chat: Chat, run: Run, emit: Emit, api
   }
 
   for (let step = 0; step < MAX_SUBAGENT_STEPS; step++) {
-    const window = modelWindow(settings.model)
-    const result = await streamMessage(apiKey, {
-      model: settings.model,
+    const modelId = activeModelId(settings)
+    const window = modelWindow(modelId)
+    const result = await streamAgentProvider(apiKey, {
+      model: modelId,
       system,
-      messages: toWire(fitHistory(scratch.messages, window.budgetChars, false), settings.model),
+      messages: toWire(fitHistory(scratch.messages, window.budgetChars, false), modelId),
       tools: tools.map(t => t.schema),
       effort: settings.effort === 'max' ? 'max' : 'high',
       maxTokens: Math.min(window.maxTokens, 8_000),
     }, run.controller.signal)
-    scratch.messages.push({ role: 'assistant', content: result.content, meta: { model: settings.model } })
+    scratch.messages.push({ role: 'assistant', content: result.content, meta: { model: modelId }, ...(result.providerOutputItems?.length ? { providerOutputItems: result.providerOutputItems } : {}) })
     const uses = result.content.filter((b): b is ToolUseBlock => b.type === 'tool_use')
     if (uses.length === 0 || result.stopReason !== 'tool_use') {
-      return parseVerdict(lastText(scratch.messages.at(-1)), steps)
+      return parseReviewerVerdict(lastText(scratch.messages.at(-1)), steps, tr('El subagente no dio un veredicto válido al final del informe.', 'The subagent did not provide a valid verdict at the end of its report.'))
     }
     const results: ToolResultBlock[] = []
     for (const use of uses) {
+      if (run.controller.signal.aborted) throw new ApiError(tr('Cancelado', 'Cancelled'), 'ABORTED')
+      if (toolCalls >= MAX_SUBAGENT_TOOL_CALLS) {
+        return {
+          verdict: 'error',
+          report: tr(
+            `La revisión alcanzó el límite de ${MAX_SUBAGENT_TOOL_CALLS} llamadas a herramientas.`,
+            `The review reached its limit of ${MAX_SUBAGENT_TOOL_CALLS} tool calls.`,
+          ),
+          steps,
+        }
+      }
+      toolCalls++
       steps.push({ tool: use.name, summary: describeTool(use.name, use.input) })
       status()
-      const { block } = await executeTool(scratch, run, silent, use, allowedKinds)
+      const { block } = await executeTool(scratch, run, silent, use, allowedKinds, true)
+      if (run.controller.signal.aborted) throw new ApiError(tr('Cancelado', 'Cancelled'), 'ABORTED')
       results.push(block)
     }
     scratch.messages.push({ role: 'user', content: results })
@@ -365,19 +487,37 @@ async function runSubagent(plugin: Plugin, chat: Chat, run: Run, emit: Emit, api
   }
 }
 
-function parseVerdict(text: string, steps: VerifierStep[]): SubagentOutcome {
-  const match = /VEREDICTO:\s*(APROBADO|CORREGIR)/i.exec(text)
-  const report = text.replace(/^.*VEREDICTO:.*$/im, '').trim()
-  if (!match) return { verdict: 'error', report: report || tr('El subagente no dio un veredicto.', 'The subagent gave no verdict.'), steps }
-  return { verdict: match[1]!.toUpperCase() === 'APROBADO' ? 'ok' : 'fix', report, steps }
-}
-
 /** What the subagent needs to know: the request and everything the agent did for it. */
 function brief(chat: Chat, turnStart: number): string {
   const request = chat.messages[turnStart]
-  const lines: string[] = ['# Petición del usuario', lastText(request) || '(sin texto)']
+  // The first text block is the user's actual prompt. File text blocks are
+  // added below with explicit per-file and aggregate limits; including them
+  // through lastText() here would bypass those limits and duplicate content.
+  const requestText = request?.content.find((block): block is TextBlock => block.type === 'text')?.text.trim()
+  const lines: string[] = ['# Petición del usuario', requestText || '(sin texto)']
   const files = request?.meta?.attachments?.map(a => a.name) ?? []
   if (files.length) lines.push(`Archivos adjuntos: ${files.join(', ')}`)
+  // Include text attachment contents, not just their filenames, so reviewers can
+  // verify changes against the actual supplied source. Keep each excerpt bounded.
+  const attachedText = request?.content
+    .filter((block): block is TextBlock => block.type === 'text')
+    .slice(1) ?? []
+  // Bound the aggregate attachment context as well as each individual excerpt.
+  // Large batches of individually small files must not crowd out the actual review.
+  const MAX_ATTACHMENT_REVIEW_CHARS = 12_000
+  let remainingAttachmentChars = MAX_ATTACHMENT_REVIEW_CHARS
+  for (const [index, block] of attachedText.entries()) {
+    if (remainingAttachmentChars <= 0) {
+      lines.push('', `[Se omitieron ${attachedText.length - index} adjuntos de texto adicionales por el límite de contexto.] `)
+      break
+    }
+    const excerpt = block.text.slice(0, Math.min(4_000, remainingAttachmentChars))
+    lines.push('', `## Contenido del adjunto de texto ${index + 1}`, excerpt)
+    remainingAttachmentChars -= excerpt.length
+    if (excerpt.length < block.text.length) {
+      lines.push('[Contenido truncado para mantener breve el informe de revisión.]')
+    }
+  }
   lines.push('', '# Lo que hizo el agente principal')
   for (const message of chat.messages.slice(turnStart + 1)) {
     for (const block of message.content) {
@@ -395,7 +535,19 @@ function brief(chat: Chat, turnStart: number): string {
     }
   }
   lines.push('', `Carpeta de trabajo: ${chat.workspace}`, 'Revisa este trabajo ahora.')
-  return lines.join('\n')
+  const report = lines.join('\n')
+  const MAX_REVIEW_BRIEF_CHARS = 48_000
+  if (report.length <= MAX_REVIEW_BRIEF_CHARS) return report
+
+  // Preserve the initial request and the latest actions/instructions when a
+  // long tool session would otherwise create an oversized reviewer prompt.
+  const headChars = 34_000
+  const tailChars = MAX_REVIEW_BRIEF_CHARS - headChars
+  return [
+    report.slice(0, headChars),
+    '\n\n[Se omitió parte del historial intermedio para limitar el tamaño de la revisión.]\n\n',
+    report.slice(-tailChars),
+  ].join('')
 }
 
 async function makeTitle(chat: Chat, emit: Emit, apiKey: string): Promise<void> {
@@ -403,7 +555,8 @@ async function makeTitle(chat: Chat, emit: Emit, apiKey: string): Promise<void> 
   const fallback = first.replace(/\s+/g, ' ').slice(0, 48) || tr('Nuevo chat', 'New chat')
   let title = fallback
   try {
-    const generated = await quickText(apiKey, getSettings().model, TITLE_SYSTEM, first.slice(0, 1_500), AbortSignal.timeout(20_000))
+    const titleResult = await streamAgentProvider(apiKey, { model: getSettings().model, system: TITLE_SYSTEM, messages: [{ role: 'user', content: [{ type: 'text', text: first.slice(0, 1_500) }] }], effort: 'off', maxTokens: 60 }, AbortSignal.timeout(20_000))
+    const generated = titleResult.content.filter((b): b is TextBlock => b.type === 'text').map(b => b.text).join('').trim()
     const clean = generated.replace(/^["'«]|["'».]$/g, '').split('\n')[0]!.trim()
     if (clean && clean.length <= 80) title = clean
   } catch {
@@ -421,7 +574,7 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
   const chat = chats.load(chatId)
   if (!chat) throw new Error(tr('No se encontró el chat.', 'Chat not found.'))
   const settings = getSettings()
-  const apiKey = getApiKey() ?? ''
+  const apiKey = (settings.providerMode === 'openai-compatible' ? getProviderCredential('openai-compatible') : settings.providerMode === 'anthropic' ? getProviderCredential('anthropic') : settings.providerMode === 'gemini' ? getProviderCredential('gemini') : settings.providerMode === 'xai' ? getProviderCredential('xai') : getApiKey()) ?? ''
 
   if (!chats.isSaved(chat.id)) chat.workspace = workspaceOf(settings)
   fs.mkdirSync(chat.workspace, { recursive: true })
@@ -434,18 +587,18 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
     addNotice(chat, emit, {
       type: 'error',
       afterIndex: turnStart,
-      message: tr('Conecta AbyssCode en Ajustes → Conexión para empezar a usarlo.', 'Connect AbyssCode in Settings → Connection to start using it.'),
+      message: tr('Conecta Wicked AI en Ajustes → Conexión para empezar a usarlo.', 'Connect Wicked AI in Settings → Connection to start using it.'),
     })
     chats.save(chat)
     return
   }
-  if (input.attachments.some(a => a.kind === 'image') && !supportsVision(settings.model)) {
+  if (input.attachments.some(a => a.kind === 'image') && settings.providerMode !== 'openai-compatible' && settings.providerMode !== 'anthropic' && settings.providerMode !== 'gemini' && settings.providerMode !== 'xai' && !supportsVision(settings.model)) {
     addNotice(chat, emit, {
       type: 'error',
       afterIndex: turnStart,
       message: tr(
-        'Este modelo no puede ver imágenes. Cambia a AbyssCode V4.1 Flash en el selector de modelo.',
-        'This model cannot see images. Switch to AbyssCode V4.1 Flash in the model picker.',
+        'Este modelo no puede ver imágenes. Cambia a Wicked AI V4.1 Flash en el selector de modelo.',
+        'This model cannot see images. Switch to Wicked AI V4.1 Flash in the model picker.',
       ),
     })
     chats.save(chat)
@@ -456,6 +609,9 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
   runs.set(chat.id, run)
   emit({ type: 'busy', chatId: chat.id, busy: true })
   const needsTitle = !chat.title
+  chat.taskProgress = startTaskProgress()
+  chats.save(chat)
+  emit({ type: 'task-progress', chatId: chat.id, progress: chat.taskProgress })
 
   try {
     const plugins = activePlugins()
@@ -464,14 +620,16 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
     let fixRounds = 0
     let changed = false
     let tight = false
+    let stepLimitReached = false
     for (let step = 0; ; step++) {
       if (step >= MAX_STEPS) {
+        stepLimitReached = true
         addNotice(chat, emit, {
           type: 'error',
           afterIndex: chat.messages.length - 1,
           message: tr(
-            `AbyssCode se detuvo tras ${MAX_STEPS} pasos seguidos. Escribe "continúa" si quieres que siga.`,
-            `AbyssCode stopped after ${MAX_STEPS} steps in a row. Type "continue" if you want it to keep going.`,
+            `Wicked AI se detuvo tras ${MAX_STEPS} pasos seguidos. Escribe "continúa" si quieres que siga.`,
+            `Wicked AI stopped after ${MAX_STEPS} steps in a row. Type "continue" if you want it to keep going.`,
           ),
         })
         break
@@ -502,17 +660,82 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
           block.text = cutLoop(block.text, repeated).trimEnd()
         }
       }
-      pushMessage(chat, emit, { role: 'assistant', content: result.content, meta: { model: getSettings().model } })
+      pushMessage(chat, emit, { role: 'assistant', content: result.content, meta: { model: activeModelId(getSettings()) }, ...(result.providerOutputItems?.length ? { providerOutputItems: result.providerOutputItems } : {}) })
+      if (chat.taskProgress) {
+        const checkpointText = result.content
+          .filter((block): block is TextBlock => block.type === 'text')
+          .map(block => block.text.trim())
+          .filter(Boolean)
+          .join(' ')
+        const toolNames = result.content.filter((block): block is ToolUseBlock => block.type === 'tool_use').map(block => block.name)
+        chat.taskProgress = advanceTaskProgress(
+          chat.taskProgress,
+          toolNames.length ? `Requested tools: ${toolNames.join(', ')}.` : checkpointText,
+        )
+        chats.save(chat)
+        emit({ type: 'task-progress', chatId: chat.id, progress: chat.taskProgress })
+      }
 
       const uses = result.content.filter((b): b is ToolUseBlock => b.type === 'tool_use')
       if (uses.length > 0 && result.stopReason === 'tool_use') {
+        const completed = new Map<string, Awaited<ReturnType<typeof executeTool>>>()
+        const workflowTasks: WorkflowTask[] = []
+        let barrier: string[] = []
+        let pendingReads: string[] = []
+
+        // Read-only calls may run together. Every mutation waits for all earlier
+        // reads and mutations; later reads wait for that mutation. This preserves
+        // read-after-write and write ordering while keeping safe reads concurrent.
+        uses.forEach((use, index) => {
+          const id = `tool-${index}`
+          const tool = findTool(use.name)
+          const isReadOnly = tool?.kind === 'read'
+          const dependsOn = [...new Set(isReadOnly ? barrier : [...barrier, ...pendingReads])]
+          workflowTasks.push({
+            id,
+            dependsOn,
+            async run() {
+              const execution = await executeTool(chat, run, emit, use, () => true)
+              completed.set(id, execution)
+              return execution.meta
+            },
+          })
+          if (isReadOnly) {
+            pendingReads.push(id)
+          } else {
+            barrier = [id]
+            pendingReads = []
+          }
+        })
+
+        const workflow = await runAgentWorkflow(workflowTasks, {
+          concurrency: 4,
+          signal: run.controller.signal,
+        })
         const results: ToolResultBlock[] = []
-        for (const use of uses) {
-          const { block, meta, kind } = await executeTool(chat, run, emit, use, () => true)
+        uses.forEach((use, index) => {
+          const id = `tool-${index}`
+          const execution = completed.get(id)
+          const taskStatus = workflow.tasks[id]
+          const meta: ToolRunMeta = execution?.meta ?? {
+            status: taskStatus === 'cancelled' ? 'cancelled' : 'error',
+            durationMs: 0,
+          }
+          const block: ToolResultBlock = execution?.block ?? {
+            type: 'tool_result',
+            tool_use_id: use.id,
+            content: [{
+              type: 'text',
+              text: workflow.errors[id] ?? (taskStatus === 'cancelled'
+                ? tr('Cancelado por el usuario.', 'Cancelled by the user.')
+                : tr('La tarea de herramienta no produjo un resultado.', 'The tool task did not produce a result.')),
+            }],
+            is_error: true,
+          }
           chat.toolMeta[use.id] = meta
-          if (meta.status === 'ok' && (kind === 'write' || kind === 'exec')) changed = true
+          if (meta.status === 'ok' && (execution?.kind === 'write' || execution?.kind === 'exec')) changed = true
           results.push(block)
-        }
+        })
         pushMessage(chat, emit, { role: 'user', content: results })
         if (run.controller.signal.aborted) break
         continue
@@ -530,7 +753,23 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
       let needsFix = false
       for (const plugin of subagents) {
         if (plugin.subagent!.trigger !== 'always' && !changed) continue
-        const outcome = await runSubagent(plugin, chat, run, emit, apiKey, turnStart)
+        let outcome: SubagentOutcome
+        try {
+          outcome = await runSubagent(plugin, chat, run, emit, apiKey, turnStart)
+        } catch (error) {
+          // A reviewer outage is a failed review, not a failed user task or an
+          // implicit approval. Preserve cancellation semantics for Stop.
+          if (run.controller.signal.aborted) throw error
+          const detail = error instanceof Error ? error.message : String(error)
+          outcome = {
+            verdict: 'error',
+            report: tr(
+              `La revisión no pudo completarse: ${detail}`,
+              `The review could not be completed: ${detail}`,
+            ),
+            steps: [],
+          }
+        }
         addNotice(chat, emit, {
           type: 'verifier',
           afterIndex: chat.messages.length - 1,
@@ -559,8 +798,22 @@ export async function send(chatId: string, input: SendInput, emit: Emit): Promis
       fixRounds++
       changed = false
     }
+    if (chat.taskProgress) {
+      chat.taskProgress = finishTaskProgress(
+        chat.taskProgress,
+        run.controller.signal.aborted || stepLimitReached ? 'paused' : 'completed',
+        stepLimitReached ? 'Step limit reached; continue in this conversation to resume from preserved history.' : undefined,
+      )
+      chats.save(chat)
+      emit({ type: 'task-progress', chatId: chat.id, progress: chat.taskProgress })
+    }
   } catch (error) {
     const aborted = run.controller.signal.aborted || (error instanceof ApiError && error.code === 'ABORTED')
+    if (chat.taskProgress) {
+      chat.taskProgress = finishTaskProgress(chat.taskProgress, aborted ? 'paused' : 'failed')
+      chats.save(chat)
+      emit({ type: 'task-progress', chatId: chat.id, progress: chat.taskProgress })
+    }
     if (!aborted) {
       const message = error instanceof Error ? error.message : String(error)
       addNotice(chat, emit, { type: 'error', afterIndex: chat.messages.length - 1, message })

@@ -1,39 +1,28 @@
-import type { LogoId } from '@shared/types'
-import { useT } from '../../i18n'
 import { LOGOS } from '../../logos'
 import { useApp } from '../../store'
-import { CheckCircle } from '../icons'
-import { Badge, cx } from '../ui'
 
 export function LogosTab() {
-  const t = useT()
-  const current = useApp(s => s.settings?.logo ?? 1)
-  const update = useApp(s => s.updateSettings)
+  const selected = useApp(state => state.settings?.logo ?? 1)
+  const updateSettings = useApp(state => state.updateSettings)
   return (
-    <div className="grid grid-cols-2 gap-3">
-      {([1, 2, 3, 4] as LogoId[]).map(id => {
-        const selected = id === current
-        return (
+    <section className="rounded-2xl border border-line bg-canvas p-5">
+      <h3 className="mb-1 mt-0 text-sm font-semibold text-fg">Wicked AI logo selection</h3>
+      <p className="mb-4 mt-0 text-xs leading-relaxed text-fg-3">Choose one of the four preserved logo styles. Your selection is saved with your app settings and used across supported app surfaces.</p>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {([1, 2, 3, 4] as const).map(id => (
           <button
             key={id}
             type="button"
-            onClick={() => void update({ logo: id })}
-            className={cx(
-              'group relative flex h-[200px] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border p-6 transition-all',
-              selected ? 'border-[rgba(123,63,242,0.7)] bg-[radial-gradient(80%_70%_at_50%_30%,rgba(123,63,242,0.22),transparent_75%)]' : 'border-line bg-canvas hover:border-line-strong',
-            )}
+            aria-pressed={selected === id}
+            onClick={() => void updateSettings({ logo: id })}
+            className={`flex min-h-[150px] flex-col items-center justify-center gap-3 rounded-xl border p-3 transition-colors ${selected === id ? 'border-accent bg-accent/10' : 'border-line bg-primary hover:border-accent/50'}`}
           >
-            <img src={LOGOS[id].full} alt={`Logo ${id}`} className="max-h-[140px] max-w-[85%] object-contain transition-transform duration-300 group-hover:scale-[1.03]" draggable={false} />
-            <span className="absolute left-3 top-3 font-mono text-[11px] text-fg-4">0{id}</span>
-            {selected && (
-              <span className="absolute right-3 top-3 flex items-center gap-1.5">
-                <Badge tone="accent">{t('logos.current')}</Badge>
-                <CheckCircle size={18} className="text-accent-light" />
-              </span>
-            )}
+            <img src={LOGOS[id].full} alt={`Wicked AI logo style ${id}`} className="max-h-20 w-full object-contain" draggable={false} />
+            <span className="text-xs font-medium text-fg">{`Style ${id}`}</span>
+            <span className="text-[10px] text-fg-3">{selected === id ? 'Selected' : 'Select logo'}</span>
           </button>
-        )
-      })}
-    </div>
+        ))}
+      </div>
+    </section>
   )
 }

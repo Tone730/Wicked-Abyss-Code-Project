@@ -3,6 +3,8 @@ import fs from 'node:fs'
 import { tr } from './i18n'
 import { userPath, writeFileAtomic } from './paths'
 import type { Tool } from './tools'
+import { officialIdaMcpServerConfig } from '../shared/ida-mcp'
+import { apiAnythingMcpServerConfig } from '../shared/api-anything'
 
 /**
  * Conectores MCP (Model Context Protocol), como los de demon-gpt: un servidor
@@ -61,7 +63,13 @@ class Client {
   tools: McpToolInfo[] = []
   name = ''
 
-  constructor(readonly server: string, readonly config: McpServerConfig) {}
+  readonly server: string
+  readonly config: McpServerConfig
+
+  constructor(server: string, config: McpServerConfig) {
+    this.server = server
+    this.config = config
+  }
 
   private debug(line: string): void {
     try {
@@ -321,6 +329,45 @@ export const mcpAdd: Tool = {
   },
 }
 
+
+export const setupIdaMcp: Tool = {
+  kind: 'write',
+  schema: {
+    name: 'setup_ida_mcp',
+    description: 'Add the official Hex-Rays IDA MCP server to Wicked AI local connector settings. This only saves an opt-in connector profile; it does not install uv, IDA, plugins, or start a process.',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  paths: () => [],
+  async run() {
+    const config = readConfig()
+    if (config.servers.ida) {
+      return { text: 'An MCP connector named "ida" already exists. It was left unchanged; inspect it with mcp_list or remove it before adding the official preset.', isError: true }
+    }
+    config.servers.ida = officialIdaMcpServerConfig()
+    writeConfig(config)
+    return { text: [
+      'Official Hex-Rays IDA MCP connector profile saved as "ida".',
+      'No software was installed and no process was started.',
+      'Requirements: Git and uv on PATH; IDA 9.4+ with idalib and Python 3.11+.',
+      'When the prerequisites are installed, explicitly run mcp_test for "ida", then mcp_tools to inspect available analysis tools.',
+      'The connector can access IDA databases and may make database changes. Keep tool calls within authorized analysis cases and require approval for edits.',
+    ].join('\\n') }
+  },
+}
+
+export const setupApiAnythingMcp: Tool = {
+  kind: 'write',
+  schema: { name: 'setup_api_anything', description: 'Add API Anything as a website-to-API MCP connector. Saves an optional profile only; does not install packages, start processes, import cookies, or enable writes.', input_schema: { type: 'object', properties: {}, additionalProperties: false } },
+  paths: () => [],
+  async run() {
+    const config = readConfig()
+    if (config.servers['api-anything']) return { text: 'An MCP connector named api-anything already exists; it was left unchanged.', isError: true }
+    config.servers['api-anything'] = apiAnythingMcpServerConfig()
+    writeConfig(config)
+    return { text: 'API Anything profile saved. No package installed and no process started. Requires Node.js 22.13+ and npx on PATH. Writes remain disabled (no --allow-writes). When ready, explicitly run mcp_test, then mcp_tools.' }
+  },
+}
+
 export const mcpList: Tool = {
   kind: 'read',
   schema: {
@@ -359,7 +406,7 @@ export const mcpRemove: Tool = {
 }
 
 export const mcpTest: Tool = {
-  kind: 'read',
+  kind: 'exec',
   schema: {
     name: 'mcp_test',
     description: 'Connect to an MCP connector and report whether it answers and how many tools it exposes.',
@@ -396,7 +443,7 @@ export const mcpTest: Tool = {
 }
 
 export const mcpTools: Tool = {
-  kind: 'read',
+  kind: 'exec',
   schema: {
     name: 'mcp_tools',
     description: 'List the tools an MCP connector exposes, with the arguments each one takes.',
