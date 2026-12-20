@@ -199,6 +199,9 @@ const api = {
     context: (clear?: boolean) => invoke<string>('dev:context', clear),
     onState: (cb: (state: DevServerState) => void) => listen('dev:state', cb),
   },
+  catalogs: {
+    refresh: () => invoke<string>('catalogs:refresh'),
+  },
   compat: {
     modelsDev: () => invoke<string>('compat:models-dev'),
     skillImport: (folder: string) => invoke<string>('compat:skill-import', folder),
