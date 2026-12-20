@@ -1,5 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import { appendFile, mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises'
+import { dirname, join, relative, resolve } from 'node:path'
 import os from 'node:os'
 import { safeStorage } from 'electron'
 import { tr } from './i18n'
@@ -77,6 +79,8 @@ const MCP_PRESETS: McpPreset[] = [
   { id: 'mem0', label: 'Mem0 memory', command: 'npx', args: () => ['-y', '@mem0/mcp-server'], note: 'needs MEM0_API_KEY env' },
   { id: 'supermemory', label: 'Supermemory', command: 'npx', args: () => ['-y', 'supermemory-mcp'], note: 'needs SUPERMEMORY_API_KEY env' },
   { id: 'docker-mcp', label: 'Docker MCP Toolkit', command: 'docker', args: () => ['mcp', 'gateway', 'run'], note: 'signed containerized servers via Docker Desktop' },
+  { id: 'obsidian', label: 'Obsidian vault', command: 'uvx', args: () => ['mcp-obsidian'], note: 'needs OBSIDIAN_API_KEY env + Local REST API plugin' },
+  { id: 'basic-memory', label: 'Basic Memory (markdown memory)', command: 'uvx', args: () => ['basic-memory', 'mcp'], note: 'Obsidian-compatible local memory' },
   { id: 'everything', label: 'Everything (reference)', command: 'npx', args: () => ['-y', '@modelcontextprotocol/server-everything'], note: 'reference/test server' },
 ]
 
@@ -519,8 +523,163 @@ export const mcpRegistry: Tool = {
   },
 }
 
+// ---------- Obsidian vault memory + token saving ----------
+function resolveAny(ctx: ToolContext, path: string): string {
+  const prefixes: Record<string, string> = {
+    'downloads:': join(os.homedir(), 'Downloads'),
+    'desktop:': join(os.homedir(), 'Desktop'),
+    'documents:': join(os.homedir(), 'Documents'),
+    'home:': os.homedir(),
+  }
+  for (const [prefix, base] of Object.entries(prefixes)) {
+    if (path.toLowerCase().startsWith(prefix)) return join(base, path.slice(prefix.length))
+  }
+  return resolve(ctx.workspace, path)
+}
+async function findVault(ctx: ToolContext): Promise<string | null> {
+  if (process.env.OBSIDIAN_VAULT) return process.env.OBSIDIAN_VAULT
+  const { homedir } = await import('node:os')
+  const candidates = [
+    join(homedir(), 'Documents'), join(homedir(), 'OneDrive', 'Documents'), homedir(),
+  ]
+  for (const base of candidates) {
+    try {
+      for (const entry of await readdir(base, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue
+        const vault = join(base, entry.name)
+        try { await stat(join(vault, '.obsidian')); return vault } catch { /* not a vault */ }
+      }
+    } catch { /* skip */ }
+  }
+  try { await stat(join(ctx.workspace, '.obsidian')); return ctx.workspace } catch { return null }
+}
+
+async function vaultNotes(vault: string, dir = vault, depth = 0): Promise<string[]> {
+  if (depth > 6) return []
+  const out: string[] = []
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.')) continue
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) out.push(...await vaultNotes(vault, full, depth + 1))
+    else if (entry.name.endsWith('.md')) out.push(relative(vault, full))
+  }
+  return out
+}
+
+export const obsidianMemory: Tool = {
+  schema: schema('obsidian_memory',
+    'Use the user Obsidian vault as long-term memory. action: status|list|search|read|write|append|daily. Vault auto-detected (.obsidian folder) or OBSIDIAN_VAULT env. Search returns matching lines only (token-light).',
+    { action: { type: 'string', enum: ['status', 'list', 'search', 'read', 'write', 'append', 'daily'] },
+      query: P, note: P, content: P }, ['action']),
+  kind: 'exec',
+  paths: () => [],
+  async run(i, ctx) {
+    const vault = await findVault(ctx)
+    if (!vault) return { text: 'No Obsidian vault found. Set OBSIDIAN_VAULT to the vault folder, or install the obsidian MCP preset (needs Local REST API plugin + OBSIDIAN_API_KEY).', isError: true }
+    const action = str(i, 'action')
+    if (action === 'status') {
+      const notes = await vaultNotes(vault)
+      return { text: `Vault: ${vault}\nNotes: ${notes.length}` }
+    }
+    if (action === 'list') return { text: (await vaultNotes(vault)).slice(0, 400).join('\n') }
+    if (action === 'search') {
+      const q = str(i, 'query').toLowerCase()
+      const hits: string[] = []
+      for (const note of await vaultNotes(vault)) {
+        const text = await readFile(join(vault, note), 'utf8').catch(() => '')
+        for (const line of text.split('\n')) {
+          if (line.toLowerCase().includes(q)) hits.push(`${note}: ${line.trim().slice(0, 200)}`)
+          if (hits.length >= 60) break
+        }
+        if (hits.length >= 60) break
+      }
+      return { text: hits.join('\n') || 'no matches' }
+    }
+    const note = action === 'daily'
+      ? `Daily/${new Date().toISOString().slice(0, 10)}.md`
+      : str(i, 'note').replace(/\.md$/, '') + '.md'
+    const full = join(vault, note)
+    if (action === 'read') return { text: (await readFile(full, 'utf8')).slice(0, 28_000) }
+    await mkdir(dirname(full), { recursive: true })
+    if (action === 'write') { await writeFile(full, str(i, 'content')); return { text: `wrote ${note}` } }
+    const stamp = new Date().toISOString().slice(11, 16)
+    await appendFile(full, `\n- ${stamp} ${str(i, 'content')}\n`)
+    return { text: `appended to ${note}` }
+  },
+}
+
+export const tokenSaver: Tool = {
+  schema: schema('token_saver',
+    'Save tokens: action estimate (count tokens in text/file), summarize_file (headings + first lines + signatures only), dir_map (compact tree with sizes), dedupe_context (strip repeated lines). Use before reading big files.',
+    { action: { type: 'string', enum: ['estimate', 'summarize_file', 'dir_map', 'dedupe_context'] },
+      text: P, path: P }, ['action']),
+  kind: 'read',
+  paths: (i, ws) => str(i, 'path', false) ? [resolve(ws, str(i, 'path'))] : [],
+  async run(i, ctx) {
+    const action = str(i, 'action')
+    if (action === 'estimate') {
+      const text = str(i, 'path', false)
+        ? await readFile(resolveAny(ctx, str(i, 'path')), 'utf8')
+        : str(i, 'text')
+      return { text: `~${Math.ceil(text.length / 4)} tokens (${text.length} chars, ${text.split('\n').length} lines)` }
+    }
+    if (action === 'summarize_file') {
+      const text = await readFile(resolveAny(ctx, str(i, 'path')), 'utf8')
+      const keep = text.split('\n').filter((line) =>
+        /^#{1,6} /.test(line) || /^(export )?(async )?(function|class|interface|type|const|def) /.test(line.trim())
+        || /^\s*(public|private|protected) /.test(line))
+      return { text: `~${Math.ceil(text.length / 4)} tokens full; outline:\n${keep.slice(0, 200).join('\n')}` }
+    }
+    if (action === 'dir_map') {
+      const root = resolveAny(ctx, str(i, 'path', false) || '.')
+      const lines: string[] = []
+      const walk = async (dir: string, depth: number): Promise<void> => {
+        if (depth > 4 || lines.length > 300) return
+        for (const entry of await readdir(dir, { withFileTypes: true })) {
+          if (['node_modules', '.git', 'dist', 'target', '__pycache__'].includes(entry.name)) continue
+          const full = join(dir, entry.name)
+          if (entry.isDirectory()) { lines.push(`${'  '.repeat(depth)}${entry.name}/`); await walk(full, depth + 1) }
+          else { const info = await stat(full); lines.push(`${'  '.repeat(depth)}${entry.name} ${Math.ceil(info.size / 4)}tok`) }
+        }
+      }
+      await walk(root, 0)
+      return { text: lines.join('\n') }
+    }
+    const seen = new Set<string>()
+    const out = str(i, 'text').split('\n').filter((line) => {
+      const key = line.trim()
+      if (!key) return true
+      if (seen.has(key)) return false
+      seen.add(key); return true
+    })
+    return { text: out.join('\n').slice(0, 28_000) }
+  },
+}
+
+export const memoryNote: Tool = {
+  schema: schema('memory_note',
+    'Local long-term memory without Obsidian: save/recall/list facts in .abyss-memory.jsonl in the workspace. Recall returns matching facts only.',
+    { action: { type: 'string', enum: ['save', 'recall', 'list'] }, text: P, query: P }, ['action']),
+  kind: 'exec',
+  paths: () => [],
+  async run(i, ctx) {
+    const file = join(ctx.workspace, '.abyss-memory.jsonl')
+    const action = str(i, 'action')
+    if (action === 'save') {
+      await appendFile(file, JSON.stringify({ at: new Date().toISOString(), text: str(i, 'text') }) + '\n')
+      return { text: 'saved to memory' }
+    }
+    const raw = await readFile(file, 'utf8').catch(() => '')
+    const facts = raw.split('\n').filter(Boolean).map((line) => JSON.parse(line) as { at: string; text: string })
+    const picked = action === 'list' ? facts.slice(-50)
+      : facts.filter((f) => f.text.toLowerCase().includes(str(i, 'query').toLowerCase()))
+    return { text: picked.map((f) => `${f.at.slice(0, 10)} ${f.text}`).join('\n') || 'nothing remembered yet' }
+  },
+}
+
 export const CONNECT_TOOLS: Tool[] = [
   mcpPresets, mcpInstallPreset, cliCheck, cliInstall, cliRun,
   apiConnect, apiList, apiCall, openapiList, webhookSend, envInfo,
   apiAnythingCall, apiAnythingList, cliHub, mcpAnything, mcpGenerate, webScrape, mcpRegistry,
+  obsidianMemory, tokenSaver, memoryNote,
 ]
